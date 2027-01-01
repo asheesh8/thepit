@@ -22,7 +22,7 @@ final class CommunityNeeds {
     private(set) var requests: [FeatureRequest]?
     /// This trader runs the app, so they can change where a request stands.
     private(set) var isOwner = false
-    /// Where the trader was before they came here, so they can go back to it.
+    /// The tab the trader was on before they came here, so they can go back to it.
     var openedFromTab = Tab.today
     /// The pages that were open on the Floor then.
     var openedFromPath: [Floor.Stop] = []
@@ -123,14 +123,19 @@ final class CommunityNeeds {
 }
 
 extension Pit {
-    /// Community Needs opens from Settings, but it lives on the Floor, because it needs the same account and the same
-    /// signed rules.
+    /// Community Needs opens from Settings and stays on the tab the trader was on. Its pages are the Floor's, because
+    /// they need the same account and the same signed rules.
     @MainActor func openCommunityNeeds() {
         floor.communityNeeds.openedFromTab = tab
         floor.communityNeeds.openedFromPath = floor.path
-        show(.floor)
         floor.path = []
         floor.open(.communityNeeds)
+        if floor.home?.isOpen == true {
+            page = .communityNeeds
+        } else {
+            // Signing in happens on the Floor's own tab. Community Needs is there right after it.
+            show(.floor)
+        }
     }
 
     @MainActor func closeCommunityNeeds() {

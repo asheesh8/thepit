@@ -26,7 +26,7 @@ enum Page: Equatable {
     /// What may interrupt me, opened from Notices or from Settings.
     case alerts(fromNotices: Bool)
     case boss(PitBoss.Subject), bossSettings
-    case whyITrade, badges
+    case whyITrade, badges, communityNeeds
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -279,6 +279,7 @@ struct RootView: View {
             case .bossSettings: BossSettings()
             case .whyITrade: WhyITradePage()
             case .badges: BadgesPage()
+            case .communityNeeds: FloorView(chats: pit.tab == .chats)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { CallStrip() }

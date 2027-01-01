@@ -71,7 +71,7 @@ final class CommunityAndProfileTests: XCTestCase {
         launch("-signed")
         openMyPage()
         tap("Settings")
-        tapButton(containing: "Ask for a feature")
+        tap("Community Needs")
         expect("See my trades by session")
         tap("Back to Settings")
         tap("Back to My page")
@@ -152,6 +152,8 @@ final class CommunityAndProfileTests: XCTestCase {
         openMyPage()
         tapButton(containing: "Badges")
         expect("Next one")
+        let firstDay = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH '1 day closed'"))
+        XCTAssertEqual(firstDay.count, 0, "20 days closed already says it")
         takePicture("79n-badges")
         tapButton(containing: "more to earn")
         expect("so far")
@@ -255,8 +257,9 @@ private extension CommunityAndProfileTests {
         tap("Settings")
         expect("Learn to journal")
         takePicture("60n-settings", after: 0)
-        tapButton(containing: "Ask for a feature")
+        tap("Community Needs")
         expect("See my trades by session")
+        XCTAssertTrue(app.buttons["tab Today"].firstMatch.isSelected, "It should stay on the tab it was opened from")
     }
 
     func openMyPage() {

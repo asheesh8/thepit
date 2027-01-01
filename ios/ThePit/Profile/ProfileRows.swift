@@ -27,10 +27,10 @@ struct WhyAndBadgesRows: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        let earnedCount = Badge.all(in: pit.ledger.book).filter(\.isEarned).count
+        let earnedCount = Badge.all(in: pit.ledger.book).highestEarned.count
         BlockRow(name: "Why I trade") { pit.page = .whyITrade }
         Hair()
-        BlockRow(name: "Badges", value: "\(earnedCount) of \(Badge.Kind.allCases.count)") { pit.page = .badges }
+        BlockRow(name: "Badges", value: earnedCount == 0 ? "" : "\(earnedCount) earned") { pit.page = .badges }
     }
 }
 

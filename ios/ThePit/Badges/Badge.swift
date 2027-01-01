@@ -52,6 +52,24 @@ extension Badge.Kind {
         }
     }
 
+    /// What it counts. Badges with the same one are steps of the same climb.
+    fileprivate enum Counted {
+        case limitsInARow, limits, closedDays, walks, waits, planInARow, promises, notes
+    }
+
+    fileprivate var counts: Counted {
+        switch self {
+        case .keptLimits5InARow, .keptLimits20InARow: .limitsInARow
+        case .keptLimits50: .limits
+        case .closed1, .closed20, .closed100: .closedDays
+        case .walkedAway3: .walks
+        case .satOut3: .waits
+        case .inPlan20InARow: .planInARow
+        case .didWhatISaid10: .promises
+        case .wroteNotes50: .notes
+        }
+    }
+
     /// One miss starts the count again.
     fileprivate var isInARow: Bool {
         switch self {
@@ -62,6 +80,20 @@ extension Badge.Kind {
 }
 
 extension [Badge] {
+    /// The ones to show as earned, newest first. Of two that count the same thing, only the higher one, because
+    /// "20 days closed" already says "1 day closed".
+    var highestEarned: [Badge] {
+        let earned = filter(\.isEarned)
+        return earned
+            .filter { badge in
+                !earned.contains { $0.kind.counts == badge.kind.counts && $0.kind.goal > badge.kind.goal }
+            }
+            .sorted { first, second in
+                guard let firstDay = first.earnedOn, let secondDay = second.earnedOn else { return false }
+                return firstDay > secondDay
+            }
+    }
+
     /// The one that is closest. Before any has begun, the easiest one.
     var next: Badge? {
         filter { !$0.isEarned }.max { first, second in
