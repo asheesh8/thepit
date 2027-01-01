@@ -25,12 +25,11 @@ struct SettingsView: View {
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    // The block has its own margin, so it reaches past the page's.
+                    if pit.sync.server != nil { Block { AccountRow() }.padding(.horizontal, -12) }
                     VStack(spacing: 0) {
                         row("Add a habit question", pit.store.habit?.name.lowercased() ?? "off") { pit.page = .habit }
                         row("Learn to journal", "") { pit.page = .learn }
-                        if pit.sync.server != nil {
-                            row("\(Bundle.main.appName) account", pit.sync.isOn ? "on" : pit.sync.trouble == .signedOut ? "signed out" : "off") { pit.page = .sync }
-                        }
                         if !pit.sync.website.rules.isEmpty { row("My rules", "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
                         row("My data", pit.sync.isOn ? "here and in my account" : "on this iPhone") { pit.page = .about }
                         if let privacy = Links.privacy { link("Privacy policy", privacy) }

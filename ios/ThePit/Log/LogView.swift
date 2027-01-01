@@ -245,6 +245,7 @@ struct LogListView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Words([.app("I haven’t"), .mine("logged a trade"), .app("yet.")], size: 72)
                     Words([.app("It takes about ten seconds: how much, which way, and whether it was in my plan.")], size: 26)
+                    BringWebsiteTrades().padding(.horizontal, -12)
                 }
                 .padding(.leading, 24).padding(.trailing, 20)
             } else {

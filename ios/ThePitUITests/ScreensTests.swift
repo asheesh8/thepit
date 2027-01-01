@@ -220,42 +220,58 @@ final class ScreensTests: XCTestCase {
         field.tap(); field.typeText(text)
     }
 
+    /// The switch itself is at the right end of its row.
+    private func flip(_ label: String) {
+        let toggle = app.switches[label].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "No switch: \(label)")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    }
+
+    private func openAccount(_ state: String) { tab("Review"); tap("Settings"); app.buttons.matching(NSPredicate(format: "label CONTAINS 'ThePit account' AND label CONTAINS %@", state)).firstMatch.tap() }
+
     func testThePitAccount() {
         launch("-demo", "-signed", "-server")
         says("$300")
-        tab("Review"); tap("Settings"); tap("ThePit account, off"); says("Other traders"); shot("96-account-off")
-        tap("Sign in")
+        openAccount("Sign in"); says("The journal works without it"); shot("96-sign-in-empty")
+        tap("What gets sent"); says("Other traders can’t"); shot("96a-what-gets-sent"); tap("Back to Sign in")
         let password = app.secureTextFields["Password"]
         fill(app.textFields["Email or username"], "asia_high"); shot("96b-sign-in")
         fill(password, "nope"); tap("Sign in"); says("Wrong username or password"); shot("96c-wrong")
         fill(password, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "correct"); tap("Sign in")
         says("Signed in as"); says("Last sent"); shot("96d-account-on")
-        tap("Send my check-ins too"); says("My check-ins go too"); shot("96e-check-ins-too")
-        tap("Done"); tap("My rules, 2"); says("first five minutes"); shot("96h-rules")
-        tap("Done"); tap("My data, here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("96f-delete-both")
+        flip("Send my check-ins too"); says("they’re taken out of my account"); shot("96e-check-ins-too")
+        tap("Back to Settings"); shot("96l-settings"); tap("My rules, 2"); says("first five minutes"); shot("96h-rules")
+        tap("Back to Settings"); tap("My data, here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("96f-delete-both")
         tap("Cancel"); tap("Done")
         // What was written on the website is in the log, and the day's stop hasn't moved.
         tab("Log"); says("From the website"); shot("96i-log")
         app.buttons["−$400. Long NQ. From the website."].firstMatch.tap(); says("Written on the website"); shot("96j-website-trade")
-        tap("Done"); tab("Today"); says("$300"); shot("96k-stop-not-moved")
-        tab("Review"); tap("Settings"); tap("ThePit account, on"); tap("Sign out"); says("Nothing is being sent"); shot("96g-signed-out")
+        tap("Back to Log"); tab("Today"); says("$300"); shot("96k-stop-not-moved")
+        openAccount("Signed in"); tap("Sign out"); says("Nothing is being sent"); shot("96g-signed-out")
     }
 
     func testMakingAndDeletingAnAccount() {
         launch("-demo", "-signed", "-server")
-        tab("Review"); tap("Settings"); tap("ThePit account, off"); tap("Sign in"); tap("I forgot it")
+        openAccount("Sign in"); tap("Forgot password")
         fill(app.textFields["Email"], "trader@example.com"); shot("97-forgot")
         tap("Send me a link"); says("a link is on its way"); shot("97b-link-sent")
-        tap("Cancel"); tap("Make an account")
+        tap("Back to signing in"); tap("Make an account")
         let name = app.textFields["Username"]
-        fill(name, "Taken"); tap("Next"); says("already has that name"); shot("97c-taken")
-        fill(name, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Asia High"); shot("97d-name"); says("asiahigh")
-        tap("Next"); fill(app.textFields["Email"], "trader@example.com"); fill(app.secureTextFields["New password"], "correct"); shot("97e-email-password")
-        tap("Make my account"); says("Signed in as")
+        fill(name, "Taken"); fill(app.textFields["Email"], "trader@example.com"); fill(app.secureTextFields["New password"], "correct\n")
+        says("already has that name"); shot("97c-taken")
+        fill(name, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Asia High"); says("Other traders see asiahigh"); shot("97d-name")
+        fill(app.secureTextFields["New password"], "\n"); says("Signed in as")
         app.swipeUp(); tap("Delete my account"); says("What’s on this iPhone stays here"); shot("97f-delete-account")
         hold()
-        says("Keep a copy"); shot("97g-account-gone")
-        tap("Done"); tab("Log"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
+        says("The journal works without it"); shot("97g-account-gone")
+        tap("Back to Settings"); tap("Done"); tab("Log"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
+    }
+
+    func testTheEmptyLogOffersWebsiteTrades() {
+        launch("-server")
+        tap("Skip for now"); tab("Log"); says("Trades I saved on the website"); shot("96m-empty-log")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Trades I saved'")).firstMatch.tap(); says("The journal works without it")
+        tap("Back to Log"); says("logged a trade")
     }
 
     func testLargeTextAndAccessibility() throws {

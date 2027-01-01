@@ -50,8 +50,8 @@ struct WebsiteTradeView: View {
     var body: some View {
         if let entry = pit.sync.website.trades(besides: pit.ledger.book.trades).first(where: { $0.id == id }) {
             Screen {
-                TopBar(left: "\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))") {
-                    Button("Done") { pit.page = .tabs }.buttonStyle(Reach(.trailing))
+                BackBar(to: "Log") { pit.page = .tabs } trailing: {
+                    Text("\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(15)).foregroundStyle(Color.soft)
                 }
             } content: {
                 ScrollView {
@@ -75,10 +75,11 @@ struct PinnedView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "My rules") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
+            BackBar(to: "Settings") { pit.page = .settings } trailing: { EmptyView() }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    Text("My rules").font(.pitButton(34)).tracking(-1).accessibilityAddTraits(.isHeader)
                     ForEach(pit.sync.website.rules) { rule in
                         Rule()
                         Words([.mine(rule.body)], size: 32)
