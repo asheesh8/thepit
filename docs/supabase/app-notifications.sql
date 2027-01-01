@@ -88,8 +88,8 @@ language sql stable security invoker set search_path = '' as $$
   ) n
   join public.profiles p on p.id = n.who
   where n.who <> (select auth.uid())
-    -- Nothing from people I blocked, also from before I did.
-    and n.who not in (select b.blocked_id from public.blocks b where b.blocker_id = (select auth.uid()))
+    -- Nothing from anyone on the other side of a block, also from before it.
+    and n.who <> all ((select private.hidden_people())::uuid[])
   order by n.at desc
   limit least(greatest(p_limit, 1), 200);
 $$;

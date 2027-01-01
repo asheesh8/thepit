@@ -46,42 +46,100 @@ create table if not exists public.floor_bans (
 alter table public.floor_bans enable row level security;
 revoke all on public.floor_bans from public, anon, authenticated;
 
--- True when the two people shouldn't see each other, or the other one is banned. Nobody is hidden from themselves.
-create or replace function public.is_hidden(other uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select other is distinct from auth.uid() and (
-    exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((auth.uid(), other), (other, auth.uid())))
-    or exists (select 1 from public.floor_bans f where f.user_id = other));
+-- What the rules ask the database. Kept in a schema the API doesn't offer, so nobody can ask it who blocked them.
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to anon, authenticated;
+
+-- Everyone this person shouldn't see: blocked, either way round, or banned. Asked once for each question, not once for each row.
+create or replace function private.hidden_people()
+returns uuid[] language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(x.id), '{}') from (
+    select b.blocked_id as id from public.blocks b where b.blocker_id = auth.uid()
+    union select b.blocker_id from public.blocks b where b.blocked_id = auth.uid()
+    union select f.user_id from public.floor_bans f where f.user_id is distinct from auth.uid()
+  ) x;
 $$;
 
--- The other person in a direct chat, or null in a group.
-create or replace function public.chat_peer(room uuid)
+-- No search path set here, so that Postgres can fold it into the question that uses it.
+create or replace function private.is_hidden(other uuid)
+returns boolean language sql stable as $$ select coalesce(other = any ((select private.hidden_people())::uuid[]), false) $$;
+
+-- The other person in the caller's own direct chat. Null in a group, and for anyone who isn't in the chat.
+create or replace function private.chat_peer(room uuid)
 returns uuid language sql stable security definer set search_path = '' as $$
   select case when r.host_id = auth.uid() then r.dm_peer_id else r.host_id end
-  from public.live_rooms r where r.id = room and r.room_type = 'dm';
+  from public.live_rooms r where r.id = room and r.room_type = 'dm' and auth.uid() in (r.host_id, r.dm_peer_id);
 $$;
+revoke all on function private.hidden_people(), private.is_hidden(uuid), private.chat_peer(uuid) from public;
+grant execute on function private.hidden_people(), private.is_hidden(uuid), private.chat_peer(uuid) to anon, authenticated;
 
 -- "Restrictive" rules only ever take away, whatever the other rules on a table allow.
 do $$
 declare t text;
 begin
-  foreach t in array array['entries', 'posts', 'comments', 'post_comments', 'callout_threads', 'callout_replies', 'live_room_messages', 'strategies', 'backtest_reflections'] loop
+  foreach t in array array['entries', 'posts', 'comments', 'post_comments', 'callout_threads', 'callout_replies', 'live_room_messages', 'live_room_action_items', 'strategies', 'backtest_reflections', 'resources'] loop
     execute format('drop policy if exists "Blocked and banned people are hidden" on public.%I', t);
-    execute format('create policy "Blocked and banned people are hidden" on public.%I as restrictive for select using (not public.is_hidden(user_id))', t);
+    execute format('create policy "Blocked and banned people are hidden" on public.%I as restrictive for select using (user_id <> all ((select private.hidden_people())::uuid[]))', t);
   end loop;
 end $$;
 
 drop policy if exists "No following past a block" on public.follows;
-create policy "No following past a block" on public.follows as restrictive for insert with check (not public.is_hidden(following_id));
+create policy "No following past a block" on public.follows as restrictive for insert with check (not private.is_hidden(following_id));
 drop policy if exists "No chats past a block" on public.live_rooms;
-create policy "No chats past a block" on public.live_rooms as restrictive for insert with check (dm_peer_id is null or not public.is_hidden(dm_peer_id));
+create policy "No chats past a block" on public.live_rooms as restrictive for insert with check (dm_peer_id is null or not private.is_hidden(dm_peer_id));
+-- A direct chat also has shared notes and a title.
+drop policy if exists "No changes past a block" on public.live_rooms;
+create policy "No changes past a block" on public.live_rooms as restrictive for update using (room_type <> 'dm' or not (private.is_hidden(host_id) or private.is_hidden(dm_peer_id)));
 drop policy if exists "No messages past a block" on public.live_room_messages;
-create policy "No messages past a block" on public.live_room_messages as restrictive for insert with check (not coalesce(public.is_hidden(public.chat_peer(room_id)), false));
+create policy "No messages past a block" on public.live_room_messages as restrictive for insert with check (not private.is_hidden(private.chat_peer(room_id)));
+drop policy if exists "No to-dos past a block" on public.live_room_action_items;
+create policy "No to-dos past a block" on public.live_room_action_items as restrictive for insert with check (not private.is_hidden(private.chat_peer(room_id)));
 -- The lookup runs as the writer, who can't see a post by someone on the other side of a block.
 drop policy if exists "No replies past a block" on public.post_comments;
 create policy "No replies past a block" on public.post_comments as restrictive for insert with check (exists (select 1 from public.posts p where p.id = post_id));
 drop policy if exists "No props past a block" on public.post_reactions;
 create policy "No props past a block" on public.post_reactions as restrictive for insert with check (exists (select 1 from public.posts p where p.id = post_id));
+
+-- Earlier copies of this file had these where the API could reach them.
+drop function if exists public.is_hidden(uuid);
+drop function if exists public.chat_peer(uuid);
+
+-- Someone who is banned keeps their own journal, and can't do anything another person would see.
+create or replace function private.is_banned()
+returns boolean language sql stable security definer set search_path = '' as $$ select exists (select 1 from public.floor_bans b where b.user_id = auth.uid()) $$;
+revoke all on function private.is_banned() from public;
+grant execute on function private.is_banned() to anon, authenticated;
+
+create or replace function private.guard_ban()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if private.is_banned() then
+    raise sqlstate 'PT423' using message = 'You can''t post here any more.';
+  end if;
+  return new;
+end;
+$$;
+do $$
+declare t text;
+begin
+  foreach t in array array['reactions', 'post_reactions', 'follows', 'live_rooms', 'live_room_members'] loop
+    execute format('drop trigger if exists guard_ban on public.%I', t);
+    execute format('create trigger guard_ban before insert or update on public.%I for each row execute function private.guard_ban()', t);
+  end loop;
+end $$;
+drop trigger if exists guard_ban on public.profiles;
+create trigger guard_ban before update on public.profiles for each row
+  when ((new.username, new.bio, new.avatar_url) is distinct from (old.username, old.bio, old.avatar_url)) execute function private.guard_ban();
+
+-- Live channels have their own table of rules.
+do $$
+begin
+  if to_regclass('realtime.messages') is not null then
+    drop policy if exists "Nothing live from banned people" on realtime.messages;
+    create policy "Nothing live from banned people" on realtime.messages as restrictive for insert to authenticated with check (not (select private.is_banned()));
+  end if;
+end $$;
 
 -- Taking back a callout. The website has no button for it, so there was no rule for it either.
 drop policy if exists "Users can delete own callout threads" on public.callout_threads;
@@ -154,11 +212,13 @@ declare
   said text;
 begin
   -- A private trade or strategy is nobody else's business.
-  if row ? 'is_public' and not (row->>'is_public')::boolean then return new; end if;
+  if tg_table_name <> 'live_rooms' and row ? 'is_public' and not (row->>'is_public')::boolean then return new; end if;
   if auth.uid() is not null and tg_table_name <> 'profiles' and exists (select 1 from public.floor_bans b where b.user_id = auth.uid()) then
     raise sqlstate 'PT423' using message = 'You can''t post here any more.';
   end if;
-  said := concat_ws(' . ', row->>'body', row->>'reflection', row->>'what_id_do_differently', row->>'symbol', row->>'username', row->>'bio',
+  -- The title of a direct chat is made by the app, out of two ids.
+  if row->>'room_type' = 'dm' then row := row - 'title'; end if;
+  said := concat_ws(' . ', row->>'body', row->>'agenda', row->>'notes', row->>'music_title', row->>'reflection', row->>'what_id_do_differently', row->>'symbol', row->>'username', row->>'bio',
     row->>'title', row->>'name', row->>'market', row->>'timeframes', row->>'setup_conditions', row->>'entry_rules', row->>'stop_rules', row->>'take_profit_rules', row->>'invalidation_rules',
     row->>'risk_rules', row->>'mistakes_to_avoid', row->>'example_notes', row->>'mantra', row->>'lesson', row->>'next_follow_through');
   if public.has_floor_word(said) then
@@ -171,11 +231,17 @@ $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['entries', 'posts', 'comments', 'post_comments', 'callout_threads', 'callout_replies', 'live_room_messages', 'strategies', 'backtest_reflections'] loop
+  foreach t in array array['entries', 'posts', 'comments', 'post_comments', 'callout_threads', 'callout_replies', 'live_room_messages', 'live_room_action_items', 'strategies', 'backtest_reflections', 'resources'] loop
     execute format('drop trigger if exists guard_floor on public.%I', t);
     execute format('create trigger guard_floor before insert or update on public.%I for each row execute function public.guard_floor()', t);
   end loop;
 end $$;
+-- Only when the words in a room change, so music and the like go on working in an old one.
+drop trigger if exists guard_floor_new on public.live_rooms;
+drop trigger if exists guard_floor on public.live_rooms;
+create trigger guard_floor_new before insert on public.live_rooms for each row execute function public.guard_floor();
+create trigger guard_floor before update on public.live_rooms for each row
+  when ((new.title, new.agenda, new.notes, new.music_title) is distinct from (old.title, old.agenda, old.notes, old.music_title)) execute function public.guard_floor();
 -- Only when a name or bio changes, so an old one never stops somebody saving something else.
 drop trigger if exists guard_floor_new on public.profiles;
 drop trigger if exists guard_floor on public.profiles;
@@ -285,7 +351,7 @@ create or replace function public.floor_ms(at timestamptz) returns bigint langua
 create or replace function public.floor_me()
 returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('id', p.id, 'name', p.username, 'bio', p.bio, 'photo', p.avatar_url, 'markets', p.trading_categories, 'signed', coalesce((select s.version from public.floor_rules_signed s where s.user_id = p.id), 0))
-  from public.profiles p where p.id = auth.uid();
+  from public.profiles p where p.id = (select auth.uid());
 $$;
 
 -- One trade or post, as the app shows it.
@@ -295,7 +361,7 @@ returns jsonb language sql stable set search_path = '' as $$
     'symbol', e.symbol, 'side', e.direction, 'result', round(e.pnl)::bigint, 'tags', e.tags, 'body', e.reflection, 'next', e.what_id_do_differently, 'practice', e.trade_context = 'backtest',
     'picture', e.chart_url, 'shared', e.is_public,
     'props', (select count(*) from public.reactions r where r.entry_id = e.id and r.type = 'props'),
-    'mine', exists (select 1 from public.reactions r where r.entry_id = e.id and r.type = 'props' and r.user_id = auth.uid()),
+    'mine', exists (select 1 from public.reactions r where r.entry_id = e.id and r.type = 'props' and r.user_id = (select auth.uid())),
     'replies', (select count(*) from public.comments c where c.entry_id = e.id) + (select count(*) from public.callout_threads c where c.entry_id = e.id));
 $$;
 
@@ -304,31 +370,42 @@ returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('kind', 'post', 'id', p.id, 'at', public.floor_ms(p.created_at), 'by', p.user_id, 'name', coalesce((select username from public.profiles where id = p.user_id), ''), 'photo', (select avatar_url from public.profiles where id = p.user_id),
     'body', coalesce(p.body, ''), 'picture', p.media_url, 'shared', true,
     'props', (select count(*) from public.post_reactions r where r.post_id = p.id and r.type = 'props'),
-    'mine', exists (select 1 from public.post_reactions r where r.post_id = p.id and r.type = 'props' and r.user_id = auth.uid()),
+    'mine', exists (select 1 from public.post_reactions r where r.post_id = p.id and r.type = 'props' and r.user_id = (select auth.uid())),
     'replies', (select count(*) from public.post_comments c where c.post_id = p.id));
 $$;
 
 -- Newest first. What the trader reported is gone for them at once.
+-- With a list of people, the newest of each are looked up by person, so a long history of other people's trades costs nothing.
 create or replace function public.floor_feed(who uuid default null, following boolean default false, before bigint default null, most integer default 30)
 returns jsonb language sql stable set search_path = '' as $$
-  with wanted as (
-    select f.following_id as id from public.follows f where f.follower_id = auth.uid()
+  with people as (
+    select case when who is not null then array[who] when following then array(select f.following_id from public.follows f where f.follower_id = (select auth.uid())) end as ids
   ), trades as (
-    select e.created_at, public.floor_trade(e) as item from public.entries e
-    where e.is_public and (who is null or e.user_id = who) and (not following or e.user_id in (select id from wanted))
-      and (before is null or public.floor_ms(e.created_at) < before)
-      and not exists (select 1 from public.reports r where r.reporter_id = auth.uid() and r.kind = 'trade' and r.target_id = e.id)
-    order by e.created_at desc limit least(most, 100)
+    (select x.row, x.created_at from (select e as row, e.created_at from public.entries e where (select ids from people) is null and e.is_public
+      and (before is null or e.created_at < to_timestamp(before / 1000.0))
+      and not exists (select 1 from public.reports r where r.reporter_id = (select auth.uid()) and r.kind = 'trade' and r.target_id = e.id)
+      order by e.created_at desc limit least(most, 100)) x)
+    union all (select x.row, x.created_at from unnest((select ids from people)) as one(id) cross join lateral (select e as row, e.created_at from public.entries e where e.user_id = one.id and e.is_public
+      and (before is null or e.created_at < to_timestamp(before / 1000.0))
+      and not exists (select 1 from public.reports r where r.reporter_id = (select auth.uid()) and r.kind = 'trade' and r.target_id = e.id)
+      order by e.created_at desc limit least(most, 100)) x)
+    order by created_at desc limit least(most, 100)
   ), said as (
-    select p.created_at, public.floor_post(p) as item from public.posts p
-    where (who is null or p.user_id = who) and (not following or p.user_id in (select id from wanted))
-      and (before is null or public.floor_ms(p.created_at) < before)
-      and not exists (select 1 from public.reports r where r.reporter_id = auth.uid() and r.kind = 'post' and r.target_id = p.id)
-    order by p.created_at desc limit least(most, 100)
+    (select x.row, x.created_at from (select e as row, e.created_at from public.posts e where (select ids from people) is null
+      and (before is null or e.created_at < to_timestamp(before / 1000.0))
+      and not exists (select 1 from public.reports r where r.reporter_id = (select auth.uid()) and r.kind = 'post' and r.target_id = e.id)
+      order by e.created_at desc limit least(most, 100)) x)
+    union all (select x.row, x.created_at from unnest((select ids from people)) as one(id) cross join lateral (select e as row, e.created_at from public.posts e where e.user_id = one.id
+      and (before is null or e.created_at < to_timestamp(before / 1000.0))
+      and not exists (select 1 from public.reports r where r.reporter_id = (select auth.uid()) and r.kind = 'post' and r.target_id = e.id)
+      order by e.created_at desc limit least(most, 100)) x)
+    order by created_at desc limit least(most, 100)
   ), both_kinds as (
-    select * from trades union all select * from said order by created_at desc limit least(most, 100)
+    select row as trade, null::public.posts as post, created_at from trades
+    union all select null::public.entries, row, created_at from said
+    order by created_at desc limit least(most, 100)
   )
-  select coalesce(jsonb_agg(item order by created_at desc), '[]') from both_kinds;
+  select coalesce(jsonb_agg(case when (trade).id is not null then public.floor_trade(trade) else public.floor_post(post) end order by created_at desc), '[]') from both_kinds;
 $$;
 
 -- One trade or post with everything said under it.
@@ -346,16 +423,16 @@ returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('item', item.item, 'replies', (
     select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id, 'by', s.user_id, 'name', coalesce(p.username, ''), 'body', s.body, 'reason', s.reason, 'under', s.under, 'at', public.floor_ms(s.created_at)) order by s.created_at), '[]')
     from said s left join public.profiles p on p.id = s.user_id
-    where not exists (select 1 from public.reports r where r.reporter_id = auth.uid() and r.kind = s.kind and r.target_id = s.id)))
+    where not exists (select 1 from public.reports r where r.reporter_id = (select auth.uid()) and r.kind = s.kind and r.target_id = s.id)))
   from item;
 $$;
 
 create or replace function public.floor_who(p public.profiles)
 returns jsonb language sql stable set search_path = '' as $$
   select jsonb_build_object('id', p.id, 'name', p.username, 'bio', p.bio, 'photo', p.avatar_url, 'markets', p.trading_categories,
-    'following', exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.following_id = p.id),
-    'followsMe', exists (select 1 from public.follows f where f.follower_id = p.id and f.following_id = auth.uid()),
-    'blocked', exists (select 1 from public.blocks b where b.blocker_id = auth.uid() and b.blocked_id = p.id));
+    'following', exists (select 1 from public.follows f where f.follower_id = (select auth.uid()) and f.following_id = p.id),
+    'followsMe', exists (select 1 from public.follows f where f.follower_id = p.id and f.following_id = (select auth.uid())),
+    'blocked', exists (select 1 from public.blocks b where b.blocker_id = (select auth.uid()) and b.blocked_id = p.id));
 $$;
 
 -- A trader: how many follow them, and how often the trades they shared were in their plan.
@@ -365,21 +442,22 @@ returns jsonb language sql stable set search_path = '' as $$
     'followers', (select count(*) from public.follows f where f.following_id = p.id),
     'planned', (select count(*) from public.entries e where e.user_id = p.id and e.is_public and e.tags && array['planned', 'followed_rules']),
     'judged', (select count(*) from public.entries e where e.user_id = p.id and e.is_public and e.tags && array['planned', 'followed_rules', 'unplanned', 'fomo', 'revenge', 'chased', 'boredom']))
-  from public.profiles p where p.id = who and (not public.is_hidden(p.id) or exists (select 1 from public.blocks b where b.blocker_id = auth.uid() and b.blocked_id = p.id));
+  from public.profiles p where p.id = who and (not private.is_hidden(p.id) or exists (select 1 from public.blocks b where b.blocker_id = (select auth.uid()) and b.blocked_id = p.id));
 $$;
 
 -- Names that match. With nothing typed: the people the trader knows first, then the newest.
 create or replace function public.floor_people(search text default '', relation text default 'all')
 returns jsonb language sql stable set search_path = '' as $$
-  with found as (
-    select public.floor_who(p) as who, p.username, p.created_at from public.profiles p
-    where p.id <> auth.uid() and position(lower(search) in lower(p.username)) > 0
-      and case when relation = 'blocked' then exists (select 1 from public.blocks b where b.blocker_id = auth.uid() and b.blocked_id = p.id) else not public.is_hidden(p.id) end
-  ), kept as (
-    select * from found where relation in ('all', 'blocked') or (who->>'following')::boolean and (who->>'followsMe')::boolean
-    order by (who->>'following')::boolean desc, (who->>'followsMe')::boolean desc, created_at desc limit 60
+  with following as materialized (select f.following_id as id from public.follows f where f.follower_id = (select auth.uid())),
+  followers as materialized (select f.follower_id as id from public.follows f where f.following_id = (select auth.uid())),
+  kept as (
+    select p, p.id in (select id from following) as mine, p.id in (select id from followers) as theirs, p.created_at from public.profiles p
+    where p.id <> (select auth.uid()) and position(lower(search) in lower(p.username)) > 0
+      and case when relation = 'blocked' then p.id in (select b.blocked_id from public.blocks b where b.blocker_id = (select auth.uid())) else not private.is_hidden(p.id) end
+      and (relation <> 'mutual' or p.id in (select id from following) and p.id in (select id from followers))
+    order by mine desc, theirs desc, created_at desc limit 60
   )
-  select coalesce(jsonb_agg(who order by (who->>'following')::boolean desc, (who->>'followsMe')::boolean desc, created_at desc), '[]') from kept;
+  select coalesce(jsonb_agg(public.floor_who(p) order by mine desc, theirs desc, created_at desc), '[]') from kept;
 $$;
 
 -- Everyone in a chat. A member can otherwise only read their own membership, so this checks that they are in it.
@@ -390,8 +468,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     union select r.dm_peer_id from public.live_rooms r where r.id = room and r.dm_peer_id is not null
     union select m.user_id from public.live_room_members m where m.room_id = room
   )
-  select case when auth.uid() in (select id from ids) and exists (select 1 from public.live_rooms r where r.id = room and r.room_type in ('dm', 'group'))
-    then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.username) order by p.username), '[]') from public.profiles p where p.id in (select id from ids) and p.id <> auth.uid())
+  select case when (select auth.uid()) in (select id from ids) and exists (select 1 from public.live_rooms r where r.id = room and r.room_type in ('dm', 'group'))
+    then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.username) order by p.username), '[]') from public.profiles p where p.id in (select id from ids) and p.id <> (select auth.uid()))
     else '[]' end;
 $$;
 
@@ -404,10 +482,10 @@ create or replace function public.floor_chats()
 returns jsonb language sql stable set search_path = '' as $$
   with rooms as (
     select r.* from public.live_rooms r
-    where r.room_type in ('dm', 'group') and (r.host_id = auth.uid() or r.dm_peer_id = auth.uid() or exists (select 1 from public.live_room_members m where m.room_id = r.id and m.user_id = auth.uid()))
-      and not coalesce(public.is_hidden(public.chat_peer(r.id)), false)
+    where r.room_type in ('dm', 'group') and (r.host_id = (select auth.uid()) or r.dm_peer_id = (select auth.uid()) or exists (select 1 from public.live_room_members m where m.room_id = r.id and m.user_id = (select auth.uid())))
+      and not (r.room_type = 'dm' and (private.is_hidden(r.host_id) or private.is_hidden(r.dm_peer_id)))
   )
-  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'group', r.room_type = 'group', 'title', case when r.room_type = 'group' then r.title else '' end, 'people', public.chat_people(r.id), 'at', public.floor_ms(r.updated_at),
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'group', r.room_type = 'group', 'title', case when r.room_type = 'group' then r.title else '' end, 'mine', r.host_id = (select auth.uid()), 'people', public.chat_people(r.id), 'at', public.floor_ms(r.updated_at),
     'last', (select public.floor_message(m) from public.live_room_messages m where m.room_id = r.id order by m.created_at desc limit 1)) order by r.updated_at desc), '[]')
   from rooms r;
 $$;
@@ -416,8 +494,8 @@ $$;
 create or replace function public.floor_messages(room uuid, since bigint default null)
 returns jsonb language sql stable set search_path = '' as $$
   with m as (
-    select x.* from public.live_room_messages x where x.room_id = room and (since is null or public.floor_ms(x.created_at) >= since)
-      and not exists (select 1 from public.reports r where r.reporter_id = auth.uid() and r.kind = 'message' and r.target_id = x.id)
+    select x.* from public.live_room_messages x where x.room_id = room and (since is null or x.created_at >= to_timestamp(since / 1000.0))
+      and not exists (select 1 from public.reports r where r.reporter_id = (select auth.uid()) and r.kind = 'message' and r.target_id = x.id)
     order by x.created_at desc limit 200
   )
   select coalesce(jsonb_agg(public.floor_message(m::public.live_room_messages) order by m.created_at), '[]') from m;
@@ -443,7 +521,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended(name, 1));
   for attempt in 1..2 loop
     select r.id into found from public.live_rooms r
-      where r.room_type = 'dm' and ((r.host_id = auth.uid() and r.dm_peer_id = peer) or (r.host_id = peer and r.dm_peer_id = auth.uid())) order by r.created_at limit 1;
+      where r.room_type = 'dm' and ((r.host_id = (select auth.uid()) and r.dm_peer_id = peer) or (r.host_id = peer and r.dm_peer_id = (select auth.uid()))) order by r.created_at limit 1;
     if found is not null then return found; end if;
     begin
       insert into public.live_rooms (title, room_type, is_public, host_id, dm_peer_id, agenda) values (name, 'dm', false, auth.uid(), peer, 'Direct message') returning id into found;
@@ -461,13 +539,12 @@ create or replace function public.open_group(title text, people uuid[])
 returns uuid language plpgsql set search_path = '' as $$
 declare made uuid;
 begin
-  if exists (select 1 from unnest(people) p(id) where p.id <> auth.uid() and not (
-      exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.following_id = p.id) and exists (select 1 from public.follows f where f.follower_id = p.id and f.following_id = auth.uid()))) then
+  if exists (select 1 from unnest(people) p(id) where p.id <> (select auth.uid()) and not (
+      exists (select 1 from public.follows f where f.follower_id = (select auth.uid()) and f.following_id = p.id) and exists (select 1 from public.follows f where f.follower_id = p.id and f.following_id = (select auth.uid())))) then
     raise exception 'You can only add people who follow you back.' using errcode = '42501';
   end if;
-  if public.has_floor_word(open_group.title) then raise sqlstate 'PT422' using message = 'That has a word in it that isn''t allowed here.'; end if;
   insert into public.live_rooms (title, room_type, is_public, host_id, agenda) values (left(btrim(open_group.title), 60), 'group', false, auth.uid(), 'Group') returning id into made;
-  insert into public.live_room_members (room_id, user_id) select made, x from (select auth.uid() as x union select unnest(people)) s;
+  insert into public.live_room_members (room_id, user_id) select made, x from (select (select auth.uid()) as x union select unnest(people)) s;
   return made;
 end;
 $$;
@@ -481,7 +558,7 @@ begin
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
 end $$;
-revoke execute on function public.has_floor_word(text) from public, anon;
-grant execute on function public.has_floor_word(text) to authenticated;
+-- Only the rules above ask this.
+revoke execute on function public.has_floor_word(text) from public, anon, authenticated;
 
 notify pgrst, 'reload schema';
