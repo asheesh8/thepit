@@ -53,11 +53,11 @@ import Testing
     let phone = Phone(), trader: Trader, bell = PretendBell(), calls: Calls
     var me: String { trader.id.uuidString.lowercased() }
 
-    init(_ trader: Trader, ring: Double = 6) async {
+    init(_ trader: Trader, ring: Double = 6, beat: Duration = .seconds(2)) async {
         self.trader = trader
         await phone.signIn(trader)
         let sync = phone.sync, server = phone.sync.server!
-        let live = Live(address: server.address, key: server.key, beat: .seconds(2), dial: TestSocket.dial) { try await sync.asking { _, session in session.access } }
+        let live = Live(address: server.address, key: server.key, beat: beat, dial: TestSocket.dial) { try await sync.asking { _, session in session.access } }
         calls = Calls(sync: sync, tools: .init(microphone: { true }, camera: { true }, media: { _ in PretendSound() }, bell: bell), live: live, patience: (ring, 6, 3, 30))
         calls.listen()
         try? await Task.sleep(for: .milliseconds(700))
@@ -137,7 +137,8 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
 
     @Test func strangersCantRingOrListen() async throws {
         let (a, b, id) = try await friends()
-        let stranger = await Caller(try await Trader.make()), two = await Caller(b)
+        // The server takes its time to say no, and says nothing else meanwhile.
+        let stranger = await Caller(try await Trader.make(), beat: .seconds(20)), two = await Caller(b)
         #expect(try await stranger.phone.sync.asking { try await $0.room(id, $1) } == nil)
         // The broadcast address answers "accepted" either way; what counts is that nothing rings.
         let fake = Room(id: id, name: "x", other: two.me)
@@ -145,7 +146,7 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
         try await Task.sleep(for: .seconds(1))
         #expect(two.bell.rang.isEmpty)
         let ear = stranger.calls.live!.join("call:\(id.uuidString.lowercased())")
-        #expect(await until { ear.refused })
+        #expect(await until(15) { ear.refused })
         // A friend's invitation to a room that isn't ours doesn't ring either.
         let one = await Caller(a)
         try await one.phone.sync.asking { try await $0.ring(two.me, Room(id: UUID(), name: "x", other: two.me), as: "@a", $1) }
@@ -173,6 +174,9 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
 
     @Test func aGroupOfThree() async throws {
         let all = [try await Trader.make(), try await Trader.make(), try await Trader.make()], id = UUID()
+        for friend in all.dropFirst() {
+            for (x, y) in [(all[0], friend), (friend, all[0])] { _ = try await Trader.call("rest/v1/follows", ["follower_id": x.id.uuidString, "following_id": y.id.uuidString], x.access) }
+        }
         _ = try await Trader.call("rest/v1/live_rooms", ["id": id.uuidString, "host_id": all[0].id.uuidString, "title": "Night desk", "room_type": "group", "is_public": false] as [String: Any], all[0].access)
         _ = try await Trader.call("rest/v1/live_room_members", all.map { ["room_id": id.uuidString, "user_id": $0.id.uuidString] }, all[0].access)
         var callers: [Caller] = []

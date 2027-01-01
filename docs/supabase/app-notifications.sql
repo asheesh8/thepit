@@ -1,6 +1,6 @@
 -- Notifications for the phone apps: where each phone is reached, what its owner allows,
 -- and the list of what others did. The website needs none of this and keeps working as it is.
--- Run after group-chat-access.sql. Safe to re-run.
+-- Run after live-channel-access.sql and floor.sql. Safe to re-run.
 --
 -- Nothing is sent until supabase/functions/notify is deployed and both of these are in the vault:
 --   select vault.create_secret('https://<project>.supabase.co/functions/v1/notify', 'notify_url');
@@ -114,12 +114,16 @@ language sql stable security definer set search_path = '' as $$
   from m
   join public.profiles s on s.id = m.user_id
   join people on people.id <> m.user_id
+    and not exists (select 1 from public.blocks b where (b.blocker_id, b.blocked_id) in ((people.id, m.user_id), (m.user_id, people.id)))
   join public.devices d on d.user_id = people.id
   left join public.alert_settings a on a.user_id = d.user_id
   where case
     when m.is_call and m.room_type = 'dm' then
       coalesce(a.calls, true) and d.kind = 'call'
       and m.created_at > now() - interval '30 seconds'
+      -- The same rule as for the live ring: both follow each other.
+      and exists (select 1 from public.follows f where f.follower_id = m.user_id and f.following_id = people.id)
+      and exists (select 1 from public.follows f where f.follower_id = people.id and f.following_id = m.user_id)
       and not exists (select 1 from public.live_room_messages o where o.room_id = m.room_id and o.user_id = m.user_id
         and o.id <> m.id and o.body like '📞%' and o.created_at between m.created_at - interval '20 seconds' and m.created_at)
     when m.room_type = 'dm' then coalesce(a.messages, true) and d.kind = 'alert'
