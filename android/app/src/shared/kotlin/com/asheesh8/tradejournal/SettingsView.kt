@@ -135,7 +135,7 @@ fun LearnView() {
 }
 
 @Serializable private data class Copy(val checkIns: List<CheckIn>, val book: Ledger.Book)
-private val readable = Json { prettyPrint = true }
+private val readable = Json { prettyPrint = true; encodeDefaults = true; explicitNulls = false }
 
 /** Where the answers live, and how to take them or delete them. */
 @Composable

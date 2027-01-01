@@ -399,6 +399,15 @@ class LedgerTest {
         assertTrue(file.parentFile.list()!!.isEmpty())
     }
 
+    /** Times and days that are "now" when they are written have to be the same when they are read days later. */
+    @Test fun whatWasWrittenTodayIsStillThatDayNextWeek() {
+        val file = File(createTempDirectory().toFile(), "ledger.json")
+        val ledger = Ledger(file)
+        repeat(20) { ledger.change { book -> book.copy(trades = book.trades + Trade(), money = book.money + Money(kind = MoneyKind.fee, amount = 1)) } }
+        val before = Clock.shiftMillis
+        try { Clock.shiftMillis += 7 * 86_400_000L; assertEquals(ledger.book, Ledger(file).book) } finally { Clock.shiftMillis = before }
+    }
+
     @Test fun aFailedSaveSaysSo() {
         val ledger = Ledger(File("/dev/null/ledger.json"))
         ledger.change { it.copy(doneDay = today) }

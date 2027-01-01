@@ -26,7 +26,8 @@ object Time : KSerializer<Instant> {
     } catch (wrong: DateTimeException) { throw SerializationException("Not a time", wrong) }
 }
 
-val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
+/** Everything is written down, also what matches a default. A trade's default day is today, and today is another day tomorrow. */
+val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /** For what goes to the trader's account. The iPhone app expects every field that is never empty, and no field that is. */
 internal val travel = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
