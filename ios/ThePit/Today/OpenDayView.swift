@@ -33,28 +33,36 @@ struct OpenDayView: View {
         }
     }
 
-    /// A short page, as on an iPhone SE, has room for the ruler or a line of words, not both.
+    /// A short page, as on an iPhone SE, has room for the ruler or one more line, not both.
     /// With the largest text the page scrolls, so my own note goes last: what has to be seen stays in sight.
     private func page(isShort: Bool, aside: Aside?) -> some View {
         let noteGoesLast = textSize.isAccessibilitySize && aside?.isNote == true
+        let isFull = aside != nil || hasClosed
         return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 8).frame(maxHeight: 84)
             // A smaller number leaves room for the whole plan. It is still the biggest thing on the page.
             Tally(value: state.left, largest: isShort && textSize.isAccessibilitySize ? 108 : 158)
             Words(meaning, size: 25).padding(.top, 20)
-            if let stop = pit.checkIn.stop, hasMoved, !textSize.isAccessibilitySize, !isShort || aside == nil {
+            if let stop = pit.checkIn.stop, hasMoved, !textSize.isAccessibilitySize, !isShort || !isFull {
                 LimitRuler(stop: stop.loss, left: state.left).padding(.top, 22)
             }
             Spacer(minLength: 20)
             if let aside, !noteGoesLast { asideWords(aside) }
+            if hasClosed {
+                Hair()
+                BottomLine(words: "Close the day") { pit.page = .close(pit.day) }
+            }
             Hair()
-            lastLine
+            BottomLine(symbol: .plan, name: "My plan", words: pit.checkIn.waitingFor ?? "") { pit.page = .plan }
             if let aside, noteGoesLast { asideWords(aside).padding(.top, 8) }
         }
     }
 
     /// Until something is lost or made, a ruler would only repeat the number.
     private var hasMoved: Bool { state.count > 0 || state.unlogged != 0 }
+
+    /// New York is done, so the day can be closed from here. What I signed stays one tap away all the same.
+    private var hasClosed: Bool { pit.day.newYorkHasClosed() }
 
     private var meaning: [Phrase] {
         let trades = Phrase.mine(state.tradesLeft.of("more trade") + ".")
@@ -104,17 +112,6 @@ struct OpenDayView: View {
                 .accessibilityIdentifier(aside.name == nil ? "market" : "aside")
         } else {
             words.accessibilityElement(children: .combine)
-        }
-    }
-
-    // MARK: The line above the panel
-
-    /// The plan, until New York has closed. Then the day is ready to be closed too.
-    @ViewBuilder private var lastLine: some View {
-        if pit.day.newYorkHasClosed() {
-            BottomLine(words: "Close the day") { pit.page = .close(pit.day) }
-        } else {
-            BottomLine(symbol: .plan, name: "My plan", words: pit.checkIn.waitingFor ?? "") { pit.page = .plan }
         }
     }
 

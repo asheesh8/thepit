@@ -119,6 +119,13 @@ final class ScreensTests: XCTestCase {
         tap("Account, Apex 50K intraday"); tap("No account"); says("None"); tab("Accounts"); says("$1,650")
     }
 
+    /// After New York closes the day can be closed from Today, and what I signed is still one tap away.
+    func testAfterTheClose() {
+        launch("-demo", "-signed", at: "2027-01-01T21:30:00Z")
+        XCTAssertTrue(app.buttons["Close the day"].waitForExistence(timeout: 5)); shot("44-after-the-close")
+        tap("My plan, a sweep of Asia high"); says("Two losses")
+    }
+
     /// "Other" lists the markets that aren't offered yet, and the code is what lands in the sentence.
     func testAnotherMarket() {
         launch("-demo", "-signed")
