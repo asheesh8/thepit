@@ -3,8 +3,8 @@ import UIKit
 
 /// What happens between tapping an answer and the next question.
 ///
-/// The tapped words lift off the red panel and fly into the sentence, turning from white to red as they cross
-/// the panel's edge. The words already there move over, the app writes its next words, and the red settles at
+/// The tapped words lift off the panel and fly into the sentence, taking the page's ink as they cross
+/// the panel's edge. The words already there move over, the app writes its next words, and the panel settles at
 /// its new height. The old question and its answers drop away first, then the new question comes, then its
 /// answers, so it is clear what changed. The page itself never moves, and nothing waits: the next answer can
 /// be tapped at any time.
@@ -18,7 +18,7 @@ final class Motion {
     struct Label {
         let text: String
         let frame: CGRect
-        /// The words stand on the red itself, so they leave a gap there. A white button stays white.
+        /// The words stand on the panel itself, so they leave a gap there. A filled button stays filled.
         let bare: Bool
     }
 
@@ -45,13 +45,13 @@ final class Motion {
     @ObservationIgnored private var steps: [Step] = []
     @ObservationIgnored private var arrived = false
     @ObservationIgnored private var edgeBefore: CGFloat = 0
-    /// Where the red panel starts on the page now showing.
+    /// Where the panel starts on the page now showing.
     @ObservationIgnored var panel: CGFloat = -1
     @ObservationIgnored var labels: [UUID: Label] = [:]
     @ObservationIgnored private var lifted: Label?
     @ObservationIgnored private var liftsAcross = false
     @ObservationIgnored private var flying: Label?
-    /// A picture of the page before. Within a sentence, only its red part is used.
+    /// A picture of the page before. Within a sentence, only its panel is used.
     @ObservationIgnored private var old: (picture: Image, size: CGSize, whole: Bool)?
 
     private struct Step {
@@ -286,18 +286,18 @@ final class Motion {
         let now = time(date), edge = self.edge(at: date) - origin.y
         let words = steps.map { drawn($0, now - lead) }
         let line = blank(now - lead)
-        // Red ink above the panel's edge, white ink below it.
+        // The page's ink above the panel's edge, the panel's ink below it.
         for above in [true, false] {
             var page = context
             page.clip(to: Path(above ? CGRect(x: 0, y: 0, width: size.width, height: max(0, edge)) : CGRect(x: 0, y: edge, width: size.width, height: max(0, size.height - edge))))
-            let ink: Color = above ? .pit : .white
+            let ink: Color = above ? .ink : .panelInk
             // The old question and the answers that weren't picked drop away, leaving a gap where the picked one was.
             // When the whole page changes, its upper part fades too.
             let gone = part(now, 0, 0.16)
             if above, gone < 1, let old, old.whole {
                 var paper = page
                 paper.opacity = 1 - gone
-                // Only its white part. Where it was red, the red slides away and uncovers the new page.
+                // Only the page. Where the panel was, it slides away and uncovers the new page.
                 paper.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: max(0, edgeBefore - origin.y))))
                 paper.draw(old.picture, in: CGRect(origin: CGPoint(x: -origin.x, y: -origin.y), size: old.size))
             }
@@ -305,11 +305,11 @@ final class Motion {
                 var panel = page
                 panel.opacity = 1 - gone
                 let drop = 26 * gone * gone - origin.y
-                // Only its red part, or the white above it would show when the red rises.
+                // Only the panel, or the page above it would show when the panel rises.
                 panel.clip(to: Path(CGRect(x: 0, y: edgeBefore + drop, width: size.width, height: size.height)))
                 panel.draw(old.picture, in: CGRect(origin: CGPoint(x: -origin.x, y: drop), size: old.size))
-                if let asked { panel.fill(Path(asked.insetBy(dx: -3, dy: -2).offsetBy(dx: -origin.x, dy: drop)), with: .color(.pit.opacity(part(now, 0, 0.05)))) }
-                if let flying, flying.bare { panel.fill(Path(flying.frame.insetBy(dx: -3, dy: -1).offsetBy(dx: -origin.x, dy: drop)), with: .color(.pit)) }
+                if let asked { panel.fill(Path(asked.insetBy(dx: -3, dy: -2).offsetBy(dx: -origin.x, dy: drop)), with: .color(.panel.opacity(part(now, 0, 0.05)))) }
+                if let flying, flying.bare { panel.fill(Path(flying.frame.insetBy(dx: -3, dy: -1).offsetBy(dx: -origin.x, dy: drop)), with: .color(.panel)) }
             }
             for item in words where item.opacity > 0 && item.shown > 0 {
                 let word = item.word, top = word.y - origin.y, height = word.size * SentenceLayout.lineBox
@@ -321,7 +321,7 @@ final class Motion {
                     .tracking(word.size * SentenceLayout.tracking).foregroundStyle(ink), at: CGPoint(x: word.x - origin.x, y: top), anchor: .topLeading)
             }
             if let line, line.width > 0.5 {
-                page.fill(Path(CGRect(x: line.x - origin.x, y: line.y - origin.y, width: line.width, height: 4)), with: .color(ink))
+                page.fill(Path(CGRect(x: line.x - origin.x, y: line.y - origin.y, width: line.width, height: 4)), with: .color(above ? .mark : .panelMark))
             }
         }
     }
@@ -357,40 +357,36 @@ struct MotionLayer: View {
     }
 }
 
-/// White paper. While the words move, it also draws the red panel sliding to its new height.
+/// The page. While the words move, it also draws the panel sliding to its new height.
 struct Paper: View {
-    /// A page that is red from top to bottom.
-    var red = false
     @Environment(Motion.self) private var motion: Motion?
 
     var body: some View {
         GeometryReader { page in
             let top = page.frame(in: .global).minY
-            red && motion?.moving != true ? Color.pit : .white
+            Color.paper
             if let motion, motion.moving {
                 TimelineView(.animation) { clock in
                     Canvas { context, size in
                         let edge = motion.edge(at: clock.date) - top
-                        context.fill(Path(CGRect(x: 0, y: edge, width: size.width, height: max(0, size.height - edge))), with: .color(.pit))
+                        context.fill(Path(CGRect(x: 0, y: edge, width: size.width, height: max(0, size.height - edge))), with: .color(.panel))
                     }
                 }
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
-        .onAppear { if red { motion?.panel = 0 } }
     }
 }
 
-/// The red behind the answers. It says where it starts, and lets `Paper` draw it while it moves.
+/// The panel behind the answers. It says where it starts, and lets `Paper` draw it while it moves.
 struct PanelBack: ViewModifier {
-    var moves = true
     @Environment(Motion.self) private var motion: Motion?
 
     func body(content: Content) -> some View {
         content
-            .background((moves && motion?.moving == true ? Color.clear : .pit).ignoresSafeArea(edges: .bottom))
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if moves { motion?.panel = $0 } }
+            .background((motion?.moving == true ? Color.clear : .panel).ignoresSafeArea(edges: .bottom))
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { motion?.panel = $0 }
     }
 }
 

@@ -213,6 +213,16 @@ final class ScreensTests: XCTestCase {
         says("checked in")
     }
 
+    /// The same pages on an iPhone that is set to dark.
+    func testNight() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        launch("-demo", "-signed")
+        shot("N1-today"); tab("Log"); shot("N2-log"); tab("Accounts"); shot("N3-accounts"); tab("Review"); shot("N4-review")
+        launch()
+        shot("N5-check-in")
+    }
+
     func testLargeTextAndAccessibility() throws {
         launch("-demo", "-signed", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
         func audit(_ page: String) throws {

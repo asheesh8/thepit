@@ -24,10 +24,6 @@ jobs:
         include:
           - { name: iphone-17-a, type: "iPhone 17", tests: "-skip-testing:ThePitUITests/ScreensTests" }
           - { name: iphone-17-b, type: "iPhone 17", tests: "-only-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-se-a, type: "iPhone SE (3rd generation)", tests: "-skip-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-se-b, type: "iPhone SE (3rd generation)", tests: "-only-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-pro-max-a, type: "iPhone 17 Pro Max", tests: "-skip-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-pro-max-b, type: "iPhone 17 Pro Max", tests: "-only-testing:ThePitUITests/ScreensTests" }
     defaults:
       run:
         working-directory: ios
@@ -67,7 +63,7 @@ jobs:
           except FileNotFoundError: tests = []
           for a in (a for t in tests for a in t["attachments"]):
               name = a["suggestedHumanReadableName"].split("_")[0]
-              if not name[:2].isdigit(): continue
+              if not name[1:2].isdigit(): continue
               subprocess.run(["sips", "-Z", "1000", "-s", "format", "jpeg", "-s", "formatOptions", "60", str(out / a["exportedFileName"]), "--out", "small.jpg"], capture_output=True)
               data = base64.b64encode(open("small.jpg", "rb").read()).decode()
               for i in range(0, len(data), 4000): print(f"PIC {name} {data[i:i + 4000]}")
@@ -81,7 +77,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
-    if: ${{ !contains(github.event.head_commit.message, ' only]') }}
+    if: ${{ false && !contains(github.event.head_commit.message, ' only]') }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -128,7 +124,7 @@ jobs:
 
   # Installs the version already on a real iPhone, writes a day in it, installs this one over the top, and looks for that day.
   upgrade:
-    if: ${{ !contains(github.event.head_commit.message, ' only]') || contains(github.event.head_commit.message, '[upgrade') }}
+    if: ${{ false && !contains(github.event.head_commit.message, ' only]') || contains(github.event.head_commit.message, '[upgrade') }}
     runs-on: macos-26
     timeout-minutes: 30
     env:

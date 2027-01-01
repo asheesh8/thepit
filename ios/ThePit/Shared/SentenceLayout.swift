@@ -160,7 +160,7 @@ struct SentenceView: View {
     }
 
     private func blank(_ word: SentenceLayout.Word, _ size: CGFloat) -> some View {
-        Rectangle()
+        (moves && motion?.moving == true ? Color.clear : .mark)
             .frame(width: word.width, height: 4)
             .offset(x: word.x, y: blankTop(word, size))
     }
