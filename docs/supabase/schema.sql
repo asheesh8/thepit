@@ -687,6 +687,32 @@ as $$
   );
 $$;
 
+create or replace function public.follow_each_other(p_one uuid, p_other uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.follows f where f.follower_id = p_one and f.following_id = p_other)
+     and exists (select 1 from public.follows f where f.follower_id = p_other and f.following_id = p_one);
+$$;
+
+-- Who can add to a room. After an unfollow, a DM can still be read but not added to.
+create or replace function public.can_post_in_live_room(p_room_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.can_enter_live_room(p_room_id) and exists (
+    select 1 from public.live_rooms r
+    where r.id = p_room_id
+      and (r.room_type <> 'dm' or public.follow_each_other(r.host_id, r.dm_peer_id))
+  );
+$$;
+
 -- A function, so that members and rooms do not check each other in a loop.
 create or replace function public.is_live_room_host(p_room_id uuid)
 returns boolean
@@ -730,16 +756,7 @@ create policy "Hosts can add members"
     and (
       user_id = auth.uid()
       -- same rule as the website: you add people who follow you back
-      or (
-        exists (
-          select 1 from public.follows f1
-          where f1.follower_id = auth.uid() and f1.following_id = user_id
-        )
-        and exists (
-          select 1 from public.follows f2
-          where f2.follower_id = user_id and f2.following_id = auth.uid()
-        )
-      )
+      or public.follow_each_other(auth.uid(), user_id)
     )
   );
 
@@ -769,14 +786,7 @@ create policy "Users can create own rooms"
       or (
         room_type = 'dm'
         and dm_peer_id is not null
-        and exists (
-          select 1 from public.follows f1
-          where f1.follower_id = auth.uid() and f1.following_id = dm_peer_id
-        )
-        and exists (
-          select 1 from public.follows f2
-          where f2.follower_id = dm_peer_id and f2.following_id = auth.uid()
-        )
+        and public.follow_each_other(auth.uid(), dm_peer_id)
       )
     )
   );
@@ -784,13 +794,48 @@ create policy "Users can create own rooms"
 create policy "Room participants can update rooms"
   on public.live_rooms for update
   using (
-    auth.uid() = host_id
-    or auth.uid() = dm_peer_id
-    or exists (
-      select 1 from public.live_room_members m
-      where m.room_id = live_rooms.id and m.user_id = auth.uid()
+    (room_type <> 'dm' or public.follow_each_other(host_id, dm_peer_id))
+    and (
+      auth.uid() = host_id
+      or auth.uid() = dm_peer_id
+      or exists (
+        select 1 from public.live_room_members m
+        where m.room_id = live_rooms.id and m.user_id = auth.uid()
+      )
     )
   );
+
+-- Two people share one DM, even if both open it at the same moment.
+-- A trigger rather than a unique index, so older duplicates can stay as they are.
+create or replace function public.keep_one_dm_per_pair()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and auth.uid() <> new.host_id then
+    return new; -- the insert policy refuses it
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(
+    'dm:' || least(new.host_id, new.dm_peer_id) || ':' || greatest(new.host_id, new.dm_peer_id), 0));
+  if exists (
+    select 1 from public.live_rooms r
+    where r.room_type = 'dm'
+      and ((r.host_id = new.host_id and r.dm_peer_id = new.dm_peer_id)
+        or (r.host_id = new.dm_peer_id and r.dm_peer_id = new.host_id))
+  ) then
+    raise exception 'You already have a chat with this person.' using errcode = '23505';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists keep_one_dm_per_pair on public.live_rooms;
+create trigger keep_one_dm_per_pair
+  before insert on public.live_rooms
+  for each row when (new.room_type = 'dm' and new.dm_peer_id is not null)
+  execute function public.keep_one_dm_per_pair();
 
 -- Participants share notes and music. Visibility and password are up to the host.
 -- What kind of room it is, and whose, is settled when it is created.
@@ -827,7 +872,7 @@ create policy "Room participants can read messages"
 
 create policy "Room participants can send messages"
   on public.live_room_messages for insert
-  with check (auth.uid() = user_id and public.can_enter_live_room(room_id));
+  with check (auth.uid() = user_id and public.can_post_in_live_room(room_id));
 
 -- Action items
 create policy "Room participants can read action items"
@@ -836,12 +881,12 @@ create policy "Room participants can read action items"
 
 create policy "Room participants can add action items"
   on public.live_room_action_items for insert
-  with check (auth.uid() = user_id and public.can_enter_live_room(room_id));
+  with check (auth.uid() = user_id and public.can_post_in_live_room(room_id));
 
 create policy "Users can update own action items"
   on public.live_room_action_items for update
   using (auth.uid() = user_id)
-  with check (auth.uid() = user_id and public.can_enter_live_room(room_id));
+  with check (auth.uid() = user_id and public.can_post_in_live_room(room_id));
 
 -- Presence
 create policy "Room participants can read presence"
@@ -1338,16 +1383,12 @@ begin
         and ((r.host_id = auth.uid() and r.dm_peer_id = v_id)
           or (r.dm_peer_id = auth.uid() and r.host_id = v_id))
     )
-    and exists (
-      select 1 from public.follows f1
-      where f1.follower_id = auth.uid() and f1.following_id = v_id
-    )
-    and exists (
-      select 1 from public.follows f2
-      where f2.follower_id = v_id and f2.following_id = auth.uid()
-    );
+    and public.follow_each_other(auth.uid(), v_id);
   end if;
 
+  if p_sending then
+    return public.can_post_in_live_room(v_id);
+  end if;
   return public.can_enter_live_room(v_id);
 end;
 $$;
@@ -1523,7 +1564,8 @@ end $$;
 
 -- Posting speed ------------------------------------------------------------------
 
--- Trades and the journal have no speed limit, so syncing a phone is not slowed down.
+-- Private trades and journal entries have no speed limit, so syncing a phone is not
+-- slowed down. Sharing them publicly does (below).
 create or replace function public.limit_posting_speed()
 returns trigger
 language plpgsql
@@ -1558,6 +1600,24 @@ begin
   end loop;
 end $$;
 
+do $$
+declare r record;
+begin
+  for r in
+    select * from (values ('entries', 30), ('strategies', 30), ('backtest_reflections', 30)) as t(name, per_minute)
+  loop
+    execute format('drop trigger if exists limit_sharing_speed on public.%I', r.name);
+    execute format('drop trigger if exists limit_sharing_speed_update on public.%I', r.name);
+    execute format(
+      'create trigger limit_sharing_speed before insert on public.%I
+       for each row when (new.is_public) execute function public.limit_posting_speed(%L)', r.name, r.per_minute);
+    execute format(
+      'create trigger limit_sharing_speed_update before update on public.%I
+       for each row when (new.is_public and not old.is_public)
+       execute function public.limit_posting_speed(%L)', r.name, r.per_minute);
+  end loop;
+end $$;
+
 -- Cleanup is for signed-in users ---------------------------------------------
 
 revoke all on function public.cleanup_stale_live_rooms() from public, anon;
@@ -1566,6 +1626,11 @@ grant execute on function public.cleanup_stale_live_rooms() to authenticated, se
 
 -- To see usernames that would not be allowed today:
 --   select id, username from public.profiles where username !~ '^[a-z0-9_]{3,30}$';
+-- Before running: these addresses should all be the project's own address, the same
+-- one that sign-in tokens carry as "iss". With a custom domain they can differ.
+--   select distinct substring(avatar_url from '^https?://[^/]+') from public.profiles
+--   union select substring(media_url from '^https?://[^/]+') from public.posts
+--   union select substring(chart_url from '^https?://[^/]+') from public.entries;
 
 
 -- =============================================================================

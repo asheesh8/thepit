@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { findOrCreateDm } from '../lib/directMessages'
 import useRoomRealtime from '../hooks/useRoomRealtime'
 import useRingtone from '../hooks/useRingtone'
 import { useCall } from '../contexts/CallContext'
@@ -33,10 +34,6 @@ function GroupIcon({ size = 38 }) {
       flexShrink: 0, fontFamily: 'Bebas Neue', fontSize: `${Math.round(size * 0.42)}px`, color: 'var(--red)',
     }}>#</div>
   )
-}
-
-function dmTitleFor(a, b) {
-  return `DM:${[a, b].sort().join(':')}`
 }
 
 function uniqueIds(ids) {
@@ -335,25 +332,11 @@ export default function Rooms({ session }) {
 
   const openDm = async (peer) => {
     if (!peer?.id) return
-    const title = dmTitleFor(session.user.id, peer.id)
     setError('')
-    const { data: existing, error: existingError } = await supabase.from('live_rooms').select('id').eq('title', title).eq('room_type', 'dm').maybeSingle()
-    if (existingError) {
-      setError(existingError.message)
+    const { id, error: dmError } = await findOrCreateDm(session.user.id, peer)
+    if (dmError) {
+      setError(dmError.message)
       return
-    }
-    let id = existing?.id
-    if (!id) {
-      const { data, error: insertError } = await supabase.from('live_rooms').insert({
-        title, room_type: 'dm', is_public: false, room_password: '',
-        host_id: session.user.id, dm_peer_id: peer.id, status: 'live',
-        agenda: `Direct message with @${peer.username}`,
-      }).select('id').single()
-      if (insertError) {
-        setError(insertError.message)
-        return
-      }
-      id = data?.id
     }
     if (id) { await loadAll(); selectThread(id) }
     setShowNewDm(false)

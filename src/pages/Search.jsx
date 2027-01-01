@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { findOrCreateDm } from '../lib/directMessages'
 import Avatar from '../components/Avatar'
-
-function dmTitleFor(a, b) {
-  return `DM:${[a, b].sort().join(':')}`
-}
 
 function relationLabel(user) {
   if (user.isFollowing && user.isFollower) return 'MUTUAL'
@@ -37,33 +34,9 @@ function UserCard({ user, session, onFollowChange }) {
     event.stopPropagation()
     if (!user.isFollowing || !user.isFollower) return
     setBusy(true)
-    const title = dmTitleFor(session.user.id, user.id)
-    const { data: existing } = await supabase
-      .from('live_rooms')
-      .select('id')
-      .eq('title', title)
-      .eq('room_type', 'dm')
-      .maybeSingle()
-    if (existing?.id) {
-      navigate(`/rooms/${existing.id}`)
-      return
-    }
-    const { data } = await supabase
-      .from('live_rooms')
-      .insert({
-        title,
-        room_type: 'dm',
-        is_public: false,
-        room_password: '',
-        host_id: session.user.id,
-        dm_peer_id: user.id,
-        status: 'live',
-        agenda: `Direct message with @${user.username}`,
-      })
-      .select('id')
-      .single()
+    const { id } = await findOrCreateDm(session.user.id, user)
     setBusy(false)
-    if (data?.id) navigate(`/rooms/${data.id}`)
+    if (id) navigate(`/rooms/${id}`)
   }
 
   return (
