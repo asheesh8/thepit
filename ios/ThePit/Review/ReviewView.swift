@@ -223,7 +223,7 @@ struct AboutView: View {
 
     var body: some View {
         if erasing {
-            HoldPage(left: "My data", phrases: [.app("Delete"), .mine("every check-in, trade, account and note"), .app("from this iPhone. \(Brand.name) has no copy to bring back.")],
+            HoldPage(left: "My data", phrases: [.app("Delete"), .mine("every check-in, trade, account and note"), .app("from this iPhone. \(Bundle.main.appName) has no copy to bring back.")],
                      label: "Hold to delete", cancel: { erasing = false }, done: pit.erase)
         } else {
             Screen {
@@ -232,8 +232,8 @@ struct AboutView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Words([.app("What I write"), .mine("stays on this iPhone.")], size: 62)
-                        Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Brand.name), and they never reach the feed. They’re in this phone’s backups if I make them.")], size: 25)
-                        Words([.app("\(Brand.name) is a journal. It places no trades and gives no advice.")], size: 25)
+                        Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Bundle.main.appName), and they never reach the feed. They’re in this phone’s backups if I make them.")], size: 25)
+                        Words([.app("\(Bundle.main.appName) is a journal. It places no trades and gives no advice.")], size: 25)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
                 }

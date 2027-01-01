@@ -6,7 +6,7 @@ final class CheckInTests: XCTestCase {
 
     private func full() -> CheckIn {
         var c = CheckIn(day: TradingDay(date("2027-01-01T13:53:00Z")))
-        c.sleep = .fiveToSix; c.mood = .tired; c.push = .loss
+        c.sleep = .fiveToSix; c.mood = .tired; c.push = .loss; c.keptGoingAfterLoss = true
         c.answer(argument: .madeRight); c.body = .fine
         c.answer(account: Account(name: "Topstep 50K", room: 700))
         c.stop = .init(loss: 300, trades: 2)
@@ -28,7 +28,7 @@ final class CheckInTests: XCTestCase {
     }
 
     func testWholeSentence() {
-        XCTAssertEqual(full().plainText, "I slept 5 to 6 hours. I’m tired. I want to make back a loss. I argued with someone and made it right. I’m sober and not sick. Topstep 50K has $700 left. I stop at $300 or 2 trades. I’m waiting for a sweep of Asia high, then a 5-minute entry. If I lose two in a row, I walk away for 15 minutes.")
+        XCTAssertEqual(full().plainText, "I slept 5 to 6 hours. I’m tired. I want to make back a loss. I argued with someone and made it right. I’m sober and well. Topstep 50K has $700 left. I stop at $300 or 2 trades. I’m waiting for a sweep of Asia high, then a 5-minute entry. If I lose two in a row, I walk away for 15 minutes.")
         XCTAssertNil(full().nextStep)
     }
 
@@ -55,6 +55,23 @@ final class CheckInTests: XCTestCase {
         XCTAssertEqual(c.nextStep, .argument)
         c.keptGoing = true
         XCTAssertNil(c.nextStep)
+    }
+
+    func testWantingToMakeBackALossIsAnsweredBack() {
+        var c = full()
+        c.answer(push: .loss)
+        XCTAssertEqual(c.nextStep, .push)
+        XCTAssertTrue(c.plainText.contains("I want to make back a loss."))
+        c.keptGoingAfterLoss = true
+        XCTAssertNil(c.nextStep)
+        c.answer(push: .bored)
+        XCTAssertNil(c.nextStep)
+    }
+
+    func testParagraphsNeverChangeTheWords() {
+        let c = full(), three = c.sentence(paragraphs: true)
+        XCTAssertEqual(three.spoken, c.plainText)
+        XCTAssertEqual(three.filter(\.startsParagraph).map(\.text), ["Topstep 50K has", "I’m waiting for"])
     }
 
     func testLessRoomAsksForTheStopAgain() {
@@ -118,7 +135,7 @@ final class CheckInTests: XCTestCase {
         c.push = .missingOut; c.body = .off
         c.answer(setup: .failedBreakout); c.level = .newYorkHigh
         let area = CGSize(width: 331, height: 500)
-        let layout = SentenceLayout(c.sentence(), in: area, largest: 42)
+        let layout = SentenceLayout(c.sentence(paragraphs: true), in: area, largest: 42)
         XCTAssertLessThanOrEqual(layout.height, area.height)
         XCTAssertTrue(layout.words.allSatisfy { $0.x + $0.width <= area.width + 0.5 })
     }

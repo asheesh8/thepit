@@ -112,7 +112,11 @@ struct Counter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             BigNumber(text: shown, size: 78 * max(scale, 0.75), width: width / 2 - 14)
-            Text(caption).font(.pitLabel(16)).lineLimit(1).minimumScaleFactor(0.7)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(caption).font(.pitLabel(16)).lineLimit(1).minimumScaleFactor(0.7)
+                // Keeps the line as tall when the caption shrinks, so both pairs of buttons stay level.
+                Text(verbatim: "\u{200B}").font(.pitLabel(16)).accessibilityHidden(true)
+            }
             HStack(spacing: 30) {
                 button("minus", by: -step, "Lower")
                 button("plus", by: step, "Raise")

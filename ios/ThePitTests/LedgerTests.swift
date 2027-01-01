@@ -173,6 +173,14 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(e, n).page, .stopped(.chose))
     }
 
+    func testTradingAfterSigningNoTradeStops() {
+        let l = ledger()
+        var c = signed(); c.setup = CheckIn.Setup.none; c.level = nil; c.promise = nil; c.stop = nil; c.account = nil
+        XCTAssertEqual(state(c, l).page, .notTrading)
+        l.add(trade(-10, on: l), promise: nil, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.noTrade))
+    }
+
     func testTheNearestLimitWins() {
         let small = ledger(account(.fixed, balance: 48_120)), c = signed()
         XCTAssertEqual(state(c, small).left, 120)

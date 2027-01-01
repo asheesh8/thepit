@@ -26,7 +26,12 @@ struct TodayView: View {
                 Words(meaning(state), size: 38)
                 Rule().padding(.top, 10)
                 Words(reminder, size: 26)
-                if let warning = warning(state) { Words([.app(warning)], size: 19) }
+                if let account = state.account, account.rule == .unknown {
+                    Button { pit.page = .rules(account.id) } label: {
+                        Words([.app("I don’t know how \(account.name)’s limit moves, so I can’t warn you before it fails."), .mine("Tell me its rules.")], size: 19)
+                    }
+                    .buttonStyle(Pressed())
+                } else if let warning = warning(state) { Words([.app(warning)], size: 19) }
                 if let last = pit.ledger.noteForToday(pit.day) {
                     Spacer(minLength: 20)
                     Text(last.day == pit.day.previous ? "Last session I told myself" : "On \(last.day.short) I told myself").font(.pitLabel(16))
@@ -42,6 +47,7 @@ struct TodayView: View {
                 Spacer(minLength: 8)
                 result("Even", .even)
             }
+            if state.count > 0 { Plain(label: "Close the day") { pit.page = .close(pit.day) } }
             Rule(faint: true)
         }
     }
@@ -74,7 +80,6 @@ struct TodayView: View {
 
     private func warning(_ state: DayState) -> String? {
         guard let account = state.account else { return nil }
-        if account.rule == .unknown { return "I don’t know how \(account.name)’s limit moves, so I can’t warn you before it fails." }
         if account.rule == .highestBalance, !account.isLocked { return "\(account.name) counts open profit, so it may have less room than I show." }
         return nil
     }
@@ -278,6 +283,7 @@ struct StoppedView: View {
             : [.app("I’ve taken"), .mine(state.count.of("trade") + ".")]
         switch why {
         case .loss, .trades: return [.app("I said I’d stop at"), .mine(stop + ".")] + result
+        case .noTrade: return [.app("I said I"), .mine("wouldn’t trade today.")] + result
         case .account: return [.app("If the firm shows something else, fix the balance in Accounts.")]
         case .chose: return pit.ledger.book.hold == nil ? [.app("I chose to stop.")] + result
             : [.app("I signed this: if I lose two in a row, I"), .mine("stop for the day.")] + result

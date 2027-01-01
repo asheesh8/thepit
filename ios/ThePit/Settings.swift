@@ -22,7 +22,7 @@ struct SettingsView: View {
                         row("Learn to journal", "") { pit.page = .learn }
                         row("My data", "on this iPhone") { pit.page = .about }
                         if let privacy = Links.privacy { link("Privacy policy", privacy) }
-                        if let contact = Links.contact { link("Write to \(Brand.name)", contact) }
+                        if let contact = Links.contact { link("Write to \(Bundle.main.appName)", contact) }
                         Rule()
                     }
                 }
@@ -130,7 +130,7 @@ struct LearnView: View {
                         .accessibilityHint("Opens outside the app")
                     }
                     Rule()
-                    Text("These open outside the app. \(Brand.name) isn’t connected to any of these people.").font(.pitLabel(16)).padding(.top, 12)
+                    Text("These open outside the app. \(Bundle.main.appName) isn’t connected to any of these people.").font(.pitLabel(16)).padding(.top, 12)
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }

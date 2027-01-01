@@ -44,7 +44,7 @@ struct CheckIn: Codable, Equatable {
 
     enum Body: String, Codable, CaseIterable {
         case fine, off
-        var label: String { self == .fine ? "sober and not sick" : "drinking, smoking or sick" }
+        var label: String { self == .fine ? "sober and well" : "drinking, smoking or sick" }
     }
 
     struct Stop: Codable, Equatable {
@@ -103,6 +103,8 @@ struct CheckIn: Codable, Equatable {
     var argument: Argument?
     /// The trader has read "Make it right before you trade" and chosen to keep going.
     var keptGoing = false
+    /// The same, after the reply to wanting to make back a loss. Missing from check-ins saved before it existed.
+    var keptGoingAfterLoss: Bool?
     var body: Body?
     /// The habit they chose to be asked about, if any.
     var habit: Habit?
@@ -153,8 +155,8 @@ struct CheckIn: Codable, Equatable {
         switch step {
         case .sleep: sleep != nil
         case .mood: mood != nil
-        case .push: push != nil
-        case .argument: argument != nil && (argument != .notRight || keptGoing)
+        case .push: push != nil && !needsReply(.push)
+        case .argument: argument != nil && !needsReply(.argument)
         case .body: body != nil
         case .habit: habitAnswer != nil
         case .room: account != nil
@@ -165,7 +167,21 @@ struct CheckIn: Codable, Equatable {
         }
     }
 
+    /// The app has something to say about this answer, and the trader hasn't chosen to keep going yet.
+    func needsReply(_ step: Step) -> Bool {
+        switch step {
+        case .push: push == .loss && keptGoingAfterLoss != true
+        case .argument: argument == .notRight && !keptGoing
+        default: false
+        }
+    }
+
     var nextStep: Step? { steps.first { !isAnswered($0) } }
+
+    mutating func answer(push value: Push) {
+        push = value
+        keptGoingAfterLoss = nil
+    }
 
     mutating func answer(argument value: Argument) {
         argument = value

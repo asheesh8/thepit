@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The name people see inside the app. The name under the icon is set in the Xcode project.
-enum Brand { static let name = "ThePit" }
-
 enum Tab: String, CaseIterable { case today = "Today", log = "Log", accounts = "Accounts", review = "Review" }
 
 enum Page: Equatable {

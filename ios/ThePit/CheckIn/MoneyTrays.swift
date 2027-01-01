@@ -37,7 +37,7 @@ struct RoomTray: View {
                 Main(label: "Yes, \(accounts[0].room.dollars) left") { done(accounts[0]) }
                 HStack {
                     Plain(label: "Fix the balance") { amount = ""; mode = .edit; focus = .amount }
-                    Spacer()
+                    Spacer(minLength: 24)
                     Plain(label: "Other account") {
                         if accounts.count > 1 { mode = .pick } else { startNew() }
                     }

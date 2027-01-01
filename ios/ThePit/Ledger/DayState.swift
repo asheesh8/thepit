@@ -12,6 +12,8 @@ struct DayState: Equatable {
     }
     enum Why: Equatable {
         case loss, trades, account, chose
+        /// They signed that they wouldn’t trade, and did.
+        case noTrade
         /// Stopping because they felt like it isn't an alarm.
         func isRed(_ ledger: Ledger) -> Bool { self != .chose || ledger.book.hold != nil }
     }
@@ -53,7 +55,7 @@ struct DayState: Equatable {
 
         if account?.failed == true { page = .stopped(.account) }
         else if ledger.book.doneDay == day { page = .stopped(.chose) }
-        else if checkIn.notTrading, count == 0 { page = .notTrading }
+        else if checkIn.notTrading { page = count == 0 ? .notTrading : .stopped(.noTrade) }
         else if left == 0 { page = .stopped(nearest == .account ? .account : .loss) }
         else if tradesLeft == 0 { page = .stopped(.trades) }
         else if let hold = ledger.book.hold { page = hold.promise == .stopForDay && hold.signed ? .stopped(.chose) : .hold(hold) }

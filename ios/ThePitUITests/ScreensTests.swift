@@ -73,8 +73,33 @@ final class ScreensTests: XCTestCase {
         lose("300", want: "my next setup")
         says("I said I’d stop at"); shot("62-stopped")
         app.terminate()
-        launch("-demo"); tap("Look around first")
+        launch("-demo"); tap("Skip for now")
         says("checked in"); shot("63-morning")
+    }
+
+    /// One real day with nothing filled in beforehand: check in, lose twice, walk away, close, read it back.
+    func testAWholeFirstDay() {
+        launch()
+        tap("7 hours or more"); tap("calm"); tap("Nothing is pushing me"); tap("No"); tap("sober and well")
+        let name = app.textFields["Account name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("Apex 50K")
+        let room = app.textFields["Dollars left"]; room.tap(); room.typeText("1250"); tap("$1,250 left")
+        for _ in 0..<4 { tap("plus most you can lose") }
+        for _ in 0..<3 { tap("plus most trades") }
+        tap("Stop at $200 or 3 trades"); tap("a liquidity sweep"); tap("Asia high"); tap("I walk away for 15 minutes")
+        app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 2)
+        tap("Start the day"); says("$200"); shot("31-day-open")
+        lose("50", want: "my next setup"); says("$150"); shot("32-day-one-loss")
+        lose("40", want: "my next setup"); says("minutes"); shot("33-day-walk"); app.terminate()
+        launch("-keep", at: "2027-01-01T15:30:00Z")
+        tap("Back to my plan"); says("$110"); shot("34-day-back")
+        tap("Close the day"); tap("kept my limits"); tap("hard")
+        app.textFields["Next time"].typeText("wait for the sweep"); tap("That’s it"); shot("35-day-sign"); hold()
+        says("Friday is closed."); tab("Review"); says("1 of 1 day"); shot("36-day-review")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Friday")).firstMatch.tap()
+        says("What I did"); shot("37-day-read-back"); app.terminate()
+        // Nothing is lost when the app is opened again.
+        launch("-keep", at: "2027-01-01T16:00:00Z"); says("Friday is closed.")
     }
 
     /// The walk goes by the clock, so closing the app or locking the phone doesn't stop it.
@@ -111,7 +136,7 @@ final class ScreensTests: XCTestCase {
 
     func testEmpty() {
         launch()
-        tap("Look around first"); shot("90-empty-today")
+        tap("Skip for now"); shot("90-empty-today")
         tab("Log"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Review"); shot("93-empty-review")
         tap("Settings"); shot("93b-settings")
         tap("One more question, off"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
