@@ -23,7 +23,7 @@ class Server(
     private val key: String,
     private val send: suspend (Request) -> Answer = ::overTheNetwork,
 ) {
-    class Request(val address: String, val method: String, val headers: Map<String, String>, val body: String?, /** A picture, in place of words. */ val picture: ByteArray? = null)
+    class Request(val address: String, val method: String, val headers: Map<String, String>, val body: String?, /** A picture, in place of words. */ val picture: ByteArray? = null, /** How long to wait for the answer. */ val patienceMillis: Int = 30_000)
     class Answer(val status: Int, val body: String)
 
     @Serializable
@@ -126,6 +126,21 @@ class Server(
         }
     }
 
+    /** The server's answer as it is, for a request where each status means something of its own. */
+    internal suspend fun post(path: String, body: String, session: Session, patienceMillis: Int): Answer {
+        val headers =
+            mapOf("Content-Type" to "application/json", "apikey" to key, "Authorization" to "Bearer ${session.access}")
+        val request =
+            Request("${address.trimEnd('/')}/$path", "POST", headers, body, patienceMillis = patienceMillis)
+        try {
+            return send(request)
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (_: Exception) {
+            throw Failure.Unreachable()
+        }
+    }
+
     companion object {
         private fun quoted(text: String) = JsonPrimitive(text).toString()
         private fun words(vararg words: Pair<String, String>) = JsonObject(words.associate { it.first to JsonPrimitive(it.second) }).toString()
@@ -154,7 +169,7 @@ class Server(
             try {
                 connection.requestMethod = request.method
                 connection.connectTimeout = 30_000
-                connection.readTimeout = 30_000
+                connection.readTimeout = request.patienceMillis
                 request.headers.forEach(connection::setRequestProperty)
                 (request.picture ?: request.body?.toByteArray())?.let { bytes -> connection.doOutput = true; connection.outputStream.use { it.write(bytes) } }
                 val status = connection.responseCode

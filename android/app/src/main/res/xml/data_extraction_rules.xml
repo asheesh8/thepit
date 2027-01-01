@@ -3,5 +3,7 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="ledger-charts/" />
+        <!-- The app promises that these answers stay on the phone. -->
+        <exclude domain="file" path="pit-boss.json" />
     </cloud-backup>
 </data-extraction-rules>

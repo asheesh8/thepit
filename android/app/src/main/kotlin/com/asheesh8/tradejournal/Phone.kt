@@ -54,7 +54,7 @@ class Phone(private val activity: ComponentActivity) : Platform {
     override val still get() = !ValueAnimator.areAnimatorsEnabled()
 
     override fun open(link: String) {
-        try { activity.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) } catch (_: ActivityNotFoundException) { tell("There is no browser on this phone.") }
+        try { activity.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) } catch (_: ActivityNotFoundException) { tell("This phone has no app for that.") }
     }
 
     private fun tell(what: String) = Toast.makeText(activity, what, Toast.LENGTH_LONG).show()

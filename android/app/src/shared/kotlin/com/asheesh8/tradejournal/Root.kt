@@ -149,6 +149,9 @@ private fun Here(pit: Pit) {
         is Page.PersonStrategies -> PersonStrategiesView(page.id, page.name)
         is Page.SharedStrategy -> SharedStrategyView(page.id)
         is Page.ReportStrategy -> ReportStrategyView(page)
+        is Page.Boss -> key(page) { BossView(page.subject) }
+        is Page.BossDetail -> BossDetailView(page)
+        Page.BossSettings -> BossSettingsView()
         is Page.LimitMoves -> LimitMovesView(page.id)
         Page.FeesAndPayouts -> MoneyView()
         Page.News -> NewsView()

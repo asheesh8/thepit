@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.CheckIn
+import com.asheesh8.tradejournal.rules.Critique
 import com.asheesh8.tradejournal.rules.Habit
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.Strategy
@@ -48,7 +49,11 @@ fun SettingsView() {
     val platform = LocalPlatform.current
     val sync = pit.sync
     Page("Settings") {
-        Block { Detail("Extra check-in question", pit.store.habit?.title ?: "Off", first = true, symbol = Symbol.Dumbbell) { pit.open(Page.HabitChoice) } }
+        Block {
+            val habit = pit.store.habit?.title ?: "Off"
+            Detail("Extra check-in question", habit, first = true, symbol = Symbol.Dumbbell) { pit.open(Page.HabitChoice) }
+            if (sync.server != null) Detail("Pit Boss", symbol = Symbol.PitBoss) { pit.open(Page.BossSettings) }
+        }
         Block {
             val offered = sync.server != null
             if (offered) Detail("My ${platform.appName} account", if (sync.isOn) "Signed in" else if (sync.trouble == Sync.Trouble.SignedOut) "Signed out" else "Off", first = true, symbol = Symbol.Person) { pit.open(Page.ThePitAccount) }
@@ -121,11 +126,12 @@ fun LearnView() {
     val strategies: List<Strategy>,
     val tests: List<TestTrade>,
     val writeUps: List<WriteUp>,
+    val pitBoss: Map<String, Critique>,
 )
 
 private fun writeCopy(pit: Pit): String {
     val playbook = pit.playbook.book
-    val copy = Copy(pit.store.signed, pit.ledger.book, playbook.strategies, playbook.tests, playbook.writeUps)
+    val copy = Copy(pit.store.signed, pit.ledger.book, playbook.strategies, playbook.tests, playbook.writeUps, pit.boss.critiques)
     return readable.encodeToString(Copy.serializer(), copy)
 }
 
@@ -161,6 +167,10 @@ fun AboutView() {
         if (failed) Block(marked = true) { Said("Couldn’t reach $name, so nothing was deleted.") }
         Block {
             Words(listOf(app("What I write is on this phone"), if (sync.isOn) mine("and in my account.") else mine("and nowhere else.")), 25, Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp))
+            if (pit.boss.hasAgreed) {
+                Hair()
+                Said("When I ask Pit Boss, the words it shows me go to $name and to Claude, an AI made by Anthropic. Its answers are only on this phone.")
+            }
             if (!sync.isOn) { Hair(); Said("My sleep, my mood, my arguments and my trades aren’t sent to $name, and they never reach the feed.") }
             Hair()
             Said("If this phone’s own Google backup is on, it keeps a copy of my entries in my Google account, without the chart pictures. If it’s off, losing this phone loses the journal.")

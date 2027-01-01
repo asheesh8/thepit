@@ -43,13 +43,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      # The server's own files still live on the iPhone account branch. Once that is joined in, this step can go.
+      # The server's own files still live on the iPhone branches. Once they are joined in, this step can go.
       - uses: actions/checkout@v4
-        with: { ref: 952cfe0fd94f857469efc4a7a14bf12611f212b2, path: server }
-      # The feed's rules are on one more branch.
-      - run: |
-          git -C server fetch -q --depth 1 origin aaa3f40b1794c0e4bb9ff4bdc3f666bfe4bb6d13
-          git -C server show aaa3f40b1794c0e4bb9ff4bdc3f666bfe4bb6d13:docs/supabase/floor.sql > server/docs/supabase/floor.sql
+        with: { ref: d6d94d3c8af17573f3c619e1ac41e3129ca4838a, path: server }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4

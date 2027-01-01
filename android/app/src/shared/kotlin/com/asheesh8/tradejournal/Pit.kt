@@ -4,10 +4,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.asheesh8.tradejournal.rules.BossSubject
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.DayState
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.MoneyKind
+import com.asheesh8.tradejournal.rules.PitBoss
 import com.asheesh8.tradejournal.rules.Playbook
 import com.asheesh8.tradejournal.rules.PlaybookSync
 import com.asheesh8.tradejournal.rules.Server
@@ -107,6 +109,11 @@ sealed interface Page {
     @Serializable data class PersonStrategies(val id: String, val name: String) : Page
     @Serializable data class SharedStrategy(val id: String) : Page
     @Serializable data class ReportStrategy(val id: String, val by: String, val name: String) : Page
+    /** Asking Pit Boss about a trade or a day, and what it said. */
+    @Serializable data class Boss(val subject: BossSubject) : Page
+    /** One reason in an answer, or the words it was about. */
+    @Serializable data class BossDetail(val subject: BossSubject, val label: String) : Page
+    @Serializable data object BossSettings : Page
     @Serializable data class LimitMoves(val id: String) : Page
     @Serializable data object FeesAndPayouts : Page
     @Serializable data object News : Page
@@ -135,13 +142,14 @@ object Home {
 }
 
 /** Where the trader is, and what the app knows. One per app. */
-class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val scope: CoroutineScope) {
+class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val critic: PitBoss, private val scope: CoroutineScope) {
     /** Goes up with every change to what is kept, so the screens draw again. */
     private var changes by mutableStateOf(0)
     val store: Store get() { changes; return kept }
     val ledger: Ledger get() { changes; return books }
     val sync: Sync get() { changes; return account }
     val playbook: Playbook get() { changes; return plays }
+    val boss: PitBoss get() { changes; return critic }
     /** For what takes a moment. It finishes even if the trader leaves the page. */
     fun work(job: suspend () -> Unit) { scope.launch { job() } }
 
@@ -176,6 +184,7 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         is Page.OneStrategy -> playbook.findStrategy(page.id)?.name ?: "Strategy"
         is Page.RestOfStrategy -> "The rest of it"
         is Page.StrategyRecord -> "Trades and tests"
+        is Page.Boss -> "Pit Boss"
         Page.SharedStrategies -> "Shared by others"
         is Page.PersonStrategies -> "Strategies"
         is Page.TradeDetails -> "More"
@@ -193,9 +202,10 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         var signed = kept.signed
         var book = books.book
         kept.changed = { changes++; if (signed !== kept.signed) { signed = kept.signed; account.soon() } }
-        books.changed = { changes++; if (book !== books.book) { book = books.book; account.soon() } }
+        books.changed = { changes++; if (book !== books.book) { book = books.book; account.soon(); critic.forgetDeletedSubjects() } }
         account.changed = { changes++ }
         plays.changed = { changes++ }
+        critic.changed = { changes++ }
         plays.written = { account.soon() }
         account.parts = listOf(PlaybookSync(plays))
         refresh()
@@ -235,7 +245,7 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     val unclosed: TradingDay?
         get() = listOf(day.previous, day).lastOrNull { ledger.closing(it) == null && (checkIn(it) != null || ledger.trades(it).isNotEmpty()) }
 
-    fun erase() { ledger.erase(); store.erase(); playbook.erase(); floor.erase(); show(Tab.today) }
+    fun erase() { ledger.erase(); store.erase(); playbook.erase(); boss.erase(); floor.erase(); show(Tab.today) }
 
     // Android may close an app in the background. This brings the trader back to the page they were on.
 

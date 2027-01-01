@@ -2,4 +2,6 @@
 <!-- Android 11 and older. Chart pictures would use up the 25 MB Google allows, and then nothing would be backed up. -->
 <full-backup-content>
     <exclude domain="file" path="ledger-charts/" />
+    <!-- The app promises that these answers stay on the phone. -->
+    <exclude domain="file" path="pit-boss.json" />
 </full-backup-content>

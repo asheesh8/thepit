@@ -13,7 +13,10 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.floor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -39,16 +42,20 @@ object Samples {
         val playbook = Playbook(File(folder, "playbook.json"))
         if ("-strategies" in arguments) fillPlaybook(playbook, ledger, day)
         val scope = MainScope()
-        val secrets = object : Secrets { override fun read(): Server.Session? = null; override fun save(session: Server.Session?) = true }
-        return Pit(store, ledger, Sync(if ("-server" in arguments) pretend else null, File(folder, "account.json"), secrets, store, ledger, scope), playbook,
-            Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments) else null, File(folder, "floor.json")), scope)
+        val secrets = object : Secrets { override fun read() = Server.Session("u", "trader@example.com", "a", "b", Long.MAX_VALUE).takeIf { "-in" in arguments }; override fun save(session: Server.Session?) = true }
+        val account = File(folder, "account.json")
+        if ("-in" in arguments) account.writeText("""{"user":"u","email":"trader@example.com"}""")
+        val sync = Sync(if ("-server" in arguments) pretend(arguments) else null, account, secrets, store, ledger, scope)
+        val boss = PitBoss(File(folder, "pit-boss.json"), sync, ledger)
+        return Pit(store, ledger, sync, playbook,
+            Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments) else null, File(folder, "floor.json")), boss, scope)
     }
 
     /**
      * Stands in for ThePit's server in pictures. It knows one password and one taken name, and keeps nothing.
      * The real thing is tested in rules/src/test, SyncTest.
      */
-    private val pretend get() = Server("https://example.invalid", "") { request ->
+    private fun pretend(arguments: List<String>) = Server("https://example.invalid", "") { request ->
         val body = request.body?.let { json.parseToJsonElement(it) as? JsonObject } ?: JsonObject(emptyMap())
         fun word(name: String) = body[name]?.jsonPrimitive?.content
         val session = """{"access_token":"a","refresh_token":"b","expires_in":3600,"user":{"id":"u","email":"${word("email") ?: "trader@example.com"}"}}"""
@@ -61,6 +68,12 @@ object Samples {
             "signup" -> session
             "profiles" -> if ("eq.taken" in request.address) """[{"id":"x"}]""" else "[]"
             "entries" -> "[${trade(1, "NQ", "long", -400, "Practice account. Entered before London high was swept.", 1)},${trade(2, "ES", "short", null, "", 25)}]"
+            "pit-boss" -> {
+                // Long enough to see that it is reading.
+                withContext(Dispatchers.Default) { delay(700) }
+                if ("-boss-done" in arguments) return@Server Server.Answer(429, "{}")
+                if ("-boss-help" in arguments) kindWords else critique
+            }
             "pinned_rules" -> """[{"id":"1","body":"No trades in the first five minutes."},{"id":"2","body":"Two losses and I’m done."}]"""
             "prop_accounts", "backtest_reflections" -> "[]"
             // One other trader has shared one strategy.
@@ -70,6 +83,20 @@ object Samples {
         }
         Server.Answer(if (reply == null) 400 else 200, reply.orEmpty())
     }
+
+    /** Written by hand for pictures. No AI was asked. */
+    private val critique =
+        """{"text":"You had a plan. You chased anyway.","parts":{""" +
+            """"verdict":"You had a plan. You chased anyway.",""" +
+            """"happened":"You said you’d wait for a sweep of Asia high, then a 5-minute entry. This trade had """ +
+            """neither. You wrote “chased it” yourself, so you knew before the $100 was gone.",""" +
+            """"right":"You logged it straight away, and you wanted your next setup, not your money back.",""" +
+            """"next":"Before you click, say the setup out loud. If you can’t name it, it isn’t in your plan."}}"""
+
+    /** What comes back when a trader writes that they are in trouble. Also written by hand. */
+    private val kindWords =
+        """{"text":"This matters more than any trade. You don’t have to carry it alone.\n\n""" +
+            """Please talk to someone you trust today, or to one of the people below."}"""
 
     private val silverBullet =
         """[{"id":"6b1f0c1e-3c53-4c53-9a53-0f4c1f9d7a11","user_id":"someone","name":"Silver bullet","is_public":true,""" +

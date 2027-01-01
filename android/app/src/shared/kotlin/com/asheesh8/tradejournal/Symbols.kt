@@ -4,7 +4,7 @@ package com.asheesh8.tradejournal
  * Every small picture in the app, as the outline a font would have. There is one list, so one thing never has two
  * pictures. [filled] is for what is on: the open tab, or props that were given.
  *
- * Most are Google's Material Symbols, outlined (Apache 2.0). The wallet, the coins, the drop and the flame are from
+ * Most are Google's Material Symbols, outlined (Apache 2.0). The wallet, the robot, the coins, the drop and the flame are from
  * Phosphor Icons (MIT), because Google's look like something else at this size. Both licenses are in the app's assets.
  * The long letters and numbers are drawing instructions, copied from those sets. Nobody has to read them.
  */
@@ -198,6 +198,14 @@ enum class Symbol(private val grid: Grid, val outline: String, val filled: Strin
             "0 24-18 42t-42 18H261Zm438-630H261v570h438v-570ZM367-266h60v-399h-60v399Zm166 0h60v-399h-60v" +
             "399ZM261-750v570-570Z",
     ),
+    Call(
+        Grid.Material,
+        "M795-120q-116 0-236.5-56T335-335Q232-438 176-558.5T120-795q0-19.29 12.86-32.14Q145.71-840 16" +
+            "5-840h140q14 0 24 10t14 25l26.93 125.64Q372-665 369.5-653.5t-10.73 19.73L259-533q26 44 55 82" +
+            "t64 72q37 38 78 69.5t86 55.5l95-98q10-11 23.15-15 13.15-4 25.85-2l119 26q15 4 25 16.04 10 12" +
+            ".05 10 26.96v135q0 19.29-12.86 32.14Q814.29-120 795-120ZM229-588l81-82-23-110H180q2 42 13.5 " +
+            "88.5T229-588Zm369 363q41 19 89 31t93 14v-107l-103-21-79 83ZM229-588Zm369 363Z",
+    ),
     /** The Accounts tab. */
     Wallet(
         Grid.Phosphor,
@@ -206,6 +214,14 @@ enum class Symbol(private val grid: Grid, val outline: String, val filled: Strin
             "0H216Zm-48-60a12,12,0,1,1,12,12A12,12,0,0,1,168,132Z",
         "M216,64H56a8,8,0,0,1,0-16H192a8,8,0,0,0,0-16H56A24,24,0,0,0,32,56V184a24,24,0,0,0,24,24H216a" +
             "16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm-36,80a12,12,0,1,1,12-12A12,12,0,0,1,180,144Z",
+    ),
+    PitBoss(
+        Grid.Phosphor,
+        "M200,48H136V16a8,8,0,0,0-16,0V48H56A32,32,0,0,0,24,80V192a32,32,0,0,0,32,32H200a32,32,0,0,0," +
+            "32-32V80A32,32,0,0,0,200,48Zm16,144a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V80A16,16,0,0,1,56" +
+            ",64H200a16,16,0,0,1,16,16Zm-52-56H92a28,28,0,0,0,0,56h72a28,28,0,0,0,0-56Zm-24,16v24H116V152" +
+            "ZM80,164a12,12,0,0,1,12-12h8v24H92A12,12,0,0,1,80,164Zm84,12h-8V152h8a12,12,0,0,1,0,24ZM72,1" +
+            "08a12,12,0,1,1,12,12A12,12,0,0,1,72,108Zm88,0a12,12,0,1,1,12,12A12,12,0,0,1,160,108Z",
     ),
     GoldBars(
         Grid.Own,

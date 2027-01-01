@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.BossSubject
 import com.asheesh8.tradejournal.rules.Closing
 import com.asheesh8.tradejournal.rules.Limits
 import com.asheesh8.tradejournal.rules.Promise
@@ -107,6 +108,7 @@ fun DayView(day: TradingDay) {
             Heading(day.name, day.long)
         },
         panel = {
+            BossButton(BossSubject.OneDay(day))
             if (canClose) {
                 Button("Close ${day.name}") { pit.page = Page.Close(day) }
                 Gap(4)

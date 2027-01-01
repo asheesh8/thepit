@@ -212,6 +212,8 @@ class PlaybookSyncTest : LocalServer() {
         desk.playbook.edit(id) { it.copy(shared = true) }
         desk.settle()
         assertTrue(found().any { it.strategy.id == id && it.owner == trader.id })
+        suspend fun foundOnTheirPage() = reader.phone.sync.findStrategiesSharedBy(trader.id)?.map { it.strategy.id }
+        assertEquals(listOf(id), foundOnTheirPage())
         val shared = found(id).single().strategy
         val copy = reader.playbook.copyIntoMine(shared)
         reader.settle()

@@ -96,6 +96,11 @@ class PhoneStrategyTest : StrategyFlows() {
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
+class PhoneBossTest : BossFlows() {
+    @get:Rule val rule = createEmptyComposeRule()
+    override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
+}
+
 /** The sign-in, locked with the phone's own key store. */
 class PhoneSecretsTest {
     private val app = instruments.targetContext

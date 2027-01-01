@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.BossSubject
 import com.asheesh8.tradejournal.rules.Instrument
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.multiple
@@ -50,12 +51,15 @@ fun TradeView(id: String) {
                     pit.ledger.remove(trade)
                     pit.back()
                 }
-            else if (canShare) {
-                Button("Share it", symbol = Symbol.Share) {
-                    pit.show(Tab.floor)
-                    pit.floor.path += Floor.Stop(FloorPage.Share(id))
+            else {
+                BossButton(BossSubject.OneTrade(id))
+                if (canShare) {
+                    Button("Share it", outlined = true, symbol = Symbol.Share) {
+                        pit.show(Tab.floor)
+                        pit.floor.path += Floor.Stop(FloorPage.Share(id))
+                    }
+                    Gap(4)
                 }
-                Gap(4)
             }
         },
     ) {
