@@ -16,7 +16,9 @@ struct Server {
         /// The sign-in has ended, or the password was wrong.
         case refused
         /// The server answered, and it won’t work by trying again.
-        case broken(Int)
+        case broken(Int, String = "")
+        /// The server said why, in words for the trader.
+        case said(String)
     }
 
     struct Change: Equatable { var key: Journal.Key; var base: Int?; var body: String? }
@@ -38,6 +40,39 @@ struct Server {
         try await token("password", ["email": email, "password": password])
     }
 
+    /// Names are looked up by the server, which never says whose email goes with one.
+    func signIn(username: String, password: String) async throws -> Session {
+        struct Tokens: Decodable { var access_token: String, refresh_token: String }
+        let body = try JSONEncoder().encode(["username": username, "password": password])
+        let data = try await ask("functions/v1/sign-in", body: body, nil)
+        guard let tokens = try? JSONDecoder().decode(Tokens.self, from: data) else { throw Failure.broken(200) }
+        // The reply has no name or end time in it. Renewing once gives both.
+        return try await token("refresh_token", ["refresh_token": tokens.refresh_token])
+    }
+
+    // MARK: New accounts
+
+    func isTaken(username: String) async throws -> Bool {
+        let data = try await ask("rest/v1/profiles?select=id&username=eq.\(username)", method: "GET", body: nil, nil)
+        return data.count > 2
+    }
+
+    /// Nil when the trader has to open a link in their email first.
+    func signUp(username: String, email: String, password: String) async throws -> Session? {
+        struct New: Encodable { var email: String, password: String, data: [String: String] }
+        let data = try await ask("auth/v1/signup", body: JSONEncoder().encode(New(email: email, password: password, data: ["username": username])), nil)
+        return Self.session(from: data)
+    }
+
+    /// Sends a link. The new password is chosen on the website, where the link opens.
+    func forgot(email: String) async throws {
+        _ = try await ask("auth/v1/recover", body: JSONEncoder().encode(["email": email]), nil)
+    }
+
+    func deleteAccount(_ session: Session) async throws {
+        _ = try await ask("functions/v1/delete-account", body: Data("{}".utf8), session)
+    }
+
     func refresh(_ session: Session) async throws -> Session {
         try await token("refresh_token", ["refresh_token": session.refresh])
     }
@@ -46,15 +81,20 @@ struct Server {
         _ = try? await ask("auth/v1/logout?scope=local", body: Data("{}".utf8), session)
     }
 
-    private func token(_ grant: String, _ body: [String: String]) async throws -> Session {
+    private static func session(from data: Data) -> Session? {
         struct Token: Decodable {
             struct User: Decodable { var id: UUID; var email: String? }
             var access_token: String, refresh_token: String, expires_in: Double, user: User
         }
-        let data = try await ask("auth/v1/token?grant_type=\(grant)", body: JSONEncoder().encode(body), nil)
-        guard let token = try? JSONDecoder().decode(Token.self, from: data) else { throw Failure.broken(200) }
+        guard let token = try? JSONDecoder().decode(Token.self, from: data) else { return nil }
         return Session(user: token.user.id, email: token.user.email ?? "", access: token.access_token, refresh: token.refresh_token,
                        until: Date.now.addingTimeInterval(token.expires_in))
+    }
+
+    private func token(_ grant: String, _ body: [String: String]) async throws -> Session {
+        let data = try await ask("auth/v1/token?grant_type=\(grant)", body: JSONEncoder().encode(body), nil)
+        guard let session = Self.session(from: data) else { throw Failure.broken(200) }
+        return session
     }
 
     // MARK: The journal
@@ -77,21 +117,27 @@ struct Server {
         _ = try await ask("rest/v1/journal_items?kind=eq.\(kind.rawValue)", method: "DELETE", body: nil, session)
     }
 
-    private func ask(_ path: String, method: String = "POST", body: Data?, _ session: Session?) async throws -> Data {
+    func ask(_ path: String, method: String = "POST", body: Data?, prefer: String? = nil, _ session: Session?) async throws -> Data {
         var request = URLRequest(url: URL(string: path, relativeTo: address.appending(path: "/"))!.absoluteURL, timeoutInterval: 30)
         request.httpMethod = method
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(key, forHTTPHeaderField: "apikey")
+        if let prefer { request.setValue(prefer, forHTTPHeaderField: "Prefer") }
         if let session { request.setValue("Bearer \(session.access)", forHTTPHeaderField: "Authorization") }
         let data: Data, status: Int
         do { (data, status) = try await send(request) } catch { throw Failure.unreachable }
+        struct Problem: Decodable { var error_code: String?; var error: String? }
+        let problem = (200..<300).contains(status) ? nil : try? JSONDecoder().decode(Problem.self, from: data)
         switch status {
         case 200..<300: return data
+        case 400..<500 where path.hasPrefix("functions/v1/sign-in") && problem?.error != nil: throw Failure.said(problem!.error!)
+        case 400 where problem?.error_code == "email_not_confirmed": throw Failure.broken(400, "email_not_confirmed")
         // Supabase answers a wrong password and an ended sign-in with 400.
-        case 400 where session == nil, 401, 403: throw Failure.refused
+        case 400 where path.hasPrefix("auth/v1/token"), 401, 403: throw Failure.refused
+        case 429 where problem?.error_code != nil: throw Failure.broken(429, problem!.error_code!)
         case 408, 429, 500...: throw Failure.unreachable
-        default: throw Failure.broken(status)
+        default: throw Failure.broken(status, problem?.error_code ?? "")
         }
     }
 }

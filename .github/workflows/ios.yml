@@ -14,22 +14,34 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: ${{ matrix.on || 'macos-26' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # For now this branch runs only its own tests on the smallest iPhone, because GitHub's Macs are shared.
-        # The full list is in the branch it came from, and comes back before the branches are joined.
-        include:
-          - { name: iphone-se-market, type: "iPhone SE (3rd generation)", tests: "-only-testing:ThePitTests/MarketTests -only-testing:ThePitUITests/MarketScreensTests" }
+        # Each phone runs in two halves at once. A test class that isn't named here still runs, in the first half.
+        # [accounts] in a commit message runs only the account screens on one iPhone, to leave GitHub's few Macs free. [market] does the same for news and sessions.
+        include: >-
+          ${{ fromJSON(contains(github.event.head_commit.message, '[accounts]') && '[
+            {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount"}
+          ]' || contains(github.event.head_commit.message, '[market]') && '[
+            {"on": "macos-15", "name": "iphone-se-market", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitTests/MarketTests -only-testing:ThePitUITests/MarketScreensTests"}
+          ]' || '[
+            {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests"},
+            {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
+            {"name": "iphone-se-a", "type": "iPhone SE (3rd generation)", "tests": "-skip-testing:ThePitUITests/ScreensTests"},
+            {"name": "iphone-se-b", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests"},
+            {"name": "iphone-pro-max-a", "type": "iPhone 17 Pro Max", "tests": "-skip-testing:ThePitUITests/ScreensTests"},
+            {"name": "iphone-pro-max-b", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/ScreensTests"}
+          ]') }}
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
       # The newest Macs are often all taken. The one before has the same Xcode family, just not as its first choice.
-      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
+      - if: matrix.on == 'macos-15'
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - name: Make the simulator
         run: |
           id=$(xcrun simctl create "Pit ${{ matrix.name }}" "${{ matrix.type }}")
@@ -78,7 +90,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
-    if: false # Back on with the full list above.
+    if: ${{ !contains(github.event.head_commit.message, '[accounts]') && !contains(github.event.head_commit.message, '[market]') }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
