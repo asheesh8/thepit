@@ -28,7 +28,7 @@ struct NeedsPage: View {
                 if needs?.isEmpty == true {
                     Words(empty(extras.shelf), size: 40).padding(.leading, 24).padding(.trailing, 20).padding(.top, 16)
                 }
-                LazyVStack(spacing: 12) { ForEach(needs ?? []) { NeedCard(need: $0) } }.padding(.vertical, 12).id(extras.shelf).transition(.opacity)
+                LazyVStack(spacing: 12) { ForEach(needs ?? []) { NeedRow(need: $0) } }.padding(.vertical, 12).id(extras.shelf).transition(.opacity)
             }
             .refreshable { await load() }
             .background(Color.ground)
@@ -52,48 +52,100 @@ struct NeedsPage: View {
     }
 }
 
-/// One request, drawn like a post: who and when, what they need, then where it stands and how many want it too.
+/// One request: the box on the left says how many want it, and a tap there adds me. The rest opens it.
+private struct NeedRow: View {
+    let need: Need
+    @Environment(Pit.self) private var pit
+
+    private var asked: String { need.by == pit.floor.me?.id ? "I asked" : "\(need.name.isEmpty ? "Someone" : need.name) asked" }
+    /// Nothing while it is only waiting.
+    private var status: String {
+        let label = need.status.label
+        return need.status == .open ? "" : " · " + label.prefix(1).uppercased() + String(label.dropFirst())
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VoteBox(need: need)
+            Color.line.frame(width: 1).accessibilityHidden(true)
+            Button { pit.floor.open(.need(need.id)) } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(need.title).font(.pitButton(19)).tracking(-0.2).foregroundStyle(Color.ink)
+                    (Text(asked) + Text(verbatim: status).font(.pitButton(15)).foregroundColor(.ink))
+                        .font(.pitLabel(15)).foregroundStyle(Color.soft)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: 68, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(Pressed()).accessibilityHint("Opens it")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .modifier(Block())
+    }
+}
+
+/// On its own page: who and when, all of it, and where it stands.
 private struct NeedCard: View {
     let need: Need
-    /// In the list a tap opens it. On its own page it is already open.
-    var opens = true
     @Environment(Pit.self) private var pit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { pit.floor.open(opens ? .need(need.id) : .person(need.by)) } label: {
-                VStack(alignment: .leading, spacing: 0) {
-                    Byline(name: need.name.isEmpty ? "Someone" : need.name, note: need.by == pit.floor.me?.id ? "I asked for this" : "Asked for this", at: need.at).padding(.vertical, 11)
-                    if opens { title }
-                }
-                .padding(.horizontal, 14).contentShape(Rectangle())
+            Button { pit.floor.open(.person(need.by)) } label: { Byline(name: need.name.isEmpty ? "Someone" : need.name, note: "Asked for this", at: need.at).padding(.horizontal, 14).padding(.vertical, 11) }
+                .buttonStyle(Pressed()).accessibilityHint("Opens their page")
+            VStack(alignment: .leading, spacing: 10) {
+                Text(need.title).font(.pitButton(26)).tracking(-0.5)
+                if !need.details.isEmpty { Text(need.details).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).tracking(-0.1) }
             }
-            .buttonStyle(Pressed()).accessibilityHint(opens ? "Opens it" : "Opens their page")
-            if !opens {
-                VStack(alignment: .leading, spacing: 0) {
-                    title
-                    if !need.details.isEmpty { Text(need.details).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).tracking(-0.1).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14) }
-                }
-                .padding(.horizontal, 14)
-            }
+            .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14).padding(.bottom, 14)
             Hair()
-            HStack(spacing: 0) {
-                StatusWord(status: need.status).frame(maxWidth: .infinity, minHeight: 46)
-                if opens {
-                    Color.line.frame(width: 1, height: 46).accessibilityHidden(true)
-                    WantButton(need: need)
-                }
-            }
-            .padding(.trailing, 1).padding(.bottom, 1)
+            StatusWord(status: need.status).padding(.horizontal, 14).frame(minHeight: 46)
         }
-        .foregroundStyle(Color.ink)
-        .background(Color.card)
-        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
-        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(Block())
+    }
+}
+
+private struct Block: ViewModifier {
+    func body(content: Content) -> some View {
+        content.foregroundStyle(Color.ink).background(Color.card)
+            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
+            .padding(.horizontal, 12)
+    }
+}
+
+/// How many want it. Filled in once I do. Votes end when something is built or turned down.
+private struct VoteBox: View {
+    let need: Need
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        if Need.Shelf.wanted.holds(need.status) {
+            Button { pit.floor.extras.want(need, pit.floor) } label: {
+                words("Me too", .ink, .card)
+                    .overlay { words("Me too", .onInk, .on).mask { Filling(amount: need.mine ? 1 : 0) } }
+                    .animation(.easeOut(duration: 0.3), value: need.mine)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(Pressed())
+            .sensoryFeedback(.selection, trigger: need.mine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(need.votes == 0 ? "Me too" : "Me too \(need.votes)")
+            .accessibilityAddTraits(need.mine ? [.isButton, .isSelected] : .isButton)
+        } else {
+            words("wanted it", .ink, .card).accessibilityElement(children: .ignore).accessibilityLabel("\(need.votes) wanted it").accessibilityAddTraits(.isStaticText)
+        }
     }
 
-    private var title: some View {
-        Text(need.title).font(.pitButton(opens ? 21 : 26)).tracking(-0.4).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
+    private func words(_ label: String, _ ink: Color, _ paper: Color) -> some View {
+        VStack(spacing: 0) {
+            Text("\(need.votes)").font(.pitButton(24)).tracking(-0.5).monospacedDigit().contentTransition(.numericText())
+            Text(label).font(.pitButton(13))
+        }
+        .lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 6)
+        .frame(width: 76).frame(maxHeight: .infinity)
+        .foregroundStyle(ink).background(paper)
     }
 }
 
@@ -119,21 +171,16 @@ private struct StatusWord: View {
     }
 }
 
-/// Votes end once something is built or turned down.
+/// The same vote, as the page's one big button.
 private struct WantButton: View {
     let need: Need
-    var big = false
     @Environment(Pit.self) private var pit
 
-    private var label: String { need.votes == 0 ? "Me too" : "Me too \(need.votes)" }
-
     var body: some View {
-        if !Need.Shelf.wanted.holds(need.status) {
-            Text(need.votes == 1 ? "1 wanted it" : "\(need.votes) wanted it").font(.pitButton(16)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 46)
-        } else if big {
-            FillButton(label: label, on: need.mine, ink: .panelInk, paper: .panel, size: 21, height: 58, wide: true) { pit.floor.extras.want(need, pit.floor) }
+        if Need.Shelf.wanted.holds(need.status) {
+            FillButton(label: need.votes == 0 ? "Me too" : "Me too \(need.votes)", on: need.mine, ink: .panelInk, paper: .panel, size: 21, height: 58, wide: true) { pit.floor.extras.want(need, pit.floor) }
         } else {
-            FillButton(label: label, on: need.mine, paper: .card, size: 16, height: 54, wide: true, edge: false) { pit.floor.extras.want(need, pit.floor) }
+            Text("\(need.votes) wanted it").font(.pitButton(17)).frame(minHeight: 44)
         }
     }
 }
@@ -152,7 +199,7 @@ struct NeedPage: View {
             Hair().modifier(Settles(by: 0))
             ScrollView {
                 if let need {
-                    NeedCard(need: need, opens: false).padding(.vertical, 12)
+                    NeedCard(need: need).padding(.vertical, 12)
                 } else {
                     Words([.app("This"), .mine("isn’t here"), .app("any more.")], size: 40).padding(.leading, 24).padding(.trailing, 20).padding(.top, 16)
                 }
@@ -161,7 +208,7 @@ struct NeedPage: View {
             .modifier(Settles())
             FloorTray {
                 if let need {
-                    WantButton(need: need, big: true)
+                    WantButton(need: need)
                     HStack {
                         if extras.owner { Plain(label: "Change its status") { choosing = true } }
                         Spacer(minLength: 12)
