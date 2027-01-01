@@ -222,12 +222,12 @@ struct AboutView: View {
     @State private var working = false
     @State private var failed = false
 
-    private struct Copy: Encodable { var checkIns: [CheckIn]; var book: Ledger.Book }
+    private struct Copy: Encodable { var checkIns: [CheckIn]; var book: Ledger.Book; var pitBoss: [String: PitBoss.Critique] }
     private var copy: String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        return (try? encoder.encode(Copy(checkIns: pit.store.signed, book: pit.ledger.book))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return (try? encoder.encode(Copy(checkIns: pit.store.signed, book: pit.ledger.book, pitBoss: pit.boss.critiques))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
     private var what: [Phrase] {
@@ -261,6 +261,9 @@ struct AboutView: View {
                         if pit.sync.isOn { Words([.app("What I write is on this iPhone"), .mine("and in my account.")], size: 62) } else {
                             Words([.app("What I write"), .mine("stays on this iPhone.")], size: 62)
                             Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Bundle.main.appName), and they never reach the feed. Losing this iPhone loses the journal, unless it was backed up.")], size: 25)
+                        }
+                        if pit.boss.agreed {
+                            Words([.app("When I ask Pit Boss, the words it shows me go to \(Bundle.main.appName) and to Claude, an AI made by Anthropic. Its answers are only on this iPhone.")], size: 25)
                         }
                         Words([.app("\(Bundle.main.appName) is a journal. It places no trades and gives no advice.")], size: 25)
                     }

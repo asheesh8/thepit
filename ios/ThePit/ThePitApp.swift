@@ -14,6 +14,7 @@ struct ThePitApp: App {
         if arguments.contains("-uitest") { return Samples.pit(arguments) }
         #endif
         let store = Store(), ledger = Ledger()
-        return Pit(store: store, ledger: ledger, sync: Sync(server: Home.server, secrets: .keychain, store: store, ledger: ledger))
+        let sync = Sync(server: Home.server, secrets: .keychain, store: store, ledger: ledger)
+        return Pit(store: store, ledger: ledger, sync: sync, boss: PitBoss(sync: sync, ledger: ledger))
     }
 }

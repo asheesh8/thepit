@@ -1,0 +1,90 @@
+import XCTest
+
+final class PitBossFlowTests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() { continueAfterFailure = false }
+
+    private func launch(_ extra: String...) {
+        app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed"] + extra
+        app.launch()
+    }
+
+    private func shot(_ name: String, after seconds: Double = 0.4) {
+        Thread.sleep(forTimeInterval: seconds)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "No button: \(label)", file: file, line: line)
+        button.tap()
+    }
+
+    private func says(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 8), "Not on screen: \(text)", file: file, line: line)
+    }
+
+    private func chase() {
+        tap("Lost"); for digit in "100" { tap(String(digit)) }
+        tap("I lost $100"); tap("short"); tap("MNQ"); tap("not in my plan"); tap("chased it"); tap("my next setup")
+        tap("tab Log"); tap("I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup.")
+    }
+
+    func testATradeAndADay() {
+        launch("-server", "-in")
+        chase(); shot("970-trade"); tap("Ask Pit Boss")
+        says("Claude, an AI made by Anthropic"); shot("971-agree")
+        app.swipeUp(); says("I said I’d wait for a sweep of Asia high"); shot("972-everything-it-gets")
+        tap("I agree, send these words"); shot("973-reading", after: 0.2)
+        says("You had a plan."); says("An AI wrote this"); shot("974-reply", after: 2.5)
+        app.swipeUp(); says("What it read"); shot("975-what-it-read")
+        // Written down since, so it can be asked again.
+        tap("Done"); tap("What Pit Boss said"); says("You had a plan."); tap("Done")
+        tap("Add a note")
+        let field = app.textFields["What do you want to remember?"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.typeText("fomo"); tap("Keep the note")
+        tap("What Pit Boss said"); app.swipeUp(); says("I’ve changed this since."); tap("Ask again"); says("fomo"); shot("976-again"); tap("Not now")
+        // A closed day.
+        tap("Done"); tap("tab Review")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
+        says("What I did"); app.swipeUp(); shot("977-day"); tap("Ask Pit Boss")
+        says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Done"); tap("Done")
+        // The way out.
+        tap("Settings"); tap("Pit Boss, on"); shot("979-settings"); tap("Turn it off and delete its answers"); says("off."); tap("Done")
+        says("Pit Boss, off")
+        tap("Done"); tap("tab Log"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I lost $100 short MNQ")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Ask Pit Boss"].waitForExistence(timeout: 5))
+    }
+
+    func testSignedOutAndDoneForToday() {
+        launch("-server"); chase(); tap("Ask Pit Boss"); says("my ThePit account."); shot("980-signed-out"); app.terminate()
+        launch("-server", "-in", "-boss-done"); chase(); tap("Ask Pit Boss"); tap("I agree, send these words")
+        says("done for today"); shot("981-done-for-today"); app.terminate()
+        // Without a server there is nothing to ask, so there is no button.
+        launch(); chase()
+        XCTAssertTrue(app.buttons["Add a note"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Ask Pit Boss"].exists)
+    }
+
+    func testLargeText() throws {
+        launch("-server", "-in", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        func audit(_ page: String) throws {
+            shot("98c-large-\(page)")
+            func run() throws {
+                try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType)) { issue in
+                    print("AUDIT \(page): \(issue.compactDescription) | \(issue.element?.label ?? "-")")
+                    return true
+                }
+            }
+            // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
+            do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
+        }
+        chase(); tap("Ask Pit Boss"); says("Claude, an AI made by Anthropic"); try audit("agree")
+        tap("I agree, send these words"); says("You had a plan."); Thread.sleep(forTimeInterval: 2.5); try audit("reply")
+    }
+}

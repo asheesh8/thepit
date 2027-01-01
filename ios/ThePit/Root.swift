@@ -11,6 +11,7 @@ enum Page: Equatable {
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case settings, habit, learn, about, sync
+    case boss(PitBoss.Subject), bossSettings
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -19,16 +20,18 @@ final class Pit {
     let store: Store
     let ledger: Ledger
     let sync: Sync
+    let boss: PitBoss
     var tab = Tab.today
     var page = Page.tabs
     var day = TradingDay()
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    init(store: Store, ledger: Ledger, sync: Sync) {
+    init(store: Store, ledger: Ledger, sync: Sync, boss: PitBoss) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
+        self.boss = boss
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -76,6 +79,7 @@ final class Pit {
 
     func erase() {
         ledger.erase()
+        boss.erase()
         store.erase()
         show(.today)
     }
@@ -113,6 +117,8 @@ struct RootView: View {
             case .learn: LearnView()
             case .about: AboutView()
             case .sync: SyncView()
+            case .boss(let subject): BossView(subject: subject)
+            case .bossSettings: BossSettings()
             }
         }
         .environment(pit)
@@ -123,7 +129,7 @@ struct RootView: View {
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
-        .onChange(of: pit.ledger.book) { pit.sync.soon() }
+        .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.boss.tidy() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
 }

@@ -20,8 +20,17 @@ enum Samples {
         if arguments.contains("-demo") { demo(store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
-        let account = Secrets(read: { nil }, save: { _ in true })
-        return Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger))
+        let folder = file.deletingLastPathComponent(), home = folder.appending(path: "account.json")
+        var session: Server.Session?
+        if arguments.contains("-in") {
+            let user = UUID()
+            session = Server.Session(user: user, email: "trader@example.com", access: "a", refresh: "b", until: .distantFuture)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? JSONEncoder().encode(Sync.Known(user: user, email: "trader@example.com")).write(to: home)
+        }
+        let account = Secrets(read: { session }, save: { session = $0; return true })
+        let sync = Sync(server: arguments.contains("-server") ? pretend : nil, file: home, secrets: account, store: store, ledger: ledger)
+        return Pit(store: store, ledger: ledger, sync: sync, boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger))
     }
 
     /// Stands in for ThePit's server in pictures. It knows one password and keeps nothing.
@@ -30,7 +39,12 @@ enum Samples {
         Server(address: URL(string: "https://example.invalid")!, key: "") { request in
             let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
             var reply: Any = [:] as [String: Any]
-            if request.url!.path.hasSuffix("token") {
+            if request.url!.path.hasSuffix("pit-boss") {
+                // Long enough to see that it is reading.
+                try await Task.sleep(for: .seconds(2))
+                if ProcessInfo.processInfo.arguments.contains("-boss-done") { return (Data(), 429) }
+                reply = ["text": roast]
+            } else if request.url!.path.hasSuffix("token") {
                 guard body["password"] as? String == "correct" else { return (Data(), 400) }
                 reply = ["access_token": "a", "refresh_token": "b", "expires_in": 3600, "user": ["id": UUID().uuidString, "email": body["email"]!]] as [String: Any]
             } else if let changes = body["changes"] as? [[String: Any]] {
@@ -40,6 +54,17 @@ enum Samples {
             return (try JSONSerialization.data(withJSONObject: reply), 200)
         }
     }
+
+    /// Written by hand for pictures. No AI was asked.
+    private static let roast = """
+        You had a plan. You chased anyway.
+
+        You said you’d wait for a sweep of Asia high, then a 5-minute entry. This trade had neither. You wrote “chased it” yourself, so you knew before the $100 was gone.
+
+        What you did right: you logged it straight away, and you said you wanted your next setup, not your money back. That’s the trader who signed the plan this morning.
+
+        One thing for next time. Before you click, say the setup out loud. If you can’t name it, you’re not in your plan.
+        """
 
     private static func checkIn(_ day: TradingDay, at date: Date? = nil, sleep: CheckIn.Sleep = .sixToSeven, push: CheckIn.Push = .nothing,
                                 argument: CheckIn.Argument = .no, mood: CheckIn.Mood = .calm, habit: Habit.Answer? = nil) -> CheckIn {

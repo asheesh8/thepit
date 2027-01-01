@@ -334,6 +334,7 @@ struct TradeView: View {
                     Line(label: "What do you want to remember?", text: Binding { text } set: { note = $0 }, limit: 200) { keep(trade) }
                     Main(label: "Keep the note") { keep(trade) }.padding(.vertical, 12)
                 } else {
+                    BossButton(subject: .trade(id))
                     HStack {
                         Plain(label: trade.note.isEmpty ? "Add a note" : "Change the note") { note = trade.note }
                         Spacer()
