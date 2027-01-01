@@ -132,7 +132,7 @@ struct BossTerms: View {
     }
 }
 
-/// What it said on the panel color, what it read on the page.
+/// What it said, and under a line, what it read.
 private struct BossReply: View {
     let critique: PitBoss.Critique
     let fresh: Bool
@@ -162,9 +162,7 @@ private struct BossReply: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, 24).padding(.trailing, 20).padding(.top, 22).padding(.bottom, 26)
-                        .foregroundStyle(Color.panelInk)
-                        // The panel carries on above the first word when the page is pulled down.
-                        .background(alignment: .bottom) { Color.panel.padding(.top, -1000) }
+                        Rectangle().fill(Color.line).frame(height: 1).padding(.leading, 24).padding(.trailing, 20).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 10) {
                             Text("What it read").font(.pitLabel(16)).foregroundStyle(Color.soft).accessibilityAddTraits(.isHeader)
                             Words([.mine(critique.words)], size: 25)
