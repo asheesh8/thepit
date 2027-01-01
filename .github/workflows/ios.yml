@@ -83,7 +83,7 @@ jobs:
           except FileNotFoundError: tests = []
           for a in (a for t in tests for a in t["attachments"]):
               name = a["suggestedHumanReadableName"].split("_")[0]
-              if not name[:2].isdigit(): continue
+              if not name[1:2].isdigit(): continue
               subprocess.run(["sips", "-Z", "1000", "-s", "format", "jpeg", "-s", "formatOptions", "60", str(out / a["exportedFileName"]), "--out", "small.jpg"], capture_output=True)
               data = base64.b64encode(open("small.jpg", "rb").read()).decode()
               for i in range(0, len(data), 4000): print(f"PIC {name} {data[i:i + 4000]}")
@@ -165,19 +165,3 @@ jobs:
           }
           go ../old/ios testWrite
           go ios testRead
-
-  # Taps through the same few screens hundreds of times and counts the taps that did nothing. Only when asked for.
-  taps:
-    if: contains(github.event.head_commit.message, '[taps')
-    runs-on: macos-15
-    timeout-minutes: 40
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app
-          id=$(xcrun simctl create "Pit taps" "iPhone 17"); xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
-          TEST_RUNNER_TAPS=1 xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" CODE_SIGNING_ALLOWED=NO \
-            -only-testing:ThePitUITests/TapsTests 2>&1 | grep -E "error:|Test Case|TEST|TAPS"

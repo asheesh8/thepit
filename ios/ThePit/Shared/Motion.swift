@@ -3,63 +3,79 @@ import UIKit
 
 /// What happens between tapping an answer and the next question.
 ///
-/// The tapped words lift off the red panel and fly into the sentence, turning from white to red as they cross
-/// the panel's edge. The words already there move over, the app writes its next words, and the red settles at
-/// its new height. The old question and its answers drop away first, then the new question comes, then its
-/// answers, so it is clear what changed. The page itself never moves, and nothing waits: the next answer can
-/// be tapped at any time.
+/// The tapped words lift off the panel and fly into the sentence, changing ink as they cross the panel's edge.
+/// The words already there move over, the app's next words fade in, and the panel settles at its new height,
+/// all at once and in about a third of a second. The page itself never moves, and nothing waits: the next
+/// answer can be tapped at any time, and the words carry on from where they are.
 ///
-/// Everything drawn is worked out from one clock, so a tap halfway through carries on from where the words are.
+/// Each word is a picture made once, and Core Animation moves it. Nothing is redrawn while it moves, so the
+/// movement stays smooth however busy the app is.
 @Observable
 final class Motion {
-    struct Word: Equatable { var text: String; var bold: Bool; var x, y, width, size: CGFloat; var line = 0; var hidden = false }
+    // MARK: Colors and times
+
+    /// Words and the line above the panel's edge, then the same on the panel, then the panel itself.
+    static let ink = Color.ink, panelInk = Color.panelInk
+    static let mark = Color.mark, panelMark = Color.panelMark
+    static let panelColor = Color.panel
+
+    enum Time {
+        /// The old question and answers go.
+        static let out = 0.1
+        /// The picked words cross.
+        static let flight = 0.28
+        /// The words already there, and the panel, move over.
+        static let slide = 0.26
+        /// The app's next words, the next question and its answers come.
+        static let wait = 0.08, come = 0.2
+        /// A whole page clears before anything flies over it.
+        static let lead = 0.05
+        static let all = 0.32
+    }
+
+    struct Word: Equatable { var text: String; var bold: Bool; var x, y, width, size: CGFloat; var line = 0; var opacity = 1.0 }
     struct Blank: Equatable { var x, y, width: CGFloat }
     struct Scene: Equatable { var words: [Word] = []; var blank: Blank? }
     struct Label {
         let text: String
         let frame: CGRect
-        /// The words stand on the red itself, so they leave a gap there. A white button stays white.
+        /// The words stand on the panel itself, so they leave a gap there. A filled button stays filled.
         let bare: Bool
     }
 
-    /// Stretches every movement, so a film can be made in slow motion and played back smoothly.
+    /// Stretches every movement, so it can be looked at in slow motion.
     static var pace = 1.0
-    private var length: Double { crossing ? 1.15 : 1.0 }
-    /// When the picked words touch down.
-    static let landing = 0.5
 
-    private(set) var moving = false
-    /// The whole page is changing. The old one clears first, so nothing ever flies over words that are still there.
+    private(set) var moving = false { didSet { busy = moving } }
+    /// The same, for views that only ask once and shouldn't be drawn again when it changes.
+    @ObservationIgnored private(set) var busy = false
+    /// The whole page is changing.
     @ObservationIgnored private(set) var crossing = false
-    /// How long the words wait for that.
-    private var lead: Double { crossing ? 0.14 : 0 }
-    /// The question standing in the panel. It goes before the answer passes it.
-    @ObservationIgnored var question: CGRect?
-    @ObservationIgnored private var asked: CGRect?
-    @ObservationIgnored private var start = Date.distantPast
-    @ObservationIgnored private var started = false
+    private var lead: Double { crossing ? Time.lead : 0 }
+    /// The first picture of the new page is laid out, and everything is on its way.
+    @ObservationIgnored private var launched = false
     @ObservationIgnored private var turn = 0
-    @ObservationIgnored private var felt = 0
     @ObservationIgnored private var before = Scene()
     @ObservationIgnored private var after = Scene()
-    @ObservationIgnored private var steps: [Step] = []
     @ObservationIgnored private var arrived = false
-    @ObservationIgnored private var edgeBefore: CGFloat = 0
-    /// Where the red panel starts on the page now showing.
-    @ObservationIgnored var panel: CGFloat = -1
+    @ObservationIgnored private(set) var edgeBefore: CGFloat = 0
+    /// Where the panel starts on the page now showing.
+    @ObservationIgnored var panel: CGFloat = -1 {
+        didSet { if moving, launched, panel != oldValue { slideEdge(from: edgeNow) } }
+    }
     @ObservationIgnored var labels: [UUID: Label] = [:]
     @ObservationIgnored private var lifted: Label?
     @ObservationIgnored private var liftsAcross = false
     @ObservationIgnored private var flying: Label?
-    /// A picture of the page before. Within a sentence, only its red part is used.
-    @ObservationIgnored private var old: (picture: Image, size: CGSize, whole: Bool)?
+    @ObservationIgnored weak var stage: Stage?
+    @ObservationIgnored private let papers = NSHashTable<PaperView>.weakObjects()
+    @ObservationIgnored private var starter: Starter?
 
-    private struct Step {
+    struct Step {
         enum Way { case stays, flies, written, rewritten, leaves }
         let way: Way
         let from: Word
         let to: Word
-        var delay = 0.0
         /// The word wasn't on the button, so it appears on the way.
         var appears = false
     }
@@ -72,87 +88,113 @@ final class Motion {
     /// Call just before a page with other contents takes this one's place.
     func cross() {
         defer { lifted = nil }
-        guard !UIAccessibility.isReduceMotionEnabled, panel >= 0 else { return stop() }
-        edgeBefore = moving ? edge(at: .now) : panel
-        old = picture(whole: true)
+        guard !UIAccessibility.isReduceMotionEnabled, panel >= 0, let stage else { return stop() }
+        edgeBefore = edgeNow
         crossing = true
         flying = liftsAcross ? lifted : nil
         before = Scene()
         after = Scene()
-        steps = []
+        stage.hold(before, edge: edgeBefore, picked: flying, whole: true)
         begin()
-        // The next page may have no sentence. If it has one, it says so.
-        arrived = true
     }
 
     /// Call just before the sentence changes.
     func move() {
         defer { lifted = nil }
-        guard !UIAccessibility.isReduceMotionEnabled, !(moving ? before : after).words.isEmpty || lifted != nil else { return }
-        let now = Date.now
-        (before, edgeBefore) = moving ? (scene(at: now), edge(at: now)) : (after, panel)
-        flying = lifted
-        old = picture(whole: false)
+        let now = moving ? (launched ? stage?.now() ?? after : before) : after
+        guard !UIAccessibility.isReduceMotionEnabled, let stage, !now.words.isEmpty || lifted != nil else { return }
+        edgeBefore = edgeNow
+        before = now
+        after = now
         crossing = false
-        steps = before.words.map { Step(way: .stays, from: $0, to: $0) }
-        after = before
+        flying = lifted
+        stage.hold(before, edge: edgeBefore, picked: flying, whole: false)
         begin()
     }
 
     private func begin() {
-        start = .now
-        started = false
-        asked = question
-        question = nil
         arrived = false
+        launched = false
         moving = true
         turn += 1
+        for paper in papers.allObjects { paper.stand(at: edgeBefore) }
         let mine = turn
-        // The next page has no sentence, so there is nothing to move to.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if self.turn == mine, !self.arrived { self.moving = false } }
-        // In case nothing is ever drawn.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2 + length * Self.pace) { if self.turn == mine { self.moving = false } }
+        // The next page is laid out between now and the next picture on the screen. Then everything starts together.
+        starter = Starter { [weak self] pictures in
+            guard let self, self.turn == mine, self.moving else { return true }
+            // A page with no sentence, or the same one, never says it has arrived.
+            guard self.arrived || pictures >= 2 else { return false }
+            self.launch()
+            return true
+        }
     }
 
-    /// The clock starts with the first picture drawn, so a phone that needs a moment shows the whole movement.
-    private func tick(_ date: Date) {
-        guard !started else { return }
-        started = true
-        start = date
+    private func launch() {
+        launched = true
+        stage?.goal = panel
+        stage?.play(plan(), blank: (before.blank, after.blank), flies: flying != nil, lead: lead)
+        slideEdge(from: edgeBefore)
         let mine = turn
-        DispatchQueue.main.asyncAfter(deadline: .now() + length * Self.pace) { if self.turn == mine { self.moving = false } }
-    }
-
-    private func picture(whole: Bool) -> (Image, CGSize, Bool)? {
-        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
-        guard let window = windows.first else { return nil }
-        let image = UIGraphicsImageRenderer(size: window.bounds.size).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: false) }
-        return (Image(uiImage: image), window.bounds.size, whole)
-    }
-
-    /// The sentence as it will stand. Nothing means it has to scroll, and then it just appears.
-    func arrive(_ scene: Scene?) {
-        guard let scene else { moving = false; after = Scene(); return }
-        after = scene
-        arrived = true
-        if moving {
-            plan()
-            let mine = turn
-            if flying != nil, felt != turn {
-                felt = turn
-                DispatchQueue.main.asyncAfter(deadline: .now() + (Self.landing + lead) * Self.pace) {
-                    if self.turn == mine { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7) }
-                }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Time.all + lead) * Self.pace) { if self.turn == mine { self.finish() } }
+        if flying != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (Time.flight * 0.8 + lead) * Self.pace) {
+                if self.turn == mine { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7) }
             }
         }
     }
 
+    private func finish() {
+        moving = false
+        launched = false
+        starter = nil
+        // The page's own words are back before these go, so there is never a moment with neither.
+        let mine = turn
+        starter = Starter { [weak self] pictures in
+            guard let self, self.turn == mine else { return true }
+            if pictures >= 2 { self.stage?.clear(); return true }
+            return false
+        }
+    }
+
+    /// The sentence as it will stand. Nothing means it has to scroll, and then it just appears.
+    func arrive(_ scene: Scene?) {
+        guard let scene else {
+            after = Scene()
+            if moving { finish() }
+            return
+        }
+        arrived = true
+        guard scene != after || !launched else { return }
+        if moving, launched, let stage {
+            // The page moved while the words were on their way, so they go on to the new places.
+            before = stage.now()
+            after = scene
+            flying = nil
+            stage.goal = panel
+            stage.play(plan(), blank: (before.blank, after.blank), flies: false, lead: 0)
+        } else {
+            after = scene
+        }
+    }
+
     /// The trader went somewhere else.
-    func stop() { moving = false; after = Scene(); turn += 1 }
+    func stop() { moving = false; launched = false; after = Scene(); turn += 1; starter = nil; stage?.clear() }
+
+    // MARK: The panel's edge
+
+    private var edgeNow: CGFloat { moving ? (launched ? stage?.edge ?? panel : edgeBefore) : panel }
+
+    private func slideEdge(from: CGFloat) {
+        stage?.slideEdge(from: from, to: panel)
+        for paper in papers.allObjects { paper.slide(from: from, to: panel) }
+    }
+
+    /// A page's paper is on the screen. Until everything starts, its panel stands where the last one did.
+    func add(_ paper: PaperView) { papers.add(paper); if moving { paper.stand(at: launched ? panel : edgeBefore) } }
 
     // MARK: Who goes where
 
-    private func plan() {
+    private func plan() -> [Step] {
         var old: [String: [Word]] = [:]
         for word in before.words { old["\(word.bold)\(word.text)", default: []].append(word) }
         var kept: [Int: Word] = [:]
@@ -167,38 +209,28 @@ final class Motion {
         let new = after.words.enumerated().filter { kept[$0.offset] == nil }.map(\.element)
         let isNew = Set(new.map { Self.plain($0.text) })
         if !new.contains(where: { $0.bold && onButton.contains(Self.plain($0.text)) }), !onButton.isSubset(of: isNew) { flying = nil; button = [] }
-        let flies = { (index: Int, word: Word) in
-            self.flying != nil && kept[index] == nil && (word.bold || onButton.contains(Self.plain(word.text)))
-        }
-        let firstFlight = after.words.enumerated().first { flies($0.offset, $0.element) }?.offset
-        var flights = 0, written = 0
         // One or two words can slide to another line. More would run over each other, so from the first of them on,
-        // the sentence fades and comes back in its new lines. What stands before it stays in sight.
+        // the old lines fade into the new ones. What stands before it stays in sight.
         let wrapped = kept.filter { $0.value.line != after.words[$0.key].line }.keys
         let breaks = wrapped.count < 3 ? Int.max : wrapped.min()!
         var along: CGFloat = 0
 
-        steps = old.values.joined().filter { !$0.hidden }.map { Step(way: .leaves, from: $0, to: $0) }
+        var steps = old.values.joined().map { Step(way: .leaves, from: $0, to: $0) }
         for (index, word) in after.words.enumerated() {
             if let from = kept[index] {
-                if from.hidden { steps.append(Step(way: .written, from: word, to: word, delay: 0.1)) }
-                else if index < breaks { steps.append(Step(way: .stays, from: from, to: word)) }
-                else { steps.append(Step(way: .rewritten, from: from, to: word, delay: 0.14)) }
-            } else if flies(index, word), let flying {
+                steps.append(Step(way: index < breaks ? .stays : .rewritten, from: from, to: word))
+            } else if let flying, word.bold || onButton.contains(Self.plain(word.text)) {
                 let size = button.first?.size ?? Self.size(of: flying)
                 var from = Word(text: word.text, bold: word.bold, x: flying.frame.minX + along, y: flying.frame.midY - size * SentenceLayout.lineBox / 2, width: 0, size: size)
                 let match = button.firstIndex { Self.plain($0.text) == Self.plain(word.text) }
                 if let match { from.x = button.remove(at: match).x }
                 along += (SentenceLayout.measure(word.text, bold: word.bold) + SentenceLayout.measure(" ", bold: false)) * size
-                steps.append(Step(way: .flies, from: from, to: word, delay: min(Double(flights) * 0.014, 0.07), appears: match == nil))
-                flights += 1
+                steps.append(Step(way: .flies, from: from, to: word, appears: match == nil))
             } else {
-                // Words before the answer set it up. Words after it wait until it has landed.
-                let early = flying == nil || index < firstFlight ?? 0
-                steps.append(Step(way: .written, from: word, to: word, delay: (early ? 0.1 : 0.42) + min(Double(written) * 0.05, early ? 0.2 : 0.22)))
-                written += 1
+                steps.append(Step(way: .written, from: word, to: word))
             }
         }
+        return steps
     }
 
     private static func plain(_ text: String) -> String {
@@ -217,184 +249,420 @@ final class Motion {
             return Word(text: String(part), bold: true, x: x, y: label.frame.midY - size * SentenceLayout.lineBox / 2, width: width, size: size)
         }
     }
+}
 
-    // MARK: The clock
+/// Counts the pictures the screen has shown, until it is told that's enough.
+private final class Starter: NSObject {
+    private var link: CADisplayLink?
+    private var pictures = 0
+    private let each: (Int) -> Bool
 
-    private func time(_ date: Date) -> Double { max(0, date.timeIntervalSince(start)) / Self.pace }
-
-    func edge(at date: Date) -> CGFloat { mix(edgeBefore, panel, settle(part(time(date), 0.06, 0.5))) }
-
-    private struct Drawn { var word: Word; var opacity = 1.0; var shown = 1.0 }
-
-    private func drawn(_ step: Step, _ time: Double) -> Drawn {
-        switch step.way {
-        case .leaves: return Drawn(word: step.from, opacity: 1 - part(time, 0, 0.16))
-        case .written: return Drawn(word: step.to, shown: ease(part(time, step.delay, 0.2)))
-        case .rewritten:
-            if time < step.delay { return Drawn(word: step.from, opacity: 1 - part(time, 0, 0.12)) }
-            return Drawn(word: step.to, opacity: ease(part(time, step.delay, 0.24)))
-        case .stays:
-            let p = settle(part(time, 0.02, 0.5))
-            return Drawn(word: Word(text: step.to.text, bold: step.to.bold, x: mix(step.from.x, step.to.x, p), y: mix(step.from.y, step.to.y, p),
-                                    width: step.to.width, size: mix(step.from.size, step.to.size, p)))
-        case .flies:
-            // The phrase crosses together with each word a moment behind the last, and drops onto the line.
-            // Halfway it is a little larger, as if picked up off the page.
-            let p = part(time, step.delay, 0.5), q = part(time, 0.04, 0.56)
-            let size = mix(step.from.size, step.to.size, ease(q)) * (1 + 0.06 * sin(.pi * q))
-            return Drawn(word: Word(text: step.to.text, bold: step.to.bold, x: mix(step.from.x, step.to.x, ease(q)), y: mix(step.from.y, step.to.y, land(p)),
-                                    width: step.to.width, size: size),
-                         opacity: step.appears ? part(p, 0, 0.35) : 1)
-        }
+    init(_ each: @escaping (Int) -> Bool) {
+        self.each = each
+        super.init()
+        link = CADisplayLink(target: Relay(self), selector: #selector(Relay.tick))
+        link?.add(to: .main, forMode: .common)
     }
 
-    private func blank(_ time: Double) -> Blank? {
-        guard arrived else { return before.blank }
-        // The line waits for the answer to land on it, then slides on to the next gap.
-        let p = ease(part(time, flying == nil ? 0.05 : 0.26, 0.42))
-        switch (before.blank, after.blank) {
-        // Sliding to another line, it would strike through the words landing there. It closes, then opens again below them.
-        case let (old?, new?) where flying != nil && abs(old.y - new.y) > 8:
-            let out = ease(part(time, 0.1, 0.16)), come = ease(part(time, 0.5, 0.3))
-            if out < 1 { return Blank(x: old.x + old.width * out, y: old.y, width: old.width * (1 - out)) }
-            return Blank(x: new.x, y: new.y, width: new.width * come)
-        case let (old?, new?): return Blank(x: mix(old.x, new.x, p), y: mix(old.y, new.y, p), width: mix(old.width, new.width, p))
-        case let (nil, new?): return Blank(x: new.x, y: new.y, width: new.width * ease(part(time, 0.1, 0.34)))
-        case let (old?, nil):
-            let p = ease(part(time, 0, 0.16))
-            return Blank(x: old.x + old.width * p, y: old.y, width: old.width * (1 - p))
-        case (nil, nil): return nil
-        }
-    }
+    deinit { link?.invalidate() }
 
-    private func scene(at date: Date) -> Scene {
-        let now = time(date) - lead
-        let words = steps.filter { $0.way != .leaves }.map { step in
-            let item = drawn(step, now)
-            var word = item.word
-            word.line = step.to.line
-            word.hidden = item.shown < 0.5 || (step.way == .rewritten && now >= step.delay && item.opacity < 0.5)
-            return word
-        }
-        return Scene(words: words, blank: blank(now))
-    }
-
-    // MARK: Drawing
-
-    func draw(in context: GraphicsContext, size: CGSize, origin: CGPoint, at date: Date) {
-        tick(date)
-        let now = time(date), edge = self.edge(at: date) - origin.y
-        let words = steps.map { drawn($0, now - lead) }
-        let line = blank(now - lead)
-        // Red ink above the panel's edge, white ink below it.
-        for above in [true, false] {
-            var page = context
-            page.clip(to: Path(above ? CGRect(x: 0, y: 0, width: size.width, height: max(0, edge)) : CGRect(x: 0, y: edge, width: size.width, height: max(0, size.height - edge))))
-            let ink: Color = above ? .pit : .white
-            // The old question and the answers that weren't picked drop away, leaving a gap where the picked one was.
-            // When the whole page changes, its upper part fades too.
-            let gone = part(now, 0, 0.16)
-            if above, gone < 1, let old, old.whole {
-                var paper = page
-                paper.opacity = 1 - gone
-                // Only its white part. Where it was red, the red slides away and uncovers the new page.
-                paper.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: max(0, edgeBefore - origin.y))))
-                paper.draw(old.picture, in: CGRect(origin: CGPoint(x: -origin.x, y: -origin.y), size: old.size))
-            }
-            if !above, gone < 1, let old {
-                var panel = page
-                panel.opacity = 1 - gone
-                let drop = 26 * gone * gone - origin.y
-                // Only its red part, or the white above it would show when the red rises.
-                panel.clip(to: Path(CGRect(x: 0, y: edgeBefore + drop, width: size.width, height: size.height)))
-                panel.draw(old.picture, in: CGRect(origin: CGPoint(x: -origin.x, y: drop), size: old.size))
-                if let asked { panel.fill(Path(asked.insetBy(dx: -3, dy: -2).offsetBy(dx: -origin.x, dy: drop)), with: .color(.pit.opacity(part(now, 0, 0.05)))) }
-                if let flying, flying.bare { panel.fill(Path(flying.frame.insetBy(dx: -3, dy: -1).offsetBy(dx: -origin.x, dy: drop)), with: .color(.pit)) }
-            }
-            for item in words where item.opacity > 0 && item.shown > 0 {
-                let word = item.word, top = word.y - origin.y, height = word.size * SentenceLayout.lineBox
-                guard above ? top < edge : top + height > edge else { continue }
-                var spot = page
-                spot.opacity = item.opacity
-                if item.shown < 1 { spot.clip(to: Path(CGRect(x: word.x - origin.x - 2, y: top, width: (word.width + 4) * item.shown, height: height))) }
-                spot.draw(Text(verbatim: word.text).font(.custom(word.bold ? PitFont.bold : PitFont.regular, fixedSize: word.size))
-                    .tracking(word.size * SentenceLayout.tracking).foregroundStyle(ink), at: CGPoint(x: word.x - origin.x, y: top), anchor: .topLeading)
-            }
-            if let line, line.width > 0.5 {
-                page.fill(Path(CGRect(x: line.x - origin.x, y: line.y - origin.y, width: line.width, height: 4)), with: .color(ink))
-            }
+    /// A display link holds on to its target, so it holds this instead.
+    private final class Relay: NSObject {
+        weak var owner: Starter?
+        init(_ owner: Starter) { self.owner = owner }
+        @objc func tick(_ link: CADisplayLink) {
+            guard let owner else { return link.invalidate() }
+            owner.pictures += 1
+            if owner.each(owner.pictures) { link.invalidate() }
         }
     }
 }
 
-// MARK: Curves
+// MARK: Moving pictures
 
-private func part(_ time: Double, _ start: Double, _ length: Double) -> Double { min(1, max(0, (time - start) / length)) }
-private func mix(_ a: CGFloat, _ b: CGFloat, _ p: Double) -> CGFloat { a + (b - a) * p }
-private func ease(_ p: Double) -> Double { p < 0.5 ? 4 * p * p * p : 1 - pow(-2 * p + 2, 3) / 2 }
-private func settle(_ p: Double) -> Double { 1 - pow(1 - p, 4) }
-/// Goes a little past, then comes back to rest.
-private func land(_ p: Double) -> Double { 1 + 1.9 * pow(p - 1, 3) + 0.9 * pow(p - 1, 2) }
+extension CALayer {
+    /// Moves something from here to there. The layer itself is already there, so nothing is left to clean up.
+    fileprivate func go(_ key: String, from: Any, to: Any, after delay: Double = 0, for length: Double, _ curve: CAMediaTimingFunction = .settle) {
+        let animation = CABasicAnimation(keyPath: key)
+        animation.fromValue = from
+        animation.toValue = to
+        animation.duration = length * Motion.pace
+        animation.beginTime = CACurrentMediaTime() + delay * Motion.pace
+        animation.fillMode = .both
+        animation.timingFunction = curve
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        setValue(to, forKeyPath: key)
+        add(animation, forKey: key)
+    }
+}
+
+extension CAMediaTimingFunction {
+    /// Off at once, then gently to rest.
+    fileprivate static let settle = CAMediaTimingFunction(controlPoints: 0.22, 0.75, 0.2, 1)
+    fileprivate static let even = CAMediaTimingFunction(name: .easeOut)
+}
+
+/// One word, drawn once. Its place on the screen is the top left corner of its letters' box.
+enum Ink {
+    /// `spare` is room around the letters, so nothing that leans out of its box is cut off.
+    static func draw(_ text: String, bold: Bool, size: CGFloat, color: CGColor, at fraction: CGPoint, spare: CGFloat, scale: CGFloat) -> UIImage {
+        let font = UIFont(name: bold ? PitFont.bold : PitFont.regular, size: size) ?? .systemFont(ofSize: size, weight: bold ? .bold : .regular)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: font, .kern: size * SentenceLayout.tracking, NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+        ]))
+        let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+        let box = CGSize(width: (width + spare * 2).rounded(.up), height: (size * SentenceLayout.lineBox + spare * 2).rounded(.up))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = false
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: box, format: format).image { picture in
+            let page = picture.cgContext
+            page.textMatrix = .identity
+            page.translateBy(x: 0, y: box.height)
+            page.scaleBy(x: 1, y: -1)
+            page.textPosition = CGPoint(x: spare + fraction.x, y: box.height - spare - fraction.y - font.ascender)
+            CTLineDraw(line, page)
+        }
+    }
+}
+
+/// Holds the words while they move, over every page.
+final class Stage: UIView {
+    /// What is above the panel's edge, and what is on the panel. Each shows only its own side of the edge.
+    private let above = UIView(), below = UIView()
+    private var items: [Item] = []
+    private var lines: [[CALayer]] = []
+    private weak var gap: UIView?
+    /// Where the edge is going.
+    var goal: CGFloat = .greatestFiniteMagnitude
+    private var tall: CGFloat { max(bounds.height, 1) + 200 }
+
+    private struct Item { let word: Motion.Word; let layers: [CALayer]; let leaves: Bool }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+        for side in [above, below] {
+            side.layer.anchorPoint = .zero
+            side.clipsToBounds = true
+            addSubview(side)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Without animations nobody asked for.
+    private func at(once work: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        traitCollection.performAsCurrent(work)
+        CATransaction.commit()
+    }
+
+    // MARK: The edge
+
+    private func stand(_ edge: CGFloat) {
+        above.layer.removeAllAnimations()
+        below.layer.removeAllAnimations()
+        above.layer.position = .zero
+        above.layer.bounds = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, edge))
+        below.layer.position = CGPoint(x: 0, y: edge)
+        below.layer.bounds = CGRect(x: 0, y: edge, width: bounds.width, height: tall)
+    }
+
+    /// Where the edge is at this moment.
+    var edge: CGFloat { (below.layer.presentation() ?? below.layer).position.y }
+
+    func slideEdge(from: CGFloat, to: CGFloat) {
+        at {
+            stand(from)
+            guard from != to else { return }
+            let time = Motion.Time.slide
+            above.layer.go("bounds.size.height", from: max(0, from), to: max(0, to), for: time)
+            below.layer.go("position.y", from: from, to: to, for: time)
+            below.layer.go("bounds.origin.y", from: from, to: to, for: time)
+        }
+    }
+
+    // MARK: Before
+
+    /// Everything as it is now, standing still, while the next page is laid out underneath.
+    func hold(_ scene: Motion.Scene, edge: CGFloat, picked: Motion.Label?, whole: Bool) {
+        let window = window
+        let size = bounds.size
+        // A picture of the old page, or only of its panel. The screen already has it, so this takes no drawing.
+        func picture(_ part: CGRect) -> UIView? {
+            guard part.height > 1, let view = window?.resizableSnapshotView(from: part, afterScreenUpdates: false, withCapInsets: .zero) else { return nil }
+            let frame = UIView(frame: part)
+            view.frame = frame.bounds
+            frame.addSubview(view)
+            return frame
+        }
+        let panel = picture(CGRect(x: 0, y: max(0, edge), width: size.width, height: size.height - max(0, edge)))
+        let page = whole ? picture(CGRect(x: 0, y: 0, width: size.width, height: min(size.height, max(0, edge)))) : nil
+        at {
+            clear()
+            stand(edge)
+            if let page { above.addSubview(page) }
+            if let panel {
+                if let picked, picked.bare {
+                    // The picked words leave a gap as soon as they set off.
+                    let gap = UIView(frame: picked.frame.insetBy(dx: -3, dy: -1).offsetBy(dx: 0, dy: -panel.frame.minY))
+                    gap.backgroundColor = UIColor(Motion.panelColor)
+                    gap.isHidden = true
+                    panel.addSubview(gap)
+                    self.gap = gap
+                }
+                below.addSubview(panel)
+            }
+            put(scene)
+        }
+    }
+
+    private func put(_ scene: Motion.Scene) {
+        for word in scene.words where word.opacity > 0.01 {
+            let layers = make(word, from: word)
+            for layer in layers { layer.opacity = Float(word.opacity) }
+            items.append(Item(word: word, layers: layers, leaves: false))
+        }
+        if let blank = scene.blank { lines = [rule(blank)] }
+    }
+
+    private func drop() {
+        for item in items { item.layers.forEach { $0.removeFromSuperlayer() } }
+        lines.joined().forEach { $0.removeFromSuperlayer() }
+        items = []
+        lines = []
+    }
+
+    func clear() {
+        drop()
+        for side in [above, below] { side.subviews.forEach { $0.removeFromSuperview() } }
+    }
+
+    // MARK: On the way
+
+    func play(_ steps: [Motion.Step], blank: (Motion.Blank?, Motion.Blank?), flies: Bool, lead: Double) {
+        typealias Time = Motion.Time
+        at {
+            drop()
+            gap?.isHidden = !flies
+            for side in [above, below] {
+                for picture in side.subviews where picture.layer.opacity == 1 { picture.layer.go("opacity", from: 1, to: 0, for: Time.out, .even) }
+            }
+            for step in steps {
+                switch step.way {
+                case .leaves: fade(step.from, out: true)
+                case .rewritten:
+                    fade(step.from, out: true)
+                    fade(step.to, from: 0, after: lead + 0.06, for: 0.16)
+                case .written: fade(step.to, from: 0, after: lead + Time.wait, for: Time.come)
+                case .stays, .flies:
+                    let layers = make(step.to, from: step.from), time = step.way == .flies ? Time.flight : Time.slide
+                    let scale = step.from.size / step.to.size
+                    for layer in layers {
+                        let there = layer.position
+                        layer.go("position", from: CGPoint(x: there.x + step.from.x - step.to.x, y: there.y + step.from.y - step.to.y), to: there, after: lead, for: time)
+                        if scale != 1 { layer.go("transform.scale", from: scale, to: 1, after: lead, for: time) }
+                        if step.appears { layer.go("opacity", from: 0, to: 1, after: lead, for: 0.16, .even) }
+                        else if step.from.opacity < 1 { layer.go("opacity", from: step.from.opacity, to: 1, for: 0.12, .even) }
+                    }
+                    items.append(Item(word: step.to, layers: layers, leaves: false))
+                }
+            }
+            play(blank, flies: flies, lead: lead)
+        }
+    }
+
+    private func fade(_ word: Motion.Word, out: Bool) {
+        let layers = make(word, from: word)
+        for layer in layers { layer.go("opacity", from: word.opacity, to: 0, for: Motion.Time.out, .even) }
+        items.append(Item(word: word, layers: layers, leaves: true))
+    }
+
+    private func fade(_ word: Motion.Word, from: Double, after delay: Double, for length: Double) {
+        let layers = make(word, from: word)
+        for layer in layers { layer.go("opacity", from: from, to: 1, after: delay, for: length, .even) }
+        items.append(Item(word: word, layers: layers, leaves: false))
+    }
+
+    /// The line to write on slides to the next gap. To another line it closes here and opens there,
+    /// or it would strike through the words on its way.
+    private func play(_ blank: (Motion.Blank?, Motion.Blank?), flies: Bool, lead: Double) {
+        typealias Time = Motion.Time
+        switch blank {
+        case let (old?, new?) where !flies || abs(old.y - new.y) <= 8:
+            let line = rule(new)
+            for layer in line {
+                layer.go("position", from: CGPoint(x: old.x, y: old.y), to: layer.position, after: lead, for: Time.slide)
+                layer.go("bounds.size.width", from: old.width, to: new.width, after: lead, for: Time.slide)
+            }
+            lines = [line]
+        case let (old, new):
+            if let old {
+                let line = rule(old)
+                for layer in line { layer.go("opacity", from: 1, to: 0, for: Time.out, .even) }
+                lines.append(line)
+            }
+            if let new {
+                let line = rule(new)
+                for layer in line { layer.go("bounds.size.width", from: 0, to: new.width, after: lead + Time.wait, for: 0.24) }
+                lines.append(line)
+            }
+        }
+    }
+
+    /// Everything as it is at this moment, for a tap halfway through.
+    func now() -> Motion.Scene {
+        var scene = Motion.Scene()
+        for item in items where !item.leaves {
+            guard let layer = item.layers.first else { continue }
+            let shown = layer.presentation() ?? layer
+            var word = item.word
+            let scale = shown.value(forKeyPath: "transform.scale.x") as? CGFloat ?? 1
+            word.x += shown.position.x - layer.position.x
+            word.y += shown.position.y - layer.position.y
+            word.size *= scale
+            word.width *= scale
+            word.opacity = Double(shown.opacity)
+            scene.words.append(word)
+        }
+        if let layer = lines.last?.first {
+            let shown = layer.presentation() ?? layer
+            scene.blank = .init(x: shown.position.x, y: shown.position.y, width: shown.bounds.width)
+        }
+        return scene
+    }
+
+    // MARK: Pictures
+
+    private var pixels: CGFloat { max(1, traitCollection.displayScale) }
+
+    /// A word where it will stand, in the page's ink and in the panel's.
+    private func make(_ word: Motion.Word, from: Motion.Word) -> [CALayer] {
+        let spare = (word.size * 0.3).rounded(.up)
+        // Whole pixels for the picture, and what is left over goes into the drawing, so it stands exactly where the page's own word does.
+        let corner = CGPoint(x: (word.x * pixels).rounded(.down) / pixels, y: (word.y * pixels).rounded(.down) / pixels)
+        // Only the words that touch the panel need the second one.
+        let lowest = max(word.y + word.size * SentenceLayout.lineBox, from.y + from.size * SentenceLayout.lineBox)
+        let onPanel = lowest > min(edge, below.layer.position.y, goal) - 4
+        return (onPanel ? [(above, Motion.ink), (below, Motion.panelInk)] : [(above, Motion.ink)]).map { side, color in
+            let image = Ink.draw(word.text, bold: word.bold, size: word.size, color: UIColor(color).resolvedColor(with: traitCollection).cgColor,
+                                 at: CGPoint(x: word.x - corner.x, y: word.y - corner.y), spare: spare, scale: pixels)
+            let layer = CALayer()
+            layer.contents = image.cgImage
+            layer.contentsScale = pixels
+            layer.bounds = CGRect(origin: .zero, size: image.size)
+            layer.anchorPoint = CGPoint(x: spare / image.size.width, y: spare / image.size.height)
+            layer.position = corner
+            side.layer.addSublayer(layer)
+            return layer
+        }
+    }
+
+    private func rule(_ blank: Motion.Blank) -> [CALayer] {
+        [(above, Motion.mark), (below, Motion.panelMark)].map { side, color in
+            let layer = CALayer()
+            layer.backgroundColor = UIColor(color).resolvedColor(with: traitCollection).cgColor
+            layer.anchorPoint = .zero
+            layer.bounds = CGRect(x: 0, y: 0, width: blank.width, height: 4)
+            layer.position = CGPoint(x: blank.x, y: blank.y)
+            side.layer.addSublayer(layer)
+            return layer
+        }
+    }
+}
 
 // MARK: Views
 
-/// Draws the words while they move, over every page.
-struct MotionLayer: View {
+struct MotionLayer: UIViewRepresentable {
     let motion: Motion
 
-    var body: some View {
-        if motion.moving {
-            GeometryReader { page in
-                let origin = page.frame(in: .global).origin
-                TimelineView(.animation) { clock in
-                    Canvas { context, size in motion.draw(in: context, size: size, origin: origin, at: clock.date) }
-                }
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
+    func makeUIView(context: Context) -> Stage {
+        let stage = Stage()
+        motion.stage = stage
+        return stage
     }
+
+    func updateUIView(_ stage: Stage, context: Context) { motion.stage = stage }
 }
 
-/// White paper. While the words move, it also draws the red panel sliding to its new height.
+/// Plain paper. While the words move, it also shows the panel sliding to its new height.
 struct Paper: View {
-    /// A page that is red from top to bottom.
-    var red = false
     @Environment(Motion.self) private var motion: Motion?
 
     var body: some View {
-        GeometryReader { page in
-            let top = page.frame(in: .global).minY
-            red && motion?.moving != true ? Color.pit : .white
-            if let motion, motion.moving {
-                TimelineView(.animation) { clock in
-                    Canvas { context, size in
-                        let edge = motion.edge(at: clock.date) - top
-                        context.fill(Path(CGRect(x: 0, y: edge, width: size.width, height: max(0, size.height - edge))), with: .color(.pit))
-                    }
-                }
-            }
+        ZStack {
+            Color.paper
+            if let motion { Sliding(motion: motion, moving: motion.moving) }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
-        .onAppear { if red { motion?.panel = 0 } }
+    }
+
+    private struct Sliding: UIViewRepresentable {
+        let motion: Motion
+        let moving: Bool
+
+        func makeUIView(context: Context) -> PaperView {
+            let view = PaperView()
+            motion.add(view)
+            return view
+        }
+
+        func updateUIView(_ view: PaperView, context: Context) { view.panel.isHidden = !moving }
     }
 }
 
-/// The red behind the answers. It says where it starts, and lets `Paper` draw it while it moves.
+final class PaperView: UIView {
+    let panel = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        clipsToBounds = true
+        panel.backgroundColor = UIColor(Motion.panelColor)
+        panel.layer.anchorPoint = .zero
+        panel.layer.bounds = CGRect(x: 0, y: 0, width: 2000, height: 4000)
+        addSubview(panel)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// The pages fill the screen, so a place on the page is a place on the screen.
+    func stand(at edge: CGFloat) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        panel.layer.removeAllAnimations()
+        panel.layer.position = CGPoint(x: 0, y: edge)
+        CATransaction.commit()
+    }
+
+    func slide(from: CGFloat, to: CGFloat) {
+        stand(at: from)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if from != to { panel.layer.go("position.y", from: from, to: to, for: Motion.Time.slide) }
+        CATransaction.commit()
+    }
+}
+
+/// The panel behind the answers. It says where it starts, and lets `Paper` show it while it moves.
 struct PanelBack: ViewModifier {
     var moves = true
     @Environment(Motion.self) private var motion: Motion?
 
     func body(content: Content) -> some View {
         content
-            .background((moves && motion?.moving == true ? Color.clear : .pit).ignoresSafeArea(edges: .bottom))
+            .background((moves && motion?.moving == true ? Color.clear : Motion.panelColor).ignoresSafeArea(edges: .bottom))
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if moves { motion?.panel = $0 } }
     }
 }
 
-/// New answers rise into place, the lower ones from a little further down. The button itself is there from the start.
+/// The next question and its answers come together, with a short rise. The buttons work from the start.
 struct Arrives: ViewModifier {
     enum Part { case question, answer, page, tray, bar }
     var part = Part.answer
@@ -402,22 +670,27 @@ struct Arrives: ViewModifier {
     @State private var here = false
 
     func body(content: Content) -> some View {
-        let here = here, part = part
+        let here = here, rises = part == .answer
         let crossing = motion?.crossing == true
-        let own = switch part { case .question: 0.22; case .answer: 0.36; case .page, .bar: 0.06; case .tray: 0.18 }
-        let delay = own + (crossing ? 0.12 : 0)
         // The line at the top stays while only the question changes.
-        let animated = motion?.moving == true && (crossing || part != .bar)
+        let animated = motion?.busy == true && (crossing || part != .bar)
+        let delay = Motion.Time.wait + (crossing ? Motion.Time.lead : 0)
         content
-            .animation(animated ? .timingCurve(0.16, 1, 0.3, 1, duration: (part == .answer ? 0.55 : 0.4) * Motion.pace).delay(delay * Motion.pace) : nil) { view in
+            .animation(animated ? .timingCurve(0.22, 0.75, 0.2, 1, duration: Motion.Time.come * Motion.pace).delay(delay * Motion.pace) : nil) { view in
                 view
-                    .visualEffect { words, place in words.offset(x: here || part != .question ? 0 : -18, y: here || part != .answer ? 0 : 20 + max(0, place.frame(in: .global).minY - 380) * 0.16) }
+                    .offset(y: here || !rises ? 0 : 8)
                     // Something with no opacity at all can't be tapped, and the next answer must work at any moment.
                     .opacity(here ? 1 : 0.02)
             }
             .onAppear { self.here = true }
     }
 }
+
+// MARK: Curves
+
+private func part(_ time: Double, _ start: Double, _ length: Double) -> Double { min(1, max(0, (time - start) / length)) }
+private func mix(_ a: CGFloat, _ b: CGFloat, _ p: Double) -> CGFloat { a + (b - a) * p }
+private func settle(_ p: Double) -> Double { 1 - pow(1 - p, 4) }
 
 /// Lets a button's words lift off when it is tapped.
 struct Lifts: ViewModifier {
@@ -449,7 +722,7 @@ struct Tally: View {
         Group {
             if let from {
                 TimelineView(.animation) { clock in
-                    let p = settle(part(clock.date.timeIntervalSince(start) / Motion.pace, 0.3, 0.8))
+                    let p = settle(part(clock.date.timeIntervalSince(start) / Motion.pace, 0.1, 0.45))
                     let now = Int((Double(from) + Double(value - from) * p).rounded())
                     Huge(text: now.dollars, largest: mix(size(from), size(value), p))
                 }
@@ -463,7 +736,7 @@ struct Tally: View {
             if pit.motion.moving, let last = pit.shown, last != value {
                 start = .now
                 from = last
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.15 * Motion.pace) { from = nil }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 * Motion.pace) { from = nil }
             }
             pit.shown = value
         }
