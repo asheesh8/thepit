@@ -50,7 +50,7 @@ struct SyncView: View {
         Words(status(sync), size: 25)
         Words(sync.known?.checkIns == true
               ? [.app("My check-ins go too: sleep, mood, arguments, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here.")]
-              : [.app("My check-ins stay on this iPhone. They say how I slept, how I felt, and whether I was drinking, high or sick.")], size: 25)
+              : [.app("My check-ins stay on this iPhone. They say how I slept, how I felt, and whether I was drinking, high or sick."), .mine("If I lose this iPhone, I lose them.")], size: 25)
     }
 
     @ViewBuilder private func off(_ sync: Sync) -> some View {
@@ -60,7 +60,7 @@ struct SyncView: View {
             Words([.app("Keep a copy"), .mine("in my \(name) account.")], size: 56)
         }
         Words([.app("My trades show in my journal on the website, where only I see them until I share one. My accounts, fees and notes are kept too, so a new iPhone gets everything back.")], size: 25)
-        Words([.app("Check-ins and chart pictures stay on this iPhone. I can send the check-ins too, if I want.")], size: 25)
+        Words([.app("Check-ins and chart pictures stay on this iPhone."), .mine("If I lose it, I lose them."), .app("I can choose to send the check-ins too.")], size: 25)
         Words([.app("Other traders can’t see any of it. The people who run \(name)’s server could.")], size: 25)
     }
 
