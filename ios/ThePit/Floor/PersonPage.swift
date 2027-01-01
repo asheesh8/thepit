@@ -35,6 +35,7 @@ struct PersonPage: View {
                                 if !mine { Hair(); reaching(person) }
                             }
                         }
+                        if !person.blocked { PersonDetailsBlock(person: person) }
                         if person.blocked { ForEach(floor.groups(with: id)) { group(in: $0) } } else if let refs {
                             if !refs.isEmpty { BlockTitle(title: "Posts") }
                             OnePersonsPosts(refs: refs)
@@ -48,6 +49,8 @@ struct PersonPage: View {
             FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() } }
+        // Without a connection the page already says so, and without these two it only says less.
+        .task { try? await floor.profileDetails.load(id) }
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
             if let person {
                 Button("Block \(person.name)", role: .destructive) {

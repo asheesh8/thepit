@@ -6,6 +6,8 @@ import Foundation
     var isOpen: Bool { get }
     /// Everyone here is made up.
     var isPretend: Bool { get }
+    var communityNeeds: CommunityNeedsService { get }
+    var profileDetails: ProfileDetailsService { get }
 
     func me() async throws -> FloorMe
     func sign(version: Int) async throws
@@ -47,6 +49,8 @@ enum FloorProblem: Error, Equatable {
     case wordNotAllowed
     case bannedFromPosting
     case tooFast
+    /// Ten requests are waiting already, or there are fifty links.
+    case tooMany
     /// Nothing the trader can do about it.
     case unexpected
 
@@ -60,11 +64,12 @@ enum FloorProblem: Error, Equatable {
         }
     }
 
-    /// 422 and 423 are chosen in docs/supabase/floor.sql. The others mean what they always do on the web.
+    /// 412, 422 and 423 are chosen in docs/supabase, in floor.sql and floor-extras.sql. The others mean what they always do on the web.
     private init(status: Int) {
         switch status {
         case 404: self = .notThere
         case 409: self = .alreadyTaken
+        case 412: self = .tooMany
         case 422: self = .wordNotAllowed
         case 423: self = .bannedFromPosting
         case 429: self = .tooFast
@@ -180,7 +185,7 @@ enum Relation: String { case all, mutual, blocked }
 
     // MARK: Asking
 
-    private func mine() throws -> String {
+    func mine() throws -> String {
         guard let session = sync.session else { throw FloorProblem.notAllowed }
         return session.user.key
     }
@@ -196,7 +201,7 @@ enum Relation: String { case all, mutual, blocked }
         }
     }
 
-    private func call<T: Decodable>(_ function: String, _ arguments: [String: Any?] = [:]) async throws -> T? {
+    func call<T: Decodable>(_ function: String, _ arguments: [String: Any?] = [:]) async throws -> T? {
         let body = try JSONSerialization.data(withJSONObject: arguments.compactMapValues { $0 })
         let data = try await ask { server, session in try await server.ask("rest/v1/rpc/\(function)", body: body, session) }
         do { return try Journal.decoder.decode(T?.self, from: data) } catch { throw FloorProblem.unexpected }
@@ -212,7 +217,7 @@ enum Relation: String { case all, mutual, blocked }
         }
     }
 
-    private func write(_ path: String, _ row: [String: Any]? = nil, method: String = "POST", prefer: String? = nil) async throws {
+    func write(_ path: String, _ row: [String: Any]? = nil, method: String = "POST", prefer: String? = nil) async throws {
         let body = try row.map { try JSONSerialization.data(withJSONObject: $0) }
         // Nothing is asked back, because not everything that can be written can be read.
         let wishes = [prefer, "return=minimal"].compactMap { $0 }.joined(separator: ",")

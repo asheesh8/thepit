@@ -14,14 +14,14 @@ concurrency:
 
 jobs:
   test:
-    if: ${{ contains(github.event.head_commit.message, '[floor only]') || contains(github.event.head_commit.message, '[pages only]') || contains(github.event.head_commit.message, '[symbols only]') || !contains(github.event.head_commit.message, ' only]') }}
+    if: ${{ contains(github.event.head_commit.message, '[floor only]') || contains(github.event.head_commit.message, '[pages only]') || contains(github.event.head_commit.message, '[community only]') || contains(github.event.head_commit.message, '[symbols only]') || !contains(github.event.head_commit.message, ' only]') }}
     runs-on: ${{ matrix.on || 'macos-26' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         # Each phone runs in three parts at once. A test class that isn't named here still runs, in the first part.
-        # [accounts], [playbook], [pit-boss], [market], [symbols only], [floor only] or [pages only] in a commit message runs only those screens on one iPhone, to leave GitHub's few Macs free.
+        # [accounts], [playbook], [pit-boss], [market], [symbols only], [floor only], [community only] or [pages only] in a commit message runs only those screens on one iPhone, to leave GitHub's few Macs free.
         include: >-
           ${{ fromJSON(contains(github.event.head_commit.message, '[floor only]') && '[
             {"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}
@@ -31,6 +31,8 @@ jobs:
           ]' || contains(github.event.head_commit.message, '[symbols only]') && '[
             {"on": "macos-15", "name": "iphone-17-symbols", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/SymbolTests -only-testing:ThePitUITests/TabBarTests"},
             {"on": "macos-15", "name": "iphone-se-symbols", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/TabBarTests"}
+          ]' || contains(github.event.head_commit.message, '[community only]') && '[
+            {"on": "macos-15", "name": "iphone-17-d", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/CommunityAndProfileTests"}
           ]' || contains(github.event.head_commit.message, '[accounts]') && '[
             {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount -only-testing:ThePitUITests/ScreensTests/testTheEmptyLogOffersWebsiteTrades -only-testing:ThePitUITests/ScreensTests/testAccountFormsInLargeText -only-testing:ThePitUITests/ScreensTests/testEmpty -only-testing:ThePitUITests/PlaybookFlowTests/testOtherTradersAndSharing -only-testing:ThePitUITests/PitBossFlowTests/testATradeAndADay -only-testing:ThePitUITests/PitBossFlowTests/testSignedOutAndDoneForToday -only-testing:ThePitUITests/MarketScreensTests/testAQuietDay -only-testing:ThePitUITests/FloorTests/testPeople -only-testing:ThePitTests"}
           ]' || contains(github.event.head_commit.message, '[playbook]') && '[
@@ -40,15 +42,15 @@ jobs:
           ]' || contains(github.event.head_commit.message, '[market]') && '[
             {"on": "macos-15", "name": "iphone-se-market", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitTests/MarketTests -only-testing:ThePitTests/MarketPictures -only-testing:ThePitUITests/MarketScreensTests"}
           ]' || '[
-            {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+            {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/CommunityAndProfileTests"},
             {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-            {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"},
-            {"name": "iphone-se-a", "type": "iPhone SE (3rd generation)", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+            {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests -only-testing:ThePitUITests/CommunityAndProfileTests"},
+            {"name": "iphone-se-a", "type": "iPhone SE (3rd generation)", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/CommunityAndProfileTests"},
             {"name": "iphone-se-b", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-            {"name": "iphone-se-c", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/FloorTests"},
-            {"name": "iphone-pro-max-a", "type": "iPhone 17 Pro Max", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+            {"name": "iphone-se-c", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/FloorTests -only-testing:ThePitUITests/CommunityAndProfileTests"},
+            {"name": "iphone-pro-max-a", "type": "iPhone 17 Pro Max", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/CommunityAndProfileTests"},
             {"name": "iphone-pro-max-b", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-            {"name": "iphone-pro-max-c", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/FloorTests"}
+            {"name": "iphone-pro-max-c", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/FloorTests -only-testing:ThePitUITests/CommunityAndProfileTests"}
           ]') }}
     defaults:
       run:

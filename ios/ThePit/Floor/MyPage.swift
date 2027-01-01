@@ -26,7 +26,11 @@ struct MyPage: View {
                             .accessibilityHint("Opens what I can change")
                             if let person { Hair(); MyPlanCount(person: person) }
                         }
-                        Block { BlockRow(name: "My posts") { pit.floor.open(.myPosts) } }
+                        Block {
+                            BlockRow(name: "My posts") { pit.floor.open(.myPosts) }
+                            Hair()
+                            WhyAndBadgesRows()
+                        }
                     }
                 }
                 .padding(.top, 12).padding(.bottom, 20)
@@ -143,8 +147,11 @@ struct EditMyPage: View {
             VStack(spacing: 0) {
                 BackBar(to: part == nil ? pit.floor.under(stop) : "Edit my page", back: back) {}
                     .modifier(Settles(by: 0))
-                if part == nil { FloorTitle(text: "Edit my page").modifier(Settles(by: 0)).transition(.turn) }
-                Hair().modifier(Settles(by: 0))
+                if part == nil {
+                    PageTitle(text: "Edit my page").modifier(Settles(by: 0)).transition(.turn)
+                } else {
+                    Hair().modifier(Settles(by: 0))
+                }
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         if part == nil {
@@ -192,7 +199,11 @@ struct EditMyPage: View {
                     BlockRow(name: "About me", value: me.bio, style: .over) { open(.bio, from: me) }
                 }
             }
-            Block { BlockRow(name: "See it as others do") { pit.floor.open(.seen) } }
+            Block {
+                BlockRow(name: "What shaped me") { pit.floor.open(.resourceLinks(of: me.id, name: me.name)) }
+                Hair()
+                BlockRow(name: "See it as others do") { pit.floor.open(.seen) }
+            }
         }
         .padding(.top, 12).padding(.bottom, 20)
     }

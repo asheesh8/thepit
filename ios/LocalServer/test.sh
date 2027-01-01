@@ -15,6 +15,7 @@ trap 'docker compose --profile pit-boss down -v >/dev/null 2>&1' EXIT
 rm -rf Sources && mkdir Sources
 app=../ThePit
 cp $app/Ledger/{Ledger,Entries,TradeDetails,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,SavedFile,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift $app/PitBoss/{PitBoss,Critique,PitBossServer}.swift $app/Floor/{FloorItems,FloorHome}.swift Sources/
+cp $app/CommunityNeeds/{FeatureRequest,CommunityNeedsService}.swift $app/Profile/{ProfileDetails,ProfileDetailsService}.swift $app/Badges/Badge.swift Sources/
 sed -i -e '/^import UIKit/d' -e '/MARK: Charts/,/MARK: Days/{/private func chartFile/,/^    }/!d}' Sources/Ledger.swift
 sed -i 's/\[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/.atomic/' Sources/*.swift
 for file in Server PitBossServer; do sed -i "1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif" Sources/$file.swift; done
@@ -39,7 +40,7 @@ wait_for localhost:54321/storage/v1/status 200
 sql -U postgres < "${SCHEMA:-../../docs/supabase/schema.sql}"
 [ -n "${SCHEMA:-}" ] || sql -U postgres < ../../docs/supabase/function-quotas.sql
 # Twice, because it says it can be run again.
-for _ in 1 2; do cat ../../docs/supabase/{iphone-journal,floor}.sql | sql -U postgres; done
+for _ in 1 2; do cat ../../docs/supabase/{community-needs,iphone-journal,floor,floor-extras}.sql | sql -U postgres; done
 sql -U postgres < owner.sql
 wait_for localhost:54321/rest/v1/ 200
 wait_for localhost:54321/functions/v1/sign-in 405

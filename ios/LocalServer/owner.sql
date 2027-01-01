@@ -44,3 +44,50 @@ begin
   insert into public.entries (user_id, symbol, direction, pnl, reflection, is_public) values (auth.uid(), 'MNQ', 'long', 1, 'my own journal still works', false);
 end $$;
 rollback;
+
+-- Community Needs: what the owner can do, and what somebody who is banned can't.
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'a@example.com', '{"username":"owner_test_a"}'), ('00000000-0000-0000-0000-00000000000b', 'b@example.com', '{"username":"owner_test_b"}');
+insert into public.app_admins (user_id) values ('00000000-0000-0000-0000-00000000000a');
+insert into public.feature_requests (id, user_id, title) values ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-00000000000a', 'one'), ('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-00000000000b', 'two');
+insert into public.feature_request_votes (request_id, user_id) values ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-00000000000b');
+insert into public.resources (id, user_id, title, url) values ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000000b', 'old', 'javascript:alert(1)');
+update public.profiles set goal_text = 'rude' where id = '00000000-0000-0000-0000-00000000000b';
+insert into public.reports (reporter_id, kind, target_id, reason) values ('00000000-0000-0000-0000-00000000000a', 'person', '00000000-0000-0000-0000-00000000000b', 'hateful');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true) \g /dev/null
+do $$ begin
+  assert (public.needs_list()->>'owner')::boolean, 'the owner is told so';
+  update public.feature_requests set status = 'building' where id = '00000000-0000-0000-0000-0000000000d2';
+  assert (select status = 'building' from public.feature_requests where id = '00000000-0000-0000-0000-0000000000d2'), 'the owner sets a status';
+  assert public.floor_extras('00000000-0000-0000-0000-00000000000b')->'links' = '[]', 'an old link that is a script is never sent to the app';
+  assert public.needs_list()->'needs' @> '[{"title": "one", "votes": 1}]', 'a vote counts';
+end $$;
+reset role;
+do $$ begin
+  assert (select copy like '%rude%' from public.reports where kind = 'person'), 'a report on a person carries their why';
+  perform public.handle_report(id, take_down => true, ban => true) from public.reports where kind = 'person';
+  assert (select goal_text = '' from public.profiles where id = '00000000-0000-0000-0000-00000000000b'), 'taken down';
+end $$;
+set local role authenticated;
+do $$ begin
+  assert not public.needs_list()->'needs' @> '[{"title": "two"}]', 'a banned person''s requests are hidden';
+  assert public.needs_list()->'needs' @> '[{"title": "one", "votes": 0}]', 'and their votes stop counting';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true) \g /dev/null
+do $$
+declare ask text;
+begin
+  foreach ask in array array[
+    'select public.ask_need(''buy this'')',
+    'insert into public.feature_request_votes (request_id, user_id) values (''00000000-0000-0000-0000-0000000000d2'', auth.uid())',
+    'insert into public.resources (user_id, title, url) values (auth.uid(), ''buy this'', ''https://example.com'')',
+    'update public.profiles set goal_text = ''buy this'' where id = auth.uid()'] loop
+    begin
+      execute ask;
+      raise exception 'a banned person could: %', ask;
+    exception when sqlstate 'PT423' then null; end;
+  end loop;
+end $$;
+rollback;

@@ -48,6 +48,10 @@ struct SettingsView: View {
                         BlockRow(name: "News and sessions", symbol: .news) { pit.page = .market }
                         Hair()
                         BlockRow(name: "Learn to journal", symbol: .learn) { pit.page = .learn }
+                        if pit.floor.home != nil {
+                            Hair()
+                            BlockRow(name: "Ask for a feature", symbol: .idea) { pit.openCommunityNeeds() }
+                        }
                     }
                     if pit.sync.isOn {
                         Block { signOut }
@@ -79,15 +83,21 @@ struct AccountAndDataView: View {
             OpenedTop(title: "My account and data", to: "Settings") { pit.page = .settings }
         } content: {
             ScrollView {
-                Block {
-                    if pit.sync.server != nil {
-                        AccountRow()
-                        Hair()
+                VStack(spacing: 12) {
+                    Block {
+                        if pit.sync.server != nil {
+                            AccountRow()
+                            Hair()
+                        }
+                        BlockRow(name: "My data") { pit.page = .about }
+                        if pit.floor.home?.isOpen == true {
+                            Hair()
+                            BlockRow(name: "People I blocked") { pit.page = .blocked }
+                        }
                     }
-                    BlockRow(name: "My data") { pit.page = .about }
-                    if pit.floor.home?.isOpen == true {
-                        Hair()
-                        BlockRow(name: "People I blocked") { pit.page = .blocked }
+                    // With an account these two are on my page.
+                    if pit.floor.home?.isOpen != true {
+                        Block { WhyAndBadgesRows() }
                     }
                 }
                 .padding(.vertical, 12)

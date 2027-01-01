@@ -22,6 +22,7 @@ enum Page: Equatable {
     case market, newsList
     case websiteTrade(UUID)
     case boss(PitBoss.Subject), bossSettings
+    case whyITrade, badges
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -229,6 +230,8 @@ struct RootView: View {
             case .websiteTrade(let id): WebsiteTradeView(id: id)
             case .boss(let subject): BossView(subject: subject)
             case .bossSettings: BossSettings()
+            case .whyITrade: WhyITradePage()
+            case .badges: BadgesPage()
             }
         }
         .overlay { MotionLayer(motion: pit.motion).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
