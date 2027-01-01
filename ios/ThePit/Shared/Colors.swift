@@ -16,6 +16,8 @@ extension Color {
 
     /// A block that stands on the page, such as one post in the feed. Its words are ink, its edge is line.
     static let card = Color(0xFFFFFF, 0x202225)
+    /// What a run of cards stands on, a shade off the page so their edges show.
+    static let ground = Color(0xE9EAEA, 0x111214)
 
     /// The panel at the bottom, and the words on it.
     static let panel = Color(0xE5E6E7, 0x232528)
@@ -32,8 +34,8 @@ extension Color {
     static let onInk = Color(0xF5F5F4, 0x17181A)
 
     /// My own chat messages.
-    static let said = Color(0xE1E2E4, 0x303337)
-    static let saidInk = Color(0x1B1C1E, 0xDEDEDB)
+    static let said = Color(0x1B1C1E, 0x3A3E43)
+    static let saidInk = Color(0xF5F5F4, 0xDEDEDB)
 
     /// The one color that means something: the blank being filled in, a limit, signing.
     static let mark = Color(0xC92A37, 0xEE6068)
