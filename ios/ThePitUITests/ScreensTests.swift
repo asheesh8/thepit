@@ -33,6 +33,17 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(found.waitForExistence(timeout: 5), "Not on screen: \(text)", file: file, line: line)
     }
 
+    /// A slow simulator can drop everything typed while its keyboard is still coming up. Only an untouched field is typed again.
+    private func write(_ text: String, in name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = app.textFields[name]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "No field: \(name)", file: file, line: line)
+        let empty = field.value as? String
+        field.typeText(text)
+        let typed = NSPredicate(format: "value == %@", text)
+        if XCTWaiter().wait(for: [expectation(for: typed, evaluatedWith: field)], timeout: 5) != .completed, field.value as? String == empty { field.typeText(text) }
+        XCTAssertEqual(field.value as? String, text, file: file, line: line)
+    }
+
     private func hold() { app.descendants(matching: .any)["hold"].firstMatch.press(forDuration: 2) }
 
     private func lose(_ digits: String, want: String, from button: String = "Lost") {
@@ -56,7 +67,7 @@ final class ScreensTests: XCTestCase {
         tap("Close the day"); shot("52a-close-goal"); tap("mostly did it"); shot("52-close-kept"); tap("kept my limits")
         shot("53-close-hit"); tap("a little")
         shot("54-close-balance"); tap("Yes, $50,050")
-        shot("55-close-note"); app.textFields["Next time"].typeText("wait for the sweep")
+        shot("55-close-note"); write("wait for the sweep", in: "Next time")
         tap("That’s it"); shot("56-close-sign"); hold()
         says("Friday is closed."); shot("57-closed")
         tab("Review"); says("4 of 5 days"); shot("58-review")
@@ -64,7 +75,7 @@ final class ScreensTests: XCTestCase {
         says("What I said"); shot("58b-day"); tap("Done")
         tap("Week before"); shot("58c-week-before"); tap("Back to now")
         app.swipeUp(); shot("59-review-patterns"); tap("Finish the week"); shot("60-week")
-        tap("took too many trades, 1 day"); app.textFields["The one change"].typeText("two trades, then out")
+        tap("took too many trades, 1 day"); write("two trades, then out", in: "The one change")
         shot("61-week-change"); tap("Keep it")
     }
 
@@ -96,7 +107,7 @@ final class ScreensTests: XCTestCase {
         launch("-keep", at: "2027-01-01T15:30:00Z")
         tap("Back to my plan"); says("$110"); shot("34-day-back")
         tap("Close the day"); tap("kept my limits"); tap("hard")
-        app.textFields["Next time"].typeText("wait for the sweep"); tap("That’s it"); shot("35-day-sign"); hold()
+        write("wait for the sweep", in: "Next time"); tap("That’s it"); shot("35-day-sign"); hold()
         says("Friday is closed."); tab("Review"); says("1 of 1 day"); shot("36-day-review")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Friday")).firstMatch.tap()
         says("What I did"); shot("37-day-read-back"); app.terminate()
@@ -111,7 +122,7 @@ final class ScreensTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Signed")).firstMatch.tap()
         tap("Start the day"); tab("Accounts"); says("$450"); shot("66-still-lost")
         tab("Today"); tap("Close the day"); tap("did it"); tap("kept my limits"); tap("hard"); tap("Yes, $49,950")
-        app.textFields["Next time"].typeText("stop sooner"); tap("That’s it"); hold(); says("Friday is closed.")
+        write("stop sooner", in: "Next time"); tap("That’s it"); hold(); says("Friday is closed.")
         tab("Log"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
         says("traded again"); shot("67-after-the-close")
         tab("Log"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
