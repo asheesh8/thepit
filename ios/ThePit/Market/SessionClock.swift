@@ -103,17 +103,12 @@ private struct SessionClockFace: View {
             .foregroundStyle(Color.ink)
     }
 
-    /// One tick every 15 minutes, longer on the hour, longest every six hours.
+    /// One tick an hour, longer at the four hours that are written out.
     private func drawTicks(on ring: Ring, in context: GraphicsContext) {
-        for quarterHour in 0..<96 {
-            let position = Double(quarterHour) / 96
-            if quarterHour % 24 == 0 {
-                context.stroke(ring.spoke(position, from: 127, to: 140), with: .color(.ink), lineWidth: 2)
-            } else if quarterHour % 4 == 0 {
-                context.stroke(ring.spoke(position, from: 131, to: 140), with: .color(.ink), lineWidth: 1.2)
-            } else {
-                context.stroke(ring.spoke(position, from: 135, to: 140), with: .color(.soft), lineWidth: 0.8)
-            }
+        for hour in 0..<24 {
+            let isWrittenOut = hour % 6 == 0
+            let tick = ring.spoke(Double(hour) / 24, from: isWrittenOut ? 127 : 131, to: 140)
+            context.stroke(tick, with: .color(.ink), lineWidth: isWrittenOut ? 2 : 1.2)
         }
     }
 
