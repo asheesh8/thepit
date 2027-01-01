@@ -20,6 +20,7 @@ import com.asheesh8.tradejournal.rules.HoldReason
 import com.asheesh8.tradejournal.rules.Limits
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Promise
+import com.asheesh8.tradejournal.rules.Release
 import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradingDay
@@ -74,6 +75,8 @@ private fun Morning(started: Boolean) {
     val pit = LocalPit.current
     val book = pit.ledger.book
     val isFirstDay = !started && pit.store.signed.isEmpty() && book.trades.isEmpty() && book.closings.isEmpty()
+    val now = rememberNow()
+    val news = if (isFirstDay) null else Release.soon(pit.day, now)
     TodayPage(
         panel = {
             Button(if (started) "Finish checking in" else "Check in", onClick = pit::openCheckIn)
@@ -84,11 +87,16 @@ private fun Morning(started: Boolean) {
                     pit.page = Page.Close(day)
                 }
         },
-        line = { if (!isFirstDay) NewsLine() },
+        line = { if (news != null) NewsSoonLine(news, now) else if (!isFirstDay) NewsLine() },
         aside = {
             val oneChange = book.weeks.lastOrNull()?.change.orEmpty()
-            if (pit.ledger.noteForToday(pit.day) != null) LastNote()
-            else if (oneChange.isNotEmpty()) Aside("This week I’m changing one thing", oneChange)
+            val hasNote = pit.ledger.noteForToday(pit.day) != null
+            when {
+                // The line under it has the news, and one sentence is enough.
+                news != null -> {}
+                hasNote -> LastNote()
+                oneChange.isNotEmpty() -> Aside("This week I’m changing one thing", oneChange)
+            }
         },
     ) {
         when {

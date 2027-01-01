@@ -81,11 +81,9 @@ data class Release(val kind: Kind, val at: Instant) {
         /** The next big one still to come on a later day. */
         fun nextBig(day: TradingDay, now: Instant) = all.firstOrNull { it.kind.isBig && it.at > now && TradingDay.at(it.at) != day }
 
-        /** A big one within the hour, or one that came out in the last 15 minutes. It goes ahead of everything else. */
-        fun close(day: TradingDay, now: Instant): Release? {
-            val big = on(day).filter { it.kind.isBig }
-            return big.firstOrNull { it.at > now && it.at <= now.plusSeconds(3600) } ?: big.lastOrNull { it.at <= now && now < it.at.plusSeconds(900) }
-        }
+        /** The big one that comes out within the hour. Once it's out, there is nothing left to wait for. */
+        fun soon(day: TradingDay, now: Instant) =
+            on(day).firstOrNull { it.kind.isBig && it.at > now && it.at <= now.plusSeconds(3600) }
     }
 }
 private val half = LocalTime.of(8, 30)

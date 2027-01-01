@@ -90,53 +90,56 @@ fun TodayLine(name: String, value: String, open: () -> Unit) =
         }
     }
 
-/** What they signed to wait for, which opens the whole plan. Big news within the hour goes ahead of it. */
+/** What they signed to wait for, which opens the whole plan. */
 @Composable
 fun MyPlanLine() {
     val pit = LocalPit.current
-    val now = rememberNow()
-    val news = Release.close(pit.day, now)
     val isSigned = pit.checkIn(pit.day) != null
-    when {
-        news != null -> TodayLine("News", newsSaid(news, now)) { pit.open(Page.News) }
-        isSigned -> TodayLine("My plan", pit.checkIn.waitingFor ?: "no trade today") { pit.open(Page.Signed(pit.day)) }
-        else -> NewsLine()
-    }
+    if (isSigned) TodayLine("My plan", pit.checkIn.waitingFor ?: "no trade today") { pit.open(Page.Signed(pit.day)) }
+    else NewsLine()
 }
 
 /** For a day without a plan to show. */
 @Composable
 fun NewsLine() {
     val pit = LocalPit.current
-    val now = rememberNow()
-    val next = Release.on(pit.day).firstOrNull { it.kind.isBig && it.at > now }
-    if (next == null) TodayLine("News and sessions", "") { pit.open(Page.News) }
-    else TodayLine("News", newsSaid(next, now)) { pit.open(Page.News) }
+    TodayLine("News and sessions", "") { pit.open(Page.News) }
 }
 
-/** "Jobs report in 23 minutes, at 8:30 AM" */
+/** "CPI in 25 minutes, at 8:30 AM.", as the small words on the page. */
 @Composable
-private fun newsSaid(release: Release, now: Instant): String {
-    val time = LocalPlatform.current.time(release.at)
-    val title = release.kind.title
-    return if (release.at > now) "$title in ${wait(now, release.at)}, at $time" else "$title came out at $time"
+fun NewsSoon(release: Release, now: Instant) {
+    val pit = LocalPit.current
+    Aside(null, newsSaid(release, now)) { pit.open(Page.News) }
 }
 
-/** Small words on the page itself, with what they are about above them. */
+/** The same words on the line above the panel, which never scrolls away. */
 @Composable
-fun Aside(heading: String, words: String, open: (() -> Unit)? = null) {
+fun NewsSoonLine(release: Release, now: Instant) {
+    val pit = LocalPit.current
+    TodayLine(newsSaid(release, now), "") { pit.open(Page.News) }
+}
+
+@Composable
+private fun newsSaid(release: Release, now: Instant) =
+    "${release.kind.title} in ${wait(now, release.at)}, at ${LocalPlatform.current.time(release.at)}."
+
+/** Small words on the page itself, with what they are about above them if they need it. */
+@Composable
+fun Aside(heading: String?, words: String, open: (() -> Unit)? = null) {
     val face =
         @Composable {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Ink(LocalSurface.current.soft) { Label(heading, 17) }
+                    if (heading != null) Ink(LocalSurface.current.soft) { Label(heading, 17) }
                     BasicText(words, style = style(18.sp, Medium).copy(lineHeight = 1.25.em))
                 }
                 if (open != null) Chevron()
             }
         }
     val modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
-    if (open == null) Box(modifier) { face() } else Tap(open, modifier, says = "$heading. $words") { face() }
+    if (open == null) Box(modifier) { face() }
+    else Tap(open, modifier, says = listOfNotNull(heading, words).joinToString(". ")) { face() }
 }
 
 /** The line they left themselves at the last close. */

@@ -58,6 +58,10 @@ abstract class ScreenFlows {
         says("I said I’d stop at"); shot("62-stopped")
         quit(); launch("-demo"); tap("Skip for now")
         says("checked in"); shot("63-morning")
+        // Big news within the hour takes the place of last session's note, and it goes once it's out.
+        quit(); launch("-demo", "-signed", at = "2027-01-13T13:05:00Z")
+        says("CPI in 25 minutes"); shot("63b-news-soon"); tapStarting("CPI in 25"); says("News and sessions")
+        quit(); launch("-demo", "-signed", at = "2027-01-13T13:30:00Z"); says("$300"); gone("CPI in")
     }
 
     /** One real day with nothing filled in beforehand: check in, lose twice, walk away, close, read it back. */

@@ -166,7 +166,13 @@ fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier
         for (release in releases) dot(x(87f, turn(release)), y(87f, turn(release)), 3f)
         // The hand stops outside the dots, so one that is due now still reads as its own mark.
         if (turn(now) in 0f..1f) ray(turn(now), 146f, 95f, look.mark, 2.5f)
-        say(c, c + if (under) 14 else 4, shown.substringBefore(' '), 46f / grow, look.ink, Bold)
+        // "8:50 AM", or "08:50" on a phone that counts to 24.
+        val clock = shown.substringBefore(' ')
+        val half = shown.substringAfter(' ', "")
+        val baseline = c + if (under) 14 else 4
+        val halfWide = if (half.isEmpty()) 0f else measure(half, 14f / grow, Bold) + 4
+        val digits = say(c - halfWide / 2, baseline, clock, 46f / grow, look.ink, Bold)
+        if (half.isNotEmpty()) say(digits.endInclusive + 4, baseline, half, 14f / grow, look.ink, Bold, at = 0f)
         if (!under) say(c, c + 26, left, 14f / grow)
     } }
         if (under) Label(left, 16, Modifier.padding(horizontal = 14.dp).padding(bottom = 10.dp))

@@ -7,10 +7,13 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.DayState
 import com.asheesh8.tradejournal.rules.LimitRule
 import com.asheesh8.tradejournal.rules.Phrase
+import com.asheesh8.tradejournal.rules.Release
 import com.asheesh8.tradejournal.rules.Session
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.waitingFor
+import java.time.Instant
 
 /**
  * Today, while there is still something left to lose.
@@ -23,12 +26,26 @@ fun OpenDayView(state: DayState) {
     val now = rememberNow()
     val newYorkCloses = Session.newYork.hours(pit.day)?.closes
     val isOver = newYorkCloses != null && now >= newYorkCloses
+    val isLimitUnknown = state.account?.rule == LimitRule.unknown
+    val news = if (isLimitUnknown || state.missing != null) null else Release.soon(pit.day, now)
+    // With the largest text only the bottom line is sure to be seen, so the news and the plan change places.
+    val newsGoesLast = stacked && news != null && !isOver
     TodayPage(
         panel = { HowDidItGo() },
-        line = { if (isOver) TodayLine("Close the day", "") { pit.page = Page.Close(pit.day) } else MyPlanLine() },
-        aside = { WorthKnowing(state) },
+        line = {
+            when {
+                isOver -> TodayLine("Close the day", "") { pit.page = Page.Close(pit.day) }
+                news != null && newsGoesLast -> NewsSoonLine(news, now)
+                else -> MyPlanLine()
+            }
+        },
+        aside = {
+            if (newsGoesLast)
+                Aside("My plan", pit.checkIn.waitingFor ?: "no trade today") { pit.open(Page.Signed(pit.day)) }
+            else WorthKnowing(state, news, now)
+        },
     ) {
-        Huge(state.left.dollars, 156)
+        Huge(state.left.dollars, if (newsGoesLast) 96 else 156)
         Words(meaning(state), 24, Modifier.padding(top = 14.dp, bottom = 24.dp))
         val stop = pit.checkIn.stop
         // Until something is lost or made, the ruler would only repeat the number.
@@ -47,7 +64,7 @@ private fun meaning(state: DayState): List<Phrase> {
 
 /** The one other thing worth knowing now, or nothing. Never two: the number is what this page is for. */
 @Composable
-private fun WorthKnowing(state: DayState) {
+private fun WorthKnowing(state: DayState, news: Release?, now: Instant) {
     val pit = LocalPit.current
     val account = state.account
     val missing = state.missing
@@ -55,6 +72,7 @@ private fun WorthKnowing(state: DayState) {
         account != null && account.rule == LimitRule.unknown ->
             Aside("I can’t warn you before ${account.name} fails", "Add its rules") { pit.open(Page.Rules(account.id)) }
         missing != null -> Aside("Why it’s this low", missing)
+        news != null -> NewsSoon(news, now)
         // Last session's advice is for before the first trade.
         state.count == 0 -> LastNote()
     }

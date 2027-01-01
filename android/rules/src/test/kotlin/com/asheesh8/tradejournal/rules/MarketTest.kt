@@ -51,13 +51,13 @@ class MarketTest {
     }
 
     @Test fun newsGoesFirstWhenItIsClose() {
-        fun close(text: String) = Release.close(day(text), at(text))?.kind
-        assertNull(close("2027-01-13T12:20:00Z"))
-        assertEquals(Release.Kind.cpi, close("2027-01-13T13:05:00Z"))
-        assertEquals(Release.Kind.cpi, close("2027-01-13T13:30:00Z"))
-        assertNull(close("2027-01-13T13:45:00Z"))
-        assertEquals(Release.Kind.fedTalk, close("2027-01-27T19:05:00Z"))
-        assertNull(close("2027-01-15T13:05:00Z"), "Retail sales isn’t a big one")
+        fun soon(text: String) = Release.soon(day(text), at(text))?.kind
+        assertNull(soon("2027-01-13T12:20:00Z"))
+        assertEquals(Release.Kind.cpi, soon("2027-01-13T13:05:00Z"))
+        assertEquals(Release.Kind.cpi, soon("2027-01-13T13:29:59Z"))
+        assertNull(soon("2027-01-13T13:30:00Z"), "Once it’s out there is nothing to wait for")
+        assertEquals(Release.Kind.fedTalk, soon("2027-01-27T19:05:00Z"))
+        assertNull(soon("2027-01-15T13:05:00Z"), "Retail sales isn’t a big one")
     }
 
     @Test fun releaseDates() {
