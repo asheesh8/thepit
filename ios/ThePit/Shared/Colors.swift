@@ -14,6 +14,9 @@ extension Color {
     /// Lines between things on the page.
     static let line = Color(0xD3D4D6, 0x34363A)
 
+    /// A block that stands on the page, such as one post in the feed. Its words are ink, its edge is line.
+    static let card = Color(0xFFFFFF, 0x202225)
+
     /// The panel at the bottom, and the words on it.
     static let panel = Color(0xE5E6E7, 0x232528)
     static let panelInk = Color(0x1B1C1E, 0xDEDEDB)
