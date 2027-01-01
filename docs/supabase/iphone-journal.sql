@@ -52,6 +52,7 @@ declare
   account text;
   marks text[];
   place text;
+  setup uuid;
 begin
   if tg_op = 'DELETE' or new.body is null then
     -- A trade the trader has shared stays until they delete it on the website.
@@ -70,15 +71,21 @@ begin
     case b->>'handled' when 'tookEarly' then 'cut_early' when 'movedStop' then 'moved_stop' end
   ], null);
 
+  -- The strategy it was a trade of, if it is this trader's own and already in the account.
+  select s.id into setup from public.strategies s where s.id = (b->>'strategy')::uuid and s.user_id = new.user_id;
+
   if tg_op = 'UPDATE' and old.body is not null then
     -- What was written or shared on the website is left alone, and so is an entry deleted there.
     update public.entries set symbol = b->>'market', direction = b->>'side', pnl = (b->>'result')::numeric, tags = marks, updated_at = now()
       where id = new.key::uuid and user_id = new.user_id
         and (symbol, direction, pnl) is distinct from (b->>'market', b->>'side', (b->>'result')::numeric);
+    if b->>'strategy' is distinct from old.body->>'strategy' then
+      update public.entries set strategy_id = setup, updated_at = now() where id = new.key::uuid and user_id = new.user_id;
+    end if;
   else
-    insert into public.entries (id, user_id, symbol, direction, pnl, tags, reflection, trade_context, is_public, created_at)
+    insert into public.entries (id, user_id, symbol, direction, pnl, tags, reflection, trade_context, strategy_id, is_public, created_at)
     values (new.key::uuid, new.user_id, b->>'market', b->>'side', (b->>'result')::numeric, marks, coalesce(b->>'note', ''),
-            place, false, to_timestamp((b->>'at')::numeric / 1000))
+            place, setup, false, to_timestamp((b->>'at')::numeric / 1000))
     on conflict (id) do nothing;
   end if;
   return null;

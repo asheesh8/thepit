@@ -205,8 +205,10 @@ struct LogView: View {
 
     private func save(_ want: Trade.Want?) {
         let result = kind == .lost ? -amount : kind == .made ? amount : 0
-        let trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
+        var trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
                           inPlan: inPlan ?? true, tag: tag, handled: handled, want: want)
+        // Waiting for a strategy and trading the plan is a trade of that strategy.
+        if inPlan == true, pit.checkIn.signedAt != nil, let own = pit.checkIn.own, pit.playbook.strategy(own.id) != nil { trade.strategy = own.id }
         pit.ledger.add(trade, promise: pit.checkIn.signedAt == nil ? nil : pit.checkIn.promise)
         pit.show(.today)
     }
@@ -222,7 +224,9 @@ struct LogListView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Log") { EmptyView() }
+            TopBar(left: "Log") {
+                Button("Strategies") { pit.page = .playbook(.list) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            }
         } content: {
             if days.isEmpty {
                 VStack(alignment: .leading, spacing: 22) {
@@ -322,6 +326,7 @@ struct TradeView: View {
                         Words(trade.sentence, size: 50)
                         if !trade.note.isEmpty, note == nil { Rule(); Words([.app(trade.note)], size: 26) }
                         if let name = pit.ledger.account(trade.account)?.name { Text("On \(name)").font(.pitLabel(16)) }
+                        StrategyOfTrade(trade: trade)
                         if trade.hasChart == true, let image = pit.ledger.chart(trade.id) {
                             Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("The chart for this trade")
                         }

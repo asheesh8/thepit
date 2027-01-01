@@ -184,11 +184,12 @@ extension CheckIn {
     /// "a sweep of Asia high", "a 4-hour gap"
     var waitingFor: String? {
         guard let setup, setup != .none else { return nil }
-        return setup.needsLevel ? "\(setup.levelPrefix) \(level?.label ?? "a level")" : setup.label
+        return setup.needsLevel ? "\(setup.levelPrefix) \(level?.label ?? "a level")" : setupName
     }
 
     var plan: [Phrase] {
         guard let waitingFor else { return [.app("I planned"), .mine("no trade today.")] }
+        if setup == .own { return [.app("I’m waiting for"), .mine(waitingFor.ended)] }
         return [.app("I’m waiting for"), .mine(waitingFor + ","), .app("then a"), .mine("\(entryMinutes)-minute entry.")]
     }
 }
