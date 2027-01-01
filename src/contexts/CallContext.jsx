@@ -64,7 +64,7 @@ export function CallProvider({ session, children }) {
       }
     } catch { /* ignore */ }
 
-    const ch = supabase.channel(`call:${activeRoom.id}`)
+    const ch = supabase.channel(`call:${activeRoom.id}`, { config: { private: true } })
     channelRef.current = ch   // set ref BEFORE subscribe so sendSignal works immediately
     ch
       .on('broadcast', { event: 'signal' }, ({ payload }) =>
