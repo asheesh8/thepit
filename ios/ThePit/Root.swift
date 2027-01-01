@@ -11,24 +11,32 @@ enum Page: Equatable {
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case settings, habit, learn, about, sync
+    case notices, alerts
 }
 
 /// Where the trader is, and what the app knows. One per app.
-@Observable
+@MainActor @Observable
 final class Pit {
     let store: Store
     let ledger: Ledger
     let sync: Sync
+    let calls: Calls
+    let alerts: Alerts
     var tab = Tab.today
     var page = Page.tabs
     var day = TradingDay()
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    init(store: Store, ledger: Ledger, sync: Sync) {
+    init(store: Store, ledger: Ledger, sync: Sync, tools: Calls.Tools? = nil, defaults: UserDefaults = .standard) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
+        calls = Calls(sync: sync, tools: tools)
+        alerts = Alerts(sync: sync, defaults: defaults)
+        (tools?.bell as? PhoneBell)?.onAddress = { [alerts] in alerts.address(.call, $0) }
+        // Here and not on a screen: a phone woken by a call shows none.
+        calls.listen()
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -44,6 +52,12 @@ final class Pit {
         if now != day { day = now; page = .tabs; tab = .today }
         ledger.open(day)
     }
+
+    /// Keeps the reminder to close the day in step with the day.
+    func remind() { alerts.plan(today: day, closed: ledger.closing(day) != nil) }
+
+    /// A notification about a chat was tapped.
+    func openRoom(_ id: UUID) {}
 
     func openCheckIn() {
         store.replace(accounts: ledger.rooms(on: day, last: checkIn.account?.name ?? store.previousPlan(to: day)?.account?.name))
@@ -113,17 +127,22 @@ struct RootView: View {
             case .learn: LearnView()
             case .about: AboutView()
             case .sync: SyncView()
+            case .notices: NoticesView()
+            case .alerts: AlertsView()
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { CallStrip() }
+        .overlay { if pit.calls.isOpen { CallView() } }
         .environment(pit)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .preferredColorScheme(pit.red ? .dark : .light)
         .onChange(of: phase) { _, now in
-            if now == .active { pit.refresh() }
+            if now == .active { pit.refresh(); pit.remind(); pit.calls.listen(); Task { await pit.alerts.look() } }
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
-        .onChange(of: pit.ledger.book) { pit.sync.soon() }
+        .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.remind() }
+        .onChange(of: pit.sync.session?.user) { pit.calls.listen(); pit.alerts.share() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
 }

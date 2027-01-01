@@ -77,7 +77,7 @@ struct Server {
         _ = try await ask("rest/v1/journal_items?kind=eq.\(kind.rawValue)", method: "DELETE", body: nil, session)
     }
 
-    private func ask(_ path: String, method: String = "POST", body: Data?, _ session: Session?) async throws -> Data {
+    func ask(_ path: String, method: String = "POST", body: Data?, _ session: Session?) async throws -> Data {
         var request = URLRequest(url: URL(string: path, relativeTo: address.appending(path: "/"))!.absoluteURL, timeoutInterval: 30)
         request.httpMethod = method
         request.httpBody = body

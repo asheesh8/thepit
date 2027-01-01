@@ -31,6 +31,8 @@ final class Sync {
     private(set) var trouble: Trouble?
 
     @ObservationIgnored let server: Server?
+    /// Runs while the old sign-in still works, so the phone can say goodbye with it.
+    @ObservationIgnored var onLeaving: (Server, Server.Session) async -> Void = { _, _ in }
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let secrets: Secrets
     @ObservationIgnored private let store: Store
@@ -83,7 +85,7 @@ final class Sync {
     func signOut() async {
         let old = session
         drop()
-        if let old { await server?.signOut(old) }
+        if let server, let old { await onLeaving(server, old); await server.signOut(old) }
     }
 
     private func drop() {
@@ -224,7 +226,7 @@ final class Sync {
     }
 
     /// Asks with a sign-in that is still good, and renews it once if the server says it isn’t.
-    private func asking<T>(_ ask: (Server, Server.Session) async throws -> T) async throws -> T {
+    func asking<T>(_ ask: (Server, Server.Session) async throws -> T) async throws -> T {
         guard let server, var session else { throw Server.Failure.refused }
         if session.until < Date.now.addingTimeInterval(60) { session = try await renew() }
         do { return try await ask(server, session) } catch Server.Failure.refused { return try await ask(server, renew()) }

@@ -1,0 +1,67 @@
+import Foundation
+
+/// A conversation that can be called, and who it's with.
+struct Room: Equatable {
+    var id: UUID
+    /// "@marco", or a group's name.
+    var name: String
+    var isGroup = false
+    /// The other person in a direct message.
+    var other: String?
+}
+
+/// One way to get a call through, as WebRTC wants it.
+struct Route: Equatable {
+    var urls: [String]
+    var username: String?
+    var credential: String?
+
+    /// Enough for most wifi and phone networks, and free. A strict network needs the relay the server adds.
+    static let free = [Route(urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"])]
+}
+
+extension Server {
+    /// Looks the room up instead of believing what an invitation says about it. Nil when I'm not in it.
+    func room(_ id: UUID, _ session: Session) async throws -> Room? {
+        struct Row: Decodable {
+            struct Name: Decodable { var username: String }
+            var title: String, room_type: String, host_id: UUID, dm_peer_id: UUID?, host: Name?, peer: Name?
+        }
+        let query = "rest/v1/live_rooms?id=eq.\(id.key)&select=title,room_type,host_id,dm_peer_id,host:profiles!live_rooms_host_id_fkey(username),peer:profiles!live_rooms_dm_peer_id_fkey(username)"
+        let data = try await ask(query, method: "GET", body: nil, session)
+        guard let rows = try? JSONDecoder().decode([Row].self, from: data) else { throw Failure.broken(200) }
+        guard let row = rows.first else { return nil }
+        guard row.room_type == "dm" else { return Room(id: id, name: row.title, isGroup: true) }
+        let mine = row.host_id == session.user
+        guard mine || row.dm_peer_id == session.user else { return nil }
+        return Room(id: id, name: "@" + ((mine ? row.peer : row.host)?.username ?? "someone"), other: (mine ? row.dm_peer_id : row.host_id)?.key)
+    }
+
+    func myName(_ session: Session) async throws -> String {
+        struct Row: Decodable { var username: String }
+        let data = try await ask("rest/v1/profiles?id=eq.\(session.user.key)&select=username", method: "GET", body: nil, session)
+        return (try? JSONDecoder().decode([Row].self, from: data))?.first.map { "@" + $0.username } ?? "Someone"
+    }
+
+    /// The line in the chat that says a call started. It's also what rings a phone whose app is closed.
+    func announce(_ room: Room, as name: String, _ session: Session) async throws {
+        let row = ["room_id": room.id.key, "user_id": session.user.key, "body": "📞 \(name) started a call. Tap to join."]
+        _ = try await ask("rest/v1/live_room_messages", body: JSONEncoder().encode(row), session)
+    }
+
+    /// Rings someone who has the website or the app open.
+    func ring(_ person: String, _ room: Room, as name: String, _ session: Session) async throws {
+        let invite = ["kind": "call-invite", "from": session.user.key, "callerName": name, "title": name, "roomId": room.id.key,
+                      "sent_at": ISO8601DateFormatter().string(from: .now)]
+        let message: [String: Any] = ["topic": "user-calls-\(person)", "event": "call-invite", "payload": invite, "private": true]
+        _ = try await ask("realtime/v1/api/broadcast", body: JSONSerialization.data(withJSONObject: ["messages": [message]]), session)
+    }
+
+    /// Ways through strict networks, when the server has a relay. Calls work without one, just not everywhere.
+    func routes(_ session: Session) async -> [Route] {
+        struct Reply: Decodable { struct Ice: Decodable { var urls: [String]; var username: String?; var credential: String? }; var iceServers: [Ice] }
+        guard let data = try? await ask("functions/v1/call-routes", body: Data("{}".utf8), session),
+              let reply = try? JSONDecoder().decode(Reply.self, from: data), !reply.iceServers.isEmpty else { return Route.free }
+        return reply.iceServers.map { Route(urls: $0.urls, username: $0.username, credential: $0.credential) }
+    }
+}
