@@ -8,7 +8,7 @@ import Testing
 /// The app's own code against the real Pit Boss function, a real sign-in and a real database, all on this machine.
 /// The AI is a stand-in that answers with what it was given.
 @MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PIT_BOSS"] == "1")) struct BossFunctionTests {
-    private func ready(_ trader: Trader) async -> (Phone, PitBoss, PitBoss.Subject) {
+    private func ready(_ trader: Person) async -> (Phone, PitBoss, PitBoss.Subject) {
         let phone = Phone(), trade = Trade(result: -100, market: "MNQ", note: "never to be sent")
         phone.ledger.change { $0.trades = [trade] }
         await phone.signIn(trader)
@@ -18,7 +18,7 @@ import Testing
     }
 
     @Test func onlyTheWordsOnThePageReachTheAI() async throws {
-        let trader = try await Trader.make(), (_, boss, trade) = await ready(trader)
+        let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
         #expect(await boss.ask(trade, words: "I lost $100 short MNQ. I “chased” it.") == nil)
         let critique = try #require(boss.critique(trade))
         #expect(critique.parts.verdict == "You chased it.")
@@ -30,25 +30,25 @@ import Testing
     }
 
     @Test func aBadReplyIsNeverShown() async throws {
-        let trader = try await Trader.make(), (_, boss, trade) = await ready(trader)
+        let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
         #expect(await boss.ask(trade, words: "the AI is cut off") == .broken)
         #expect(await boss.ask(trade, words: "the AI is down") == .broken)
         #expect(boss.critiques.isEmpty)
     }
 
     @Test func aSignInTheServerNoLongerTakesIsRenewed() async throws {
-        let trader = try await Trader.make(), (phone, _, trade) = await ready(trader)
+        let trader = try await Person.make(), (phone, _, trade) = await ready(trader)
         phone.wire.kept!.access = "not.a.token"; phone.reopen()
         let boss = PitBoss(file: phone.folder.appending(path: "pit-boss.json"), sync: phone.sync, ledger: phone.ledger)
         #expect(await boss.ask(trade, words: "x") == nil)
     }
 
     @Test func twentyADayAndThenItSaysSo() async throws {
-        let trader = try await Trader.make(), (_, boss, trade) = await ready(trader)
+        let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
         for _ in 0..<20 { #expect(await boss.ask(trade, words: "x") == nil) }
         #expect(await boss.ask(trade, words: "x") == .enough)
         // Someone else still can.
-        let (_, other, theirs) = await ready(try await Trader.make())
+        let (_, other, theirs) = await ready(try await Person.make())
         #expect(await other.ask(theirs, words: "x") == nil)
     }
 }

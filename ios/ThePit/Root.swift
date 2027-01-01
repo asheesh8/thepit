@@ -10,7 +10,8 @@ enum Page: Equatable {
     case week(TradingDay), day(TradingDay)
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
-    case settings, habit, learn, about, sync
+    case settings, habit, learn, about, sync, pinned
+    case websiteTrade(UUID)
     case boss(PitBoss.Subject), bossSettings
 }
 
@@ -117,6 +118,8 @@ struct RootView: View {
             case .learn: LearnView()
             case .about: AboutView()
             case .sync: SyncView()
+            case .pinned: PinnedView()
+            case .websiteTrade(let id): WebsiteTradeView(id: id)
             case .boss(let subject): BossView(subject: subject)
             case .bossSettings: BossSettings()
             }
