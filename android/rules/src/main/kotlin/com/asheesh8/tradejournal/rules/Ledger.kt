@@ -126,6 +126,9 @@ class Ledger(private val file: File?) {
         }
     }
 
+    /** Its trades stay in the journal. */
+    fun removeAccount(id: String) = change { book -> book.copy(accounts = book.accounts.filter { it.id != id }) }
+
     fun add(trade: Trade, promise: Promise?, now: Instant = Clock.now) {
         open(trade.day)
         change { book ->
@@ -141,6 +144,10 @@ class Ledger(private val file: File?) {
         // They signed that two losses end the day. Wanting the money back after one only brings the walk.
         val kept = if (reason == HoldReason.moneyBack && promise == Promise.stopForDay) Promise.walkAway else promise ?: Promise.walkAway
         change { it.copy(hold = Hold(trade.day, kept, reason, promise != null, now.plusSeconds(15 * 60))) }
+    }
+
+    fun writeNote(tradeId: String, note: String) = change { book ->
+        book.copy(trades = book.trades.map { if (it.id == tradeId) it.copy(note = note) else it })
     }
 
     /** Takes a trade back out, and out of its account unless the balance was typed since. */

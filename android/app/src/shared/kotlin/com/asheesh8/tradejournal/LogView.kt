@@ -1,6 +1,5 @@
 package com.asheesh8.tradejournal
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,18 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -32,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Handled
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Side
-import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.Tag
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.Want
@@ -42,9 +35,7 @@ import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.sentence
-import com.asheesh8.tradejournal.rules.signedDollars
 import com.asheesh8.tradejournal.rules.waitingFor
-import kotlin.math.floor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
@@ -150,68 +141,6 @@ fun LogView(kind: Kind?) {
             Ask.tag -> Tray("What happened?") { for (option in Tag.entries) Answer(option.label, 33, 55) { next(at.copy(tag = option)) } }
             Ask.handled -> Tray("Once you were in, what did you do?") { for (option in Handled.entries) Answer(option.label, 38, 66) { next(at.copy(handled = option)) } }
             Ask.want -> Tray("What do you want right now?") { for (option in Want.entries) Answer(option.label, 46, 84) { save(option) } }
-        }
-    }
-}
-
-/** One trade: what it came to, whether it was in the plan, and what was written down about it. */
-@Composable
-fun TradeView(id: String) {
-    val pit = LocalPit.current
-    val platform = LocalPlatform.current
-    val trade = pit.ledger.book.trades.firstOrNull { it.id == id }
-    if (trade == null) { LaunchedEffect(Unit) { pit.back() }; return }
-    var note by rememberSaveable { mutableStateOf<String?>(null) }
-    var removing by rememberSaveable { mutableStateOf(false) }
-    var more by rememberSaveable { mutableStateOf(false) }
-    var chartFailed by remember { mutableStateOf(false) }
-    var charts by remember { mutableStateOf(0) }
-    val write = { more = false; note = trade.note }
-    val pick = { more = false; platform.pickPicture(CHART) { picture -> chartFailed = !pit.ledger.keepChart(picture, id); charts++ } }
-    fun keep() {
-        val text = (note ?: "").trim()
-        pit.ledger.change { book -> book.copy(trades = book.trades.map { if (it.id == id) it.copy(note = text) else it }) }
-        note = null
-    }
-    Screen({
-        Behind({ more = !more; note = null; removing = false })
-        platform.Back(more || removing || note != null) { more = false; removing = false; note = null }
-    }, {
-        val text = note
-        if (removing) Sure("Remove this trade?", "The account’s balance goes back too, unless you typed it after this trade.", { removing = false }) { pit.ledger.remove(trade); pit.back() }
-        else if (text != null) {
-            Line("What do you want to remember?", text, 200, done = ::keep) { note = it }
-            Button("Keep the note", Modifier.padding(top = 12.dp, bottom = 4.dp), onClick = ::keep)
-        } else if (more) Options(
-            (if (trade.note.isEmpty()) "Add a note" else "Change the note") to write, (if (trade.hasChart == true) "Choose another chart" else "Add a chart") to pick,
-            "Remove this trade" to { more = false; removing = true }, close = { more = false },
-        )
-        // The Floor needs a server, so without one it isn't offered.
-        else if (pit.floor.home != null) { Button("Share it") { pit.show(Tab.floor); pit.floor.path += Floor.Stop(FloorPage.Share(id)) }; Gap(4) }
-    }) {
-        Ground {
-            Block(marked = !trade.inPlan) {
-                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp)) {
-                    Ends {
-                        Short("${trade.side.name.replaceFirstChar(Char::uppercase)} ${trade.market}", 17, weight = Bold)
-                        Ink(LocalSurface.current.soft) { Short("${trade.day.name}, ${platform.time(trade.at)}", 15) }
-                    }
-                    Huge(trade.result.signedDollars, 84, Modifier.padding(top = 20.dp), LocalWidth.current - 4.dp)
-                }
-                val last = trade.want?.let { Fact("Then I wanted", it.label) } ?: trade.handled?.let { Fact("Once in, I", it.label) }
-                Facts(*listOfNotNull(Fact("In the plan?", if (trade.inPlan) "Yes" else trade.tag?.let { "No, ${it.reason}" } ?: "No", 1.1f, warns = !trade.inPlan), last).toTypedArray())
-                if (trade.want != null && trade.handled != null) Told("Once in, I", trade.handled!!.label)
-                if (trade.note.isNotEmpty() && note == null) { Hair(); Said(trade.note) }
-            }
-            val account = pit.ledger.account(trade.account)
-            Block {
-                if (trade.note.isEmpty()) Detail("Note", "Add", first = true, open = write)
-                if (account != null) Detail("Account", account.name, first = trade.note.isNotEmpty()) { pit.open(Page.OneAccount(account.id)) }
-                Detail("Chart", if (trade.hasChart == true) "Change" else "Add a picture", first = trade.note.isNotEmpty() && account == null, open = pick)
-                val chart = remember(id, trade.hasChart, charts) { if (trade.hasChart == true) pit.ledger.chartFile(id)?.let(platform::picture) else null }
-                if (chart != null) Image(chart, "The chart for this trade", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
-                if (chartFailed) { Hair(); Said("That picture couldn’t be saved. Try another one.") }
-            }
         }
     }
 }

@@ -52,7 +52,20 @@ sealed interface Page {
     @Serializable data class Entry(val kind: MoneyKind) : Page
     /** The check-in signed for a day. */
     @Serializable data class Signed(val day: TradingDay) : Page
+    /** How they slept and felt that morning. */
+    @Serializable data class Feelings(val day: TradingDay) : Page
+    @Serializable data class DayTrades(val day: TradingDay) : Page
+    /** What was written at a day's close. */
+    @Serializable data class DayClose(val day: TradingDay) : Page
+    /** A month added up. Any day of it will do. */
+    @Serializable data class MonthNumbers(val day: TradingDay) : Page
+    /** Choosing which trades Journal shows. */
+    @Serializable data object ShowOnly : Page
+    @Serializable data class TradeDetails(val id: String) : Page
+    @Serializable data class LimitMoves(val id: String) : Page
+    @Serializable data object FeesAndPayouts : Page
     @Serializable data object News : Page
+    @Serializable data object NewsDates : Page
     @Serializable data object Me : Page
     @Serializable data object Settings : Page
     /** One week in limits kept. The latest one when it isn't said. */
@@ -89,8 +102,6 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     var tab by mutableStateOf(Tab.today)
     /** Which part of Journal is open: trades or days. */
     var days by mutableStateOf(false)
-    /** Which part of Accounts is open: the accounts, or fees and payouts. */
-    var money by mutableStateOf(false)
     private var now by mutableStateOf<Page>(Page.Tabs)
     /** The pages under this one, oldest first. Back goes to the last of them. */
     private var under by mutableStateOf(emptyList<Page>())
@@ -103,6 +114,12 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     /** What the page behind this one is called. */
     val behind: String get() = when (val page = under.lastOrNull() ?: Page.Tabs) {
         is Page.Day -> page.day.name
+        is Page.DayTrades -> "${ledger.trades(page.day).size.of("trade")}"
+        is Page.Signed -> "My plan"
+        is Page.MonthNumbers -> "Numbers"
+        is Page.LimitMoves -> "Its limit"
+        Page.News -> "News"
+        Page.FeesAndPayouts -> "Fees"
         is Page.OneTrade -> "Trade"
         is Page.OneAccount -> ledger.account(page.id)?.name ?: "Account"
         is Page.TheWeek -> "The week"
@@ -164,11 +181,11 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
 
     // Android may close an app in the background. This brings the trader back to the page they were on.
 
-    @Serializable private data class Place(val tab: Tab, val page: Page, val day: TradingDay, val earlier: TradingDay?, val days: Boolean = false, val money: Boolean = false, val under: List<Page> = emptyList(), val sift: Sift = Sift())
-    val place: String get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier, days, money, under, sift))
+    @Serializable private data class Place(val tab: Tab, val page: Page, val day: TradingDay, val earlier: TradingDay?, val days: Boolean = false, val under: List<Page> = emptyList(), val sift: Sift = Sift())
+    val place: String get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier, days, under, sift))
     fun restore(place: String) {
         val was = try { json.decodeFromString(Place.serializer(), place) } catch (_: IllegalArgumentException) { return }
-        if (was.day == day) { tab = was.tab; page = was.page; earlier = was.earlier; days = was.days; money = was.money; under = was.under; sift = was.sift }
+        if (was.day == day) { tab = was.tab; page = was.page; earlier = was.earlier; days = was.days; under = was.under; sift = was.sift }
     }
 
 }

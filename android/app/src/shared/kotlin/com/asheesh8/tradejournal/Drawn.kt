@@ -34,7 +34,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asheesh8.tradejournal.rules.Session
@@ -44,6 +43,7 @@ import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.low
 import com.asheesh8.tradejournal.rules.newYork
+import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.opens
 import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.said
@@ -97,60 +97,34 @@ private fun Drawn(height: Float, says: String, modifier: Modifier = Modifier, /*
 
 private infix fun ClosedFloatingPointRange<Float>.hits(other: ClosedFloatingPointRange<Float>) = start < other.endInclusive + 6 && other.start < endInclusive + 6
 
-/** The day's stop as a ruler. What is gone is red, and "now" stands at what is left. */
+/** How many dollars apart the ruler's marks are, and after how many of them a tall one comes. */
+private class RulerMarks(val step: Int, val tallEvery: Int)
+private val rulerMarks = listOf(
+    RulerMarks(5, 5), RulerMarks(10, 5), RulerMarks(25, 4), RulerMarks(50, 4),
+    RulerMarks(100, 5), RulerMarks(250, 4), RulerMarks(500, 4), RulerMarks(1000, 5),
+)
+private const val MOST_MARKS = 16
+
+/** The day's stop as a ruler without numbers. What is gone is red, and an arrow stands at what is left. */
 @Composable
-fun StopRuler(stop: Int, left: Int, note: String = "", modifier: Modifier = Modifier) {
+fun StopRuler(stop: Int, left: Int, modifier: Modifier = Modifier) {
     val look = LocalLook.current
-    Drawn(66f, "${left.dollars} left of my ${stop.dollars} stop.", modifier) {
-        val step = listOf(5, 10, 25, 50, 100, 250, 500, 1000).firstOrNull { stop / it <= 60 } ?: (stop / 60)
-        val edge = 8f; val base = 14f * grow + 16
-        fun at(value: Int) = edge + (width - 2 * edge) * value / stop
-        for (i in 0..stop / step) { val value = i * step; line(at(value), base, at(value), base + if (i % 10 == 0) 17 else if (i % 5 == 0) 12 else 7, if (value > left) look.mark else look.ink, if (i % 10 == 0) 1.6f else 1f) }
-        if (stop % step != 0) line(at(stop), base, at(stop), base + 17, if (stop > left) look.mark else look.ink, 1.6f)
-        // Numbers at round places, as many as there is room for.
-        val each = listOf(20, 40, 10, 60).map { it * step }.firstOrNull { stop / it in 1..4 } ?: stop
-        val end = say(at(stop), base + 32 * grow.coerceAtMost(1.15f), stop.dollars, at = 1f)
-        for (i in 0..stop / each) { val value = i * each; if (at(value) + measure(value.dollars, 12f) / 2 + 8 < end.start) say(at(value), base + 32 * grow.coerceAtMost(1.15f), if (value == 0) "0" else value.dollars, at = if (i == 0) 0f else 0.5f) }
-        val now = say(at(left), 12 * grow, "now", 13f, look.ink, Bold)
-        arrow(at(left), base - 13, 6f, 9f)
-        if (note.isNotEmpty() && left < stop) {
-            val wide = measure(note, 12f, Medium)
-            val middle = (at(stop) + at(left)) / 2
-            // Beside "now" if there is room on the red side, and otherwise not at all.
-            val from = max(now.endInclusive + 9, middle - wide / 2)
-            if (from + wide <= width) say(from, 12 * grow, note, 12f, look.mark, Medium, at = 0f)
+    Drawn(30f, "${left.dollars} left of my ${stop.dollars} stop.", modifier, grows = 0f) {
+        val marks = rulerMarks.firstOrNull { stop / it.step <= MOST_MARKS } ?: RulerMarks(stop / MOST_MARKS, 4)
+        val top = 11f
+        fun place(dollars: Int) = 1 + (width - 2) * dollars / stop
+        fun mark(dollars: Int, tall: Boolean) {
+            val color = if (dollars > left) look.mark else look.ink
+            line(place(dollars), top, place(dollars), top + if (tall) 14 else 8, color, if (tall) 1.6f else 1f)
         }
+        for (i in 0..(stop - 1) / marks.step) mark(i * marks.step, tall = i % marks.tallEvery == 0)
+        mark(stop, tall = true)
+        if (left < stop) arrow(place(left), 0f, 5f, 8f)
     }
 }
 
 /** "6 PM", or "18:00" on a phone that counts to 24. The same clock as every other time in the app: the phone's own. */
 private fun hour(at: Instant, time: (Instant) -> String) = time(at).replace(Regex(":00(?=\\s)"), "")
-
-/** Asia, London and New York across one futures day, on the trader's own clock, and where the day is now. */
-@Composable
-fun SessionStrip(day: TradingDay, now: Instant, big: Instant? = null, modifier: Modifier = Modifier) {
-    val look = LocalLook.current
-    val hours = Session.entries.associateWith { it.hours(day) }
-    val time = LocalPlatform.current::time
-    val from = day.opens
-    Drawn(70f, "Sessions, from ${hour(from, time)} to ${hour(from.plusSeconds(86400), time)}. ${sessionsSaid(day, now)}", modifier) {
-        fun at(time: Instant) = 2 + (width - 4) * (Duration.between(from, time).toMinutes() / 1440f).coerceIn(0f, 1f)
-        val base = 44f * (1 + (grow - 1) * 0.35f)
-        for (i in 0..48) { val x = at(from.plusSeconds(i * 1800L)); line(x, base, x, base + if (i % 12 == 0) 9f else if (i % 2 == 0) 6f else 3.5f, look.soft, if (i % 12 == 0) 1.4f else 0.8f) }
-        for (i in 0..4) say(at(from.plusSeconds(i * 21600L)), base + 23 * grow.coerceAtMost(1.15f), hour(from.plusSeconds(i * 21600L), time), at = if (i == 0) 0f else if (i == 4) 1f else 0.5f)
-        for ((session, open) in hours) {
-            if (open == null) continue
-            // New York opens while London is still going, so it has its own line.
-            val own = session == Session.newYork
-            val y = if (own) base - 29 else base - 13
-            val closed = now >= open.closes
-            box(at(open.opens), y, at(open.closes) - at(open.opens), 8f, if (closed) look.panelLine else look.ink)
-            say(if (own) at(open.closes) else at(open.opens), y - 4, session.title, 13f, if (closed) look.soft else look.ink, if (now >= open.opens && !closed) Bold else Medium, at = if (own) 1f else 0f)
-        }
-        if (big != null) { line(at(big), base - 6, at(big), base + 9, look.ink, 2f); dot(at(big), base - 8, 3f) }
-        if (now >= from && Duration.between(from, now).toHours() < 24) { line(at(now), 8f, at(now), base + 8, look.mark, 2f); arrow(at(now), 3f, 4f, 6f, look.mark) }
-    }
-}
 
 /** "London is open until 11:30 AM." */
 @Composable
@@ -182,7 +156,10 @@ fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier
         fun x(r: Float, turn: Float) = c + r * k * sin(turn * 2 * PI).toFloat()
         fun y(r: Float, turn: Float) = c - r * k * cos(turn * 2 * PI).toFloat()
         fun ray(turn: Float, r1: Float, r2: Float, color: Color, wide: Float) = line(x(r1, turn), y(r1, turn), x(r2, turn), y(r2, turn), color, wide)
-        for (i in 0 until 96) ray(i / 96f, 140f, if (i % 24 == 0) 127f else if (i % 4 == 0) 131f else 135f, if (i % 4 == 0) look.ink else look.soft, if (i % 24 == 0) 2f else if (i % 4 == 0) 1.2f else 0.8f)
+        for (hour in 0 until 24) {
+            val hasName = hour % 6 == 0
+            ray(hour / 24f, 140f, if (hasName) 127f else 133f, if (hasName) look.ink else look.soft, if (hasName) 2f else 1.2f)
+        }
         say(c, 18f, hour(from, time)); say(c, width - 6, hour(from.plusSeconds(43200), time))
         say(width - 4, c + 4, hour(from.plusSeconds(21600), time), 11f / grow, at = 1f); say(4f, c + 4, hour(from.plusSeconds(64800), time), 11f / grow, at = 0f)
         for (session in Session.entries) session.hours(day)?.let { open -> arc(c, (if (session == Session.newYork) 103f else 117f) * k, turn(open.opens) * 360 - 90, (turn(open.closes) - turn(open.opens)) * 360, if (now >= open.closes) look.panelLine else look.ink, 10f) }
@@ -195,9 +172,18 @@ fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier
     }
 }
 
+/** How much of an account's room is left, as a dark part of a gray line. The words beside it say the same. */
+@Composable
+fun RoomBar(left: Float, modifier: Modifier = Modifier) {
+    val look = LocalLook.current
+    Box(modifier.fillMaxWidth().height(8.dp).background(look.line)) {
+        Box(Modifier.fillMaxWidth(left.coerceIn(0f, 1f)).height(8.dp).background(look.ink))
+    }
+}
+
 /** An account from where it fails to where it passes, one tick for every $100. The room that is gone is red, up to its best close. */
 @Composable
-fun AccountScale(fails: Int, now: Int, high: Int, passes: Int?, full: Boolean, modifier: Modifier = Modifier) {
+fun AccountScale(fails: Int, now: Int, high: Int, passes: Int?, modifier: Modifier = Modifier) {
     val look = LocalLook.current
     val end = max(passes ?: high, now)
     if (end <= fails) return
@@ -217,7 +203,7 @@ fun AccountScale(fails: Int, now: Int, high: Int, passes: Int?, full: Boolean, m
         line(at(now), y + 12, at(now), y + 46, look.ink, 2f)
         line(at(end), y + 16, at(end), y + 46, look.soft, 1.5f)
         val here = say(at(now), y + 9, "now", 13f, look.ink, Bold)
-        if (full && best > now) { val wide = measure("highest close", 12f); if (at(best) - wide / 2 > here.endInclusive + 8) say(at(best), y + 14, "highest close") }
+        if (best > now) { val wide = measure("highest close", 12f); if (at(best) - wide / 2 > here.endInclusive + 8) say(at(best), y + 14, "highest close") }
         val low = y + 60 + 3 * (grow - 1)
         val left = say(0f, low, "fails ${fails.balanceOf()}", 13f, look.mark, Medium, at = 0f)
         val right = if (passes != null) "passes ${passes.dollars}" else "best close ${high.dollars}"
@@ -228,47 +214,31 @@ private fun Int.balanceOf() = if (this < 0) "−${(-this).dollars}" else dollars
 
 /** A day's trades in order, as steps against that day's stop. A step that wasn't in the plan is red. */
 @Composable
-fun DaySteps(trades: List<Trade>, stop: Int?, large: Boolean, modifier: Modifier = Modifier) {
+fun DaySteps(trades: List<Trade>, stop: Int?, modifier: Modifier = Modifier) {
     val look = LocalLook.current
     if (trades.isEmpty()) return
     val says = "My trades in order: " + trades.joinToString(", ") { it.result.signedDollars + if (it.inPlan) "" else " not in the plan" } + if (stop != null) ". My stop was ${stop.dollars}." else "."
-    Drawn(if (large) 124f else 30f, says, modifier, grows = if (large) 0.3f else 0f) {
+    Drawn(124f, says, modifier, grows = 0.3f) {
         val sums = trades.runningFold(0) { sum, trade -> sum + trade.result }
         val floor = -(stop ?: 0)
-        val low = minOf(sums.min(), floor, -1); val high = maxOf(sums.max(), 0) + (if (large) 0 else 1)
-        val top = if (large) 20f * grow else 5f; val bottom = height - if (large) 10f else 5f
+        val low = minOf(sums.min(), floor, -1); val high = maxOf(sums.max(), 0)
+        val top = 20f * grow
+        val bottom = height - 10f
         fun y(value: Int) = top + (bottom - top) * (high - value) / (high - low).toFloat()
         // The last number stands to the right of its step, so leave room for it.
-        val room = if (large) 78f * grow else 0f
+        val room = 78f * grow
         val each = (width - room) / trades.size
         line(0f, y(0), width, y(0), look.line)
         if (stop != null) line(0f, y(floor), width, y(floor), look.mark, 1.2f, dots = true)
-        val thick = if (large) 5f else 2f
         trades.forEachIndexed { i, trade ->
             val turn = i * each + each / 2; val before = y(sums[i]); val after = y(sums[i + 1])
             line(i * each, before, turn, before, look.ink, 2f)
-            line(turn, minOf(before, after) - 1, turn, maxOf(before, after) + 1, if (trade.inPlan) look.ink else look.mark, thick)
+            line(turn, minOf(before, after) - 1, turn, maxOf(before, after) + 1, if (trade.inPlan) look.ink else look.mark, 5f)
             line(turn, after, (i + 1) * each, after, look.ink, 2f)
         }
-        if (large) {
-            if (each * 1f > 58 * grow) trades.forEachIndexed { i, trade -> say(i * each + each / 2 + 8, (y(sums[i]) + y(sums[i + 1])) / 2 + 5, trade.result.signedDollars, 15f, if (trade.inPlan) look.ink else look.mark, Bold, at = 0f) }
-            say(width, y(0) - 6, "even", 13f, at = 1f)
-            if (stop != null) say(width, y(floor) - 6, "my stop, ${stop.dollars}", 13f, look.mark, at = 1f)
-        }
-    }
-}
-
-/** One mark for each shared trade, oldest first. Tall is in the plan, short and red is not. */
-@Composable
-fun Marks(plan: List<Boolean>, height: Dp = 12.dp, modifier: Modifier = Modifier, /** The words beside it say the same. */ silent: Boolean = false) {
-    // One or two would look like a stray dot, or like something new.
-    if (plan.size < 3) return
-    val look = LocalLook.current
-    Canvas(modifier.width((plan.size * 7f - 2.5f).coerceAtLeast(0f).dp).height(height).semantics { if (!silent) contentDescription = "In the plan on ${plan.count { it }} of the last ${plan.size}" }) {
-        plan.forEachIndexed { i, kept ->
-            val tall = if (kept) size.height else 6.dp.toPx()
-            drawRect(if (kept) look.ink else look.mark, Offset(i * 7.dp.toPx(), size.height - tall), Size(4.5.dp.toPx(), tall))
-        }
+        if (each > 58 * grow) trades.forEachIndexed { i, trade -> say(i * each + each / 2 + 8, (y(sums[i]) + y(sums[i + 1])) / 2 + 5, trade.result.signedDollars, 15f, if (trade.inPlan) look.ink else look.mark, Bold, at = 0f) }
+        say(width, y(0) - 6, "even", 13f, at = 1f)
+        if (stop != null) say(width, y(floor) - 6, "my stop, ${stop.dollars}", 13f, look.mark, at = 1f)
     }
 }
 

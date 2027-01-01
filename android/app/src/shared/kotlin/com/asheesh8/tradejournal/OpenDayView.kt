@@ -1,0 +1,81 @@
+package com.asheesh8.tradejournal
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.DayState
+import com.asheesh8.tradejournal.rules.LimitRule
+import com.asheesh8.tradejournal.rules.Phrase
+import com.asheesh8.tradejournal.rules.Session
+import com.asheesh8.tradejournal.rules.app
+import com.asheesh8.tradejournal.rules.dollars
+import com.asheesh8.tradejournal.rules.mine
+
+/**
+ * Today, while there is still something left to lose.
+ *
+ * It answers one question, how much, and takes one answer, how the trade went. Everything else waits behind "My plan".
+ */
+@Composable
+fun OpenDayView(state: DayState) {
+    val pit = LocalPit.current
+    val now = rememberNow()
+    val newYorkCloses = Session.newYork.hours(pit.day)?.closes
+    val isOver = newYorkCloses != null && now >= newYorkCloses
+    TodayPage(
+        panel = { HowDidItGo() },
+        line = { if (isOver) TodayLine("Close the day", "") { pit.page = Page.Close(pit.day) } else MyPlanLine() },
+        aside = { WorthKnowing(state) },
+    ) {
+        Huge(state.left.dollars, 156)
+        Words(meaning(state), 24, Modifier.padding(top = 14.dp, bottom = 24.dp))
+        val stop = pit.checkIn.stop
+        // Until something is lost or made, the ruler would only repeat the number.
+        if (stop != null && state.net != 0 && !stacked) StopRuler(stop.loss, minOf(state.left, stop.loss))
+    }
+}
+
+private fun meaning(state: DayState): List<Phrase> {
+    val trades = mine("${state.tradesLeft} more ${if (state.tradesLeft == 1) "trade" else "trades"}.")
+    return when (state.nearest) {
+        DayState.Nearest.stop -> listOf(app("left to lose today, in"), trades)
+        DayState.Nearest.account -> listOf(app("is all ${state.account?.name ?: "the account"} has left, in"), trades)
+        DayState.Nearest.daily -> listOf(app("left of the firm’s daily limit, in"), trades)
+    }
+}
+
+/** The one other thing worth knowing now, or nothing. Never two: the number is what this page is for. */
+@Composable
+private fun WorthKnowing(state: DayState) {
+    val pit = LocalPit.current
+    val account = state.account
+    val missing = state.missing
+    when {
+        account != null && account.rule == LimitRule.unknown ->
+            Aside("I can’t warn you before ${account.name} fails", "Add its rules") { pit.open(Page.Rules(account.id)) }
+        missing != null -> Aside("Why it’s this low", missing)
+        // Last session's advice is for before the first trade.
+        state.count == 0 -> LastNote()
+    }
+}
+
+/** All three the same size. A loss isn't the day's main event. */
+@Composable
+private fun HowDidItGo() {
+    val pit = LocalPit.current
+    Short(if (stacked) "How did it go?" else "Just traded? How did it go?", 16, Modifier.padding(bottom = 12.dp))
+    Cells(
+        "Lost" to { pit.page = Page.Logging(Kind.lost) },
+        "Made" to { pit.page = Page.Logging(Kind.made) },
+        "Even" to { pit.page = Page.Logging(Kind.even) },
+    )
+    Gap(4)
+}
+
+@Composable
+fun CloseTheDay() {
+    val pit = LocalPit.current
+    Button("Close the day") { pit.page = Page.Close(pit.day) }
+    Gap(4)
+}

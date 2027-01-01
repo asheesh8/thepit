@@ -283,16 +283,13 @@ fun Chart(address: String, name: String, /** A tall screenshot would push everyt
 
 /** Who, what kind of thing it is, and when. */
 @Composable
-fun Byline(name: String, photo: String?, at: Instant, note: String? = null, size: Dp = 40.dp, /** Their last shared trades. */ marks: List<Boolean> = emptyList()) = Row(Modifier.fillMaxWidth().heightIn(min = size), Arrangement.spacedBy(10.dp), if (note == null) Alignment.CenterVertically else Alignment.Top) {
+fun Byline(name: String, photo: String?, at: Instant, note: String? = null, size: Dp = 40.dp) = Row(Modifier.fillMaxWidth().heightIn(min = size), Arrangement.spacedBy(10.dp), if (note == null) Alignment.CenterVertically else Alignment.Top) {
     Photo(name, photo, size)
     Column(Modifier.weight(1f)) {
         Short(name, 17, weight = Bold)
         if (note != null) Ink(LocalSurface.current.soft) { Short(note, 14) }
     }
-    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        Ink(LocalSurface.current.soft) { Short(onTheFloor(at), 14) }
-        if (marks.isNotEmpty()) Marks(marks.takeLast(10))
-    }
+    Ink(LocalSurface.current.soft) { Short(onTheFloor(at), 14) }
 }
 
 /** "9:42 AM" today, "Wed" this week, "Dec 28" before that. */

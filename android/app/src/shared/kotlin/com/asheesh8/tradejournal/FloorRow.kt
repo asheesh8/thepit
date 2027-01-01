@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +52,6 @@ fun FloorRow(item: FloorItem, opens: Boolean = true, still: Boolean = false, mod
     val floor = pit.floor
     val surface = LocalSurface.current
     var top by remember { mutableStateOf(0f) }
-    LaunchedEffect(item.by) { floor.mark(item.by) }
     val open = { floor.open(FloorPage.Item(item.ref), item.ref, top) }
     val kind = if (item.kind == FloorItem.Kind.post) "Wrote a post" else if (item.practice == true) "Shared a backtest" else "Shared a trade"
     // Only in the feed. Its own page has all of it.
@@ -88,7 +86,7 @@ fun FloorRow(item: FloorItem, opens: Boolean = true, still: Boolean = false, mod
             .background(surface.back).marked(item.inPlan == false).border(1.dp, surface.line),
     ) {
         Tap({ floor.open(FloorPage.Person(item.by)) }, Modifier.fillMaxWidth(), enabled = !still, says = "${item.name}, $kind, ${onTheFloor(item.at)}") {
-            Box(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) { Byline(item.name, item.photo, item.at, kind, marks = floor.marks[item.by].orEmpty()) }
+            Box(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) { Byline(item.name, item.photo, item.at, kind) }
         }
         if (opens) Tap(open, Modifier.fillMaxWidth(), says = spoken) { middle() }
         else Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) { middle() }

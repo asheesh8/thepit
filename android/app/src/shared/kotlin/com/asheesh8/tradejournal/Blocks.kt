@@ -77,6 +77,20 @@ fun Glass() = Sign(20.dp, 20.dp) { ink, line ->
     drawCircle(ink, round, Offset(round + line.width / 2, round + line.width / 2), style = line)
     drawLine(ink, Offset(round * 1.85f, round * 1.85f), Offset(size.width, size.height), line.width)
 }
+/** Three lines, each shorter. The red square means something is being left out. */
+@Composable
+fun FilterButton(isOn: Boolean, open: () -> Unit) {
+    val mark = LocalSurface.current.mark
+    Tap(open, says = if (isOn) "Show only, a filter is on" else "Show only", align = Alignment.Center) {
+        Sign(20.dp, 14.dp) { ink, line ->
+            for ((i, inset) in listOf(0f, 0.18f, 0.36f).withIndex()) {
+                val y = line.width / 2 + i * (size.height - line.width) / 2
+                drawLine(ink, Offset(size.width * inset, y), Offset(size.width * (1 - inset), y), line.width)
+            }
+            if (isOn) drawRect(mark, Offset(size.width, -9.dp.toPx()), Size(8.dp.toPx(), 8.dp.toPx()))
+        }
+    }
+}
 /** There is more to choose from under it. */
 @Composable
 fun Down() = Sign(9.dp, 6.dp, line = 1.6.dp) { ink, line -> drawPath(Path().apply { moveTo(1f, 1f); lineTo(center.x, size.height - 1.5f); lineTo(size.width - 1f, 1f) }, ink, style = line) }
@@ -100,11 +114,11 @@ private fun Nobody() = Sign(36.dp, 36.dp) { ink, line ->
 
 /** The top of each of the tabs: its name, and my photo, which opens my page. */
 @Composable
-fun TitleBar(title: String, sub: String? = null, find: (() -> Unit)? = null) {
+fun TitleBar(title: String, beside: @Composable () -> Unit = {}) {
     val pit = LocalPit.current
     Row(Modifier.fillMaxWidth().page(18.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
-        Title(title, sub, Modifier.weight(1f))
-        if (find != null) Tap(find, says = "Find someone", align = Alignment.Center) { Glass() }
+        Title(title, null, Modifier.weight(1f))
+        beside()
         Tap({ pit.open(Page.Me) }, says = "My page", align = Alignment.CenterEnd) { pit.floor.me?.let { Photo(it.name, it.photo, 36.dp) } ?: Nobody() }
     }
 }
@@ -188,7 +202,7 @@ fun Group(name: String, end: String = "", modifier: Modifier = Modifier) = Ink(L
     }
 }
 
-class Fact(val name: String, val value: String, val share: Float = 1f, val warns: Boolean = false, /** In the plan or not, drawn beside the value. */ val marks: List<Boolean> = emptyList())
+class Fact(val name: String, val value: String, val share: Float = 1f, val warns: Boolean = false)
 
 /** Facts side by side, each with its small name over it. */
 @Composable
@@ -198,8 +212,7 @@ fun Facts(vararg facts: Fact, line: Boolean = true) {
         Ink(surface.soft) { Short(fact.name, 13) }
         Ink(if (fact.warns) surface.mark else surface.ink) {
             // On a small phone the letters go down a little before anything touches the edge.
-            val value = @Composable { OneLine(fact.value, (if (LocalWidth.current < 330.dp) 18 else 20).sp, tracking = -0.015f, smallest = 0.5f) }
-            if (fact.marks.size < 3) value() else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { value(); Marks(fact.marks, 18.dp, silent = true) }
+            OneLine(fact.value, (if (LocalWidth.current < 330.dp) 18 else 20).sp, tracking = -0.015f, smallest = 0.5f)
         }
     }
     if (line) Hair()

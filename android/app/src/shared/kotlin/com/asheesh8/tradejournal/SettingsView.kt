@@ -1,18 +1,14 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,14 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.CheckIn
-import com.asheesh8.tradejournal.rules.FloorPerson
 import com.asheesh8.tradejournal.rules.Habit
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
-import kotlin.math.floor
-import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -46,54 +39,6 @@ private object Links {
 @Composable
 fun Page(title: String, panel: @Composable ColumnScope.() -> Unit = {}, blocks: @Composable ColumnScope.() -> Unit) = Screen({ Behind(); Heading(title) }, panel) { Ground(content = blocks) }
 
-/** Who I am here. How often I stuck to the plan comes first, and profit isn't on it. */
-@Composable
-fun MeView() {
-    val pit = LocalPit.current
-    val floor = pit.floor
-    val me = floor.me
-    val open = pit.sync.let { floor.home?.isOpen == true }
-    LaunchedEffect(open) { if (me == null) floor.enter() }
-    // By the Floor when there is one, because that is what others see. By the journal on this phone when there isn't.
-    var found by remember { mutableStateOf<FloorPerson?>(null) }
-    var following by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(me, floor.top) { if (me != null && floor.top == null) try { found = floor.home?.person(me.id); floor.mark(me.id, again = true); following = floor.home?.following() } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) {} }
-    Screen({ Behind { SettingsButton { pit.open(Page.Settings) } } }) {
-        Ground {
-            val trades = pit.ledger.book.trades
-            if (me != null) Block {
-                Who(me.name, me.photo, about(me.bio, me.markets))
-                found?.let { person ->
-                    Hair()
-                    if ((person.judged ?: 0) == 0) Ink(LocalSurface.current.soft) { Label("How often I stuck to the plan goes here, once I share trades.", 15, Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) }
-                    else Stuck("Stuck to the plan, trades I shared", person.planned ?: 0, person.judged ?: 0, floor.marks[me.id].orEmpty())
-                    Facts(Fact("Followers", "${person.followers ?: 0}"), Fact("Following", following?.toString() ?: "…"))
-                }
-                Hair()
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-                    Tap({ floor.open(FloorPage.Edit) }, Modifier.weight(1f), align = Alignment.Center) { Short("Edit my page", 16, weight = Bold) }
-                    Upright()
-                    Tap({ floor.people[me.id] = me.name; floor.open(FloorPage.Person(me.id)) }, Modifier.weight(1f), align = Alignment.Center) { Short("See it as others do", 16, weight = Bold) }
-                }
-            } else if (trades.isNotEmpty()) Block { Stuck("Stuck to the plan, every trade I logged", trades.count { it.inPlan }, trades.size, trades.map { it.inPlan }) }
-            if (me == null && floor.home != null && !open) Block {
-                Words(listOf(mine("I’m not signed in."), app("The journal works without it. The Floor and chats need it.")), 18, Modifier.padding(14.dp))
-                Foot("Sign in") { pit.show(Tab.floor) }
-            }
-            Block { Detail("Learn to journal", first = true) { pit.open(Page.Learn) } }
-        }
-    }
-}
-
-@Composable
-private fun Stuck(name: String, kept: Int, all: Int, marks: List<Boolean>) = Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 14.dp)) {
-    Ink(LocalSurface.current.soft) { Label(name, 13) }
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { OneLine("$kept of $all", 38.dp.fixed, tracking = -0.04f) }
-        if (!stacked) Marks(marks.takeLast(22), 30.dp, silent = true)
-    }
-}
-
 @Composable
 fun SettingsView() {
     val pit = LocalPit.current
@@ -107,6 +52,7 @@ fun SettingsView() {
             if (sync.website.rules.isNotEmpty()) Detail("My rules", "${sync.website.rules.size}", first = !offered) { pit.open(Page.Pinned) }
             Detail("My data", if (sync.isOn) "Here and in my account" else "On this phone", first = !offered && sync.website.rules.isEmpty()) { pit.open(Page.About) }
         }
+        Block { Detail("Learn to journal", first = true) { pit.open(Page.Learn) } }
         if (Links.privacy != null || Links.contact != null) Block {
             Links.privacy?.let { link -> Detail("Privacy", first = true) { platform.open(link) } }
             Links.contact?.let { link -> Detail("Write to ${platform.appName}", first = Links.privacy == null) { platform.open(link) } }

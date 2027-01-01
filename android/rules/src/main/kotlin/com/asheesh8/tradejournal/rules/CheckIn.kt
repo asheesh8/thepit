@@ -242,8 +242,8 @@ val CheckIn.plan: List<Phrase>
 /** What was signed, as a name and an answer on each line: the part of it that the day is held to. */
 val CheckIn.promised: List<Pair<String, String>>
     get() = buildList {
-        stop?.let { add("Stop" to it.label) }
         addAll(waiting)
+        stop?.let { add("Stop" to it.label) }
         promise?.let { add("Two losses" to if (it == Promise.walkAway) "walk away, 15 minutes" else it.words) }
     }
 private val CheckIn.waiting get() = waitingFor?.let { listOf("Wait for" to it, "Get in" to "off the $entryMinutes-minute") } ?: listOf("Wait for" to "no trade today")

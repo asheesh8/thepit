@@ -13,7 +13,6 @@ abstract class FloorFlows {
     @Test fun readingAndReplying() = on {
         floor()
         says("No trade is a trade."); offers("Say something"); shot("100-feed")
-        up(); shot("101-chart")
         open("I lost $150"); says("Walk away for a bit"); shot("102-post")
         tap("Call it out"); says("I call this"); shot("103-call-out")
         tap("a good loss"); write("You knew it.", into = "Because"); shot("104-because"); tap("Say it")
@@ -21,6 +20,7 @@ abstract class FloorFlows {
         tap("Reply"); write("See you at the open.", into = "What do you want to say?"); shot("106-replying"); tap("Reply")
         says("See you at the open."); shot("107-replied")
         goBack(); says("4 replies"); tap("Props 4"); offers("Props 5")
+        up(); shot("101-chart")
     }
 
     @Test fun posting() = on {
@@ -46,8 +46,8 @@ abstract class FloorFlows {
         tap("Follow back"); offers("Following"); offers("Message"); shot("117-followed")
         tap("More"); shot("118-block"); tap("Block lena_es"); says("We don’t see each other"); shot("119-blocked")
         goBack(); gone("lena_es"); goBack()
-        tap("My page"); says("Stuck to the plan"); shot("120-me"); tap("Edit my page"); shot("121-edit"); tap("About me"); write("Sweeps only.", into = "How I trade, in a line or two"); shot("122-about"); tap("Keep it"); says("Sweeps only.")
-        goBack(); says("Sweeps only."); tap("See it as others do"); says("Posts"); shot("123-as-others")
+        tap("My page"); says("stuck to the plan"); shot("120-me"); open("Change my page"); tap("Edit my page"); shot("121-edit"); tap("About me"); write("Sweeps only.", into = "How I trade, in a line or two"); shot("122-about"); tap("Keep it"); says("Sweeps only.")
+        goBack(); open("Change my page"); tap("See it as others do"); says("Sweeps only."); says("Posts"); shot("123-as-others")
     }
 
     @Test fun followingNobody() = on {

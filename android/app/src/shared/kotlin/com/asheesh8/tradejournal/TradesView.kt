@@ -1,0 +1,220 @@
+package com.asheesh8.tradejournal
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.asheesh8.tradejournal.rules.Trade
+import com.asheesh8.tradejournal.rules.TradingDay
+import com.asheesh8.tradejournal.rules.Website
+import com.asheesh8.tradejournal.rules.app
+import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.net
+import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.sentence
+import com.asheesh8.tradejournal.rules.signedDollars
+import com.asheesh8.tradejournal.rules.spoken
+import com.asheesh8.tradejournal.rules.unended
+import java.time.Duration
+
+/**
+ * Every trade, newest first, in a block for each day. A trade that stuck to the plan needs no words, so only the others
+ * say why.
+ */
+@Composable
+fun TradesView() {
+    val pit = LocalPit.current
+    val sift = pit.sift
+    LocalPlatform.current.Back(sift.isOn) { pit.sift = Sift() }
+    Screen(
+        top = {
+            TitleBar("Journal") {
+                if (pit.ledger.book.trades.isNotEmpty()) FilterButton(sift.isOn) { pit.open(Page.ShowOnly) }
+            }
+            JournalParts()
+        },
+        panel = { Go("Log a trade") { pit.page = Page.Logging(null) } },
+    ) {
+        TradeList(sift)
+    }
+}
+
+@Composable
+private fun TradeList(sift: Sift) {
+    val pit = LocalPit.current
+    val all = pit.ledger.book.trades
+    val shown = all.filter(sift::takes)
+    val byDay = shown.groupBy { it.day }
+    // Trades written on the website don't know their plan, session or account, so no filter can take them.
+    val fromWebsite = if (sift.isOn) emptyList() else pit.sync.website.trades(besides = all)
+    val websiteByDay = fromWebsite.groupBy { it.day }
+    val days = (byDay.keys + websiteByDay.keys).sortedDescending()
+    if (days.isEmpty() && !sift.isOn) return NothingLogged()
+    LazyColumn(
+        Modifier.fillMaxSize().background(LocalLook.current.ground),
+        contentPadding = PaddingValues(start = blockEdge, end = blockEdge, top = 12.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        if (sift.isOn) item(key = "filter") { FilterIsOn(shown, all.size) }
+        for (day in days) {
+            item(key = "day ${day.key}") { DayName(day) }
+            item(key = "trades ${day.key}") { DayTrades(byDay[day].orEmpty().reversed(), websiteByDay[day].orEmpty()) }
+        }
+    }
+}
+
+@Composable
+private fun NothingLogged() = Ground {
+    Block {
+        Ink(LocalSurface.current.soft) { TradeLine("−$50", "Short MNQ", "", off = false, says = null) }
+        Hair()
+        val words =
+            listOf(mine("Nothing logged yet."), app("Each trade gets a row like this one. It takes about ten seconds."))
+        Words(words, 18, Modifier.padding(14.dp))
+    }
+}
+
+/** What the filter found. A tap turns it off. */
+@Composable
+private fun FilterIsOn(shown: List<Trade>, all: Int) {
+    val pit = LocalPit.current
+    Block(Modifier.padding(bottom = 6.dp)) {
+        val found = "${shown.size} of ${all.of("trade")}, ${shown.net.signedDollars}"
+        Tap({ pit.sift = Sift() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), says = "$found. Show every trade") {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                Arrangement.spacedBy(10.dp),
+                Alignment.CenterVertically,
+            ) {
+                Label(found, 18, Modifier.weight(1f), weight = Bold)
+                Label("Show all", 16, weight = Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayTrades(trades: List<Trade>, fromWebsite: List<Website.Entry>) =
+    Block(Modifier.padding(bottom = 6.dp)) {
+        // A filter changes how many rows there are, so each goes by its own name.
+        trades.forEachIndexed { i, trade ->
+            key(trade.id) {
+                if (i > 0) Hair()
+                TradeRow(trade)
+            }
+        }
+        fromWebsite.forEachIndexed { i, entry ->
+            key(entry.id) {
+                if (i > 0 || trades.isNotEmpty()) Hair()
+                WebsiteRow(entry)
+            }
+        }
+    }
+
+/** A day's name, and that it broke a limit if it did. */
+@Composable
+private fun DayName(day: TradingDay) {
+    val pit = LocalPit.current
+    val closing = pit.ledger.closing(day)
+    val brokeLimits = closing != null && !closing.keptLimits
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 2.dp).semantics(mergeDescendants = true) { heading() },
+        Arrangement.spacedBy(10.dp),
+        Alignment.CenterVertically,
+    ) {
+        Ink(LocalSurface.current.soft) {
+            Box(Modifier.weight(1f)) { Short(nameInList(day, pit.day), 15, weight = Bold) }
+            if (brokeLimits && !pit.sift.isOn) Short("Broke my limits", 15, weight = Bold)
+        }
+    }
+}
+
+/** "Today", "Thursday", and with its date once a weekday alone could mean two days. */
+fun nameInList(day: TradingDay, today: TradingDay): String {
+    val daysAgo = Duration.between(day.middle, today.middle).toDays()
+    return if (day == today) "Today" else if (daysAgo < 7) day.name else "${day.name}, ${day.short}"
+}
+
+@Composable
+fun TradeRow(trade: Trade) {
+    val pit = LocalPit.current
+    val why = if (trade.inPlan) "" else trade.tag?.reason ?: "not in my plan"
+    TradeLine(trade.result.signedDollars, trade.what, why, off = !trade.inPlan, says = trade.sentence.spoken) {
+        pit.open(Page.OneTrade(trade.id))
+    }
+}
+
+/** "Short MNQ" */
+val Trade.what
+    get() = "${side.name.replaceFirstChar(Char::uppercase)} $market"
+
+@Composable
+private fun WebsiteRow(entry: Website.Entry) {
+    val pit = LocalPit.current
+    val says = "${entry.amount}. ${entry.what} From the website."
+    TradeLine(entry.amount, entry.what.unended, "On the website", off = false, says = says) {
+        pit.open(Page.WebsiteTrade(entry.id))
+    }
+}
+
+/** The result, the trade, and at the right a word or two about it. */
+@Composable
+private fun TradeLine(
+    result: String,
+    what: String,
+    about: String,
+    off: Boolean,
+    says: String?,
+    open: (() -> Unit)? = null,
+) {
+    val surface = LocalSurface.current
+    val aboutIt = @Composable { Ink(if (off) surface.mark else surface.soft) { Short(about, 17) } }
+    val amount =
+        @Composable {
+            OneLine(
+                result,
+                if (stacked) 24.sp else 20.sp,
+                weight = if (open == null) Medium else Bold,
+                tracking = -0.02f,
+            )
+        }
+    val face: @Composable BoxScope.() -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 14.dp, end = 12.dp),
+            Arrangement.spacedBy(10.dp),
+            Alignment.CenterVertically,
+        ) {
+            if (stacked)
+                Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                    amount()
+                    Short(what, 18)
+                    if (about.isNotEmpty()) aboutIt()
+                }
+            else {
+                Box(Modifier.weight(0.85f)) { amount() }
+                Box(Modifier.weight(1.15f)) { Short(what, 18, weight = Regular) }
+                Box(Modifier.weight(1.1f), Alignment.CenterEnd) { aboutIt() }
+            }
+            if (open != null) Chevron()
+        }
+    }
+    val wide = Modifier.fillMaxWidth()
+    if (open != null) Tap(open, wide, says = says, content = face)
+    else Box(wide.semantics(mergeDescendants = true) {}, content = face)
+}

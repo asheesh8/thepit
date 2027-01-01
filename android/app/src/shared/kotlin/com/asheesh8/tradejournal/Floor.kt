@@ -124,16 +124,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
         } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) { away = me == null }
     }
 
-    /** Each trader's shared trades, oldest first: in the plan or not. Trades where they didn't say aren't counted. */
-    val marks = mutableStateMapOf<String, List<Boolean>>()
-    private val marking = mutableSetOf<String>()
-    /** Only for looking at, so when it doesn't come nothing is said. */
-    suspend fun mark(person: String, again: Boolean = false) {
-        if (!again && person in marks || !marking.add(person)) return
-        try { marks[person] = home?.feed(of = person).orEmpty().mapNotNull { it.inPlan }.reversed() } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) {} finally { marking -= person }
-    }
-
-    private fun forget() { me = null; items.clear(); marks.clear(); lists.clear(); finished.clear(); chats = null; path.clear(); away = false }
+    private fun forget() { me = null; items.clear(); lists.clear(); finished.clear(); chats = null; path.clear(); away = false }
 
     suspend fun sign() { if (attempt { home?.sign(RULES) }) me = me?.copy(signed = RULES) }
 

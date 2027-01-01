@@ -111,7 +111,16 @@ private fun Here(pit: Pit) {
         is Page.Rules -> RulesView(page.id)
         is Page.Entry -> EntryView(page.kind)
         is Page.Signed -> SignedView(page.day)
+        is Page.Feelings -> FeelingsView(page.day)
+        is Page.DayTrades -> DayTradesView(page.day)
+        is Page.DayClose -> DayCloseView(page.day)
+        is Page.MonthNumbers -> MonthNumbersView(page.day)
+        Page.ShowOnly -> ShowOnlyView()
+        is Page.TradeDetails -> key(page) { TradeDetailsView(page.id) }
+        is Page.LimitMoves -> LimitMovesView(page.id)
+        Page.FeesAndPayouts -> MoneyView()
         Page.News -> NewsView()
+        Page.NewsDates -> NewsDatesView()
         // Pages from the Floor can open over this one: changing it, and seeing it as others do.
         Page.Me -> CompositionLocalProvider(LocalBase provides "My page") { Box(Modifier.fillMaxSize()) { Over { MeView() }; Trouble() } }
         Page.Settings -> SettingsView()

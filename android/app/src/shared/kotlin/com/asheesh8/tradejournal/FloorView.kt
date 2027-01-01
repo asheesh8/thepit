@@ -167,7 +167,7 @@ private fun FeedPage() {
     var folded by remember(floor.scope) { mutableStateOf(false) }
     LaunchedEffect(floor.scope) { floor.load(floor.scope) }
     Column(Modifier.fillMaxSize().background(look.paper).belowClock()) {
-        TitleBar("Floor", find = { floor.open(FloorPage.People) })
+        TitleBar("Floor") { Tap({ floor.open(FloorPage.People) }, says = "Find someone", align = Alignment.Center) { Glass() } }
         Segments(Floor.Scope.entries.map { it.name }, floor.scope.ordinal) { floor.scope = Floor.Scope.entries[it] }
         Hair()
         // The feed goes on behind the panel and never changes its own size, so no post moves when the panel does.

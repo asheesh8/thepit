@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.FloorHome
 import com.asheesh8.tradejournal.rules.FloorItem
 import com.asheesh8.tradejournal.rules.FloorMe
@@ -79,7 +80,6 @@ fun PersonPage(id: String) {
             val person = home.person(id)
             val items = home.feed(of = id)
             floor.keep(items)
-            floor.mark(id, again = true)
             person?.let { floor.people[id] = it.name }
             found = person; gone = person == null; refs = items.map { it.ref }
             if (person?.blocked == true) floor.loadChats()
@@ -107,11 +107,14 @@ fun PersonPage(id: String) {
             if (gone) item { Words(listOf(app("There’s"), mine("nobody here"), app("any more.")), 50, Modifier.page(20.dp)) }
             if (person != null) item {
                 Block(Modifier.padding(horizontal = blockEdge)) {
-                    Who(person.name, person.photo, if (person.blocked) "Blocked. We don’t see each other." else about(person.bio, person.markets))
+                    Who(person.name, person.photo, if (person.blocked) "Blocked. We don’t see each other." else listOf(about(person.bio, person.markets), "${(person.followers ?: 0).of("follower")}.").filter { it.isNotEmpty() }.joinToString(" "))
                     if (person.blocked) Foot("Unblock ${person.name}") { act({ it.block(id, false) }) { it.copy(blocked = false) } }
                     else {
                         val judged = person.judged ?: 0
-                        Facts(Fact("Stuck to the plan", if (judged == 0) "Not said yet" else "${person.planned ?: 0} of $judged", 1.9f, marks = floor.marks[id].orEmpty().takeLast(10)), Fact("Followers", "${person.followers ?: 0}"))
+                        if (judged > 0) {
+                            Hair()
+                            Words(listOf(mine("${person.planned ?: 0} of $judged"), app("stuck to the plan")), 18, Modifier.padding(horizontal = 14.dp, vertical = 13.dp))
+                        }
                         if (!me) {
                             Hair()
                             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {

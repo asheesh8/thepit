@@ -33,8 +33,7 @@ fun MoneyView() {
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
     val items = pit.ledger.book.money.filter { it.day.year == pit.day.year }.sortedByDescending { it.day }
     fun total(kind: MoneyKind) = items.filter { it.kind == kind }.sumOf { it.amount }
-    LocalPlatform.current.Back(true) { if (removing != null) removing = null else pit.money = false }
-    Screen({ TitleBar("Accounts"); AccountParts() }, {
+    Screen({ Behind(); LocalPlatform.current.Back(removing != null) { removing = null }; Heading("Fees and payouts") }, {
         val item = items.firstOrNull { it.id == removing }
         if (item != null) Sure("Remove this ${item.amount.dollars}?", no = { removing = null }) { pit.ledger.remove(item); removing = null }
         else { Beside({ Button("I paid a fee", it, outlined = true) { pit.page = Page.Entry(MoneyKind.fee) } }, { Button("I got paid", it, outlined = true) { pit.page = Page.Entry(MoneyKind.payout) } }); Gap(4) }
@@ -82,7 +81,7 @@ fun EntryView(kind: MoneyKind) {
     val amount = digits.toIntOrNull() ?: 0
     val fee = kind == MoneyKind.fee
     val words = listOf(app(if (fee) "I paid" else "I got paid"))
-    val cancel = { pit.page = Page.Tabs }
+    val cancel = { pit.page = Page.FeesAndPayouts }
     fun save(account: String) { pit.ledger.add(Money(kind = kind, amount = amount, account = account, day = pit.day)); cancel() }
     if (choosing) Asking("", words + listOf(mine(amount.dollars), app(if (fee) "for" else "from"), blank), 72, cancel, { choosing = false }) {
         Tray(if (fee) "What was it for?" else "Which account? Its balance goes down by ${amount.dollars}.") {
