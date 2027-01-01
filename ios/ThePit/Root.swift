@@ -28,7 +28,7 @@ final class Pit {
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook) {
+    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
