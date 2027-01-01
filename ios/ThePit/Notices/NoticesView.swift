@@ -186,8 +186,11 @@ struct AlertsView: View {
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 0) { half("Off", !on); half("On", on) }.overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1) }
-                    .opacity(isWaiting ? 0.4 : 1)
+                HStack(spacing: 0) {
+                    half("Off", isChosen: !on, isWaiting: isWaiting)
+                    half("On", isChosen: on, isWaiting: isWaiting)
+                }
+                .overlay { Rectangle().strokeBorder(isWaiting ? Color.soft : .ink, lineWidth: 1) }
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
             .contentShape(Rectangle())
@@ -197,7 +200,14 @@ struct AlertsView: View {
         .accessibilityHint(isWaiting ? "\(about) Waits until my iPhone allows it." : about)
     }
 
-    private func half(_ word: String, _ chosen: Bool) -> some View {
-        Text(word).font(.custom(PitFont.bold, fixedSize: 15)).foregroundStyle(chosen ? Color.onInk : .ink).frame(width: 42, height: 34).background(chosen ? Color.on : .card)
+    /// While the iPhone hasn't allowed it yet, the chosen half is a gray block instead of a black one.
+    private func half(_ word: String, isChosen: Bool, isWaiting: Bool) -> some View {
+        let ink: Color = isWaiting ? (isChosen ? .ink : .soft) : (isChosen ? .onInk : .ink)
+        let block: Color = isChosen ? (isWaiting ? .line : .on) : .card
+        return Text(word)
+            .font(.custom(PitFont.bold, fixedSize: 15))
+            .foregroundStyle(ink)
+            .frame(width: 42, height: 34)
+            .background(block)
     }
 }
