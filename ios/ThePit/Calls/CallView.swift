@@ -41,6 +41,7 @@ struct CallView: View {
         switch call.stage {
         case .incoming: "Call"
         case .ended: "Call over"
+        case .ringing, .joining: call.room.isGroup ? call.room.name : "Calling"
         default: call.room.isGroup ? call.room.name : "On a call"
         }
     }
@@ -265,16 +266,18 @@ private struct KeptNotes: View {
     }
 }
 
-/// Whoever is on camera stays in sight while I use the app. It can be dragged out of the way.
+/// Whoever is on camera stays in sight while I use the app. It starts below the big numbers, and can be dragged out of the way.
 struct CallPicture: View {
     @Environment(Pit.self) private var pit
     @State private var place = CGSize.zero
     @GestureState private var pull = CGSize.zero
+    /// Width over height, once the first picture is in.
+    @State private var shape = 1.6
 
     var body: some View {
         if !pit.calls.isOpen, let seen = (pit.calls.sound as? Media)?.pictures, let picture = seen.first(where: \.isScreen) ?? seen.first {
-            let size = picture.isScreen ? CGSize(width: 190, height: 120) : CGSize(width: 104, height: 146)
-            Video(track: picture.track, whole: picture.isScreen)
+            let size = picture.isScreen ? CGSize(width: min(190, 146 * shape), height: min(146, 190 / shape)) : CGSize(width: 104, height: 146)
+            Video(track: picture.track, whole: picture.isScreen, onShape: { shape = $0 })
                 .id(picture.id)
                 .frame(width: size.width, height: size.height)
                 .background(Color.panel)
@@ -284,7 +287,7 @@ struct CallPicture: View {
                 .offset(x: place.width + pull.width, y: place.height + pull.height)
                 .gesture(DragGesture(minimumDistance: 8).updating($pull) { now, pull, _ in pull = now.translation }
                     .onEnded { place.width += $0.translation.width; place.height += $0.translation.height })
-                .padding(.trailing, 20).padding(.top, 70)
+                .padding(.trailing, 20).padding(.bottom, 290)
                 .accessibilityElement().accessibilityLabel(picture.isScreen ? "Their screen" : "Their camera").accessibilityAddTraits(.isButton)
                 .accessibilityAction { pit.calls.isOpen = true }
         }

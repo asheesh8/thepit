@@ -327,11 +327,15 @@ struct Video: UIViewRepresentable {
     let track: RTCVideoTrack
     /// A shared chart is shown whole. A face fills the space.
     var whole = false
+    /// Told how wide the picture is for its height, now and when that changes.
+    var onShape: (Double) -> Void = { _ in }
 
     func makeUIView(context: Context) -> RTCMTLVideoView {
         let view = RTCMTLVideoView()
         view.videoContentMode = whole ? .scaleAspectFit : .scaleAspectFill
         view.clipsToBounds = true
+        view.delegate = context.coordinator
+        context.coordinator.onShape = onShape
         context.coordinator.track = track
         track.add(view)
         return view
@@ -347,7 +351,14 @@ struct Video: UIViewRepresentable {
 
     static func dismantleUIView(_ view: RTCMTLVideoView, coordinator: Held) { coordinator.track?.remove(view) }
     func makeCoordinator() -> Held { Held() }
-    final class Held { var track: RTCVideoTrack? }
+    final class Held: NSObject, RTCVideoViewDelegate {
+        var track: RTCVideoTrack?
+        var onShape: (Double) -> Void = { _ in }
+        func videoView(_ videoView: any RTCVideoRenderer, didChangeVideoSize size: CGSize) {
+            guard size.width > 0, size.height > 0 else { return }
+            DispatchQueue.main.async { [onShape] in onShape(size.width / size.height) }
+        }
+    }
 }
 
 /// Two quiet notes, a second long, then three seconds of nothing.

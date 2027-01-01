@@ -158,7 +158,7 @@ struct RootView: View {
         .safeAreaInset(edge: .top, spacing: 0) { CallStrip() }
         .overlay { MotionLayer(motion: pit.motion) }
         .background { PictureAnchor(window: pit.window, track: theirs, away: phase != .active) }
-        .overlay(alignment: .topTrailing) { CallPicture() }
+        .overlay(alignment: .bottomTrailing) { CallPicture() }
         .overlay { if pit.calls.isOpen { CallView() } }
         .environment(pit)
         .environment(pit.motion)

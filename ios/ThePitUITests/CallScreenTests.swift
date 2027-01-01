@@ -48,7 +48,10 @@ final class CallScreenTests: XCTestCase {
         tap("tab Floor"); tap("Chats")
         let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'NY open crew'")).firstMatch
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
-        tap("Notes we share"); says("Nobody trades the first five minutes"); shot("10c-shared-notes")
+        tap("Notes we share"); 
+        // What was typed in a field is its value, not its label.
+        let notes = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", "Nobody trades the first five minutes")).firstMatch
+        XCTAssertTrue(notes.waitForExistence(timeout: 8)); shot("10c-shared-notes")
     }
 
     func testRinging() {
@@ -62,6 +65,7 @@ final class CallScreenTests: XCTestCase {
         launch("-talking", "-chart", "-camera")
         says("Their screen"); shot("08c-chart", after: 2)
         tap("Back to the app"); says("On a call with marcus"); shot("09c-picture", after: 1.5)
+        XCTAssertFalse(app.buttons["Their screen"].frame.intersects(find("$300").frame), "The picture covers what I can still lose")
     }
 
     func testNotices() {
@@ -70,7 +74,9 @@ final class CallScreenTests: XCTestCase {
         tap("Done"); tap("ThePit account, off"); tap("Sign in")
         let email = app.textFields["Email"], password = app.secureTextFields["Password"]
         XCTAssertTrue(email.waitForExistence(timeout: 15)); email.typeText("trader@example.com")
-        password.tap(); password.typeText("correct"); tap("Sign in"); says("Signed in as")
+        // The keyboard is still moving after the email, and a tap can get lost.
+        for _ in 0..<4 { password.tap(); Thread.sleep(forTimeInterval: 0.7); if password.value(forKey: "hasKeyboardFocus") as? Bool == true { break } }
+        password.typeText("correct"); tap("Sign in"); says("Signed in as")
         tap("Done"); tap("Notices"); says("You waited for the sweep"); shot("02n-notices")
         tap("What can interrupt me"); says("calls and direct messages"); shot("03n-interrupt")
         tap("Calls"); says("direct messages.")

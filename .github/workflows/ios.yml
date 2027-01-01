@@ -51,6 +51,7 @@ jobs:
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b >/dev/null
           xcrun simctl status_bar "$id" override --time 10:07 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcrun simctl privacy "$id" grant microphone com.asheesh8.tradejournal || true
       # The phone in the simulator calls the website's own calling code in Chrome.
       - name: Open browsers to call
         if: ${{ !contains(matrix.tests, 'only-testing:ThePitUITests/FloorTests') && !contains(matrix.tests, 'only-testing:ThePitUITests/ScreensTests') || matrix.browser }}

@@ -88,6 +88,10 @@ import XCTest
         let heard = await phone.count(browser, "audio", "packetsReceived"), said = await report()
         print("BROWSER CALL \(room): phone heard \(heard) sound packets, browser heard \(said?.audio ?? 0), browser says \(said?.states ?? [])")
         XCTAssertGreaterThan(heard, 20)
+        // Only said, not required: the machine this runs on may have no microphone.
+        phone.media.audio(true)
+        try await Task.sleep(for: .seconds(4))
+        print("BROWSER CALL \(room): with the phone's audio on, browser heard \((await report())?.audio ?? 0)")
         phone.line.leave(); phone.media.stop()
         await wait(10, "the browser hangs up too") { await report()?.states.allSatisfy { $0 == "closed" } == true }
     }
