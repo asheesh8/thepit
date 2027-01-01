@@ -2,10 +2,13 @@ package com.asheesh8.tradejournal
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import java.io.File
 import java.time.Instant
+
+enum class Fill { Name, Email, Password, NewPassword }
 
 /** What the screens need from the phone. The screens themselves know nothing about Android, so they can also be drawn and tested on a computer. */
 interface Platform {
@@ -20,6 +23,8 @@ interface Platform {
     /** Lets the trader choose a picture, then hands back a JPEG small enough to keep, or null if it couldn't be read. */
     fun pickChart(picked: (ByteArray?) -> Unit)
     fun picture(file: File): ImageBitmap?
+    /** Lets the phone's password manager fill in a field. */
+    fun fills(what: Fill): Modifier = Modifier
     /** The system's Back. */
     @Composable fun Back(enabled: Boolean, action: () -> Unit)
     /** White clock and battery on red, dark ones on white. */

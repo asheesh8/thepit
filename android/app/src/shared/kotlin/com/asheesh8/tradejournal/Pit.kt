@@ -8,9 +8,13 @@ import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.DayState
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.MoneyKind
+import com.asheesh8.tradejournal.rules.Server
 import com.asheesh8.tradejournal.rules.Store
+import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.json
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 enum class Tab(val title: String) { today("Today"), log("Log"), accounts("Accounts"), review("Review") }
@@ -36,16 +40,30 @@ sealed interface Page {
     @Serializable data object HabitChoice : Page
     @Serializable data object Learn : Page
     @Serializable data object About : Page
+    @Serializable data object ThePitAccount : Page
+    @Serializable data object Pinned : Page
+    @Serializable data class WebsiteTrade(val id: String) : Page
 }
 
 val LocalPit = staticCompositionLocalOf<Pit> { error("No pit") }
 
+/** ThePit's server. Signing in appears once both are filled in, and nothing can be sent before that. */
+object Home {
+    private val address: String? = null
+    /** The publishable key, which the website already shows to everyone. Never the secret one. */
+    private const val KEY = ""
+    val server: Server? get() = address?.let { Server(it, KEY) }
+}
+
 /** Where the trader is, and what the app knows. One per app. */
-class Pit(private val kept: Store, private val books: Ledger) {
+class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val scope: CoroutineScope) {
     /** Goes up with every change to what is kept, so the screens draw again. */
     private var changes by mutableStateOf(0)
     val store: Store get() { changes; return kept }
     val ledger: Ledger get() { changes; return books }
+    val sync: Sync get() { changes; return account }
+    /** For what takes a moment. It finishes even if the trader leaves the page. */
+    fun work(job: suspend () -> Unit) { scope.launch { job() } }
 
     var tab by mutableStateOf(Tab.today)
     var page by mutableStateOf<Page>(Page.Tabs)
@@ -55,8 +73,11 @@ class Pit(private val kept: Store, private val books: Ledger) {
     var earlier by mutableStateOf<TradingDay?>(null)
 
     init {
-        kept.changed = { changes++ }
-        books.changed = { changes++ }
+        var signed = kept.signed
+        var book = books.book
+        kept.changed = { changes++; if (signed !== kept.signed) { signed = kept.signed; account.soon() } }
+        books.changed = { changes++; if (book !== books.book) { book = books.book; account.soon() } }
+        account.changed = { changes++ }
         refresh()
         if (state.page is DayState.Page.NotCheckedIn) openCheckIn()
     }

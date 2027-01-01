@@ -164,7 +164,7 @@ private fun Patterns(pit: Pit, line: Boolean) = Column(verticalArrangement = Arr
         Pattern.late(pit.ledger.book.trades)?.let {
             Words(listOf(app("After 10:30 in New York I went off plan on"), mine("${it.off} of ${it.all.of("trade")}."), app("Before that,"), mine("${it.earlyOff} of ${it.earlyAll}.")), 29)
         }
-        Label("From $days closed days. Only this phone has them.", 15)
+        Label("From $days closed days. They’re worked out on this phone.", 15)
     }
 }
 

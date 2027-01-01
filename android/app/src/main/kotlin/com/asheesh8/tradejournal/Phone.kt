@@ -19,8 +19,12 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -103,6 +107,10 @@ class Phone(private val activity: ComponentActivity) : Platform {
         val turn = when (read { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
         val scale = minOf(1f, CHART.toFloat() / maxOf(rough.width, rough.height))
         return Bitmap.createBitmap(rough, 0, 0, rough.width, rough.height, Matrix().apply { postScale(scale, scale); postRotate(turn) }, true)
+    }
+
+    override fun fills(what: Fill) = Modifier.semantics {
+        contentType = when (what) { Fill.Name -> ContentType.Username + ContentType.EmailAddress; Fill.Email -> ContentType.EmailAddress; Fill.Password -> ContentType.Password; Fill.NewPassword -> ContentType.NewPassword }
     }
 
     @Composable override fun Back(enabled: Boolean, action: () -> Unit) = BackHandler(enabled, action)

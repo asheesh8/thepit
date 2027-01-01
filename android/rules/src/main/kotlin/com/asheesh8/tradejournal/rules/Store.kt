@@ -3,7 +3,7 @@ package com.asheesh8.tradejournal.rules
 import kotlinx.serialization.Serializable
 import java.io.File
 
-/** Keeps check-ins on this phone. */
+/** Keeps check-ins on this phone. They are only sent to ThePit if the trader turns that on. */
 class Store(file: File?) {
     @Serializable
     internal data class Saved(val draft: CheckIn? = null, val signed: List<CheckIn> = emptyList(), val accounts: List<Account> = emptyList(), val habit: Habit? = null)
@@ -55,6 +55,17 @@ class Store(file: File?) {
         fun Account.renamed() = if (name == old) copy(name = new) else this
         fun CheckIn.renamed() = copy(account = account?.renamed())
         saved = saved.copy(draft = saved.draft?.renamed(), signed = saved.signed.map { it.renamed() }, accounts = saved.accounts.map { it.renamed() })
+    }
+
+    /** Signed check-ins from the trader's other phone. Null takes one out. */
+    fun take(pieces: Map<Journal.Key, String?>) {
+        val checkIns = pieces.filterKeys { it.kind == Journal.Kind.checkin }
+        if (checkIns.isEmpty()) return
+        val new = checkIns.values.mapNotNull { text -> text?.let { Journal.read(CheckIn.serializer(), it) } }
+        saved = saved.copy(
+            signed = (saved.signed.filter { Journal.Key(Journal.Kind.checkin, it.day.key) !in checkIns } + new).sortedBy { it.day },
+            draft = saved.draft?.takeIf { draft -> new.none { it.day == draft.day } },
+        )
     }
 
     /** The accounts screen is the owner of this list; the check-in only reads it. */

@@ -34,6 +34,8 @@ data class TradingDay(val year: Int, val month: Int, val day: Int, /** Sunday is
     val shortName: String get() = name.take(3)
     /** "Dec 28" */
     val short: String get() = "${months[month - 1]} $day"
+    /** "2027-01-01" */
+    val key: String get() = String.format(Locale.US, "%04d-%02d-%02d", year, month, day)
     /** Noon in New York on this day. */
     val middle: Instant get() = date.atTime(LocalTime.NOON).atZone(newYork).toInstant()
 

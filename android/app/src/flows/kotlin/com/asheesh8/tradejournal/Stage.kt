@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
@@ -68,13 +69,16 @@ abstract class Stage(private val nodes: SemanticsNodeInteractionsProvider) {
     fun says(text: String) = wait("Not on screen: $text") { nodes.onAllNodes(SemanticsMatcher(text) { text in words(it) }).onFirst().exists }
     fun saysLike(pattern: String) = wait("Not on screen: $pattern") { nodes.onAllNodes(SemanticsMatcher(pattern) { Regex(pattern).containsMatchIn(words(it)) }).onFirst().exists }
 
-    fun write(text: String, into: String) {
+    /** Types into a field, in place of what was there. */
+    fun write(text: String, into: String, becomes: String = text) {
         val field = nodes.onNode(hasSetTextAction() and SemanticsMatcher(into) { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(into) == true })
         wait("No field: $into") { field.exists }
         field.performClick()
-        field.performTextInput(text)
-        wait("$into should say $text") { field.fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text == text }
+        if (said(field).isNotEmpty()) field.performTextReplacement(text) else field.performTextInput(text)
+        // A password only shows its length.
+        wait("$into should say $becomes") { said(field).let { it == becomes || it == "•".repeat(becomes.length) } }
     }
+    private fun said(field: SemanticsNodeInteraction) = field.fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
 
     val sentence: String get() { val at = nodes.onNode(hasTestTag("sentence")); wait("No sentence") { at.exists }; return words(at.fetchSemanticsNode()) }
     /** Taps the sentence this far along its first line. */

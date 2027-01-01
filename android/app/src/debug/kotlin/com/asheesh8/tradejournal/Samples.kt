@@ -1,6 +1,13 @@
 package com.asheesh8.tradejournal
 
 import com.asheesh8.tradejournal.rules.*
+import kotlinx.coroutines.MainScope
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -20,7 +27,33 @@ object Samples {
         if ("-demo" in arguments) demo(store, ledger, day)
         if ("-signed" in arguments) store.sign(checkIn(day, Clock.now.minusSeconds(3600)))
         if ("-demo" in arguments) store.today(day).account?.let { ledger.take(it) }
-        return Pit(store, ledger)
+        val scope = MainScope()
+        val secrets = object : Secrets { override fun read(): Server.Session? = null; override fun save(session: Server.Session?) = true }
+        return Pit(store, ledger, Sync(if ("-server" in arguments) pretend else null, File(folder, "account.json"), secrets, store, ledger, scope), scope)
+    }
+
+    /**
+     * Stands in for ThePit's server in pictures. It knows one password and one taken name, and keeps nothing.
+     * The real thing is tested in rules/src/test, SyncTest.
+     */
+    private val pretend get() = Server("https://example.invalid", "") { request ->
+        val body = request.body?.let { json.parseToJsonElement(it) as? JsonObject } ?: JsonObject(emptyMap())
+        fun word(name: String) = body[name]?.jsonPrimitive?.content
+        val session = """{"access_token":"a","refresh_token":"b","expires_in":3600,"user":{"id":"u","email":"${word("email") ?: "trader@example.com"}"}}"""
+        fun trade(n: Int, symbol: String, side: String, pnl: Int?, text: String, hoursAgo: Long) =
+            """{"id":"00000000-0000-0000-0000-00000000000$n","symbol":"$symbol","direction":"$side","pnl":$pnl,"reflection":"$text","created_at":"${Clock.now.minusSeconds(hoursAgo * 3600)}"}"""
+        val reply = when (request.address.substringBefore("?").substringAfterLast("/")) {
+            "token" -> session.takeIf { "refresh_token" in request.address || word("password") == "correct" }
+            "sign-in" -> if (word("password") == "correct") session else return@Server Server.Answer(400, """{"error":"Wrong username or password. You can also sign in with your email."}""")
+            "signup" -> session
+            "profiles" -> if ("eq.taken" in request.address) """[{"id":"x"}]""" else "[]"
+            "entries" -> "[${trade(1, "NQ", "long", -400, "Practice account. Entered before London high was swept.", 1)},${trade(2, "ES", "short", null, "", 25)}]"
+            "pinned_rules" -> """[{"id":"1","body":"No trades in the first five minutes."},{"id":"2","body":"Two losses and I’m done."}]"""
+            "prop_accounts" -> "[]"
+            "sync_journal" -> body.getValue("changes").jsonArray.mapIndexed { i, change -> JsonObject(change.jsonObject + ("rev" to JsonPrimitive(i + 1))) }.let { """{"rev":${it.size},"items":${JsonArray(it)}}""" }
+            else -> "{}"
+        }
+        Server.Answer(if (reply == null) 400 else 200, reply.orEmpty())
     }
 
     private fun checkIn(day: TradingDay, at: Instant? = null, sleep: Sleep = Sleep.sixToSeven, push: Push = Push.nothing, habit: HabitAnswer? = null) = CheckIn(

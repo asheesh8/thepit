@@ -1,0 +1,382 @@
+package com.asheesh8.tradejournal.rules
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.util.Locale
+
+/**
+ * Keeps a copy of the journal in the trader's ThePit account. The phone always works without it: everything is written
+ * here first, and sent when there is a connection. Everything here is called from one thread, the one [scope] runs on.
+ */
+class Sync(
+    /** Null until ThePit's address is filled in. Nothing can be sent before that. */
+    val server: Server?,
+    private val file: File,
+    private val secrets: Secrets,
+    private val store: Store,
+    private val ledger: Ledger,
+    private val scope: CoroutineScope,
+    /** A newer app may read what an older one couldn't, so it asks for everything once more. */
+    private val build: String = "",
+) {
+    /** What this phone and the account last agreed on. */
+    @Serializable
+    data class Known(
+        val user: String,
+        val email: String,
+        val rev: Int = 0,
+        val items: Map<Journal.Key, Seen> = emptyMap(),
+        /** Sleep, mood and arguments are only sent when the trader says so. */
+        val checkIns: Boolean = false,
+        @Serializable(Time::class) val at: Instant? = null,
+        val build: String = "",
+    ) {
+        internal val withoutCheckIns get() = copy(items = items.filterKeys { it.kind != Journal.Kind.checkin })
+    }
+    @Serializable data class Seen(val rev: Int, val body: String? = null)
+
+    enum class Trouble { Offline, SignedOut, Broken }
+
+    sealed interface Problem {
+        data object Wrong : Problem
+        data object Offline : Problem
+        /** This phone holds another trader's journal. */
+        data class SomeoneElse(val email: String) : Problem
+        data object Broken : Problem
+        data object Unconfirmed : Problem
+        data object Taken : Problem
+        data object EmailTaken : Problem
+        data object EasyPassword : Problem
+        data object BadEmail : Problem
+        data object TooMany : Problem
+        /** Words from the server itself. */
+        data class Said(val words: String) : Problem
+    }
+
+    sealed interface SignUp {
+        data object SignedIn : SignUp
+        data object CheckEmail : SignUp
+        data class Failed(val why: Problem) : SignUp
+    }
+
+    /** The account changed hands while an answer was on its way. */
+    private class Stopped : Exception()
+
+    val website = Website(File(file.parentFile, "website.json"))
+    /** Called after every change, so the screens can follow. */
+    var changed: () -> Unit = {}
+        set(value) { field = value; website.changed = value }
+
+    var known: Known? = null
+        private set(value) { field = value; changed() }
+    private var session: Server.Session? = null
+    var busy = false
+        private set(value) { field = value; changed() }
+    var trouble: Trouble? = null
+        private set(value) { field = value; changed() }
+
+    private var waiting: Job? = null
+    /** Someone asked for another look while one was running. */
+    private var again = false
+    private var refreshing: Deferred<Result<Server.Session>>? = null
+    /** Goes up whenever the account changes hands, so an answer that was on its way is thrown out. */
+    private var turn = 0
+
+    val isOn get() = session != null && known != null
+
+    init {
+        if (server != null) {
+            var was = try { json.decodeFromString(Known.serializer(), file.readText()) } catch (_: IOException) { null } catch (_: IllegalArgumentException) { null }
+            // A phone that was emptied or restored can still hold an old sign-in.
+            if (was == null) secrets.save(null) else session = secrets.read()
+            if (was != null) {
+                if (session == null) trouble = Trouble.SignedOut
+                // A book that couldn't be read is not a book the trader emptied. Fetch it again, delete nothing.
+                if (ledger.unread) was = was.copy(items = emptyMap(), rev = 0)
+                if (was.checkIns && store.signed.isEmpty()) was = was.withoutCheckIns.copy(rev = 0)
+                if (was.build != build) was = was.copy(rev = 0, build = build)
+            }
+            known = was
+        }
+    }
+
+    // Signing in and out
+
+    /** With an email or a username. */
+    suspend fun signIn(name: String, password: String): Problem? {
+        val server = server ?: return Problem.Broken
+        return alone {
+            try { begin(server, if ('@' in name) server.signIn(name, password) else server.signInAs(name, password)) } catch (failure: Server.Failure) { problem(failure) }
+        }
+    }
+
+    suspend fun isTaken(username: String): Problem? =
+        try { if (server?.isTaken(username) == true) Problem.Taken else null } catch (failure: Server.Failure) { problem(failure) }
+
+    suspend fun signUp(username: String, email: String, password: String): SignUp {
+        val server = server ?: return SignUp.Failed(Problem.Broken)
+        // Asked first, so no account is made that this phone then couldn't use.
+        known?.let { return SignUp.Failed(Problem.SomeoneElse(it.email)) }
+        return alone {
+            try {
+                val new = server.signUp(username, email, password)
+                if (new == null) SignUp.CheckEmail else begin(server, new)?.let { SignUp.Failed(it) } ?: SignUp.SignedIn
+            } catch (failure: Server.Failure) { SignUp.Failed(problem(failure)) }
+        }
+    }
+
+    /** Says the same whether or not anyone has that email. */
+    suspend fun forgot(email: String): Problem? = try { server?.forgot(email); null } catch (failure: Server.Failure) { problem(failure) }
+
+    private suspend fun begin(server: Server, new: Server.Session): Problem? {
+        known?.let { if (it.user != new.user) { server.signOut(new); return Problem.SomeoneElse(it.email) } }
+        if (!secrets.save(new)) { server.signOut(new); return Problem.Broken }
+        turn++
+        session = new
+        trouble = null
+        keep((known ?: Known(new.user, new.email, build = build)).copy(email = new.email))
+        soon(0)
+        return null
+    }
+
+    private fun problem(failure: Server.Failure): Problem = when (failure) {
+        is Server.Failure.Refused -> Problem.Wrong
+        is Server.Failure.Unreachable -> Problem.Offline
+        is Server.Failure.Said -> Problem.Said(failure.words)
+        is Server.Failure.Broken -> when (failure.code) {
+            "email_not_confirmed" -> Problem.Unconfirmed
+            "weak_password" -> Problem.EasyPassword
+            "user_already_exists", "email_exists" -> Problem.EmailTaken
+            "email_address_invalid", "validation_failed" -> Problem.BadEmail
+            "over_email_send_rate_limit", "over_request_rate_limit" -> Problem.TooMany
+            else -> Problem.Broken
+        }
+    }
+
+    /** The journal stays on this phone, and the copy stays in the account. */
+    suspend fun signOut() {
+        val old = session
+        drop()
+        if (old != null) server?.signOut(old)
+    }
+
+    private fun drop() {
+        turn++
+        waiting?.cancel()
+        refreshing = null
+        session = null
+        secrets.save(null)
+        trouble = if (known == null) null else Trouble.SignedOut
+    }
+
+    /** Empties the account's copy, then signs out. False when the server couldn't be reached, and then nothing has changed. */
+    suspend fun erase(): Boolean {
+        // Something on its way must not land after the account was emptied.
+        waiting?.cancel()
+        return alone {
+            if (session != null) {
+                try { asking { server, session -> server.erase(session) } } catch (_: Server.Failure) { return@alone false } catch (_: Stopped) { return@alone false }
+                signOut()
+            }
+            forgetOwner()
+            true
+        }
+    }
+
+    /** Deletes the account itself, and everything in it on the website. What is on this phone stays. */
+    suspend fun deleteAccount(): Boolean {
+        waiting?.cancel()
+        return alone {
+            if (session == null) return@alone false
+            try { asking { server, session -> server.deleteAccount(session) } } catch (_: Server.Failure) { return@alone false } catch (_: Stopped) { return@alone false }
+            drop()
+            forgetOwner()
+            true
+        }
+    }
+
+    private fun forgetOwner() {
+        file.delete()
+        website.forget()
+        known = null
+        trouble = null
+    }
+
+    /** Turning check-ins off also takes them out of the account. False when that didn't happen. */
+    suspend fun send(checkIns: Boolean): Boolean = alone {
+        if (known == null || known?.checkIns == checkIns) return@alone false
+        if (!checkIns) try { asking { server, session -> server.forget(Journal.Kind.checkin, session) } } catch (_: Server.Failure) { return@alone false } catch (_: Stopped) { return@alone false }
+        val now = known ?: return@alone false
+        keep(now.withoutCheckIns.copy(checkIns = checkIns, rev = if (checkIns) 0 else now.rev))
+        soon(0)
+        true
+    }
+
+    // Keeping up
+
+    /** Something was written. Waits a moment, so a few quick changes go together. */
+    fun soon(after: Long = 2000) {
+        if (!isOn) return
+        waiting?.cancel()
+        // Only the wait can be called off. Once it is asking, it finishes.
+        waiting = scope.launch(start = CoroutineStart.LAZY) { delay(after); waiting = null; now() }.also { it.start() }
+    }
+
+    /**
+     * Sends what changed here and takes what changed elsewhere, until both sides agree.
+     * [everything] also brings the website's side down again, however recently that was done.
+     */
+    suspend fun now(everything: Boolean = false) {
+        if (!isOn) return
+        if (busy) { again = true; return }
+        again = false
+        alone {
+            try {
+                agree()
+                // After the journal, so an account that is in both keeps what the phone knows about it.
+                val accounts = known?.items?.keys.orEmpty().filter { it.kind == Journal.Kind.account }.mapTo(HashSet()) { it.key }
+                val turn = turn
+                website.fetch(known?.user ?: throw Stopped(), ledger, accounts, everything) { path ->
+                    asking { server, session -> server.ask(path, null, session, "GET") }.also { if (turn != this.turn) throw Stopped() }
+                }
+                if (changes().isNotEmpty()) agree()
+                trouble = null
+            } catch (_: Server.Failure.Refused) { trouble = Trouble.SignedOut
+            } catch (_: Server.Failure.Unreachable) { trouble = Trouble.Offline
+            } catch (_: Server.Failure) { trouble = Trouble.Broken
+            } catch (_: Stopped) {}
+        }
+        if (again) { again = false; soon(0) }
+    }
+
+    /** One thing at a time with the account. */
+    private suspend fun <T> alone(what: suspend () -> T): T {
+        while (busy) delay(20)
+        busy = true
+        try { return what() } finally { busy = false }
+    }
+
+    private suspend fun agree() {
+        repeat(50) {
+            round(changes().take(500))
+            if (changes().isEmpty()) return
+        }
+    }
+
+    private val kinds get() = Journal.Kind.entries.filter { it != Journal.Kind.checkin || known?.checkIns == true }
+
+    /** What is here now. A long journal takes a moment to read out, so that happens off to the side. */
+    private suspend fun here(): Map<Journal.Key, String> {
+        while (true) {
+            val signed = if (known?.checkIns == true) store.signed else null
+            val book = ledger.book
+            val items = withContext(Dispatchers.Default) { Journal(signed, book).items }
+            // Something may have been written in the meantime.
+            if (book === ledger.book && (signed == null || signed === store.signed)) return items
+        }
+    }
+
+    private suspend fun changes(): List<Server.Change> {
+        val here = here()
+        val there = known?.items ?: return emptyList()
+        return (here.keys + there.keys)
+            // No screen deletes a single check-in, so a missing one was lost, not deleted.
+            .filter { here[it] != there[it]?.body && !(it.kind == Journal.Kind.checkin && here[it] == null) }
+            .sortedWith(compareBy({ it.kind }, { it.key }))
+            .map { Server.Change(it, there[it]?.rev, here[it]) }
+    }
+
+    private suspend fun round(changes: List<Server.Change>) {
+        val turn = turn
+        val since = known?.rev ?: return
+        val reply = asking { server, session -> server.sync(since, changes, kinds, session) }
+        val here = here()
+        // From here to the end nothing else gets a word in.
+        val before = known
+        if (turn != this.turn || before == null) throw Stopped()
+
+        val sent = changes.associate { it.key to it.body }
+        val day = TradingDay.at()
+        val items = before.items.toMutableMap()
+        val taken = mutableMapOf<Journal.Key, String?>()
+        for (row in reply.items) {
+            val mine = here[row.key]
+            val agreed = items[row.key]?.body
+            items[row.key] = Seen(row.rev, row.body)
+            if (row.unreadable || mine == row.body || row.key in sent && sent[row.key] == row.body) continue
+            val result = if (mine == agreed) row.body else Journal.settle(row.key.kind, mine, row.body, day)
+            if (result != mine) taken[row.key] = result
+        }
+        if (taken.isNotEmpty()) {
+            makeRoom(taken)
+            ledger.take(taken)
+            store.take(taken)
+            // Not written down yet, so it is not agreed yet either.
+            if (ledger.saveFailed || store.saveFailed) throw Server.Failure.Broken(0)
+        }
+        keep(before.copy(rev = maxOf(before.rev, reply.rev), items = items, at = Clock.now))
+    }
+
+    /** Accounts go by their names. One made here with the same name as one that is arriving becomes "#2". */
+    private fun makeRoom(taken: Map<Journal.Key, String?>) {
+        for ((key, text) in taken) {
+            if (key.kind != Journal.Kind.account || text == null || ledger.book.accounts.any { it.id.equals(key.key, true) }) continue
+            val name = Journal.read(PropAccount.serializer(), text)?.name ?: continue
+            val old = ledger.accountNamed(name) ?: continue
+            val free = generateSequence(2) { it + 1 }.map { "$name #$it" }.first { ledger.accountNamed(it) == null }
+            ledger.update(old.id) { it.copy(name = free) }
+            store.rename(name, free)
+        }
+    }
+
+    /** Asks with a sign-in that is still good, and renews it once if the server says it isn't. */
+    private suspend fun <T> asking(ask: suspend (Server, Server.Session) -> T): T {
+        val server = server ?: throw Server.Failure.Refused()
+        var session = session ?: throw Server.Failure.Refused()
+        if (session.until < System.currentTimeMillis() + 60_000) session = renew(server, session)
+        return try { ask(server, session) } catch (_: Server.Failure.Refused) { ask(server, renew(server, session)) }
+    }
+
+    /** A sign-in can be renewed only once, so two askers share one renewal, and it finishes even if nobody waits for it. */
+    private suspend fun renew(server: Server, old: Server.Session): Server.Session {
+        refreshing?.let { return it.await().getOrThrow() }
+        val turn = turn
+        val answer = CompletableDeferred<Result<Server.Session>>()
+        refreshing = answer
+        scope.launch {
+            val result = try {
+                val new = server.refresh(old)
+                if (turn == this@Sync.turn) { session = new; secrets.save(new); Result.success(new) } else Result.failure(Stopped())
+            } catch (refused: Server.Failure.Refused) {
+                if (turn == this@Sync.turn) drop()
+                Result.failure(refused)
+            } catch (other: Throwable) { Result.failure(other) }
+            if (refreshing === answer) refreshing = null
+            answer.complete(result)
+        }
+        return answer.await().getOrThrow()
+    }
+
+    private suspend fun keep(next: Known) {
+        known = next
+        // If this can't be written, the next launch asks again from the last place. Nothing is lost.
+        withContext(NonCancellable + Dispatchers.IO) { try { writeWhole(file, json.encodeToString(Known.serializer(), next).toByteArray()) } catch (_: IOException) {} }
+    }
+
+    companion object {
+        /** The website's own rule: letters, numbers and _, 3 to 15 of them. */
+        fun username(typed: String) = typed.lowercase(Locale.ROOT).filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }.take(15)
+    }
+}

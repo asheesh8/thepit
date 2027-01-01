@@ -98,6 +98,9 @@ private fun Here(pit: Pit) {
         Page.HabitChoice -> HabitView()
         Page.Learn -> LearnView()
         Page.About -> AboutView()
+        Page.ThePitAccount -> SyncView()
+        Page.Pinned -> PinnedView()
+        is Page.WebsiteTrade -> WebsiteTradeView(page.id)
     }
 }
 

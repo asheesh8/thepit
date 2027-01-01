@@ -46,7 +46,9 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -141,8 +143,10 @@ fun Keypad(digits: String, minus: Boolean = false, set: (String) -> Unit) {
 @Composable
 fun Line(
     label: String, text: String, limit: Int = 90, number: Boolean = false, capitals: KeyboardCapitalization = KeyboardCapitalization.Sentences,
-    focus: Boolean = true, next: Boolean = false, done: () -> Unit = {}, set: (String) -> Unit,
+    focus: Boolean = true, next: Boolean = false, fill: Fill? = null, size: Int = 30, done: () -> Unit = {}, set: (String) -> Unit,
 ) {
+    val secret = fill == Fill.Password || fill == Fill.NewPassword
+    val filled = if (fill == null) Modifier else LocalPlatform.current.fills(fill)
     val asks = remember { FocusRequester() }
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
@@ -152,14 +156,14 @@ fun Line(
             field = if (clean == new.text) new else TextFieldValue(clean, TextRange(clean.length))
             set(clean)
         },
-        Modifier.fillMaxWidth().focusRequester(asks).semantics { contentDescription = label }, textStyle = style(30.dp.fixed, Bold, color = Color.White), singleLine = true, cursorBrush = SolidColor(Color.White),
+        Modifier.fillMaxWidth().focusRequester(asks).then(filled).semantics { contentDescription = label }, textStyle = style(size.dp.fixed, Bold, color = Color.White), singleLine = true, cursorBrush = SolidColor(Color.White),
         keyboardOptions = KeyboardOptions(if (number) KeyboardCapitalization.None else capitals, autoCorrect = !number && capitals == KeyboardCapitalization.Sentences,
-            keyboardType = if (number) KeyboardType.Number else KeyboardType.Text, imeAction = if (next) ImeAction.Next else ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { done() }),
+            keyboardType = if (number) KeyboardType.Number else if (secret) KeyboardType.Password else if (fill != null) KeyboardType.Email else KeyboardType.Text, imeAction = if (next) ImeAction.Next else ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { done() }), visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         decorationBox = { typed ->
             Column {
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), Alignment.CenterStart) {
-                    if (text.isEmpty()) Ink(Color.White.copy(alpha = 0.8f)) { OneLine(label, 30.dp.fixed, tracking = 0f) }
+                    if (text.isEmpty()) Ink(Color.White.copy(alpha = 0.8f)) { OneLine(label, size.dp.fixed, tracking = 0f) }
                     typed()
                 }
                 Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White))

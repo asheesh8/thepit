@@ -14,7 +14,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.asheesh8.tradejournal.rules.Server
+import java.io.File
 import org.junit.Rule
+import org.junit.Test
 
 private val instruments = InstrumentationRegistry.getInstrumentation()
 private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(instruments.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
@@ -74,4 +77,28 @@ class PhoneCheckInTest : CheckInFlows() {
 class PhoneScreenTest : ScreenFlows() {
     @get:Rule val rule = createEmptyComposeRule()
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
+}
+
+class PhoneAccountTest : AccountFlows() {
+    @get:Rule val rule = createEmptyComposeRule()
+    override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
+}
+
+/** The sign-in, locked with the phone's own key store. */
+class PhoneSecretsTest {
+    private val app = instruments.targetContext
+    private val session = Server.Session("user", "trader@example.com", "access", "refresh", 5)
+
+    @Test fun keepsASignInLocked() {
+        val secrets = PhoneSecrets(app)
+        val file = File(app.noBackupFilesDir, "session")
+        try {
+            check(secrets.save(session), "Not saved")
+            same(session, PhoneSecrets(app).read())
+            check("trader" !in file.readBytes().decodeToString(), "The sign-in can be read from the file")
+            file.writeBytes(file.readBytes().also { it[20] = (it[20] + 1).toByte() })
+            same(null, PhoneSecrets(app).read())
+        } finally { secrets.save(null) }
+        same(null, PhoneSecrets(app).read())
+    }
 }

@@ -1,11 +1,12 @@
 package com.asheesh8.tradejournal.rules
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.time.Duration
 import java.time.Instant
 
-/** Accounts, trades and closed days, kept in one file on this phone. Nothing is sent anywhere. */
+/** Accounts, trades and closed days, kept in one file on this phone. Only [Sync] sends any of it, once the trader signs in. */
 class Ledger(private val file: File?) {
     @Serializable
     data class Book(
@@ -32,12 +33,38 @@ class Ledger(private val file: File?) {
     private val kept = Kept(file, Book.serializer()) { Book() }
     val book: Book get() = kept.value
     val saveFailed get() = kept.failed
+    /** There was no book to open, or this version couldn't read it. An empty book then says nothing about what was deleted. */
+    val unread get() = kept.unread
     /** Called after every change, so the screens can follow. */
     var changed: () -> Unit = {}
 
     fun change(edit: (Book) -> Book) { kept.set(edit(book)); changed() }
     fun save() { kept.save(); changed() }
     fun erase() { kept.erase(); changed() }
+
+    /** Puts pieces from the account into the book. Null takes one out. */
+    fun take(pieces: Map<Journal.Key, String?>) {
+        fun <T> List<T>.with(kind: Journal.Kind, serializer: KSerializer<T>, key: (T) -> String): List<T> {
+            val new = pieces.filterKeys { it.kind == kind }.entries.associate { (piece, text) -> piece.key to text?.let { Journal.read(serializer, it) } }
+            if (new.isEmpty()) return this
+            val here = mapTo(HashSet()) { key(it) }
+            return mapNotNull { if (key(it) in new) new[key(it)] else it } + new.filterKeys { it !in here }.values.filterNotNull()
+        }
+        val trades = book.trades.with(Journal.Kind.trade, Trade.serializer()) { it.id.lowercase() }
+        change { book ->
+            val next = book.copy(
+                accounts = book.accounts.with(Journal.Kind.account, PropAccount.serializer()) { it.id.lowercase() },
+                // Losses in a row and the day's lowest point go by the order of the trades.
+                trades = if (trades === book.trades) trades else trades.sortedBy { it.at },
+                closings = book.closings.with(Journal.Kind.closing, Closing.serializer()) { it.day.key }.let { if (it === book.closings) it else it.sortedBy { closing -> closing.day } },
+                money = book.money.with(Journal.Kind.money, Money.serializer()) { it.id.lowercase() },
+                weeks = book.weeks.with(Journal.Kind.week, WeekNote.serializer()) { it.week.key },
+            )
+            if (Journal.today !in pieces) return@change next
+            val today = pieces[Journal.today]?.let { Journal.read(Journal.Today.serializer(), it) } ?: Journal.Today()
+            next.copy(hold = today.hold, doneDay = today.doneDay, doneCount = today.doneCount, reopened = today.reopened, taken = today.taken)
+        }
+    }
 
     // Charts
 

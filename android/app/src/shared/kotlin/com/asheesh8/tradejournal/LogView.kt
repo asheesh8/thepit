@@ -160,7 +160,10 @@ fun LogView(kind: Kind?) {
 @Composable
 fun LogListView() {
     val pit = LocalPit.current
-    val days: List<Pair<TradingDay, List<Trade>>> = pit.ledger.book.trades.groupBy { it.day }.toList().sortedByDescending { it.first }
+    val here = pit.ledger.book.trades.groupBy { it.day }
+    // Trades written on the website sit under the ones logged here on the same day.
+    val there = pit.sync.website.trades(besides = pit.ledger.book.trades).groupBy { it.day }
+    val days = (here.keys + there.keys).sortedDescending().map { Triple(it, here[it].orEmpty().reversed(), there[it].orEmpty()) }
     Screen({ TopBar("Log") }, {
         Shout("Log a trade", 44) { pit.page = Page.Logging(null) }
         Rule(faint = true)
@@ -169,14 +172,15 @@ fun LogListView() {
             Words(listOf(app("I haven’t"), mine("logged a trade"), app("yet.")), 72)
             Words(listOf(app("It takes about ten seconds: how much, which way, and whether it was in my plan.")), 26)
         } else LazyColumn(Modifier.fillMaxSize()) {
-            for ((day, trades) in days) {
+            for ((day, trades, website) in days) {
                 item {
                     Ends(Modifier.page().padding(top = 14.dp, bottom = 8.dp).semantics(mergeDescendants = true) { heading() }) {
                         Label(if (day in pit.day.week) day.name else "${day.name}, ${day.short}", 16)
-                        Label(trades.size.of("trade"), 16)
+                        Label(listOfNotNull(trades.size.of("trade").takeIf { trades.isNotEmpty() }, "${website.size} from the website".takeIf { website.isNotEmpty() }).joinToString(", "), 16)
                     }
                 }
-                items(trades.reversed(), key = { it.id }) { TradeRow(it) { pit.page = Page.OneTrade(it.id) } }
+                items(trades, key = { it.id }) { TradeRow(it) { pit.page = Page.OneTrade(it.id) } }
+                items(website, key = { "web ${it.id}" }) { WebsiteRow(it) { pit.page = Page.WebsiteTrade(it.id) } }
             }
             item { Gap(20) }
         }

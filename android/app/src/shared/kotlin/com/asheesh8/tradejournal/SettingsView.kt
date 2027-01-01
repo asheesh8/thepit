@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.Habit
 import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
 import kotlinx.serialization.Serializable
@@ -35,7 +37,7 @@ private object Links {
 }
 
 @Composable
-private fun Page(title: String, back: Page?, panel: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+fun Page(title: String, back: Page?, panel: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     val pit = LocalPit.current
     val done = { if (back == null) pit.show(Tab.review) else pit.page = back }
     LocalPlatform.current.Back(true, done)
@@ -50,7 +52,10 @@ fun SettingsView() {
         Scrolling(0) {
             Row("Add a habit question", pit.store.habit?.title?.lowercase() ?: "off") { pit.page = Page.HabitChoice }
             Row("Learn to journal") { pit.page = Page.Learn }
-            Row("My data", "on this phone") { pit.page = Page.About }
+            val sync = pit.sync
+            if (sync.server != null) Row("${platform.appName} account", if (sync.isOn) "on" else if (sync.trouble == Sync.Trouble.SignedOut) "signed out" else "off") { pit.page = Page.ThePitAccount }
+            if (sync.website.rules.isNotEmpty()) Row("My rules", "${sync.website.rules.size}") { pit.page = Page.Pinned }
+            Row("My data", if (sync.isOn) "here and in my account" else "on this phone") { pit.page = Page.About }
             Links.privacy?.let { link -> Row("Privacy policy") { platform.open(link) } }
             Links.contact?.let { link -> Row("Write to ${platform.appName}") { platform.open(link) } }
             Rule()
@@ -139,9 +144,18 @@ fun AboutView() {
     val platform = LocalPlatform.current
     val name = platform.appName
     var erasing by rememberSaveable { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val sync = pit.sync
     if (erasing) {
         platform.Back(true) { erasing = false }
-        HoldPage(listOf(app("Delete"), mine("every check-in, trade, account and note"), app("from this phone. $name has no copy to bring back.")), 50f, "Hold to delete", "Hold to delete", "Can’t hold? Tap here instead", pit::erase) {
+        val where = when {
+            sync.isOn -> "from this phone and from my $name account. What I shared or wrote on the website stays there until I delete it there."
+            sync.known != null -> "from this phone. I’m signed out, so the copy in my account stays."
+            else -> "from this phone. $name has no copy to bring back. An older Google backup of this phone could still have one."
+        }
+        // The account goes first. If it can't be reached, this phone keeps everything too.
+        val erase = { if (!sync.busy || !sync.isOn) pit.work { if (sync.erase()) pit.erase() else { failed = true; erasing = false } } }
+        HoldPage(listOf(app("Delete"), mine("every check-in, trade, account and note"), app(where)), 50f, "Hold to delete", "Hold to delete", "Can’t hold? Tap here instead", erase) {
             TopBar("My data") { Small("Cancel") { erasing = false } }
         }
         return
@@ -154,8 +168,10 @@ fun AboutView() {
         Rule(faint = true)
     }) {
         Scrolling {
-            Words(listOf(app("What I write"), mine("stays on this phone.")), 62)
-            Words(listOf(app("My sleep, my mood, my arguments and my trades aren’t sent to $name, and they never reach the feed.")), 25)
+            if (failed) Words(listOf(mine("Couldn’t reach $name, so nothing was deleted.")), 25)
+            if (sync.isOn) Words(listOf(app("What I write is on this phone"), mine("and in my account.")), 62)
+            else Words(listOf(app("What I write"), mine("is on this phone.")), 62)
+            if (!sync.isOn) Words(listOf(app("My sleep, my mood, my arguments and my trades aren’t sent to $name, and they never reach the feed.")), 25)
             Words(listOf(app("If this phone’s own Google backup is on, it keeps a copy of my entries in my Google account, without the chart pictures. If it’s off, losing this phone loses the journal.")), 25)
             Words(listOf(app("$name is a journal. It places no trades and gives no advice.")), 25)
         }

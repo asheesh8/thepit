@@ -13,7 +13,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.Store
+import com.asheesh8.tradejournal.rules.Sync
 import java.io.File
+import kotlinx.coroutines.MainScope
 
 class PitApp : Application() {
     /** Outlives the screen, so turning a tablet doesn't read everything again. */
@@ -26,7 +28,12 @@ class PitApp : Application() {
         )
     }
 
-    fun kept() = Pit(Store(File(filesDir, "check-ins.json")), Ledger(File(filesDir, "ledger.json")))
+    fun kept(): Pit {
+        val store = Store(File(filesDir, "check-ins.json"))
+        val ledger = Ledger(File(filesDir, "ledger.json"))
+        val scope = MainScope()
+        return Pit(store, ledger, Sync(Home.server, File(filesDir, "account.json"), PhoneSecrets(this), store, ledger, scope, packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()), scope)
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -46,7 +53,10 @@ class MainActivity : ComponentActivity() {
         setContent { Root(pit, phone) }
     }
 
-    override fun onResume() { super.onResume(); pit.refresh() }
+    override fun onResume() { super.onResume(); pit.refresh(); pit.sync.soon(0) }
+
+    /** On the way out too, in case something was just written. */
+    override fun onStop() { super.onStop(); pit.sync.soon(0) }
 
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); outState.putString(PLACE, pit.place) }
 
