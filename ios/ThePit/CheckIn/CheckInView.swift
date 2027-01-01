@@ -32,7 +32,6 @@ struct CheckInView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .preferredColorScheme(checkIn.signedAt == nil ? .light : .dark)
         .sensoryFeedback(.selection, trigger: checkIn)
         .onChange(of: phase) { _, now in
             // The app was left open past 6:00 PM New York time, so this is a new check-in.
@@ -48,7 +47,7 @@ struct CheckInView: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).buttonStyle(Reach(.trailing)) }
-                SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .pit, scrolls: true, moves: true, change: change)
+                SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .ink, scrolls: true, moves: true, change: change)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
                     .padding(.top, screen.size.height > 740 ? 10 : 0)
@@ -66,7 +65,7 @@ struct CheckInView: View {
                     .environment(\.pitWidth, screen.size.width - 48)
             }
         }
-        .foregroundStyle(Color.pit)
+        .foregroundStyle(Color.ink)
         .background { Paper() }
     }
 

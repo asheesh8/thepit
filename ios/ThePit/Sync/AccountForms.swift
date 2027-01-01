@@ -22,7 +22,7 @@ extension Sync.SignInProblem {
 
 /// The first keyboard takes a moment to load and holds everything up, so the page shows first.
 @MainActor private func keyboard(_ motion: Motion) async {
-    try? await Task.sleep(for: .seconds(motion.moving ? 0.6 * Motion.pace : 0.05))
+    try? await Task.sleep(for: .seconds(motion.moving ? 0.4 * Motion.pace : 0.05))
 }
 
 /// Sign in, make an account and forgot password all look like this: what I get, the boxes to fill in, one button.

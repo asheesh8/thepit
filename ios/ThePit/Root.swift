@@ -68,16 +68,6 @@ final class Pit {
         }
     }
 
-    /// The whole page is red, so the clock and battery turn white.
-    var red: Bool {
-        guard page == .tabs, tab == .today else { return page == .checkIn && checkIn.signedAt != nil }
-        switch state.page {
-        case .hold: return true
-        case .stopped(let why): return why.isRed
-        default: return false
-        }
-    }
-
     func erase() {
         ledger.erase()
         store.erase()
@@ -121,11 +111,10 @@ struct RootView: View {
             case .websiteTrade(let id): WebsiteTradeView(id: id)
             }
         }
-        .overlay { MotionLayer(motion: pit.motion) }
+        .overlay { MotionLayer(motion: pit.motion).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
         .environment(pit)
         .environment(pit.motion)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .preferredColorScheme(pit.red ? .dark : .light)
         .onChange(of: phase) { _, now in
             if now == .active { pit.refresh() }
             // On the way out too, in case something was just written.
@@ -136,7 +125,7 @@ struct RootView: View {
     }
 }
 
-/// The four screens, as words at the bottom of the red panel.
+/// The four screens, as words at the bottom of the panel.
 struct TabWords: View {
     @Environment(Pit.self) private var pit
 
@@ -149,7 +138,7 @@ struct TabWords: View {
                         .font(here ? .pitBold(18) : .custom(PitFont.medium, fixedSize: 18))
                         .fixedSize()
                         .padding(.bottom, 3)
-                        .overlay(alignment: .bottom) { if here { Rectangle().frame(height: 3) } }
+                        .overlay(alignment: .bottom) { if here { Color.panelMark.frame(height: 3) } }
                         .frame(minWidth: 44, minHeight: 50, alignment: tab == .today ? .leading : tab == .review ? .trailing : .center)
                         .contentShape(Rectangle())
                 }
@@ -162,7 +151,7 @@ struct TabWords: View {
     }
 }
 
-/// White page, red panel, four words.
+/// The page, the panel, four words.
 struct Screen<Top: View, Content: View, Panel: View>: View {
     @ViewBuilder var top: Top
     @ViewBuilder var content: Content
@@ -178,7 +167,7 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
                         Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
                             .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12)
                     }
-                    .foregroundStyle(.white).background(Color.pit)
+                    .foregroundStyle(Color.panelInk).background(Color.panel).modifier(Marked(on: true))
                 }
                 content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(Arrives(part: .page))
                 Tray {
@@ -188,7 +177,7 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
             }
             .fitted(to: screen.size)
         }
-        .foregroundStyle(Color.pit)
+        .foregroundStyle(Color.ink)
         .background { Paper() }
     }
 }
