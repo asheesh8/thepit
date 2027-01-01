@@ -31,12 +31,12 @@ struct Roomy: ButtonStyle {
 private struct Field<Input: View>: View {
     @ViewBuilder let input: Input
     var body: some View {
-        input.font(.pitBold(26)).tint(.white).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
+        input.font(.pitBold(26)).tint(Color.panelMark).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
             .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
     }
 }
 
-private func hint(_ text: String) -> Text { Text(text).foregroundStyle(.white.opacity(0.8)) }
+private func hint(_ text: String) -> Text { Text(text).foregroundStyle(Color.panelInk.opacity(0.8)) }
 
 struct SignInView: View {
     let done: () -> Void
@@ -63,7 +63,7 @@ struct SignInView: View {
                         .focused($focus, equals: .name).onSubmit { focus = .password }.accessibilityLabel("Email or username")
                     HStack {
                         SecureField("", text: $password, prompt: hint("Password"))
-                            .font(.pitBold(26)).tint(.white).textContentType(.password).submitLabel(.go)
+                            .font(.pitBold(26)).tint(Color.panelMark).textContentType(.password).submitLabel(.go)
                             .focused($focus, equals: .password).onSubmit(signIn).accessibilityLabel("Password")
                         Button("I forgot it") { forgot = true }.font(.pitLabel(16)).buttonStyle(Roomy())
                     }

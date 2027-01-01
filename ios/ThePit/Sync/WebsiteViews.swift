@@ -58,13 +58,13 @@ struct WebsiteTradeView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         Words([.mine(entry.amount + (entry.result == nil ? "." : "")), .app(entry.what)], size: 50)
                         if !entry.reflection.isEmpty { Rule(); Text(entry.reflection).font(.custom(PitFont.regular, size: 24, relativeTo: .body)).textSelection(.enabled) }
-                        Text("Written on the website, so it’s changed there. It doesn’t count toward my stop or my patterns here.").font(.pitLabel(16))
+                        Text("Written on the website, so it’s changed there. It doesn’t count toward my stop or my patterns here.").font(.pitLabel(16)).foregroundStyle(Color.soft)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                 }
             } panel: {}
         } else {
-            Color.white.onAppear { pit.page = .tabs }
+            Color.paper.onAppear { pit.page = .tabs }
         }
     }
 }
@@ -84,7 +84,7 @@ struct PinnedView: View {
                         Words([.mine(rule.body)], size: 32)
                     }
                     Rule()
-                    Text("Pinned on the website, and changed there.").font(.pitLabel(16))
+                    Text("Pinned on the website, and changed there.").font(.pitLabel(16)).foregroundStyle(Color.soft)
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
