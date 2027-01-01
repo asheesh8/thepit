@@ -46,7 +46,7 @@ struct CheckInView: View {
     private func question(_ step: CheckIn.Step) -> some View {
         GeometryReader { screen in
             VStack(spacing: 0) {
-                TopBar(left: checkIn.day.name) { Button("Look around first", action: leave).frame(minHeight: 44) }
+                TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).frame(minHeight: 44) }
                 SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .pit, change: change)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
@@ -69,18 +69,16 @@ struct CheckInView: View {
         .background(Color.white.ignoresSafeArea())
     }
 
-    private var replying: Bool { checkIn.argument == .notRight && !checkIn.keptGoing }
-
     private func phrases(_ step: CheckIn.Step) -> [Phrase] {
-        checkIn.sentence(open: step == .argument && replying ? nil : step)
+        checkIn.sentence(open: checkIn.needsReply(step) ? nil : step)
     }
 
     private func largest(_ step: CheckIn.Step) -> CGFloat {
         switch step {
         case .sleep: 124
         case .mood: 90
-        case .push: 76
-        case .argument: replying ? 45 : 62
+        case .push: checkIn.needsReply(step) ? 56 : 76
+        case .argument: checkIn.needsReply(step) ? 45 : 62
         case .body: 50
         case .habit: 46
         default: 42
@@ -107,13 +105,26 @@ struct CheckInView: View {
                         }
                     }
                 }
+            case .push where checkIn.needsReply(step):
+                reply("The loss is already over. The next trade owes you nothing.", leaving: "I’ll come back later",
+                      undo: { $0.push = nil }, keepGoing: { $0.keptGoingAfterLoss = true })
             case .push:
                 Tray(question: "Is anything pushing you to trade today?") {
                     ForEach(CheckIn.Push.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 31, height: 58) { answer { $0.push = option } }
+                        Answer(label: option.label, size: 31, height: 58) {
+                            if option == .loss {
+                                editing = .push
+                                checkIn.answer(push: option)
+                            } else {
+                                answer { $0.answer(push: option) }
+                            }
+                        }
                     }
                 }
-            case .argument: if replying { reply } else { argument }
+            case .argument where checkIn.needsReply(step):
+                reply("Make it right before you trade. The market will still be here.", leaving: "I’ll do that first",
+                      undo: { $0.argument = nil }, keepGoing: { $0.keptGoing = true })
+            case .argument: argument
             case .body:
                 Tray(question: "Drinking, smoking or sick?") {
                     ForEach(CheckIn.Body.allCases, id: \.self) { option in
@@ -166,16 +177,17 @@ struct CheckInView: View {
         }
     }
 
-    private var reply: some View {
+    /// What the app says back. Leaving asks the question again when they return.
+    private func reply(_ text: String, leaving: String, undo: @escaping (inout CheckIn) -> Void,
+                       keepGoing: @escaping (inout CheckIn) -> Void) -> some View {
         Tray {
-            Reply().padding(.bottom, 22)
-            Main(label: "I’ll do that first") {
-                // Ask again when they come back.
-                checkIn.argument = nil
+            Reply(text: text).padding(.bottom, 22)
+            Main(label: leaving) {
+                undo(&checkIn)
                 store.keep(checkIn)
                 leave()
             }
-            Plain(label: "Keep going anyway") { answer { $0.keptGoing = true } }.frame(maxWidth: .infinity)
+            Plain(label: "Keep going anyway") { answer(keepGoing) }.frame(maxWidth: .infinity)
         }
     }
 
@@ -230,7 +242,9 @@ struct CheckInView: View {
 
     private func change(_ step: CheckIn.Step) {
         choosingEntry = false
+        // Both can hold a reply that has to be read again.
         if step == .argument { checkIn.argument = nil }
+        if step == .push { checkIn.push = nil }
         editing = step
     }
 
@@ -241,11 +255,12 @@ struct CheckInView: View {
 }
 
 private struct Reply: View {
+    let text: String
     @Environment(\.pitScale) private var scale
     @Environment(\.pitWidth) private var width
 
     var body: some View {
-        Statement(text: "Make it right before you trade. The market will still be here.", size: 50 * max(scale, 0.8), width: width)
+        Statement(text: text, size: 50 * max(scale, 0.8), width: width)
     }
 }
 

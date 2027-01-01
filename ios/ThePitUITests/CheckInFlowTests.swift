@@ -32,11 +32,14 @@ final class CheckInFlowTests: XCTestCase {
         shot("01-sleep"); tap("5 to 6 hours")
         shot("02-state"); tap("tired")
         shot("03-pushing"); tap("I want to make back a loss")
+        shot("03b-loss-reply"); tap("I’ll come back later")
+        tap("Finish checking in")
+        tap("I want to make back a loss"); tap("Keep going anyway")
         shot("04-argument"); tap("Yes, and it’s not right yet")
         shot("05-reply"); tap("I’ll do that first")
         tap("Finish checking in")
         tap("Yes, and we made it right")
-        shot("06-body"); tap("sober and not sick")
+        shot("06-body"); tap("sober and well")
         shot("07-room"); tap("Yes, $700 left")
         shot("08-stop"); tap("Stop at $300 or 2 trades")
         shot("09-setup"); tap("a liquidity sweep")
@@ -49,10 +52,12 @@ final class CheckInFlowTests: XCTestCase {
         tap("Change something"); tap("State"); tap("calm")
         XCTAssertTrue(sentence.contains("I’m calm."), sentence)
 
+        let readBack = sentence
+
         // Letting go early does not sign.
         let sign = app.descendants(matching: .any)["sign"].firstMatch
         sign.press(forDuration: 0.4)
-        XCTAssertFalse(app.buttons["Open ThePit"].exists)
+        XCTAssertFalse(app.buttons["Start the day"].exists)
         XCTAssertTrue(app.buttons["Can’t hold? Tap here to sign"].waitForExistence(timeout: 3))
         shot("12b-let-go")
         let halfway = expectation(description: "picture while holding")
@@ -65,15 +70,16 @@ final class CheckInFlowTests: XCTestCase {
         }
         sign.press(forDuration: 2)
         wait(for: [halfway], timeout: 5)
-        XCTAssertTrue(app.buttons["Open ThePit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Start the day"].waitForExistence(timeout: 5))
+        XCTAssertEqual(sentence, readBack, "Signing must not change a word")
         shot("13-signed")
-        tap("Open ThePit")
+        tap("Start the day")
         XCTAssertTrue(app.buttons["Read today’s check-in"].waitForExistence(timeout: 5))
     }
 
     func testGymQuestionWhenChosen() {
         launch("-yesterday", "-gym")
-        tap("6 to 7 hours"); tap("sharp"); tap("Nothing is pushing me"); tap("No"); tap("sober and not sick")
+        tap("6 to 7 hours"); tap("sharp"); tap("Nothing is pushing me"); tap("No"); tap("sober and well")
         XCTAssertTrue(app.buttons["I’m going after"].waitForExistence(timeout: 5))
         shot("15-gym"); tap("I’m going after")
         XCTAssertTrue(sentence.contains("I’m going to the gym after I trade."), sentence)
@@ -115,7 +121,7 @@ final class CheckInFlowTests: XCTestCase {
 
     func testFirstDayWithNoAccountAndNoTrade() {
         launch()
-        tap("7 hours or more"); tap("calm"); tap("Nothing is pushing me"); tap("No"); tap("sober and not sick")
+        tap("7 hours or more"); tap("calm"); tap("Nothing is pushing me"); tap("No"); tap("sober and well")
         let name = app.textFields["Account name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         shot("20-first-account")

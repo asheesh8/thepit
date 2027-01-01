@@ -50,7 +50,7 @@ private struct PlaceholderView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer()
-            Text("The rest of ThePit goes here.").font(.pitLabel(17)).padding(.horizontal, 24).padding(.bottom, 20)
+            Text("The rest of \(Bundle.main.appName) goes here.").font(.pitLabel(17)).padding(.horizontal, 24).padding(.bottom, 20)
             Button(action: open) {
                 Text(checkIn.signedAt != nil ? "Read today’s check-in" : checkIn.sleep == nil ? "Check in" : "Finish checking in")
                     .font(.pitBold(30)).frame(maxWidth: .infinity, minHeight: 84)

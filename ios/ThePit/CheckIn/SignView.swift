@@ -32,7 +32,7 @@ struct SignView: View {
                 }
                 .frame(minHeight: 44)
             }
-            SentenceView(phrases: checkIn.sentence(), largest: 42, ink: ink, change: change)
+            SentenceView(phrases: checkIn.sentence(paragraphs: true), largest: 42, ink: ink, change: change)
                 .padding(.leading, 24)
                 .padding(.trailing, 20)
                 .padding(.top, 6)
@@ -91,13 +91,13 @@ struct SignedView: View {
     var body: some View {
         VStack(spacing: 0) {
             TopBar(left: signed) { EmptyView() }
-            SentenceView(phrases: checkIn.sentence(), largest: 42, ink: .white)
+            SentenceView(phrases: checkIn.sentence(paragraphs: true), largest: 42, ink: .white)
                 .padding(.leading, 24)
                 .padding(.trailing, 20)
                 .padding(.top, 6)
                 .padding(.bottom, 8)
             // The same height as the page they signed, so the words stay where they were.
-            Main(label: "Open ThePit", action: done)
+            Main(label: "Start the day", action: done)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 10)
                 .frame(height: 48 + 76, alignment: .bottom)

@@ -50,6 +50,7 @@ struct SentenceLayout {
             x += wide + space
         }
         for phrase in phrases {
+            if phrase.startsParagraph, !placed.isEmpty { x = 0; y += line * 1.45 }
             if phrase.isBlank { add("", nil, blank: true); continue }
             for word in phrase.text.split(separator: " ") { add(String(word), phrase.answers, blank: false) }
         }
@@ -113,8 +114,10 @@ struct SentenceView: View {
 
     private func blank(_ word: SentenceLayout.Word, _ size: CGFloat) -> some View {
         let box = (SentenceLayout.lineHeight(size) - size * SentenceLayout.lineBox) / 2
+        // A blank alone on its line sits up close to the words it finishes.
+        let lift = word.x == 0 && word.y > 0 ? size * 0.3 : 0
         return Rectangle()
             .frame(width: word.width, height: 4)
-            .offset(x: word.x, y: word.y + box + size * 1.025 - 1)
+            .offset(x: word.x, y: word.y + box + size * 1.025 - 1 - lift)
     }
 }

@@ -5,6 +5,7 @@ struct Phrase: Equatable {
     var text: String
     var answers: CheckIn.Step?
     var isBlank = false
+    var startsParagraph = false
 
     static func app(_ text: String) -> Phrase { Phrase(text: text) }
     static func answer(_ text: String, _ step: CheckIn.Step) -> Phrase { Phrase(text: text, answers: step) }
@@ -20,12 +21,16 @@ extension [Phrase] {
 
 extension CheckIn {
     /// The sentence so far. `open` is the question being asked, shown as a blank.
-    func sentence(open: Step? = nil) -> [Phrase] {
+    /// With `paragraphs` it reads as three: me, my account, my plan.
+    func sentence(open: Step? = nil, paragraphs: Bool = false) -> [Phrase] {
         steps.flatMap { step -> [Phrase] in
             if step == open { return prompt(for: step) + [.blank] }
             // The level is part of the setup's words, so an open level replaces them.
             if step == .setup, open == .level { return [] }
-            return isAnswered(step) || (step == .argument && argument != nil) ? words(for: step) : []
+            guard isAnswered(step) || needsReply(step) else { return [] }
+            var phrases = words(for: step)
+            if paragraphs, step == .room || step == .setup, !phrases.isEmpty { phrases[0].startsParagraph = true }
+            return phrases
         }
     }
 
