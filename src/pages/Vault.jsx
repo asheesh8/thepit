@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { getLocalDateKey } from '../lib/dateKeys'
-import { balanceOr, payoutTotals, ruleAmount, toPercent } from '../lib/vault'
+import { balanceOr, drawdownStatus, mayLookSafer, nextHighest, payoutTotals, ruleAmount, toPercent } from '../lib/vault'
 
 const STATUS_COLORS ={ active: '#2ec4b6', passed: '#4caf50', failed: '#e63946', payout_pending: '#f4a261', withdrawn: '#888' }
 const STATUS_LABELS = { active: 'ACTIVE', passed: 'PASSED', failed: 'FAILED', payout_pending: 'PAYOUT PENDING', withdrawn: 'WITHDRAWN' }
@@ -43,6 +43,7 @@ export default function Vault({ session }) {
   const [acctForm, setAcctForm] = useState({
     firm_name: '', account_type: '', account_size: '', entry_fee: '', profit_target_pct: 10,
     max_drawdown_pct: 10, daily_drawdown_pct: 5, current_balance: '', status: 'active', notes: '',
+    drawdown_type: '', highest_balance: '', drawdown_stops_at: '',
   })
   const [payoutForm, setPayoutForm] = useState({
     type: 'payout', amount: '', source: '', date: getLocalDateKey(), notes: '',
@@ -66,6 +67,8 @@ export default function Vault({ session }) {
     const size = Number(acctForm.account_size)
     const before = accounts.find(a => a.id === editingAccount)
     const rule = (key) => ruleAmount(size, acctForm[`${key}_pct`], before && { size: before.account_size, amount: before[key] })
+    const balance = balanceOr(acctForm.current_balance, before ? before.current_balance : size)
+    const trailing = acctForm.drawdown_type === 'trailing'
     const payload = {
       user_id: session.user.id,
       firm_name: acctForm.firm_name,
@@ -75,7 +78,10 @@ export default function Vault({ session }) {
       profit_target: rule('profit_target'),
       max_drawdown: rule('max_drawdown'),
       daily_drawdown: rule('daily_drawdown'),
-      current_balance: balanceOr(acctForm.current_balance, before ? before.current_balance : size),
+      current_balance: balance,
+      drawdown_type: acctForm.drawdown_type || null,
+      highest_balance: trailing ? nextHighest(acctForm.highest_balance, before?.highest_balance, balance, size) : null,
+      drawdown_stops_at: trailing ? balanceOr(acctForm.drawdown_stops_at, null) : null,
       status: acctForm.status,
       notes: acctForm.notes,
     }
@@ -112,15 +118,36 @@ export default function Vault({ session }) {
       current_balance: acct.current_balance,
       status: acct.status,
       notes: acct.notes || '',
+      drawdown_type: acct.drawdown_type || '',
+      highest_balance: acct.highest_balance ?? '',
+      drawdown_stops_at: acct.drawdown_stops_at ?? '',
     })
     setShowAccountForm(true)
   }
+
+  // Opens the form at the drawdown question, which is far down it on a phone.
+  const openDrawdownChoice = (acct) => {
+    startEditAccount(acct)
+    requestAnimationFrame(() => {
+      const field = document.getElementById('drawdown-type')
+      field?.scrollIntoView({ block: 'center' })
+      field?.focus({ preventScroll: true })
+    })
+  }
+
+  const chooseDrawdown = (type) => setAcctForm(p => ({
+    ...p,
+    drawdown_type: type,
+    // Topstep's limit stops at the starting balance. Others differ, so they are left to fill in.
+    drawdown_stops_at: type === 'trailing' && p.drawdown_stops_at === '' && /topstep/i.test(p.firm_name)
+      ? p.account_size : p.drawdown_stops_at,
+  }))
 
   const resetAccountForm = () => {
     setError('')
     setShowAccountForm(false)
     setEditingAccount(null)
-    setAcctForm({ firm_name: '', account_type: '', account_size: '', entry_fee: '', profit_target_pct: 10, max_drawdown_pct: 10, daily_drawdown_pct: 5, current_balance: '', status: 'active', notes: '' })
+    setAcctForm({ firm_name: '', account_type: '', account_size: '', entry_fee: '', profit_target_pct: 10, max_drawdown_pct: 10, daily_drawdown_pct: 5, current_balance: '', status: 'active', notes: '', drawdown_type: '', highest_balance: '', drawdown_stops_at: '' })
   }
 
   // ── payouts ───────────────────────────────────────────────
@@ -248,7 +275,33 @@ export default function Vault({ session }) {
                     <label style={lbl}>DAILY DRAWDOWN (%)</label>
                     <input type="number" step="any" value={acctForm.daily_drawdown_pct} onChange={e => setAcctForm(p => ({ ...p, daily_drawdown_pct: e.target.value }))} style={inp} />
                   </div>
+                  <div>
+                    <label style={lbl} htmlFor="drawdown-type">DRAWDOWN COUNTS FROM</label>
+                    <select id="drawdown-type" value={acctForm.drawdown_type} onChange={e => chooseDrawdown(e.target.value)} style={inp}>
+                      <option value="">NOT CHOSEN (STARTING BALANCE)</option>
+                      <option value="static">STARTING BALANCE</option>
+                      <option value="trailing">HIGHEST BALANCE</option>
+                    </select>
+                  </div>
+                  {acctForm.drawdown_type === 'trailing' && (
+                    <>
+                      <div>
+                        <label style={lbl} htmlFor="highest-balance">HIGHEST BALANCE SO FAR ($)</label>
+                        <input id="highest-balance" type="number" step="any" required={!!editingAccount} value={acctForm.highest_balance} onChange={e => setAcctForm(p => ({ ...p, highest_balance: e.target.value }))} placeholder={editingAccount ? 'From your firm' : 'Same as balance if new'} style={inp} />
+                      </div>
+                      <div>
+                        <label style={lbl} htmlFor="drawdown-stops">LIMIT STOPS RISING AT ($)</label>
+                        <input id="drawdown-stops" type="number" step="any" value={acctForm.drawdown_stops_at} onChange={e => setAcctForm(p => ({ ...p, drawdown_stops_at: e.target.value }))} placeholder="Blank if it never stops" style={inp} />
+                      </div>
+                    </>
+                  )}
                 </div>
+                {acctForm.drawdown_type === 'trailing' && (
+                  <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.6, color: 'var(--dim)' }}>
+                    Topstep stops at the starting balance. Apex funded accounts stop $100 above it. Check your firm&apos;s rules.
+                    The Vault raises your highest balance when you save a higher one. If your firm only counts the end of the day, save your balance after the close.
+                  </p>
+                )}
                 <div>
                   <label style={lbl}>NOTES</label>
                   <input value={acctForm.notes} onChange={e => setAcctForm(p => ({ ...p, notes: e.target.value }))} placeholder="Phase 1, challenge #3..." style={inp} />
@@ -269,7 +322,7 @@ export default function Vault({ session }) {
                   const bal = acct.current_balance
                   const profit = bal - size
                   const profitColor = profit >= 0 ? 'var(--green)' : 'var(--red)'
-                  const drawdownUsed = Math.max(0, size - bal)
+                  const drawdown = drawdownStatus(acct)
                   const statusColor = STATUS_COLORS[acct.status] || 'var(--dim)'
 
                   return (
@@ -306,7 +359,20 @@ export default function Vault({ session }) {
                       </div>
 
                       <Gauge value={Math.max(0, profit)} max={acct.profit_target} color="var(--green)" label="PROFIT TARGET" />
-                      <Gauge value={drawdownUsed} max={acct.max_drawdown} color="var(--red)" label="MAX DRAWDOWN USED" />
+                      <Gauge value={drawdown.used} max={acct.max_drawdown} color="var(--red)" label="MAX DRAWDOWN USED" />
+                      {drawdown.trailing && (
+                        <div style={{ fontFamily: 'Space Mono', fontSize: '9px', lineHeight: 1.7, color: 'var(--text)' }}>
+                          HIGHEST BALANCE {fmtAbs(drawdown.highest)} · ACCOUNT FAILS AT {fmtAbs(drawdown.failsAt)} · {fmtAbs(drawdown.left)} LEFT
+                        </div>
+                      )}
+                      {mayLookSafer(acct) && (
+                        <div role="note" style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--border)', display: 'flex', gap: '14px', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.5, color: 'var(--gold)' }}>
+                            This may look safer than it is. {acct.firm_name} usually counts drawdown from your highest balance, and this counts from the start.
+                          </p>
+                          <button type="button" onClick={() => openDrawdownChoice(acct)} className="btn btn-gold" style={{ padding: '8px 14px', fontSize: '10px', flexShrink: 0 }}>CHOOSE</button>
+                        </div>
+                      )}
                     </div>
                   )
                 })}

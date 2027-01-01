@@ -1,4 +1,4 @@
--- Sunday review, pop-up alerts and shared to-dos. Safe to re-run.
+-- Sunday review, pop-up alerts, shared to-dos and Vault drawdown. Safe to re-run.
 -- Run after group-chat-access.sql, which resets the to-do rules below.
 
 begin;
@@ -84,6 +84,15 @@ $$;
 drop trigger if exists check_action_item_change on public.live_room_action_items;
 create trigger check_action_item_change before update on public.live_room_action_items
   for each row execute function public.check_action_item_change();
+
+-- Vault drawdown -----------------------------------------------------------------
+
+-- Each account picks how its drawdown counts. Empty means no choice yet, which
+-- counts from the starting balance as before.
+alter table public.prop_accounts
+  add column if not exists drawdown_type text check (drawdown_type in ('static', 'trailing')),
+  add column if not exists highest_balance numeric,
+  add column if not exists drawdown_stops_at numeric;
 
 commit;
 
