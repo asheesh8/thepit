@@ -152,7 +152,11 @@ final class Calls {
             if call?.id == new.id { call?.stage = .talking(since: Clock.now) }
             return
         }
-        guard await enter(new) else { return }
+        if let other = room.other, (try? await sync.asking({ try await $0.mutual(other, $1) })) == false {
+            if call?.id == new.id { finish("\(room.name) and I have to follow each other before we can call.") }
+            return
+        }
+        guard call?.id == new.id, await enter(new) else { return }
         tools?.bell.started(new)
         do {
             try await sync.asking { server, session in

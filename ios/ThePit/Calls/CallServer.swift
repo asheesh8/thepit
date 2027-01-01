@@ -51,6 +51,14 @@ extension Server {
         return Room(id: id, name: (mine ? row.peer : row.host)?.username ?? "someone", other: (mine ? row.dm_peer_id : row.host_id)?.key)
     }
 
+    /// Calls are between people who follow each other. The server keeps to that too; this is for saying so.
+    func mutual(_ other: String, _ session: Session) async throws -> Bool {
+        struct Row: Decodable { var follower_id: UUID }
+        let me = session.user.key
+        let data = try await ask("rest/v1/follows?or=(and(follower_id.eq.\(me),following_id.eq.\(other)),and(follower_id.eq.\(other),following_id.eq.\(me)))&select=follower_id", method: "GET", body: nil, session)
+        return Set(((try? JSONDecoder().decode([Row].self, from: data)) ?? []).map(\.follower_id)).count == 2
+    }
+
     func myName(_ session: Session) async throws -> String {
         struct Row: Decodable { var username: String }
         let data = try await ask("rest/v1/profiles?id=eq.\(session.user.key)&select=username", method: "GET", body: nil, session)

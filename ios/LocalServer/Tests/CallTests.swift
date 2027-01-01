@@ -193,6 +193,14 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
         callers[1].calls.hangUp(); callers[2].calls.hangUp()
     }
 
+    @Test func onlyPeopleWhoFollowEachOtherCanCall() async throws {
+        let (a, b, id) = try await friends()
+        let one = await Caller(a), room = try await room(id, for: one)
+        _ = try await Trader.call("rest/v1/follows?follower_id=eq.\(b.id.uuidString)", nil, b.access, method: "DELETE")
+        await one.calls.start(room)
+        if case .ended(let why)? = one.calls.call?.stage { #expect(why.contains("follow each other")) } else { Issue.record("The call went on") }
+    }
+
     @Test func newMessagesArriveLive() async throws {
         let (a, b, id) = try await friends()
         let two = await Caller(b)
