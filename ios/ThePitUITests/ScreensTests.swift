@@ -164,7 +164,8 @@ final class ScreensTests: XCTestCase {
         tap("Back to my plan"); says("$110"); shot("34-day-back")
         tab("Days"); tap("Close Friday"); tap("kept my limits"); tap("hard")
         write("wait for the sweep", in: "Next time"); tap("That’s it"); shot("35-day-sign"); hold()
-        says("Friday is closed."); tab("Days"); says("1 of 1 day"); shot("36-day-review")
+        // Closing it from Days goes back to Days.
+        says("1 of 1 day"); tab("Today"); says("Friday is closed."); tab("Days"); shot("36-day-review")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Friday")).firstMatch.tap()
         says("What I did"); shot("37-day-read-back"); app.terminate()
         // Nothing is lost when the app is opened again.
@@ -178,7 +179,7 @@ final class ScreensTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My plan")).firstMatch.tap()
         tap("How I slept and felt"); tap("Start the day"); tab("Accounts"); says("$450"); shot("66-still-lost")
         tab("Days"); tap("Close Friday"); tap("did it"); tap("kept my limits"); tap("hard"); tap("Yes, $49,950")
-        write("stop sooner", in: "Next time"); tap("That’s it"); hold(); says("Friday is closed.")
+        write("stop sooner", in: "Next time"); tap("That’s it"); hold(); says("4 of 5 days"); tab("Today"); says("Friday is closed.")
         tab("Trades"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
         says("traded again"); shot("67-after-the-close")
         tab("Trades"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
