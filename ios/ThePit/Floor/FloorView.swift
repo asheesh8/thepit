@@ -156,7 +156,7 @@ private struct FeedPage: View {
         let floor = pit.floor
         VStack(spacing: 0) {
             TitleBar(title: "Floor", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
-                Button { floor.open(.people) } label: { Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                Button { floor.open(.people) } label: { SymbolPicture(symbol: .find).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(Pressed()).accessibilityLabel("Find someone")
                 MyPhoto()
             }

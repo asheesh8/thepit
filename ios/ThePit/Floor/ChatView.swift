@@ -64,6 +64,7 @@ private struct ChatName: View {
 
 private struct ChatRow: View {
     let chat: FloorChat
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(Pit.self) private var pit
     @State private var place = CGPoint.zero
 
@@ -78,11 +79,7 @@ private struct ChatRow: View {
                     Spacer(minLength: 12)
                     Text(chat.at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft)
                 }
-                HStack(spacing: 10) {
-                    Text(line).font(new ? .pitButton(16) : .custom(PitFont.regular, size: 16, relativeTo: .body)).foregroundStyle(new ? Color.ink : Color.soft).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if new { Text("New").font(.pitButton(13)).foregroundStyle(Color.onInk).padding(.horizontal, 7).padding(.vertical, 2).background(Color.on) }
-                }
+                beginning(isNew: new)
                 .padding(.leading, 56)
             }
             .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 12)
@@ -93,6 +90,27 @@ private struct ChatRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(chat.name), \(new ? "new, " : "")\(line)")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// The last thing said. At the largest text sizes "New" goes under it, so the words keep the whole width.
+    private func beginning(isNew: Bool) -> some View {
+        let isLarge = type.isAccessibilitySize
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            Text(line)
+                .font(isNew ? .pitButton(16) : .custom(PitFont.regular, size: 16, relativeTo: .body))
+                .foregroundStyle(isNew ? Color.ink : Color.soft)
+                .lineLimit(isLarge ? 2 : 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if isNew {
+                Text("New")
+                    .font(.pitButton(13)).foregroundStyle(Color.onInk)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Color.on)
+            }
+        }
     }
 
     private var line: String {

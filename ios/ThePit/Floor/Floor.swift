@@ -270,6 +270,14 @@ final class Floor {
         return true
     }
 
+    /// Keeps the red square on the Chats tab true from the moment the app opens, whatever page is showing.
+    func watchForNewChats() async {
+        while !Task.isCancelled {
+            await checkForNewChats()
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
     var hasNewChats: Bool { chats?.contains(where: isNew) == true }
 
     func isNew(_ chat: FloorChat) -> Bool {

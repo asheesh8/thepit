@@ -70,7 +70,7 @@ final class FloorTests: XCTestCase {
         tap("Reply"); write("See you at the open.", in: "What do you want to say?"); app.buttons.matching(NSPredicate(format: "label == 'Reply'")).allElementsBoundByIndex.last!.tap()
         says("See you at the open."); shot("76f-replied")
         back(); says("4 replies"); shot("77f-back")
-        tap("Props 4"); says("Props 5")
+        tap("Props, 4"); says("Props, 5, given"); shot("77g-props")
     }
 
     func testPosting() {
@@ -124,6 +124,11 @@ final class FloorTests: XCTestCase {
 
     func testChats() {
         launch()
+        // Known from the moment the app opens, before the Floor or Chats has been.
+        let chats = app.buttons["tab Chats"]
+        let isMarked = expectation(for: NSPredicate(format: "value == 'New messages'"), evaluatedWith: chats)
+        XCTAssertEqual(XCTWaiter().wait(for: [isMarked], timeout: 6), .completed, "No red square on Chats")
+        shot("87k-new-on-today")
         tap("tab Floor"); tap("Chats"); says("NY open crew"); shot("88f-chats")
         open("marcus,"); says("holding you to that"); shot("89f-chat")
         write("It swept.", in: "Message marcus"); tap("Send"); shot("90f-sending", after: 0.05)

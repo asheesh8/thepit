@@ -68,7 +68,10 @@ struct PersonPage: View {
                 act { try await $0.follow(id, on: on) } change: { $0.following = on; $0.followers = ($0.followers ?? 0) + (on ? 1 : -1) }
             }
             Color.line.frame(width: 1, height: 48).accessibilityHidden(true)
-            FillButton(label: "Message", on: person.canWrite, paper: .card, size: 17, height: 56, wide: true, selected: false, edge: false) {
+            FillButton(
+                label: "Message", symbol: .reply,
+                on: person.canWrite, paper: .card, size: 17, height: 56, wide: true, selected: false, edge: false
+            ) {
                 // Dimmed, but a tap still says why.
                 if person.canWrite { message() } else { pit.floor.problem = closed(person) }
             }
@@ -255,7 +258,7 @@ struct PeoplePage: View {
         VStack(spacing: 0) {
             BackBar(to: pit.floor.under(pit.floor.path.last { $0.page == .people }), back: leave) {}.modifier(Settles(by: 0))
             HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).accessibilityHidden(true)
+                SymbolPicture(symbol: .find, grows: true)
                 TextField("", text: $search, prompt: Text("Find someone by name").foregroundStyle(Color.soft))
                     .font(.custom(PitFont.regular, size: 19, relativeTo: .body)).tint(.mark).submitLabel(.search)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("Their name")
