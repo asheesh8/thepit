@@ -16,9 +16,12 @@ After a restart, an iPhone keeps an app's files locked until it is unlocked once
 
 Today nothing wakes the app on purpose that early. Incoming calls will: [Apple's engineers confirm](https://developer.apple.com/forums/thread/784473) that a call can start an app before the first unlock. **So this must be fixed before calls are joined.**
 
-Fix: treat "couldn't open it" and "there is none" as different answers. Save nothing while locked, and open again once the phone is unlocked. Check-ins need to move from `UserDefaults` to a file, because `UserDefaults` can't tell the two apart.
+Fix, in two parts:
 
-Tested on Linux with a file that can't be opened. Not yet tried on a restarted iPhone.
+1. Don't build the app's stores until the phone can read its files. The calls branch does this in `Launch.swift`. Then nothing starts out empty, and check-ins can stay in `UserDefaults`.
+2. As a second guard, treat "couldn't open it" and "there is none" as different answers in `Ledger`, `Playbook` and `Sync`. Never save over, or clear, a file that couldn't be opened.
+
+The bug and the second guard for `Ledger` were tested on Linux with a file that can't be opened. Part 1 has not been compiled on a Mac yet. Neither has been tried on a restarted iPhone.
 
 ### 2. A payout can end up on the wrong account
 
