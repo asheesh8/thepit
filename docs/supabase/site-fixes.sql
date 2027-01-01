@@ -53,13 +53,13 @@ end $$;
 
 -- Shared to-dos ------------------------------------------------------------------
 
--- Everyone in a room can tick an item. Only its author can change anything else.
+-- Anyone who can write in a room can tick an item. Only its author can change anything else.
 drop policy if exists "Users can update own action items" on public.live_room_action_items;
 drop policy if exists "Room participants can tick action items" on public.live_room_action_items;
 create policy "Room participants can tick action items"
   on public.live_room_action_items for update
   using (public.can_enter_live_room(room_id))
-  with check (public.can_enter_live_room(room_id));
+  with check (public.can_post_in_live_room(room_id));
 
 create or replace function public.check_action_item_change()
 returns trigger
