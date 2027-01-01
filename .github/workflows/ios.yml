@@ -153,7 +153,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     env:
-      OLD: 7acf063d5f8fac40a1c51cd2897f9ac68d02e2f9
+      OLD: 5832e786a08e30ae14ab5db9dfe3a4cbd2bbf50e
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -170,3 +170,7 @@ jobs:
           }
           go ../old/ios testWrite
           go ios testRead
+          # Once more from an empty phone, with a whole day that was closed.
+          xcrun simctl uninstall "$id" com.asheesh8.tradejournal
+          go ../old/ios testWriteAClosedDay
+          go ios testReadAClosedDay
