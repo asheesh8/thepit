@@ -17,7 +17,7 @@ extension Color {
     /// A block that stands on the page, such as one post in the feed. Its words are ink, its edge is line.
     static let card = Color(0xFFFFFF, 0x202225)
     /// What a run of cards stands on, a shade off the page so their edges show.
-    static let ground = Color(0xE9EAEA, 0x17181A)
+    static let ground = Color(0xE9EAEA, 0x111214)
 
     /// The panel at the bottom, and the words on it.
     static let panel = Color(0xE5E6E7, 0x232528)
