@@ -21,7 +21,7 @@ extension [Phrase] {
 
 extension CheckIn {
     /// The sentence so far. `open` is the question being asked, shown as a blank.
-    /// With `paragraphs` it reads as three: me, my account, my plan.
+    /// With `paragraphs` it reads as three: me, my plan, my limits.
     func sentence(open: Step? = nil, paragraphs: Bool = false) -> [Phrase] {
         steps.flatMap { step -> [Phrase] in
             if step == open { return prompt(for: step) + [.blank] }

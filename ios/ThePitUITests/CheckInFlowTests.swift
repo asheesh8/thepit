@@ -39,27 +39,32 @@ final class CheckInFlowTests: XCTestCase {
         shot("05-reply"); tap("I’ll do that first")
         tap("Finish checking in")
         tap("Yes, and we made it right")
-        shot("06-body"); tap("sober and well")
-        shot("07-room"); tap("Yes, $700 left")
-        shot("08-stop"); tap("Stop at $300 or 2 trades")
-        shot("09-setup"); tap("a liquidity sweep")
-        shot("10-level"); tap("Asia high")
+        shot("06-body")
+        // Any bold word can be changed at any question: the first line is "I slept 5 to 6".
+        let words = app.descendants(matching: .any)["sentence"].firstMatch
+        words.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: words.frame.width * 0.55, dy: 26)).tap()
+        XCTAssertTrue(app.buttons["under 5 hours"].waitForExistence(timeout: 5), "Tapping a bold word should ask it again")
+        tap("5 to 6 hours"); tap("sober and well")
+        shot("07-setup"); tap("a liquidity sweep")
+        shot("08-level"); tap("Asia high")
+        shot("09-room"); tap("Yes, $700 left")
+        shot("10-stop"); tap("Stop at $300 or 2 trades")
         shot("11-promise"); tap("I walk away for 15 minutes")
-        shot("12-read-back")
         XCTAssertTrue(sentence.hasSuffix("If I lose two in a row, I walk away for 15 minutes."), sentence)
 
-        // Change one answer, and come straight back.
+        // Change one answer, come straight back, and change it back again.
         tap("Change something"); tap("State"); tap("calm")
         XCTAssertTrue(sentence.contains("I’m calm."), sentence)
-
+        tap("Change something"); tap("State"); tap("tired")
+        XCTAssertTrue(sentence.contains("I’m tired."), sentence)
+        shot("12-read-back")
         let readBack = sentence
 
         // Letting go early does not sign.
         let sign = app.descendants(matching: .any)["sign"].firstMatch
         sign.press(forDuration: 0.4)
         XCTAssertFalse(app.buttons["Start the day"].exists)
-        XCTAssertTrue(app.buttons["Can’t hold? Tap here to sign"].waitForExistence(timeout: 3))
-        shot("12b-let-go")
+        XCTAssertTrue(app.buttons["Can’t hold? Tap here to sign"].exists)
         let halfway = expectation(description: "picture while holding")
         DispatchQueue.global().asyncAfter(deadline: .now() + 1.0) {
             let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -112,31 +117,51 @@ final class CheckInFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["5 to 6 hours"].waitForExistence(timeout: 10))
         try audit("sleep"); tap("5 to 6 hours"); tap("tired"); tap("I’m scared of missing out")
         tap("Yes, and it’s not right yet"); try audit("reply"); tap("Keep going anyway")
-        tap("drinking, smoking or sick"); try audit("room"); tap("Yes, $700 left")
-        try audit("stop"); tap("Stop at $300 or 2 trades")
+        tap("hungover or drinking"); try audit("body-reply"); tap("Keep going anyway")
         try audit("setup"); tap("a failed breakout")
-        try audit("level"); tap("New York high"); tap("I walk away for 15 minutes")
+        try audit("level"); tap("New York high")
+        try audit("room"); tap("Yes, $700 left")
+        try audit("stop"); tap("Stop at $300 or 2 trades"); tap("I walk away for 15 minutes")
         try audit("read-back")
     }
 
-    func testFirstDayWithNoAccountAndNoTrade() {
+    func testFirstDayWithNoAccount() {
         launch()
         tap("7 hours or more"); tap("calm"); tap("Nothing is pushing me"); tap("No"); tap("sober and well")
+        tap("a 4-hour gap")
         let name = app.textFields["Account name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Continue"].isEnabled)
         shot("20-first-account")
         name.tap(); name.typeText("Apex 50K")
         let room = app.textFields["Dollars left"]
         room.tap(); room.typeText("1250")
         shot("21-typing")
         tap("$1,250 left")
-        XCTAssertTrue(app.buttons["Set both numbers"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["type most you can lose"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Continue"].isEnabled)
         shot("22-empty-stop")
-        for _ in 0..<4 { tap("plus most you can lose") }
         tap("plus most trades")
-        tap("Stop at $200 or 1 trade")
-        tap("nothing, no trade today")
-        XCTAssertTrue(sentence.hasSuffix("I’m not trading today."), sentence)
+        tap("type most you can lose")
+        let loss = app.textFields["Most you can lose"]
+        XCTAssertTrue(loss.waitForExistence(timeout: 5))
+        loss.typeText("275")
+        shot("22b-typing-stop")
+        tap("Stop at $275 or 1 trade")
+        // One trade a day leaves no second loss to plan for.
+        XCTAssertTrue(sentence.hasSuffix("Apex 50K has $1,250 left. I stop at $275 or 1 trade."), sentence)
+    }
+
+    func testNotTradingEndsShort() {
+        launch()
+        tap("under 5 hours"); tap("tired"); tap("I’m bored"); tap("No"); tap("sick")
+        XCTAssertTrue(app.buttons["I’ll sit out today"].waitForExistence(timeout: 5))
+        shot("16-body-reply"); tap("I’ll sit out today")
+        XCTAssertTrue(app.descendants(matching: .any)["sign"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(sentence, "I slept under 5 hours. I’m tired. I’m bored. I argued with no one. I’m sick. I’m not trading today.")
         shot("23-not-trading")
+        tap("Can’t hold? Tap here to sign")
+        tap("Done")
+        XCTAssertTrue(app.buttons["Read today’s check-in"].waitForExistence(timeout: 5))
     }
 }

@@ -37,6 +37,9 @@ final class Store {
     /// The last signed check-in from before `day`.
     func previous(to day: TradingDay) -> CheckIn? { saved.signed.last { $0.day != day } }
 
+    /// The last signed check-in before `day` with a trade planned, for filling in yesterday's answers.
+    func previousPlan(to day: TradingDay) -> CheckIn? { saved.signed.last { $0.day != day && !$0.notTrading } }
+
     /// The habit to ask about, chosen in preferences. Changing it also changes today's unfinished check-in.
     var habit: Habit? {
         get { saved.habit }
