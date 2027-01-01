@@ -115,7 +115,7 @@ final class Pit {
     }
 
     /// What a page is called on the way back to it.
-    func name(of page: Page) -> String {
+    @MainActor func name(of page: Page) -> String {
         switch page {
         case .thisWeek: "Week"
         case .dayTrades(let day): ledger.trades(on: day).count.of("trade")
