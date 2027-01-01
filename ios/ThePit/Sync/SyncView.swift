@@ -60,7 +60,7 @@ struct SyncView: View {
         Words(status(sync), size: 25)
         Words(sync.known?.checkIns == true
               ? [.app("My check-ins go too: sleep, mood, arguments, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here.")]
-              : [.app("My check-ins stay on this iPhone. They say how I slept, how I felt, and whether I was drinking, high or sick."), .mine("If I lose this iPhone, I lose them.")], size: 25)
+              : [.app("My check-ins aren’t sent. They say how I slept, how I felt, and whether I was drinking, high or sick."), .mine("If I lose this iPhone, only its own backup can bring them back.")], size: 25)
         if !sync.website.trades(besides: pit.ledger.book.trades).isEmpty {
             Words([.app("Trades I wrote on the website are in my log too. They don’t count toward my stop.")], size: 25)
         }
@@ -75,7 +75,7 @@ struct SyncView: View {
             Words([.app("Keep a copy"), .mine("in my \(name) account.")], size: 56)
         }
         Words([.app("My trades show in my journal on the website, where only I see them until I share one. My strategies and tests go too. A new iPhone gets everything back.")], size: 25)
-        Words([.app("Check-ins and chart pictures stay on this iPhone."), .mine("If I lose it, I lose them."), .app("I can choose to send the check-ins too.")], size: 25)
+        Words([.app("Check-ins and chart pictures aren’t sent."), .mine("If I lose this iPhone, only its own backup can bring them back."), .app("I can choose to send the check-ins too.")], size: 25)
         Words([.app("Other traders can’t see any of it. The people who run \(name)’s server could.")], size: 25)
     }
 

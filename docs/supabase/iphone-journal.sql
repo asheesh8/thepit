@@ -44,7 +44,60 @@ drop trigger if exists stamp_journal_item on public.journal_items;
 create trigger stamp_journal_item before insert or update on public.journal_items
   for each row execute function public.stamp_journal_item();
 
--- Trades on the website. Runs as the trader, so the rules on entries still apply.
+-- How much each trader keeps, so one account can't fill the database. Only the trigger writes these numbers.
+-- The most is 100,000 things and 30 MB. Twenty trades every trading day is about 5,000 things and 2 MB a year.
+create table if not exists public.journal_use (
+  user_id uuid   primary key references public.profiles(id) on delete cascade,
+  items   bigint not null,
+  bytes   bigint not null
+);
+alter table public.journal_use enable row level security;
+revoke all on public.journal_use from anon, authenticated;
+
+create or replace function public.count_journal()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    update public.journal_use u set items = u.items - d.items, bytes = u.bytes - d.bytes
+      from (select user_id, count(*) as items, coalesce(sum(octet_length(body::text)), 0) as bytes from gone group by user_id) d
+      where u.user_id = d.user_id;
+    return null;
+  end if;
+
+  if tg_op = 'INSERT' then
+    insert into public.journal_use as u (user_id, items, bytes)
+      select user_id, count(*), coalesce(sum(octet_length(body::text)), 0) from written group by user_id
+      on conflict (user_id) do update set items = u.items + excluded.items, bytes = u.bytes + excluded.bytes;
+  else
+    update public.journal_use u set bytes = u.bytes + d.bytes
+      from (select user_id, sum(size) as bytes from (
+              select user_id, coalesce(octet_length(body::text), 0) as size from written
+              union all select user_id, -coalesce(octet_length(body::text), 0) from gone) both_sides group by user_id) d
+      where u.user_id = d.user_id;
+  end if;
+  if exists (select 1 from public.journal_use u where u.user_id in (select user_id from written) and (u.items > 100000 or u.bytes > 30000000)) then
+    raise exception 'This journal is full.';
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists count_journal_written on public.journal_items;
+drop trigger if exists count_journal_changed on public.journal_items;
+drop trigger if exists count_journal_gone on public.journal_items;
+create trigger count_journal_written after insert on public.journal_items
+  referencing new table as written for each statement execute function public.count_journal();
+create trigger count_journal_changed after update on public.journal_items
+  referencing old table as gone new table as written for each statement execute function public.count_journal();
+create trigger count_journal_gone after delete on public.journal_items
+  referencing old table as gone for each statement execute function public.count_journal();
+
+-- Counts again from the start, for when this is run a second time.
+insert into public.journal_use (user_id, items, bytes)
+  select user_id, count(*), coalesce(sum(octet_length(body::text)), 0) from public.journal_items group by user_id
+  on conflict (user_id) do update set items = excluded.items, bytes = excluded.bytes;
+
+-- Trades on the website.
 -- It runs as its owner because deleting an account reaches it too, and the sign-in service can't touch entries itself.
 -- The user_id it works with comes from the row, which only its trader can write.
 create or replace function public.show_phone_trade()
