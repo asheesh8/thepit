@@ -31,9 +31,28 @@ final class Ledger {
     @ObservationIgnored private(set) var unread = true
     @ObservationIgnored private let file: URL?
 
+    /// The file is there and could not be read, so it must not be written over.
+    @ObservationIgnored private var isUnread = false
+
     init(file: URL? = Ledger.home) {
         self.file = file
-        guard let file, let data = try? Data(contentsOf: file) else { book = Book(); return }
+        book = Book()
+        load()
+    }
+
+    private func load() {
+        guard let file else { return }
+        let data: Data
+        do {
+            data = try Data(contentsOf: file)
+            isUnread = false
+        } catch CocoaError.fileReadNoSuchFile {
+            isUnread = false
+            return
+        } catch {
+            isUnread = true
+            return
+        }
         if let read = try? JSONDecoder().decode(Book.self, from: data) {
             book = read
             unread = false
@@ -41,7 +60,6 @@ final class Ledger {
             // Never write over a book this version cannot read.
             let spare = file.deletingPathExtension().appendingPathExtension("unread-\(Int(Date.now.timeIntervalSince1970)).json")
             try? FileManager.default.copyItem(at: file, to: spare)
-            book = Book()
         }
     }
 
@@ -57,6 +75,10 @@ final class Ledger {
 
     func save() {
         guard let file else { return }
+        guard !isUnread else {
+            saveFailed = true
+            return
+        }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(book).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -69,6 +91,7 @@ final class Ledger {
     func erase() {
         book = Book()
         saveFailed = false
+        isUnread = false
         guard let file else { return }
         // Also the copies kept when a book could not be read.
         let folder = file.deletingLastPathComponent(), stem = file.deletingPathExtension().lastPathComponent
@@ -106,6 +129,7 @@ final class Ledger {
 
     /// Move every account on to today's trading day.
     func open(_ day: TradingDay = TradingDay()) {
+        if isUnread, book == Book() { load() }
         change { book in
             for i in book.accounts.indices { book.accounts[i].roll(to: day) }
             if let hold = book.hold, hold.day != day { book.hold = nil }
