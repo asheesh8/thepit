@@ -2,6 +2,8 @@ import SwiftUI
 
 struct CheckInView: View {
     let store: Store
+    /// The line they left themselves at the last close, shown on the first page.
+    let note: String?
     let leave: () -> Void
     @State private var checkIn: CheckIn
     /// An earlier answer being changed.
@@ -9,8 +11,9 @@ struct CheckInView: View {
     @State private var choosingEntry = false
     @Environment(\.scenePhase) private var phase
 
-    init(store: Store, leave: @escaping () -> Void) {
+    init(store: Store, note: String? = nil, leave: @escaping () -> Void) {
         self.store = store
+        self.note = note
         self.leave = leave
         _checkIn = State(initialValue: store.today())
     }
@@ -28,6 +31,7 @@ struct CheckInView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .preferredColorScheme(checkIn.signedAt == nil ? .light : .dark)
         .sensoryFeedback(.selection, trigger: checkIn)
         .onChange(of: phase) { _, now in
             // The app was left open past 6:00 PM New York time, so this is a new check-in.
@@ -43,11 +47,22 @@ struct CheckInView: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 TopBar(left: checkIn.day.name) { Button("Look around first", action: leave).frame(minHeight: 44) }
-                SentenceView(phrases: phrases(step), largest: largest(step), ink: .pit, change: change)
+                SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .pit, change: change)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
+                    .padding(.top, screen.size.height > 740 ? 10 : 0)
                     .padding(.bottom, 14)
+                if step == .sleep, let note, !note.isEmpty {
+                    Text("You left yourself a note: \(note)")
+                        .font(.pitLabel(18))
+                        .lineLimit(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 20)
+                }
                 tray(step).environment(\.pitScale, min(1, max(0.7, screen.size.height / 780)))
+                    .environment(\.pitWidth, screen.size.width - 48)
             }
         }
         .foregroundStyle(Color.pit)
@@ -67,6 +82,7 @@ struct CheckInView: View {
         case .push: 76
         case .argument: replying ? 45 : 62
         case .body: 50
+        case .habit: 46
         default: 42
         }
     }
@@ -102,6 +118,14 @@ struct CheckInView: View {
                 Tray(question: "Drinking, smoking or sick?") {
                     ForEach(CheckIn.Body.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 33, height: 84) { answer { $0.body = option } }
+                    }
+                }
+            case .habit:
+                if let habit = checkIn.habit {
+                    Tray(question: habit.question) {
+                        ForEach(Habit.Answer.allCases, id: \.self) { option in
+                            Answer(label: habit.label(option), size: 38, height: 66) { answer { $0.habitAnswer = option } }
+                        }
                     }
                 }
             case .room:
@@ -144,13 +168,7 @@ struct CheckInView: View {
 
     private var reply: some View {
         Tray {
-            Text("Make it right before you trade. The market will still be here.")
-                .font(.pitBold(48))
-                .tracking(-0.03 * 48)
-                .lineSpacing(-10)
-                .minimumScaleFactor(0.6)
-                .frame(maxHeight: 220)
-                .padding(.bottom, 18)
+            Reply().padding(.bottom, 22)
             Main(label: "I’ll do that first") {
                 // Ask again when they come back.
                 checkIn.argument = nil
@@ -175,7 +193,7 @@ struct CheckInView: View {
                     Spacer()
                     Text("Change")
                 }
-                .font(.pitBold(17)).frame(minHeight: 48).contentShape(Rectangle())
+                .font(.pitButton(17)).frame(minHeight: 48).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())
         }
@@ -219,6 +237,15 @@ struct CheckInView: View {
     private func sign() {
         checkIn.signedAt = .now
         store.sign(checkIn)
+    }
+}
+
+private struct Reply: View {
+    @Environment(\.pitScale) private var scale
+    @Environment(\.pitWidth) private var width
+
+    var body: some View {
+        Statement(text: "Make it right before you trade. The market will still be here.", size: 50 * max(scale, 0.8), width: width)
     }
 }
 

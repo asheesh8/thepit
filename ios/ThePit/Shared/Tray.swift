@@ -4,18 +4,20 @@ import SwiftUI
 struct Tray<Content: View>: View {
     var question: String?
     @ViewBuilder var content: Content
+    @Environment(\.pitScale) private var scale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let question {
-                Text(question).font(.pitLabel(16)).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
             }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 24)
         .padding(.top, 22)
-        .padding(.bottom, 4)
+        // iPhones with a Home button have no space of their own at the bottom.
+        .padding(.bottom, scale < 0.9 ? 12 : 4)
         .foregroundStyle(.white)
         .background(Color.pit.ignoresSafeArea(edges: .bottom))
     }
@@ -23,7 +25,13 @@ struct Tray<Content: View>: View {
 
 /// Answers and numbers shrink a little on short iPhones, but never below a 44 point target.
 private struct ScaleKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+private struct WidthKey: EnvironmentKey { static let defaultValue: CGFloat = 327 }
 extension EnvironmentValues {
+    /// Width inside the page margins.
+    var pitWidth: CGFloat {
+        get { self[WidthKey.self] }
+        set { self[WidthKey.self] = newValue }
+    }
     var pitScale: CGFloat {
         get { self[ScaleKey.self] }
         set { self[ScaleKey.self] = newValue }
@@ -54,16 +62,19 @@ struct Answer: View {
 struct Main: View {
     let label: String
     let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.pitBold(21))
+                .font(.pitButton(21))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .foregroundStyle(Color.pit)
-                .background(.white)
+                .foregroundStyle(enabled ? Color.pit : .white)
+                .background(enabled ? .white : .clear)
+                .overlay { if !enabled { Rectangle().strokeBorder(.white, lineWidth: 2) } }
         }
         .buttonStyle(Pressed())
     }
@@ -75,7 +86,7 @@ struct Plain: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label).font(.pitBold(20)).lineLimit(1).minimumScaleFactor(0.7).frame(minHeight: 50).contentShape(Rectangle())
+            Text(label).font(.pitButton(20)).lineLimit(1).minimumScaleFactor(0.7).frame(minHeight: 50).contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
     }
@@ -96,15 +107,11 @@ struct Counter: View {
     let range: ClosedRange<Int>
     let set: (Int) -> Void
     @Environment(\.pitScale) private var scale
+    @Environment(\.pitWidth) private var width
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(shown)
-                .font(.pitBold(78 * max(scale, 0.75)))
-                .tracking(-0.05 * 78)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .frame(height: 74 * max(scale, 0.75))
+            BigNumber(text: shown, size: 78 * max(scale, 0.75), width: width / 2 - 14)
             Text(caption).font(.pitLabel(16)).lineLimit(1).minimumScaleFactor(0.7)
             HStack(spacing: 30) {
                 button("minus", by: -step, "Lower")

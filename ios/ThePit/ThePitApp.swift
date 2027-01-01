@@ -9,13 +9,21 @@ struct ThePitApp: App {
         WindowGroup {
             Group {
                 if checkingIn {
-                    CheckInView(store: store) { checkingIn = false }
+                    CheckInView(store: store, note: ThePitApp.sampleNote) { checkingIn = false }
                 } else {
                     PlaceholderView(checkIn: store.today()) { checkingIn = true }
+                        .preferredColorScheme(.light)
                 }
             }
-            .preferredColorScheme(.light)
         }
+    }
+
+    private static var sampleNote: String? {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-yesterday") ? "Don’t touch the first five minutes." : nil
+        #else
+        nil
+        #endif
     }
 
     private static func makeStore() -> Store {
@@ -26,6 +34,7 @@ struct ThePitApp: App {
             if !arguments.contains("-keep") { defaults.removePersistentDomain(forName: "uitest") }
             let store = Store(defaults: defaults)
             if arguments.contains("-yesterday") { store.signSampleYesterday() }
+            if arguments.contains("-gym") { store.habit = .gym }
             return store
         }
         #endif

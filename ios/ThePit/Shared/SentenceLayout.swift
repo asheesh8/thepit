@@ -59,7 +59,7 @@ struct SentenceLayout {
     private static var widths: [String: CGFloat] = [:]
 
     /// Width of a word at size 1. The font has no optical sizes, so widths scale evenly.
-    private static func measure(_ text: String, bold: Bool) -> CGFloat {
+    static func measure(_ text: String, bold: Bool) -> CGFloat {
         let key = (bold ? "b" : "r") + text
         if let known = widths[key] { return known }
         let name = bold ? PitFont.bold : PitFont.regular
@@ -92,7 +92,7 @@ struct SentenceView: View {
         }
         .foregroundStyle(ink)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(phrases.map { $0.isBlank ? "blank" : $0.text }.joined(separator: " "))
+        .accessibilityLabel(phrases.spoken)
         .accessibilityIdentifier("sentence")
         .accessibilityActions {
             if let change { ForEach(answered, id: \.self) { step in Button("Change \(step.name)") { change(step) } } }

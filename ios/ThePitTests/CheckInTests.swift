@@ -81,6 +81,28 @@ final class CheckInTests: XCTestCase {
         XCTAssertEqual(Store(defaults: defaults).signed, [c, next])
     }
 
+    func testHabitIsAskedOnlyWhenChosen() {
+        var c = full()
+        XCTAssertFalse(c.steps.contains(.habit))
+        c.habit = .gym
+        XCTAssertEqual(c.nextStep, .habit)
+        c.habitAnswer = .later
+        XCTAssertNil(c.nextStep)
+        XCTAssertTrue(c.plainText.contains("I’m going to the gym after I trade."))
+    }
+
+    func testChangingTheHabitKeepsTheRestOfTheDraft() {
+        let defaults = UserDefaults(suiteName: "tests")!
+        defaults.removePersistentDomain(forName: "tests")
+        let store = Store(defaults: defaults), c = full()
+        store.keep(c)
+        store.habit = .walk
+        XCTAssertEqual(store.today(c.day).nextStep, .habit)
+        XCTAssertEqual(store.today(c.day).promise, c.promise)
+        store.habit = nil
+        XCTAssertEqual(store.today(c.day), c)
+    }
+
     func testUnreadableDataIsSetAside() {
         let defaults = UserDefaults(suiteName: "tests")!
         defaults.removePersistentDomain(forName: "tests")
