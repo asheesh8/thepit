@@ -110,8 +110,7 @@ struct FloorBar<Choices: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             BackBar(to: pit.floor.under(stop), back: leave) { if more { MoreMenu { choices } } }
-            if let title { PageTitle(text: title) }
-            Hair()
+            if let title { PageTitle(text: title) } else { Hair() }
         }
         .modifier(Settles(by: 0))
     }
@@ -119,21 +118,6 @@ struct FloorBar<Choices: View>: View {
 
 extension FloorBar where Choices == EmptyView {
     init(title: String? = nil) { self.init(title: title, more: false) { EmptyView() } }
-}
-
-/// The name of an opened page, under the way back.
-struct PageTitle: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.pitBold(34)).tracking(-1)
-            .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(Color.ink)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 24).padding(.bottom, 10)
-            .accessibilityAddTraits(.isHeader)
-    }
 }
 
 /// The ground an open page's blocks stand on.

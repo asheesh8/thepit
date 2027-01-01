@@ -34,6 +34,8 @@ private struct FormPage<Fields: View, Others: View>: View {
     var problem: String?
     let button: String
     var ready = true
+    /// The last box is being typed in, so the button under it comes into sight above the keyboard.
+    var nearEnd = false
     let action: () -> Void
     @ViewBuilder var fields: Fields
     @ViewBuilder var others: Others
@@ -42,18 +44,24 @@ private struct FormPage<Fields: View, Others: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             BackBar(to: to, back: back) { EmptyView() }.modifier(Arrives(part: .bar))
-            ScrollView {
+            ScrollViewReader { page in ScrollUnderBar {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(title).font(.pitButton(36)).tracking(-1).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                    LargeTitle(text: title, size: 36)
                     Text(gives).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
                     fields
                     if let problem { Text(problem).font(.pitButton(17)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 2) }
-                    PanelButton(label: button, action: action).disabled(!ready).opacity(ready ? 1 : 0.45)
-                    others.padding(.top, 8)
+                    PanelButton(label: button, action: action).disabled(!ready).opacity(ready ? 1 : 0.45).padding(.bottom, 8).id("button")
+                    others
                 }
                 .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
+            .task(id: nearEnd) {
+                guard nearEnd else { return }
+                // Once the keyboard is up, or there is nothing to get clear of.
+                try? await Task.sleep(for: .seconds(0.35))
+                if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { page.scrollTo("button", anchor: .bottom) } }
+            } }
             .modifier(Arrives(part: .page))
         }
         .foregroundStyle(Color.ink)
@@ -122,7 +130,7 @@ private struct SignInForm: View {
     var body: some View {
         FormPage(to: to, back: back, title: "Sign in to \(Bundle.main.appName)",
                  gives: signedOut ? "I’m signed out. Nothing is being sent. My journal on this iPhone still works." : "For the Floor, chats and a copy of my journal. The journal works without it.",
-                 problem: problem, button: working ? "Signing in" : "Sign in", ready: ready, action: signIn) {
+                 problem: problem, button: working ? "Signing in" : "Sign in", ready: ready, nearEnd: focus == .password, action: signIn) {
             Field(label: "Email or username", active: focus == .name, focus: { focus = .name }) {
                 TextField("", text: $typed)
                     .textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.next)
@@ -146,7 +154,6 @@ private struct SignInForm: View {
                 Other(label: "What gets sent", action: sent)
             }
         }
-        .task { await keyboard(pit.motion); if focus == nil { focus = typed.isEmpty ? .name : .password } }
     }
 
     private func signIn() {
@@ -216,6 +223,8 @@ private struct SignUpForm: View {
     @State private var problem: String?
     @State private var working = false
     @State private var checkEmail = false
+    /// Said at the name itself.
+    @State private var taken: String?
     @FocusState private var focus: Place?
     private enum Place { case name, email, password }
 
@@ -234,11 +243,11 @@ private struct SignUpForm: View {
                      button: "Back to signing in", action: back) {} others: {}
         } else {
             FormPage(to: "Sign in", back: back, title: "Make an account", gives: "It works here and on the website.",
-                     problem: problem, button: working ? "Making it" : "Make my account", ready: ready, action: make) {
-                Field(label: "Username", active: focus == .name, note: note, focus: { focus = .name }) {
+                     problem: problem, button: working ? "Making it" : "Make my account", ready: ready, nearEnd: focus == .password, action: make) {
+                Field(label: "Username", active: focus == .name, note: note, problem: taken, focus: { focus = .name }) {
                     TextField("", text: $wanted)
                         .textContentType(.username).keyboardType(.asciiCapable).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.next)
-                        .onChange(of: wanted) { problem = nil }
+                        .onChange(of: wanted) { taken = nil }
                         .focused($focus, equals: .name).onSubmit { focus = .email }
                 }
                 Field(label: "Email", active: focus == .email, focus: { focus = .email }) {
@@ -271,9 +280,12 @@ private struct SignUpForm: View {
         problem = nil
         Task {
             defer { working = false }
-            if let taken = await pit.sync.isTaken(name) {
-                problem = taken.words
-                if taken == .taken { focus = .name }
+            if let why = await pit.sync.isTaken(name) {
+                if why == .taken {
+                    taken = why.words
+                    focus = .name
+                    AccessibilityNotification.Announcement(why.words).post()
+                } else { problem = why.words }
                 return
             }
             switch await pit.sync.signUp(username: name, email: email, password: password) {
@@ -290,26 +302,25 @@ struct WhatIsSent: View {
     let to: String
     let back: () -> Void
 
-    private var parts: [(name: String, says: String)] {
+    private var parts: [(name: String, first: String, rest: String)] {
         let app = Bundle.main.appName
-        return [("My trades", "They go to my journal on the website, where only I see them until I share one."),
-                ("My accounts, days, notes, strategies and tests", "They go too, so a new iPhone gets everything back. Nobody sees them on the website."),
-                ("My check-ins", "Not sent unless I turn it on. They say how I slept, how I felt, and whether I was drinking, high or sick."),
-                ("My chart pictures", "Not sent. If I lose this iPhone, only its own backup can bring them back."),
-                ("Who can see it", "Other traders can’t. The people who run \(app)’s server could.")]
+        return [("My trades", "Sent", "to my journal on the website, where only I see them until I share one."),
+                ("My accounts, days and notes", "Sent,", "so a new iPhone gets everything back. Nobody sees them on the website."),
+                ("My check-ins", "Not sent unless I turn it on.", "They say how I slept, how I felt, and whether I was drinking, high or sick."),
+                ("My chart pictures", "Not sent.", "If I lose this iPhone, only its own backup can bring them back."),
+                ("Who can see it", "Other traders can’t.", "The people who run \(app)’s server could.")]
     }
 
     var body: some View {
         Screen {
-            BackBar(to: to, back: back) { EmptyView() }
+            OpenedTop(title: "What gets sent", to: to, back: back)
         } content: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("What gets sent").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 12) {
                     Block {
                         ForEach(Array(parts.enumerated()), id: \.element.name) { index, part in
                             if index > 0 { Hair() }
-                            BlockRow(name: part.name, value: part.says, style: .over)
+                            Explained(name: part.name, first: part.first, rest: part.rest)
                         }
                     }
                 }

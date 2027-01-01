@@ -125,6 +125,19 @@ final class PlaybookTests: XCTestCase {
         XCTAssertTrue(s.reading(.setup).isEmpty); XCTAssertEqual(s.written, [.entry])
     }
 
+    func testAStrategyForOneMarketShowsThatMarket() {
+        var strategy = Strategy(name: "Sweep")
+        XCTAssertNil(strategy.onlyMarket(tradedOn: []))
+        XCTAssertEqual(strategy.onlyMarket(tradedOn: ["MNQ", "NQ"]), "MNQ")
+        XCTAssertNil(strategy.onlyMarket(tradedOn: ["MNQ", "MES"]))
+        XCTAssertNil(strategy.onlyMarket(tradedOn: ["ZB", "MNQ"]))
+
+        strategy.write("MGC only, never at lunch", .market)
+        XCTAssertEqual(strategy.onlyMarket(tradedOn: ["MNQ"]), "MGC")
+        strategy.write("NQ, ES", .market)
+        XCTAssertNil(strategy.onlyMarket(tradedOn: ["NQ"]))
+    }
+
     @MainActor func testThePictureIsMade() throws {
         let url = try XCTUnwrap(StrategyPicture.file(sweep))
         let image = try XCTUnwrap(UIImage(contentsOfFile: url.path))

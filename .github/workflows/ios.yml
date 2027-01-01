@@ -14,24 +14,27 @@ concurrency:
 
 jobs:
   test:
-    if: ${{ contains(github.event.head_commit.message, '[floor only]') || contains(github.event.head_commit.message, '[community only]') || contains(github.event.head_commit.message, '[symbols only]') || !contains(github.event.head_commit.message, ' only]') }}
+    if: ${{ contains(github.event.head_commit.message, '[floor only]') || contains(github.event.head_commit.message, '[pages only]') || contains(github.event.head_commit.message, '[community only]') || contains(github.event.head_commit.message, '[symbols only]') || !contains(github.event.head_commit.message, ' only]') }}
     runs-on: ${{ matrix.on || 'macos-26' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         # Each phone runs in three parts at once. A test class that isn't named here still runs, in the first part.
-        # [accounts], [playbook], [pit-boss], [market], [symbols only], [community only] or [floor only] in a commit message runs only those screens on one iPhone, to leave GitHub's few Macs free.
+        # [accounts], [playbook], [pit-boss], [market], [symbols only], [floor only], [community only] or [pages only] in a commit message runs only those screens on one iPhone, to leave GitHub's few Macs free.
         include: >-
           ${{ fromJSON(contains(github.event.head_commit.message, '[floor only]') && '[
             {"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}
+          ]' || contains(github.event.head_commit.message, '[pages only]') && '[
+            {"on": "macos-15", "name": "iphone-17-pages", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests -only-testing:ThePitUITests/MarketScreensTests/testBigNews -only-testing:ThePitUITests/PitBossFlowTests/testATradeAndADay -only-testing:ThePitTests"},
+            {"on": "macos-15", "name": "iphone-se-pages", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testADay -only-testing:ThePitUITests/ScreensTests/testLargeTextAndAccessibility"}
           ]' || contains(github.event.head_commit.message, '[symbols only]') && '[
             {"on": "macos-15", "name": "iphone-17-symbols", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/SymbolTests -only-testing:ThePitUITests/TabBarTests"},
             {"on": "macos-15", "name": "iphone-se-symbols", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/TabBarTests"}
           ]' || contains(github.event.head_commit.message, '[community only]') && '[
             {"on": "macos-15", "name": "iphone-17-d", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/CommunityAndProfileTests"}
           ]' || contains(github.event.head_commit.message, '[accounts]') && '[
-            {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount -only-testing:ThePitUITests/ScreensTests/testTheEmptyLogOffersWebsiteTrades"}
+            {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount -only-testing:ThePitUITests/ScreensTests/testTheEmptyLogOffersWebsiteTrades -only-testing:ThePitUITests/ScreensTests/testAccountFormsInLargeText -only-testing:ThePitUITests/ScreensTests/testEmpty -only-testing:ThePitUITests/PlaybookFlowTests/testOtherTradersAndSharing -only-testing:ThePitUITests/PitBossFlowTests/testATradeAndADay -only-testing:ThePitUITests/PitBossFlowTests/testSignedOutAndDoneForToday -only-testing:ThePitUITests/MarketScreensTests/testAQuietDay -only-testing:ThePitUITests/FloorTests/testPeople -only-testing:ThePitTests"}
           ]' || contains(github.event.head_commit.message, '[playbook]') && '[
             {"on": "macos-15", "name": "iphone-se-playbook", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/PlaybookFlowTests -only-testing:ThePitTests"}
           ]' || contains(github.event.head_commit.message, '[pit-boss]') && '[

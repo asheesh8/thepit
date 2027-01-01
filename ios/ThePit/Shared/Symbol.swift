@@ -93,7 +93,7 @@ struct SymbolPicture: View {
             Image(systemName: name).font(.system(size: points, weight: .medium))
         case .ours(let name):
             // Apple draws its symbols a little larger than their letters, and ours have to match them.
-            Image(name).resizable().scaledToFit().frame(width: points * 1.25, height: points * 1.25)
+            Image(name).resizable().scaledToFit().frame(width: points * 1.35, height: points * 1.35)
         }
     }
 }

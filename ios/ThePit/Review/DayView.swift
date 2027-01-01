@@ -1,100 +1,111 @@
 import SwiftUI
 
-/// One day: what they said on the page, what they did on the panel.
+/// One day: what I said in the morning, beside what I did.
 struct DayView: View {
     let day: TradingDay
     @Environment(Pit.self) private var pit
 
+    private var closing: Closing? { pit.ledger.closing(day) }
+    private var checkIn: CheckIn? { pit.checkIn(on: day) }
+    private var trades: [Trade] { pit.ledger.trades(on: day) }
+
+    private var lines: [SaidAndDid] {
+        SaidAndDid.lines(
+            checkIn: checkIn,
+            closing: closing,
+            trades: trades,
+            minutesAway: pit.ledger.minutesAway(on: day)
+        )
+    }
+
+    /// The date, unless it was this week, and whether the day was left open.
+    private var note: String? {
+        let date = pit.day.week.contains(day) ? nil : day.short
+        let open = closing != nil ? nil : day == pit.day ? "still open" : "never closed"
+        let parts = [date, open].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
     var body: some View {
-        GeometryReader { screen in
-            VStack(spacing: 0) {
-                TopBar(left: "\(day.name), \(day.short)") {
-                    Button("Done") { pit.page = .tabs }.buttonStyle(Reach(.trailing))
+        Screen {
+            BackBar(to: pit.name(of: pit.beforeDay)) { pit.page = pit.beforeDay } trailing: {}
+            PageTitle(text: day.name, note: note)
+        } content: {
+            ScrollView {
+                VStack(spacing: 12) {
+                    Block { SaidAndDidTable(lines: lines) }
+                    rows
                 }
-                ScrollView {
-                    VStack(spacing: 0) {
-                        half("What I said", said)
-                        VStack(alignment: .leading, spacing: 0) {
-                            half("What I did", did)
-                            BossButton(subject: .day(day)).padding(.horizontal, 24)
-                        }
-                            .foregroundStyle(Color.panelInk)
-                            // The panel carries on below the last word, however short the day was.
-                            .background(alignment: .top) { Color.panel.frame(height: 3000) }
+                .padding(.vertical, 12)
+            }
+            .background(Color.ground)
+        } panel: {
+            if pit.unclosed == day {
+                PanelButton(label: "Close \(day.name)") { pit.page = .close(day) }.padding(.bottom, 4)
+            } else {
+                BossButton(subject: .day(day))
+            }
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        if !trades.isEmpty || checkIn != nil || closing != nil {
+            Block {
+                if !trades.isEmpty {
+                    BlockRow(name: trades.count.of("trade"), value: trades.net.signedDollars) {
+                        pit.page = .dayTrades(day)
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                if checkIn != nil {
+                    if !trades.isEmpty { Hair() }
+                    BlockRow(name: "My check-in") { pit.page = .signed(day) }
+                }
+                if closing != nil {
+                    if !trades.isEmpty || checkIn != nil { Hair() }
+                    BlockRow(name: "How I closed it") { pit.page = .closed(day) }
+                }
             }
-            .fitted(to: screen.size)
         }
-        .foregroundStyle(Color.ink)
-        .background(Color.paper.ignoresSafeArea())
+    }
+}
+
+/// Two columns. At the largest text sizes, what I did goes under what I said.
+private struct SaidAndDidTable: View {
+    let lines: [SaidAndDid]
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        if !textSize.isAccessibilitySize {
+            HStack(spacing: 0) {
+                Text("What I said").padding(.horizontal, 14).frame(maxWidth: .infinity, alignment: .leading)
+                Text("What I did").padding(.horizontal, 14).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.pitLabel(16)).foregroundStyle(Color.soft)
+            .padding(.vertical, 11)
+        }
+        ForEach(lines) { line in
+            if line != lines.first || !textSize.isAccessibilitySize { Hair() }
+            row(line)
+        }
     }
 
-    private func half(_ title: String, _ phrases: [Phrase]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
-            Words(phrases, size: 38)
+    private func row(_ line: SaidAndDid) -> some View {
+        let layout = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
+            Text(line.said)
+                .font(.custom(PitFont.regular, size: 20, relativeTo: .body))
+                .padding(.horizontal, 14).frame(maxWidth: .infinity, alignment: .leading)
+            Text(line.did)
+                .font(.pitButton(20))
+                .foregroundStyle(line.broke ? Color.mark : .ink)
+                .padding(.horizontal, 14).frame(maxWidth: .infinity, alignment: .leading)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 24).padding(.trailing, 20).padding(.top, 16).padding(.bottom, 26)
-    }
-
-    private var said: [Phrase] { pit.checkIn(on: day)?.said ?? [.app("I"), .mine("didn’t check in.")] }
-
-    private var did: [Phrase] {
-        let trades = pit.ledger.trades(on: day)
-        guard let closing = pit.ledger.closing(day) else {
-            return (trades.isEmpty ? [] : [.app("I traded"), .mine(trades.count.times + ".")]) + [.app("I"), .mine("never closed the day.")]
-        }
-        guard closing.traded else { return [.app("I"), .mine("didn’t trade."), .app("That counts.")] + next(closing) }
-        var words: [Phrase] = []
-        if trades.isEmpty {
-            words = [.app("I traded and")] + closing.result
-        } else {
-            words = [.app("I traded"), .mine(trades.count.times), .app("and")] + closing.result
-            words += trades.outsidePlan
-            words += promise
-        }
-        if let hit = closing.hit { words += [.app("It hit me"), .mine(hit.label + ".")] }
-        if let note = closing.goalNote, let goal = closing.goal { words += [.app("I’d told myself"), .mine("\(note.unended),"), .app("and"), .mine(goal.label + ".")] }
-        return words + next(closing)
-    }
-
-    /// What happened to the promise about two losses in a row. Said plainly, kept or not.
-    private var promise: [Phrase] {
-        guard let minutes = pit.ledger.minutesAway(on: day), let promise = pit.checkIn(on: day)?.promise else { return [] }
-        switch promise {
-        case .walkAway:
-            return [.app("After two losses in a row I"), .mine(minutes < 15 ? "logged another trade \(max(1, minutes).of("minute")) later." : "logged nothing for \(minutes.of("minute")).")]
-        case .stopForDay: return [.app("After two losses in a row I"), .mine("kept trading.")]
-        case .oneMicro: return []
-        }
-    }
-
-    private func next(_ closing: Closing) -> [Phrase] {
-        closing.note.isEmpty ? [] : [.app("Next time,"), .mine(closing.note.ended)]
-    }
-}
-
-extension [Trade] {
-    /// "1 trade wasn’t in my plan."
-    var outsidePlan: [Phrase] {
-        let off = filter { !$0.inPlan }.count
-        return off == 0 ? [] : [.mine(off.of("trade")), .app(off == 1 ? "wasn’t in my plan." : "weren’t in my plan.")]
-    }
-}
-
-extension CheckIn {
-    /// The morning in the past tense, short enough to read beside what happened.
-    var said: [Phrase] {
-        var words: [Phrase] = []
-        if let sleep, let mood { words = [.app("I’d slept"), .mine(sleep.label), .app("and was"), .mine(mood.rawValue + ".")] }
-        guard let waitingFor else { return words + [.app("I said I"), .mine("wouldn’t trade.")] }
-        words += [.app("I’d wait for"), .mine(waitingFor + ".")]
-        if let stop { words += [.app("I’d stop at"), .mine(stop.label + ".")] }
-        if let promise { words += [.app("If I lost two in a row, I’d"), .mine(promise.words + ".")] }
-        return words
+        .padding(.vertical, 10)
+        .frame(minHeight: 74)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("I said: \(line.said). I did: \(line.did).")
     }
 }
