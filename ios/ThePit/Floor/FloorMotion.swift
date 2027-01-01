@@ -119,12 +119,19 @@ extension FloorBar where Choices == EmptyView { init() { self.init(more: false) 
 /// The ground an open page's blocks stand on.
 struct Grounded: ViewModifier { func body(content: Content) -> some View { content.background { Color.ground.modifier(Settles(by: 0)) } } }
 
+/// The space above whatever the panel holds.
+enum TrayRoom {
+    static let standard: CGFloat = 16
+    /// For a page with no button of its own. More would leave an unpainted strip above the tabs.
+    static let tabsAlone: CGFloat = 2
+}
+
 /// The panel on the Floor. It grows or shrinks from where it was on the page before.
 struct FloorTray<Content: View>: View {
     var tabs = true
     /// Only as tall as the tabs, with what it holds left standing where it was.
     var snug = false
-    var room: CGFloat = 16
+    var room = TrayRoom.standard
     @ViewBuilder var content: Content
     @Environment(Pit.self) private var pit
     @Environment(\.here) private var here

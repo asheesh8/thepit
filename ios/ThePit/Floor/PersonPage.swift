@@ -45,7 +45,7 @@ struct PersonPage: View {
                 .modifier(Settles())
             }
             .modifier(Grounded())
-            FloorTray(snug: true) {}
+            FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() } }
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
@@ -142,7 +142,8 @@ private struct Face: View {
                 let about = [bio, markets.isEmpty ? "" : "Trades \(markets.formatted(.list(type: .and)))."].filter { !$0.isEmpty }.joined(separator: " ")
                 if !about.isEmpty { Text(about).font(.pitLabel(16)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
             }
-            Spacer(minLength: 0)
+            // Takes all the width there is. Beside a Spacer a long name got half of it, and shrank.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14)
     }
@@ -283,7 +284,7 @@ struct PeoplePage: View {
             }
             .modifier(Grounded())
             .scrollDismissesKeyboard(.immediately)
-            FloorTray(snug: true) {}
+            FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: [search, "\(pit.floor.path.last?.page == .people)"]) {
             // Waits for a pause in the typing.
@@ -333,7 +334,7 @@ struct BlockedPage: View {
                 .modifier(Settles())
             }
             .modifier(Grounded())
-            FloorTray(snug: true) {}
+            FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: pit.floor.path.last?.page) {
             guard pit.floor.path.last?.page == .blocked, let home = pit.floor.home else { return }
@@ -381,7 +382,7 @@ struct MePage: View {
                 }
                 .modifier(Settles())
                 .background { Color.ground.opacity(editing ? 0 : 1).modifier(Settles(by: 0)) }
-                FloorTray(tabs: part == nil, snug: !editing) {
+                FloorTray(tabs: part == nil, room: editing ? TrayRoom.standard : TrayRoom.tabsAlone) {
                     if editing { VStack(alignment: .leading, spacing: 0) { answers(me) }.id(step).transition(.turn) }
                 }
             }
@@ -441,6 +442,7 @@ struct MePage: View {
                 Text(working ? "Sending my photo" : "My photo").font(.pitBold(34)).tracking(-0.85).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading).contentShape(Rectangle())
             }
             .disabled(working)
+            .padding(.bottom, 8)
             Rule(faint: true)
         case .name:
             FloorTyping(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()

@@ -66,15 +66,48 @@ struct FloorRow: View {
 
     private var ending: some View {
         HStack(spacing: 0) {
-            let replies = Text(item.replies == 0 ? (opens ? "Reply" : "No replies yet") : item.replies == 1 ? "1 reply" : "\(item.replies) replies")
-                .font(.pitButton(16)).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText()).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
-            if opens { Button(action: open) { replies }.buttonStyle(Pressed()) } else if let callOut {
-                Button(action: callOut) { Text("Call it out").font(.pitButton(16)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle()) }.buttonStyle(Pressed())
-            } else { replies }
-            Color.line.frame(width: 1, height: 46).accessibilityHidden(true)
-            FillButton(label: item.props == 0 ? "Props" : "Props \(item.props)", on: item.mine, paper: .card, size: 16, height: 54, wide: true, edge: false) { pit.floor.props(item.ref) }
+            if opens {
+                FootButton(label: repliesLabel, action: open)
+                footDivider
+            } else if let callOut {
+                FootButton(label: "Call it out", action: callOut)
+                footDivider
+            }
+            FillButton(
+                label: item.props == 0 ? "Props" : "Props \(item.props)",
+                on: item.mine, paper: .card, size: 16, height: 54, wide: true, edge: false
+            ) { pit.floor.props(item.ref) }
         }
         .padding(.trailing, 1).padding(.bottom, 1)
+    }
+
+    private var footDivider: some View {
+        Color.line.frame(width: 1, height: 46).accessibilityHidden(true)
+    }
+
+    private var repliesLabel: String {
+        switch item.replies {
+        case 0: "Reply"
+        case 1: "1 reply"
+        default: "\(item.replies) replies"
+        }
+    }
+}
+
+/// A plain button in the foot of a post, beside Props.
+private struct FootButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label)
+                .font(.pitButton(16)).lineLimit(1).minimumScaleFactor(0.7)
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
     }
 }
 
