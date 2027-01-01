@@ -54,8 +54,8 @@ final class UpgradeTests: XCTestCase {
         tap("tab Journal"); tap("Trades"); says("I lost $50"); says("MNQ")
         tap("tab Accounts"); says("Apex 50K")
         tap("tab Today")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Signed")).firstMatch.tap()
-        says("I slept 7 hours or more"); says("I walk away for 15 minutes")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My plan")).firstMatch.tap()
+        tap("How I slept and felt"); says("I slept 7 hours or more"); says("I walk away for 15 minutes")
         print("AUDIT upgrade: the old day opened in this version")
     }
 

@@ -6,11 +6,14 @@ enum Tab: String, CaseIterable { case today = "Today", journal = "Journal", acco
 enum JournalPart: String, CaseIterable { case trades = "Trades", days = "Days", strategies = "Strategies" }
 
 enum Page: Equatable {
-    case tabs, checkIn
+    case tabs, checkIn, plan
     case log(LogView.Kind?)
-    case trade(UUID)
+    case trade(UUID), moreOfTrade(UUID), details(UUID)
     case close(TradingDay)
-    case week(TradingDay), day(TradingDay)
+    /// The month in numbers, the week's days, and finishing a week.
+    case monthInNumbers(TradingDay), thisWeek, week(TradingDay)
+    /// One day, and the pages that open from it.
+    case day(TradingDay), dayTrades(TradingDay), signed(TradingDay), closed(TradingDay)
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case playbook(PlaybookPage)
@@ -40,16 +43,24 @@ final class Pit {
             guard newValue != page else { return }
             if newValue == .sync { beforeAccount = page }
             if newValue == .market, page != .newsList { beforeNews = page }
+            rememberWay(to: newValue)
             motion.cross()
         }
     }
     /// The account page opens from Settings and from an empty journal, and goes back to either.
     private(set) var beforeAccount = Page.settings
-    /// News and sessions opens from Today and from Settings, and goes back to either.
+    /// News and sessions opens from Today, My plan and Settings, and goes back to where it was.
     private(set) var beforeNews = Page.tabs
+    /// The list a day was opened from: the month, or the week.
+    private(set) var beforeDay = Page.tabs
+    /// The list a trade was opened from: a tab's own, or one day's.
+    private(set) var beforeTrade = Page.tabs
+    /// Learn to journal opens from Settings and from an empty Days.
+    private(set) var beforeLearn = Page.settings
     var day = TradingDay()
-    /// The earlier week being read in Review.
+    /// The earlier week being read, and a day of the earlier month being looked at, both under Days.
     var earlier: TradingDay?
+    var earlierMonth: TradingDay?
 
     @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook, floor: Floor, boss: PitBoss) {
         self.store = store
@@ -67,6 +78,11 @@ final class Pit {
     var state: DayState { DayState(checkIn: checkIn, ledger: ledger, day: day) }
 
     func checkIn(on day: TradingDay) -> CheckIn? { store.signed.last { $0.day == day } }
+
+    /// Whether a day has anything to read back.
+    func hasWriting(on day: TradingDay) -> Bool {
+        ledger.closing(day) != nil || checkIn(on: day) != nil || !ledger.trades(on: day).isEmpty
+    }
 
     /// The day may have changed while the app was asleep.
     func refresh() {
@@ -98,7 +114,32 @@ final class Pit {
         }
     }
 
-    func show(_ tab: Tab) { self.tab = tab; page = .tabs; earlier = nil }
+    /// What a page is called on the way back to it.
+    func name(of page: Page) -> String {
+        switch page {
+        case .thisWeek: "Week"
+        case .dayTrades(let day): ledger.trades(on: day).count.of("trade")
+        case .playbook: "Trades and tests"
+        default: under
+        }
+    }
+
+    /// Some pages open from more than one place. Coming back to them from a page of their own changes nothing.
+    private func rememberWay(to newPage: Page) {
+        switch (newPage, page) {
+        case (.day, .tabs), (.day, .thisWeek): beforeDay = page
+        case (.trade, .tabs), (.trade, .dayTrades), (.trade, .playbook): beforeTrade = page
+        case (.learn, _): beforeLearn = page
+        default: break
+        }
+    }
+
+    func show(_ tab: Tab) {
+        self.tab = tab
+        page = .tabs
+        earlier = nil
+        earlierMonth = nil
+    }
     func show(_ part: JournalPart) { journal = part; show(.journal) }
 
     /// A day that was traded or checked in and never closed: today, or the trading day before.
@@ -129,8 +170,8 @@ struct RootView: View {
                 case .today: TodayView()
                 case .journal:
                     switch pit.journal {
-                    case .trades: LogListView()
-                    case .days: ReviewView()
+                    case .trades: TradeListView()
+                    case .days: DaysView()
                     case .strategies: StrategiesView()
                     }
                 case .accounts: AccountsView()
@@ -140,10 +181,18 @@ struct RootView: View {
             case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, strategies: pit.playbook.picks(pit.store.signed), leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
             case .trade(let id): TradeView(id: id)
+            case .moreOfTrade(let id): TradeExtrasView(id: id)
+            case .details(let id): DetailsView(id: id)
+            case .plan: PlanView()
             case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note,
                                                  written: pit.ledger.book.reopened.flatMap { $0.day == day ? $0.note : nil } ?? "")
+            case .monthInNumbers(let day): MonthInNumbersView(day: day)
+            case .thisWeek: ThisWeekView()
             case .week(let week): WeekView(week: week)
             case .day(let day): DayView(day: day)
+            case .dayTrades(let day): DayTradesView(day: day)
+            case .signed(let day): DayCheckInView(day: day)
+            case .closed(let day): ClosedView(day: day)
             case .account(let id): AccountView(id: id)
             case .addAccount: AddAccountView()
             case .balance(let id): BalanceView(id: id)

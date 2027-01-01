@@ -52,7 +52,7 @@ final class MarketScreensTests: XCTestCase {
         launch(["-demo", "-signed"], at: "2027-01-13T13:05:00Z")
         says("CPI in 25 minutes")
         shot("81m-today-cpi")
-        says("told myself")
+        XCTAssertFalse(app.staticTexts["Last session I told myself"].exists, "One sentence at a time, and the news comes first")
         XCTAssertGreaterThanOrEqual(app.buttons["market"].frame.height, 44)
         tap("market")
         says("New York opens in 1 hour 25 minutes.")

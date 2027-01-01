@@ -130,7 +130,7 @@ struct LearnView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Learn to journal") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
+            TopBar(left: "Learn to journal") { Button("Done") { pit.page = pit.beforeLearn }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

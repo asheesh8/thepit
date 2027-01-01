@@ -81,33 +81,18 @@ struct RecordPage: View {
         }
     }
 
+    /// The Journal's trade row, with the day on it, because these are from many days.
     private func row(_ trade: Trade) -> some View {
-        Button { pit.page = .trade(trade.id) } label: {
-            HStack(spacing: 12) {
-                MarketTile(market: trade.market)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(trade.side.rawValue.capitalized) \(trade.market)").font(.pitButton(18)).tracking(-0.2)
-                    Text("\(reason(trade)), \(trade.day.short)")
-                        .font(.pitLabel(14))
-                        .foregroundStyle(trade.inPlan ? Color.soft : .mark)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text(trade.result.signedDollars).font(.pitButton(18)).tracking(-0.2)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(minHeight: 60)
-            .contentShape(Rectangle())
+        let reason = trade.inPlan ? "In my plan" : (trade.tag?.label ?? "not in my plan").capitalizedFirst
+        return Button { pit.page = .trade(trade.id) } label: {
+            ResultRow(
+                market: trade.market,
+                name: trade.name,
+                note: "\(reason), \(trade.day.short)",
+                warns: !trade.inPlan,
+                result: trade.result.signedDollars
+            )
         }
         .buttonStyle(Pressed())
-        .modifier(Marked(on: !trade.inPlan))
-    }
-
-    /// "In my plan", or what went wrong: "Chased it".
-    private func reason(_ trade: Trade) -> String {
-        if trade.inPlan { return "In my plan" }
-        guard let label = trade.tag?.label else { return "Not in my plan" }
-        return label.prefix(1).uppercased() + label.dropFirst()
     }
 }

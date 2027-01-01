@@ -23,7 +23,11 @@ struct MarketView: View {
     }
 
     private var cameFrom: String {
-        pit.beforeNews == .settings ? "Settings" : pit.under
+        switch pit.beforeNews {
+        case .settings: "Settings"
+        case .plan: "My plan"
+        default: pit.under
+        }
     }
 
     private func goBack() {

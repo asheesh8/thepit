@@ -90,9 +90,11 @@ final class PlaybookFlowTests: XCTestCase {
         app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 2)
         tap("Start the day")
         tap("Made"); for digit in ["8", "0"] { tap(digit) }; tap("I made $80"); tap("MNQ"); says("You were waiting for London sweep."); tap("in my plan"); tap("left it alone")
-        tap("tab Journal"); tap("Trades"); tap(starting: "I made $80"); says("Setup: London sweep"); shot("32-trade")
+        tap("tab Journal"); tap("Trades"); tap(starting: "I made $80"); tap("Note, chart and more"); says("Setup: London sweep"); shot("32-trade")
         tap(starting: "Setup: London sweep"); shot("33-link"); tap("none of them"); says("Not one of my strategies"); tap(starting: "Not one of my strategies"); tap("London sweep"); says("Setup: London sweep")
-        tap("Done"); tap("Strategies"); says("1 of 1 made money"); tap(starting: "London sweep"); tap("1 trade, 3 tests"); says("+$80"); shot("34-trades-and-tests"); app.terminate()
+        tap("Back to Trade"); tap("Back to Trades"); tap("Strategies"); says("1 of 1 made money"); tap(starting: "London sweep"); tap("1 trade, 3 tests"); says("+$80"); shot("34-trades-and-tests")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "+$80")).firstMatch.tap()
+        tap("Back to Trades and tests"); says("+$80"); app.terminate()
         launch("-keep"); tap("tab Journal"); tap("Strategies"); says("1 of 1 made money")
     }
 

@@ -49,6 +49,30 @@ struct BackBar<Trailing: View>: View {
     }
 }
 
+/// The name of an opened page, under its way back.
+struct PageTitle: View {
+    let text: String
+    /// Something short beside it, or under it when there is no room.
+    var note: String?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) { words }
+            VStack(alignment: .leading, spacing: 2) { words }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24).padding(.top, 4).padding(.bottom, 12)
+        .overlay(alignment: .bottom) { Hair() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var words: some View {
+        Text(text).font(.pitBold(30)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
+        if let note { Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1) }
+    }
+}
+
 /// Three squares. Remove, rename, report and block live here, away from the main action.
 struct MoreMenu<Choices: View>: View {
     @ViewBuilder var choices: Choices
@@ -152,6 +176,8 @@ struct BlockRow: View {
     /// The value is the thing to notice, so it is bold ink. Only beside the name; over it, it always is.
     var strong = false
     var style = Style.beside
+    /// The row is already inside a button, such as a photo picker, so it only needs the chevron.
+    var opens = false
     var action: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var type
 
@@ -183,7 +209,7 @@ struct BlockRow: View {
             }
             if let endSymbol {
                 SymbolPicture(symbol: endSymbol, size: 20, grows: true)
-            } else if action != nil {
+            } else if action != nil || opens {
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
             }
         }
