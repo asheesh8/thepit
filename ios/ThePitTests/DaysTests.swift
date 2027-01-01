@@ -34,6 +34,8 @@ final class DaysTests: XCTestCase {
         XCTAssertEqual(january.days.first?.day, 1)
         XCTAssertEqual(january.days.last?.day, 29)
         XCTAssertEqual(january.blanks, 4)
+        XCTAssertEqual(january.weeks.map(\.count), [5, 5, 5, 5, 5])
+        XCTAssertEqual(january.weeks[0].compactMap { $0 }, [january.days[0]])
         XCTAssertEqual(january.name, "January")
     }
 

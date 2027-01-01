@@ -6,23 +6,31 @@ struct MonthGrid: View {
     let month: JournalMonth
     @Environment(Pit.self) private var pit
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 5)
-
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 0) {
-            ForEach(["Mon", "Tue", "Wed", "Thu", "Fri"], id: \.self) { name in
-                Text(name)
-                    .font(.custom(PitFont.medium, size: 13, relativeTo: .caption))
-                    .foregroundStyle(Color.soft)
-                    .lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
-                    .padding(.horizontal, 8)
+        // Plain rows, not a lazy grid: on an iPhone SE the lazy one was taller than the block around it.
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(["Mon", "Tue", "Wed", "Thu", "Fri"], id: \.self) { name in weekday(name) }
             }
-            ForEach(0..<month.blanks, id: \.self) { _ in DaySquare.empty }
-            ForEach(month.days, id: \.self) { day in square(day) }
+            ForEach(month.weeks, id: \.self) { week in
+                HStack(spacing: 0) {
+                    ForEach(week.indices, id: \.self) { index in
+                        if let day = week[index] { square(day) } else { DaySquare.empty }
+                    }
+                }
+            }
         }
         // The last square's own line is under the block's edge.
         .clipped()
+    }
+
+    private func weekday(_ name: String) -> some View {
+        Text(name)
+            .font(.custom(PitFont.medium, size: 13, relativeTo: .caption))
+            .foregroundStyle(Color.soft)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
     }
 
     /// Only a day with something written in it opens.

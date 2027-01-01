@@ -22,7 +22,6 @@ struct DayState: Equatable {
         case reopened
         /// Stopping because they felt like it isn't an alarm.
         static func stopping(after done: Int?, count: Int) -> Why { done.map { count > $0 } ?? false ? .again : .chose }
-        var isRed: Bool { self != .chose }
     }
     enum Smallest: Equatable { case stop, account, daily }
 

@@ -22,6 +22,7 @@ struct AccountsView: View {
                         }
                     }
                     Block { BlockRow(name: "Fees and payouts", symbol: .fees) { pit.page = .money } }
+                    if !accounts.isEmpty { withoutAccount }
                     if let removed = pit.ledger.returnableAccount {
                         Plain(label: "Bring back \(removed.name)") { pit.ledger.bringBackAccount() }
                     }
@@ -33,6 +34,18 @@ struct AccountsView: View {
         } panel: {
             BottomAction(label: "Add an account") { pit.page = .addAccount }
             Rule(faint: true)
+        }
+    }
+
+    /// Trades left behind by an account that was removed. Gone once they have another, or I said they have none.
+    @ViewBuilder private var withoutAccount: some View {
+        let count = pit.ledger.book.tradesWithoutTheirAccount.count
+        if count > 0 {
+            Block {
+                BlockRow(name: "\(count.of("trade")) from a removed account", value: "Move") {
+                    pit.page = .tradesWithoutAccount
+                }
+            }
         }
     }
 
@@ -203,9 +216,17 @@ struct RulesView: View {
         .confirmationDialog("Remove \(account.name)?", isPresented: $removing, titleVisibility: .visible) {
             Button("Remove it", role: .destructive) {
                 pit.ledger.remove(account: id)
+                if pit.tradeFilter.account == id { pit.tradeFilter.account = nil }
                 pit.show(.accounts)
             }
-        } message: { Text("Its trades stay in the log.") }
+        } message: { Text(whatStays) }
+    }
+
+    private var whatStays: String {
+        let count = pit.ledger.book.trades.filter { $0.account == id }.count
+        guard count > 0 else { return "It has no trades." }
+        if count == 1 { return "Its trade stays in the journal. You can move it to another account." }
+        return "Its \(count) trades stay in the journal. You can move them to another account."
     }
 
     @ViewBuilder private func limitRows(_ account: PropAccount) -> some View {
