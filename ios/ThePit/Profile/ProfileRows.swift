@@ -39,7 +39,7 @@ struct WhyAndBadgesRows: View {
 /// Why I trade and Badges open from my page on the Floor, and from Settings while nobody is signed in.
 /// They go back to where they were opened.
 extension Pit {
-    /// Settings can't be opened from the Floor or from Chats, so there it was my page.
+    /// On the Floor and in Chats these two are only on my page. Settings there doesn't have them.
     private var cameFromMyPage: Bool { tab == .floor || tab == .chats }
 
     var profileWayBackName: String { cameFromMyPage ? "My page" : "Settings" }

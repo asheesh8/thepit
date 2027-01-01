@@ -24,6 +24,8 @@ final class CommunityNeeds {
     private(set) var isOwner = false
     /// Where the trader was before they came here, so they can go back to it.
     var openedFromTab = Tab.today
+    /// The pages that were open on the Floor then.
+    var openedFromPath: [Floor.Stop] = []
 
     /// Nil when the app has no server.
     @ObservationIgnored private let service: CommunityNeedsService?
@@ -125,6 +127,7 @@ extension Pit {
     /// signed rules.
     @MainActor func openCommunityNeeds() {
         floor.communityNeeds.openedFromTab = tab
+        floor.communityNeeds.openedFromPath = floor.path
         show(.floor)
         floor.path = []
         floor.open(.communityNeeds)
@@ -133,7 +136,7 @@ extension Pit {
     @MainActor func closeCommunityNeeds() {
         show(floor.communityNeeds.openedFromTab)
         page = .settings
-        floor.path = []
+        floor.path = floor.communityNeeds.openedFromPath
     }
 
     /// From the list or from a request's own page. Says what went wrong if it doesn't work.

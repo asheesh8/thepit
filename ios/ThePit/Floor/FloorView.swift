@@ -46,8 +46,9 @@ struct FloorView: View {
         case .callOut(let trade, let name): CallOutPage(trade: trade, name: name)
         case .person(let id): PersonPage(id: id)
         case .people: PeoplePage()
-        case .blocked: BlockedPage()
-        case .me: MePage()
+        case .me: MyPage()
+        case .editMe: EditMyPage()
+        case .myPosts: MyPostsPage()
         case .seen: if let me = pit.floor.me { PersonPage(id: me.id) }
         case .chat(let id): ChatView(id: id)
         case .newChat: NewChatPage()

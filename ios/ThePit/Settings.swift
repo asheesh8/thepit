@@ -42,8 +42,10 @@ struct SettingsView: View {
                         if pit.sync.server != nil { AccountRow(); Hair() }
                         BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
                     }
-                    // With an account these two are on my page.
-                    if pit.floor.home?.isOpen != true {
+                    if pit.floor.home?.isOpen == true {
+                        Block { BlockRow(name: "People I blocked") { pit.page = .blocked } }
+                    } else {
+                        // With an account these two are on my page.
                         Block { WhyAndBadgesRows() }
                     }
                     if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {

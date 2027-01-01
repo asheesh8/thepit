@@ -67,6 +67,17 @@ final class CommunityAndProfileTests: XCTestCase {
         tap("Back to Today")
     }
 
+    func testCommunityNeedsGoesBackToMyPage() {
+        launch("-signed")
+        openMyPage()
+        tap("Settings")
+        tapButton(containing: "Ask for a feature")
+        expect("See my trades by session")
+        tap("Back to Settings")
+        tap("Back to My page")
+        expect("Badges")
+    }
+
     func testTheOwnerDecides() {
         openCommunityNeeds("-owner")
         tapButton(containing: "A widget with")
@@ -103,14 +114,18 @@ final class CommunityAndProfileTests: XCTestCase {
         tap("Show it on my page")
         expect("It’s on my page too.")
         tap("Back to My page")
+        tapButton(containing: "me_trading")
         tap("See it as others do")
         expect("Why me_trading trades")
         takePicture("76n-seen-by-others")
+        tap("Back to Edit my page")
         tap("Back to My page")
         tap("Why I trade")
         tap("Change it")
         tap("Delete it")
+        tapButton(containing: "me_trading")
         tap("See it as others do")
+        expect("stuck to the plan")
         expectGone("Why me_trading trades")
     }
 
@@ -165,7 +180,7 @@ final class CommunityAndProfileTests: XCTestCase {
     func testAddingWhatShapedMe() {
         launch("-signed")
         openMyPage()
-        tap("Edit my page")
+        tapButton(containing: "me_trading")
         takePicture("84n-edit")
         tap("What shaped me")
         expect("A video, a book, a teacher.")
