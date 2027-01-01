@@ -39,7 +39,7 @@ struct BossView: View {
                     pit.boss.forget(subject); leave()
                 }
             } else if words.isEmpty {
-                Color.white.onAppear(perform: leave)
+                Color.paper.onAppear(perform: leave)
             } else if !pit.sync.isOn { signedOut } else if pit.boss.agreed { asking } else { agreeing }
         }
         .sensoryFeedback(.impact, trigger: arrived) { _, now in now }
@@ -132,7 +132,7 @@ struct BossTerms: View {
     }
 }
 
-/// What it said on red, what it read on white.
+/// What it said on the panel color, what it read on the page.
 private struct BossReply: View {
     let critique: PitBoss.Critique
     let fresh: Bool
@@ -162,17 +162,17 @@ private struct BossReply: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, 24).padding(.trailing, 20).padding(.top, 22).padding(.bottom, 26)
-                        .foregroundStyle(.white)
-                        // Red carries on above the first word when the page is pulled down.
-                        .background(alignment: .bottom) { Color.pit.padding(.top, -1000) }
+                        .foregroundStyle(Color.panelInk)
+                        // The panel carries on above the first word when the page is pulled down.
+                        .background(alignment: .bottom) { Color.panel.padding(.top, -1000) }
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("What it read").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
+                            Text("What it read").font(.pitLabel(16)).foregroundStyle(Color.soft).accessibilityAddTraits(.isHeader)
                             Words([.mine(critique.words)], size: 25)
                             if changed {
                                 Words([.app("I’ve changed this since.")], size: 25).padding(.top, 10)
                                 Button(action: again) {
-                                    Text("Ask again").font(.pitButton(21)).foregroundStyle(.white)
-                                        .frame(maxWidth: .infinity, minHeight: 58).background(Color.pit)
+                                    Text("Ask again").font(.pitButton(21)).foregroundStyle(Color.onInk)
+                                        .frame(maxWidth: .infinity, minHeight: 58).background(Color.on)
                                 }
                                 .buttonStyle(Pressed())
                             }
@@ -186,8 +186,8 @@ private struct BossReply: View {
             }
             .fitted(to: screen.size)
         }
-        .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .background(Color.paper.ignoresSafeArea())
         .confirmationDialog("Delete what Pit Boss said?", isPresented: $forgetting, titleVisibility: .visible) {
             Button("Delete it", role: .destructive, action: forget)
         }
