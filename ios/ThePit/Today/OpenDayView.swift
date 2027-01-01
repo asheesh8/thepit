@@ -24,7 +24,8 @@ struct OpenDayView: View {
                 }
             }
         } panel: {
-            Text("Just traded? How did it go?")
+            // The shorter question stays on one line at the largest text sizes.
+            Text(textSize.isAccessibilitySize ? "How did it go?" : "Just traded? How did it go?")
                 .font(.pitLabel(16))
                 .padding(.bottom, 10)
                 .modifier(Arrives())
@@ -38,7 +39,8 @@ struct OpenDayView: View {
         let noteGoesLast = textSize.isAccessibilitySize && aside?.isNote == true
         return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 8).frame(maxHeight: 84)
-            Tally(value: state.left, largest: 158)
+            // A smaller number leaves room for the whole plan. It is still the biggest thing on the page.
+            Tally(value: state.left, largest: isShort && textSize.isAccessibilitySize ? 108 : 158)
             Words(meaning, size: 25).padding(.top, 20)
             if let stop = pit.checkIn.stop, hasMoved, !textSize.isAccessibilitySize, !isShort || aside == nil {
                 LimitRuler(stop: stop.loss, left: state.left).padding(.top, 22)
