@@ -1,7 +1,8 @@
 import Foundation
 
 /// Exactly what Pit Boss gets, in the trader's own sentence. The page shows these words and sends these words.
-/// Check-in answers about sleep, mood, arguments and being sober or sick are left out, and so are account names.
+/// Check-in answers about sleep, mood, arguments and being sober or sick are left out, and so are account names
+/// and how the day hit them at the close.
 extension Pit {
     /// Empty when there is nothing to ask about: the trade is gone, or the day isn't closed.
     func wordsForPitBoss(about subject: PitBoss.Subject) -> [Phrase] {
@@ -93,7 +94,6 @@ private extension Closing {
     var wordsForPitBoss: [Phrase] {
         var words: [Phrase] = []
         if !result.isEmpty { words += [.app("At the close, I")] + result }
-        if let hit { words += [.app("It hit me"), .mine("\(hit.label).")] }
         if let goalNote, let goal {
             words += [.app("I’d told myself"), .mine("\(goalNote.unended),"), .app("and"), .mine("\(goal.label).")]
         }

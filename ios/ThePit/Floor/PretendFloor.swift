@@ -89,15 +89,8 @@ import Foundation
     func feed(of person: UUID?, following: Bool, before: Date?) async throws -> [FloorItem] {
         items.filter { item in
             item.shared && !hidden(item.by) && (person == nil || item.by == person) && (before == nil || item.at < before!) && (!following || who.contains { $0.id == item.by && $0.following })
-        }.sorted { $0.at > $1.at }.map(marked)
+        }.sorted { $0.at > $1.at }
     }
-    /// Made up for the made-up people, so they add up to what their pages say. Counted for this trader.
-    private func marks(of id: UUID) -> String {
-        if id == mine.id { return String(items.filter { $0.by == id && $0.shared }.sorted { $0.at < $1.at }.compactMap { $0.inPlan.map { $0 ? "1" : "0" } }.joined().suffix(24)) }
-        return Self.kept[who.first { $0.id == id }?.name ?? ""] ?? ""
-    }
-    private func marked(_ item: FloorItem) -> FloorItem { var item = item; item.marks = String(marks(of: item.by).suffix(10)); return item }
-    private static let kept = ["marcus": "111101110111101111011100", "dee_trades": "111111111111101111111111", "kofi": "1010110010110011", "lena_es": "1111110111111"]
     func thread(_ ref: FloorItem.Ref) async throws -> FloorThread? {
         if ref.kind == .trade, !items.contains(where: { $0.ref == ref }), let trade = ledger.book.trades.first(where: { $0.id == ref.id }) {
             let tags = [trade.inPlan ? "planned" : "unplanned"] + (trade.tag.map { tag in
@@ -105,7 +98,7 @@ import Foundation
             } ?? [])
             items.append(FloorItem(kind: .trade, id: trade.id, at: trade.at, by: mine.id, name: mine.name, photo: mine.photo, symbol: trade.market, side: trade.side.rawValue, result: trade.result, tags: tags, body: trade.note, shared: false))
         }
-        return items.first { $0.ref == ref }.map { FloorThread(item: marked($0), replies: (said[ref.id] ?? []).filter { !hidden($0.by) }) }
+        return items.first { $0.ref == ref }.map { FloorThread(item: $0, replies: (said[ref.id] ?? []).filter { !hidden($0.by) }) }
     }
     private func change(_ ref: FloorItem.Ref, _ change: (inout FloorItem) -> Void) { if let i = items.firstIndex(where: { $0.ref == ref }) { change(&items[i]) } }
     func props(_ ref: FloorItem.Ref, on: Bool) async throws { change(ref) { if $0.mine != on { $0.mine = on; $0.props += on ? 1 : -1 } } }
@@ -133,9 +126,9 @@ import Foundation
     func person(_ id: UUID) async throws -> FloorPerson? {
         if id == mine.id {
             let shared = items.filter { $0.by == id && $0.shared && $0.inPlan != nil }
-            return FloorPerson(id: id, name: mine.name, bio: mine.bio, photo: mine.photo, markets: mine.markets, followers: 3, follows: who.filter(\.following).count, planned: shared.filter { $0.inPlan == true }.count, judged: shared.count, marks: marks(of: id))
+            return FloorPerson(id: id, name: mine.name, bio: mine.bio, photo: mine.photo, markets: mine.markets, followers: 3, follows: who.filter(\.following).count, planned: shared.filter { $0.inPlan == true }.count, judged: shared.count)
         }
-        return who.first { $0.id == id }.map { var person = $0; person.marks = marks(of: id); return person }
+        return who.first { $0.id == id }
     }
     func people(_ search: String, _ relation: Relation) async throws -> [FloorPerson] {
         who.filter { person in

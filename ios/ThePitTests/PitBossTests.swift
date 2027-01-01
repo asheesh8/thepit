@@ -32,7 +32,7 @@ import XCTest
 
     /// The page promises these never leave the phone.
     private func assertPrivate(_ words: String, line: UInt = #line) {
-        for word in ["slept", "under 5", "angry", "need the money", "argued", "drinking", "gym", "Topstep", "700", "50,000"] {
+        for word in ["slept", "under 5", "angry", "need the money", "argued", "drinking", "gym", "hit me", "Topstep", "700", "50,000"] {
             XCTAssertFalse(words.localizedCaseInsensitiveContains(word), "\(word) in: \(words)", line: line)
         }
     }
@@ -49,7 +49,7 @@ import XCTest
 
     func testAClosedDayReadsItsTradesAndTheClose() {
         let words = pit([Trade(result: 80, market: "ES", handled: .leftAlone)], close: true).wordsForPitBoss(about: .day(day)).spoken
-        XCTAssertTrue(words.contains("I traded once. I made $80 long ES. It was in my plan. Once in, I left it alone. At the close, I said I kept my limits, but took too many trades. It hit me hard. Next time, wait for it."), words)
+        XCTAssertTrue(words.contains("I traded once. I made $80 long ES. It was in my plan. Once in, I left it alone. At the close, I said I kept my limits, but took too many trades. Next time, wait for it."), words)
         assertPrivate(words)
         XCTAssertTrue(pit([], close: true).wordsForPitBoss(about: .day(day)).spoken.contains("I didn’t trade. Next time") || pit([], close: true).wordsForPitBoss(about: .day(day)).spoken.contains("I didn’t trade."))
         // An open day can't be asked about.

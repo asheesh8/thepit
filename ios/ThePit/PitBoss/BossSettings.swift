@@ -11,7 +11,7 @@ struct BossTerms: View {
     }
 
     private let whatIsNeverSent = "My check-in answers about sleep, mood, arguments and being sober or sick. "
-        + "My accounts and chart pictures."
+        + "How a day hit me. My accounts and chart pictures."
 
     var body: some View {
         Block {

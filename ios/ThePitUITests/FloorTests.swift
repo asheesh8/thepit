@@ -102,8 +102,14 @@ final class FloorTests: XCTestCase {
         tap("Follow back"); says("Following"); says("Message"); shot("84f-followed")
         more("Block"); tap("Block lena_es"); says("is blocked"); shot("85f-blocked")
         back(); gone("lena_es"); back(); gone("lena_es")
-        tap("My page"); says("Stuck to the plan, trades I shared"); shot("86f-me"); tap("See it as others do"); says("me_trading"); shot("86h-as-others"); back(); tap("Edit my page"); shot("86g-edit"); tap("About me"); write("Sweeps only.", in: "How I trade, in a line or two"); shot("87f-about"); tap("Keep it"); says("Sweeps only.")
-        back(); says("Stuck to the plan, trades I shared"); tap("People I blocked"); says("lena_es"); tap("Unblock"); says("I haven’t blocked anyone.")
+        tap("My page"); says("shared trades stuck to the plan"); shot("86f-me")
+        tap("My posts"); says("Waited for the London high"); shot("86i-my-posts"); back()
+        open("me_trading, "); says("What I trade"); shot("86g-edit")
+        tap("See it as others do"); says("2 of 3 stuck to the plan"); shot("86h-as-others"); back()
+        open("About me"); write("Sweeps only.", in: "How I trade, in a line or two"); shot("87f-about")
+        tap("Keep it"); says("Sweeps only."); back(); says("shared trades stuck to the plan")
+        tap("Settings"); tap("My account and data"); tap("People I blocked"); says("lena_es"); shot("86j-blocked")
+        tap("Unblock"); says("I haven’t blocked anyone."); back(); back(); back(); says("shared trades stuck to the plan")
     }
 
     func testFollowingNobody() {
@@ -112,7 +118,7 @@ final class FloorTests: XCTestCase {
         // The last one has nothing to read, the first one does.
         tap("Follow"); tap("See what they’ve said"); says("Nobody I follow has"); shot("87h-nothing-said")
         app.buttons.matching(NSPredicate(format: "label == 'Follow'")).firstMatch.tap(); tap("See what they’ve said"); gone("Nobody I follow has"); shot("87j-somebody")
-        tap("My page"); says("Nothing shared yet"); shot("87i-me-new")
+        tap("My page"); says("No shared trades yet"); shot("87i-me-new")
     }
 
     func testChats() {

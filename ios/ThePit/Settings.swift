@@ -27,27 +27,27 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Block {
-                        BlockRow(name: "Extra check-in question") { pit.page = .habit }
+                        BlockRow(name: "Extra check-in question", symbol: .habit) { pit.page = .habit }
                         if !pit.sync.website.rules.isEmpty {
                             Hair()
                             // Moves to My plan once that page is built.
-                            BlockRow(name: "My rules") { pit.page = .pinned }
+                            BlockRow(name: "My rules", symbol: .plan) { pit.page = .pinned }
                         }
                         if pit.sync.server != nil {
                             Hair()
-                            BlockRow(name: "Pit Boss") { pit.page = .bossSettings }
+                            BlockRow(name: "Pit Boss", symbol: .pitBoss) { pit.page = .bossSettings }
                         }
                     }
                     Block {
-                        BlockRow(name: "My account and data") { pit.page = .accountAndData }
+                        BlockRow(name: "My account and data", symbol: .person) { pit.page = .accountAndData }
                         if Links.privacy != nil || Links.contact != nil {
                             Hair()
-                            BlockRow(name: "Privacy and help") { pit.page = .privacyAndHelp }
+                            BlockRow(name: "Privacy and help", symbol: .privacy) { pit.page = .privacyAndHelp }
                         }
                         Hair()
-                        BlockRow(name: "News and sessions") { pit.page = .market }
+                        BlockRow(name: "News and sessions", symbol: .chart) { pit.page = .market }
                         Hair()
-                        BlockRow(name: "Learn to journal") { pit.page = .learn }
+                        BlockRow(name: "Learn to journal", symbol: .learn) { pit.page = .learn }
                     }
                     if pit.sync.isOn {
                         Block { signOut }
@@ -65,7 +65,7 @@ struct SettingsView: View {
             guard !leaving else { return }
             leaving = true
             Task { await pit.sync.signOut(); leaving = false }
-        } label: { BlockRow(name: "Sign out") }
+        } label: { BlockRow(name: "Sign out", symbol: .signOut) }
             .buttonStyle(Pressed())
     }
 }
@@ -85,6 +85,10 @@ struct AccountAndDataView: View {
                         Hair()
                     }
                     BlockRow(name: "My data") { pit.page = .about }
+                    if pit.floor.home?.isOpen == true {
+                        Hair()
+                        BlockRow(name: "People I blocked") { pit.page = .blocked }
+                    }
                 }
                 .padding(.vertical, 12)
             }
