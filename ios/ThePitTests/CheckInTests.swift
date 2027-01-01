@@ -3,6 +3,8 @@ import XCTest
 @testable import ThePit
 
 final class CheckInTests: XCTestCase {
+    private let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/check-ins.json")
+
     private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
 
     private func full() -> CheckIn {
@@ -67,7 +69,7 @@ final class CheckInTests: XCTestCase {
     func testADayOffDoesNotReplaceTheLastPlan() {
         let defaults = UserDefaults(suiteName: "tests")!
         defaults.removePersistentDomain(forName: "tests")
-        let store = Store(defaults: defaults), plan = full()
+        let store = Store(file: file, defaults: defaults), plan = full()
         store.sign(plan)
         var off = CheckIn(day: TradingDay(date("2027-01-04T15:00:00Z")))
         off.answer(setup: .none)
@@ -119,18 +121,18 @@ final class CheckInTests: XCTestCase {
         let defaults = UserDefaults(suiteName: "tests")!
         defaults.removePersistentDomain(forName: "tests")
         var c = full()
-        Store(defaults: defaults).keep(c)
-        XCTAssertEqual(Store(defaults: defaults).today(c.day), c)
+        Store(file: file, defaults: defaults).keep(c)
+        XCTAssertEqual(Store(file: file, defaults: defaults).today(c.day), c)
         c.signedAt = date("2027-01-01T13:53:00Z")
-        Store(defaults: defaults).sign(c)
+        Store(file: file, defaults: defaults).sign(c)
         let later = TradingDay(date("2027-01-04T15:00:00Z"))
-        let store = Store(defaults: defaults)
+        let store = Store(file: file, defaults: defaults)
         XCTAssertNil(store.today(later).sleep)
         XCTAssertEqual(store.previous(to: later), c)
         XCTAssertEqual(store.accounts.first?.room, 700)
         let next = CheckIn(day: later, sleep: .under5, signedAt: .now)
         store.sign(next)
-        XCTAssertEqual(Store(defaults: defaults).signed, [c, next])
+        XCTAssertEqual(Store(file: file, defaults: defaults).signed, [c, next])
     }
 
     func testHabitIsAskedOnlyWhenChosen() {
@@ -146,7 +148,7 @@ final class CheckInTests: XCTestCase {
     func testChangingTheHabitKeepsTheRestOfTheDraft() {
         let defaults = UserDefaults(suiteName: "tests")!
         defaults.removePersistentDomain(forName: "tests")
-        let store = Store(defaults: defaults), c = full()
+        let store = Store(file: file, defaults: defaults), c = full()
         store.keep(c)
         store.habit = .walk
         XCTAssertEqual(store.today(c.day).nextStep, .habit)
@@ -155,13 +157,16 @@ final class CheckInTests: XCTestCase {
         XCTAssertEqual(store.today(c.day), c)
     }
 
-    func testUnreadableDataIsSetAside() {
-        let defaults = UserDefaults(suiteName: "tests")!
-        defaults.removePersistentDomain(forName: "tests")
+    func testUnreadableCheckInsAreSetAside() throws {
+        let folder = file.deletingLastPathComponent()
         let odd = Data("not a check-in".utf8)
-        defaults.set(odd, forKey: "check-in")
-        Store(defaults: defaults).keep(full())
-        XCTAssertTrue(defaults.dictionaryRepresentation().contains { $0.key.hasPrefix("check-in-unread") && $0.value as? Data == odd })
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try odd.write(to: file)
+        Store(file: file, defaults: UserDefaults(suiteName: "tests")!).keep(full())
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        let copy = try XCTUnwrap(names.first { $0.hasPrefix("check-ins.unread") })
+        XCTAssertEqual(try Data(contentsOf: folder.appending(path: copy)), odd)
     }
 
     func testSentenceFitsAndFontsAreInstalled() {

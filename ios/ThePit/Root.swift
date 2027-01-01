@@ -93,6 +93,11 @@ final class Pit {
         }
     }
 
+    func saveAgain() {
+        if ledger.saveFailed { ledger.save() }
+        if store.saveFailed { store.save() }
+    }
+
     func erase() {
         ledger.erase()
         store.erase()
@@ -262,8 +267,8 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 top
-                if pit.ledger.saveFailed {
-                    Button { pit.ledger.save() } label: {
+                if pit.ledger.saveFailed || pit.store.saveFailed {
+                    Button { pit.saveAgain() } label: {
                         Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
                             .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12)
                     }

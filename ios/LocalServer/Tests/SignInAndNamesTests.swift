@@ -8,19 +8,6 @@ import Testing
     private var ledgerFile: URL { folder.appending(path: "ledger.json") }
     private let defaults = UserDefaults(suiteName: UUID().uuidString)!
 
-    /// A folder in the file's place: it is there, and it can't be read.
-    private func lock(_ file: URL) throws {
-        try FileManager.default.moveItem(at: file, to: hidden(file))
-        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
-    }
-
-    private func unlock(_ file: URL) throws {
-        try FileManager.default.removeItem(at: file)
-        try FileManager.default.moveItem(at: hidden(file), to: file)
-    }
-
-    private func hidden(_ file: URL) -> URL { file.appendingPathExtension("hidden") }
-
     @Test func aLockedIPhoneStaysSignedIn() async throws {
         var kept: Server.Session?
         let secrets = Secrets(read: { kept }, save: { kept = $0; return true })
@@ -35,19 +22,19 @@ import Testing
         let accountFile = folder.appending(path: "account.json")
         func open() -> (ledger: Ledger, sync: Sync) {
             let ledger = Ledger(file: ledgerFile)
-            let store = Store(defaults: defaults)
+            let store = Store(file: folder.appending(path: "check-ins.json"), defaults: defaults)
             return (ledger, Sync(server: server, file: accountFile, secrets: secrets, store: store, ledger: ledger))
         }
         let (first, signedIn) = open()
         first.add(Trade(result: -100), promise: nil)
         #expect(await signedIn.signIn("a@b.c", password: "x") == nil)
 
-        try lock(accountFile)
+        let lock = try LockedFile(accountFile)
         let sync = open().sync
         #expect(sync.isLocked && !sync.isOn)
         #expect(kept != nil, "the sign-in was not thrown away")
 
-        try unlock(accountFile)
+        try lock.unlock()
         #expect(open().sync.known?.email == "a@b.c")
         #expect(open().sync.isOn)
     }

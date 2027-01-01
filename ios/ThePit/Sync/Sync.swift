@@ -57,12 +57,12 @@ final class Sync {
     private(set) var busy = false
     private(set) var trouble: Trouble?
     /// The sign-in is there but can't be opened. Nothing is sent or cleared then.
-    private(set) var isLocked = false
+    var isLocked: Bool { file.isLocked }
 
     let website: Website
     @ObservationIgnored var companions: [Companion] = []
     @ObservationIgnored let server: Server?
-    @ObservationIgnored private let file: URL
+    @ObservationIgnored private let file: SavedFile
     @ObservationIgnored private let secrets: Secrets
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let ledger: Ledger
@@ -72,24 +72,23 @@ final class Sync {
     @ObservationIgnored private var turn = 0
 
     init(server: Server?, file: URL = Sync.home, secrets: Secrets, store: Store, ledger: Ledger) {
-        self.server = server; self.file = file; self.secrets = secrets; self.store = store; self.ledger = ledger
+        self.server = server
+        self.file = SavedFile(file)
+        self.secrets = secrets
+        self.store = store
+        self.ledger = ledger
         website = Website(file: file.deletingLastPathComponent().appending(path: "website.json"))
         guard server != nil else { return }
-        let saved = SavedFile.read(file)
-        if case .locked = saved {
-            // Signing out now would lose a sign-in that is only hidden.
-            isLocked = true
-            return
-        }
-        if case .found(let data) = saved {
-            // One this version can't read means signing in again. The journal itself is not in it.
-            known = try? JSONDecoder().decode(Known.self, from: data)
-        }
+        let data = self.file.read()
+        // Signing out now would lose a sign-in that is only hidden.
+        guard !isLocked else { return }
+        // One this version can't read means signing in again. The journal itself is not in it.
+        known = data.flatMap { try? JSONDecoder().decode(Known.self, from: $0) }
         // iPhones keep passwords after an app is deleted. A fresh install starts signed out.
         if known == nil { secrets.write(nil) } else { session = secrets.read() }
         if session == nil, known != nil { trouble = .signedOut }
         // A book that couldn’t be read is not a book the trader emptied. Fetch it again, delete nothing.
-        if ledger.unread { known?.items = [:]; known?.rev = 0 }
+        if ledger.hasNoReadableBook { known?.items = [:]; known?.rev = 0 }
         if known?.checkIns == true, store.signed.isEmpty { known!.items = known!.items.filter { $0.key.kind != .checkin }; known!.rev = 0 }
         if known?.build != Sync.build { known?.rev = 0; known?.build = Sync.build }
     }
@@ -219,7 +218,7 @@ final class Sync {
         known = nil
         trouble = nil
         website.forget()
-        try? FileManager.default.removeItem(at: file)
+        file.erase()
     }
 
     /// Turning check-ins off also takes them out of the account. False when that didn’t happen.
@@ -259,6 +258,8 @@ final class Sync {
     func now(everything: Bool = false) async {
         // A change made while one is running is picked up by the next round of it.
         guard isOn, !busy else { return }
+        // What a locked file holds is missing here, and must not look deleted.
+        guard !ledger.isLocked, !store.isLocked else { return }
         busy = true
         defer { busy = false }
         do {
@@ -332,7 +333,7 @@ final class Sync {
             ledger.take(taken)
             store.take(taken)
             // Not written down yet, so it is not agreed yet either.
-            if ledger.saveFailed { throw Server.Failure.broken(0) }
+            if ledger.saveFailed || store.saveFailed { throw Server.Failure.broken(0) }
         }
         next.rev = max(next.rev, reply.rev)
         next.at = Clock.now
@@ -381,8 +382,7 @@ final class Sync {
     private func keep(_ next: Known) {
         guard !isLocked else { return }
         known = next
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         // If this can’t be written, the next launch asks again from the last place. Nothing is lost.
-        try? JSONEncoder().encode(next).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? file.write(JSONEncoder().encode(next))
     }
 }
