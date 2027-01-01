@@ -1,6 +1,7 @@
 package com.asheesh8.tradejournal
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
@@ -137,9 +138,21 @@ class MainActivity : ComponentActivity() {
             setTurnScreenOn(isOn)
             return
         }
-        @Suppress("DEPRECATION")
-        val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-        if (isOn) window.addFlags(flags) else window.clearFlags(flags)
+        coverLockOnAndroid8(isOn)
+    }
+
+    /** Android 8.0's own screen crashes when an app covers a lock that isn't there, so this looks first. */
+    @Suppress("DEPRECATION")
+    private fun coverLockOnAndroid8(isOn: Boolean) {
+        val turnsScreenOn = WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        val showsOverLock = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+        if (!isOn) {
+            window.clearFlags(turnsScreenOn or showsOverLock)
+            return
+        }
+        window.addFlags(turnsScreenOn)
+        val isLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (isLocked) window.addFlags(showsOverLock)
     }
 
     /** A notification was tapped while the app was open. */

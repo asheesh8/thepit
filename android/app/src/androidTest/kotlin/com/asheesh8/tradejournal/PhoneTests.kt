@@ -76,7 +76,8 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
     /** What a picture of a failure doesn't show. */
     private fun describeApp(): String {
         val floor = app.pit?.floor ?: return "No app"
-        return "On ${floor.top}, ${floor.path.size} deep, ${floor.chats?.size} chats, problem: ${floor.problem}"
+        val page = "On ${floor.top}, ${floor.path.size} deep, ${floor.chats?.size} chats"
+        return "$page, problem: ${floor.problem}, the app is ${running?.state}"
     }
 
     override fun pass(millis: Long) = repeat((millis / 50).toInt()) { rule.mainClock.advanceTimeBy(50) }
