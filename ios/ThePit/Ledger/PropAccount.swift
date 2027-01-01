@@ -41,6 +41,8 @@ struct PropAccount: Codable, Identifiable, Equatable {
     private(set) var typedAt: Date
     /// Dollars left as typed by the trader, for accounts with no known rule.
     private(set) var told: Int?
+    /// A logged trade took it to its limit. Winning some back doesn't undo that; only the firm's own number does.
+    private(set) var reached: Bool?
 
     init(name: String, start: Int, maxLoss: Int, rule: LimitRule, lock: Int? = nil, target: Int? = nil, dailyLoss: Int? = nil,
          lineAfterPayout: Int? = nil, rulesChecked: String? = nil, balance: Int? = nil, highest: Int? = nil, now: Date = Clock.now) {
@@ -74,7 +76,9 @@ struct PropAccount: Codable, Identifiable, Equatable {
         return day == today ? told.map { max(0, $0) } : nil
     }
 
-    var failed: Bool { limit.map { balance <= $0 } ?? false }
+    var failed: Bool { reached == true || atLimit }
+
+    private var atLimit: Bool { limit.map { balance <= $0 } ?? told.map { $0 <= 0 } ?? false }
 
     /// How much of the allowed loss is gone, from 0 to 1. Unknown counts as all of it, so it never looks safe.
     func used(on today: TradingDay) -> Double {
@@ -82,7 +86,11 @@ struct PropAccount: Codable, Identifiable, Equatable {
         return min(1, max(0, 1 - Double(room) / Double(maxLoss)))
     }
 
-    var toTarget: Int? { target.map { max(0, start + $0 - balance) } }
+    /// Nil when nobody has said where the account started.
+    var toTarget: Int? {
+        if start == 0, mark > maxLoss { return nil }
+        return target.map { max(0, start + $0 - balance) }
+    }
 
     // MARK: What happens to it
 
@@ -92,17 +100,26 @@ struct PropAccount: Codable, Identifiable, Equatable {
         if rule == .highestClose { mark = max(mark, balance) }
         day = today
         told = nil
+        if rule == .unknown { reached = nil }
     }
 
     mutating func traded(_ result: Int) {
         balance += result
         if let told { self.told = told + result }
         if rule == .highestBalance { mark = max(mark, balance) }
+        if atLimit { reached = true }
+    }
+
+    /// A trade that was logged by mistake.
+    mutating func undo(_ result: Int) {
+        reached = nil
+        traded(-result)
     }
 
     /// The trader typed what the firm shows, in the middle of a session or after the close.
     mutating func type(balance new: Int, closed: Bool, now: Date = Clock.now) {
         balance = new
+        reached = nil
         typedAt = now
         day = TradingDay(now)
         if closed, rule == .highestClose { mark = max(mark, new) }
@@ -113,6 +130,7 @@ struct PropAccount: Codable, Identifiable, Equatable {
 
     /// The trader typed the dollars left, which says the balance was off.
     mutating func type(room new: Int, now: Date = Clock.now) {
+        reached = nil
         typedAt = now
         day = TradingDay(now)
         if let limit { balance = limit + new } else { told = new }
@@ -120,6 +138,7 @@ struct PropAccount: Codable, Identifiable, Equatable {
 
     /// The firm's page shows a different failing balance, and the firm is right.
     mutating func type(limit new: Int) {
+        reached = nil
         mark = new + maxLoss
         if let lock, new > lock { self.lock = new }
     }
@@ -130,10 +149,13 @@ struct PropAccount: Codable, Identifiable, Equatable {
     }
 
     mutating func setRule(_ new: LimitRule, maxLoss: Int, lock: Int?, highest: Int?) {
+        reached = nil
+        // Without a known start, the line stays where it is.
+        let line = start == 0 && mark > 0 ? mark : start
         rule = new
         self.maxLoss = maxLoss
         self.lock = new.follows ? lock : nil
-        mark = new.follows ? max(start, highest ?? start) : start
+        mark = new.follows ? max(start, highest ?? start) : line
         if new != .unknown { told = nil }
     }
 }

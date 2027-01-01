@@ -19,6 +19,7 @@ enum Samples {
         if arguments.contains("-gym") { store.habit = .gym }
         if arguments.contains("-demo") { demo(store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
+        if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
         return Pit(store: store, ledger: ledger)
     }
 

@@ -28,7 +28,7 @@ final class Pit {
         self.store = store
         self.ledger = ledger
         refresh()
-        if store.today(day).signedAt == nil { openCheckIn() }
+        if case .notCheckedIn = state.page { openCheckIn() }
     }
 
     var checkIn: CheckIn { store.today(day) }
@@ -96,7 +96,8 @@ struct RootView: View {
             case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
             case .trade(let id): TradeView(id: id)
-            case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note)
+            case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note,
+                                                 written: pit.ledger.book.reopened.flatMap { $0.day == day ? $0.note : nil } ?? "")
             case .week(let week): WeekView(week: week)
             case .day(let day): DayView(day: day)
             case .account(let id): AccountView(id: id)

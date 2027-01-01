@@ -104,6 +104,31 @@ final class ScreensTests: XCTestCase {
         launch("-keep", at: "2027-01-01T16:00:00Z"); says("Friday is closed.")
     }
 
+    /// The ways a bad day tries to get around the app.
+    func testABadDay() {
+        launch("-demo", "-signed")
+        lose("250", want: "my next setup"); says("$50")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Signed")).firstMatch.tap()
+        tap("Start the day"); tab("Accounts"); says("$450"); shot("66-still-lost")
+        tab("Today"); tap("Close the day"); tap("did it"); tap("kept my limits"); tap("hard"); tap("Yes, $49,950")
+        app.textFields["Next time"].typeText("stop sooner"); tap("That’s it"); hold(); says("Friday is closed.")
+        tab("Log"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
+        says("traded again"); shot("67-after-the-close")
+        tab("Log"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
+        says("I’ve lost $370"); shot("68-past-the-stop")
+        tap("Close the day"); tap("did it"); tap("kept my limits"); says("but went past my loss"); shot("69-log-disagrees")
+        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("Friday is closed."); tab("Review"); says("3 of 5 days")
+    }
+
+    /// An account known only by its room keeps its number until every rule is told.
+    func testTellingTheRules() {
+        launch("-demo", "-signed")
+        tab("Accounts"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lucid")).firstMatch.tap()
+        tap("Tell me its rules"); tap("The limit, I don’t know"); tap("never moves"); type("1000"); tap("Keep it"); tap("Cancel")
+        says("I don’t know"); tap("The limit, I don’t know"); tap("never moves"); type("1000"); tap("Keep it")
+        type("24000"); tap("Keep it"); type("24600"); tap("Keep it"); tap("Done"); says("$600")
+    }
+
     /// The walk goes by the clock, so closing the app or locking the phone doesn't stop it.
     func testTheWalkKeepsGoingWhileTheAppIsClosed() {
         launch("-demo", "-signed")

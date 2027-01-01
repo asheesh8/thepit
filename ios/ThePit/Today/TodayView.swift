@@ -141,14 +141,15 @@ struct TodayView: View {
     }
 
     private var closed: some View {
-        let closing = pit.ledger.closing(pit.day)
+        let closing = pit.ledger.closing(pit.day), trades = pit.ledger.trades(on: pit.day)
+        var words: [Phrase] = [.app("I didn’t trade, and I"), .mine("kept my limits.")]
+        if let closing, closing.traded { words = [.app("I traded \(max(1, trades.count).times) and")] + closing.result + trades.outsidePlan }
         return Screen {
             TopBar(left: pit.day.name) { signed }
         } content: {
             page {
                 Words([.mine(pit.day.name), .app("is closed.")], size: 80)
-                Words([.app(closing?.traded == true ? "I traded \(max(1, pit.ledger.trades(on: pit.day).count).times) and" : "I didn’t trade, and I"),
-                       .mine((closing?.keptLimits == true ? "kept my limits" : closing?.kept?.label ?? "") + ".")] + pit.ledger.trades(on: pit.day).outsidePlan, size: 30)
+                Words(words, size: 30)
                 if let note = closing?.note, !note.isEmpty { Words([.app("Next session:"), .mine(note.ended)], size: 30) }
             }
         } panel: {
@@ -297,7 +298,10 @@ struct StoppedView: View {
             ? [.app("I’ve lost"), .mine(abs(state.net).dollars), .app("in"), .mine(state.count.of("trade") + ".")]
             : [.app("I’ve taken"), .mine(state.count.of("trade") + ".")]
         switch why {
+        case .loss where state.net > state.low:
+            return [.app("I said I’d stop at"), .mine(stop + "."), .app("I was down"), .mine(abs(state.low).dollars + ","), .app("and winning some back doesn’t reopen the day.")]
         case .loss, .trades: return [.app("I said I’d stop at"), .mine(stop + ".")] + result
+        case .reopened: return [.app("I closed the day, then"), .mine("traded again.")] + result
         case .noTrade: return [.app("I said I"), .mine("wouldn’t trade today.")] + result
         case .account: return [.app("If the firm shows something else, fix the balance in Accounts.")]
         case .chose: return pit.ledger.book.hold == nil ? [.app("I chose to stop.")] + result

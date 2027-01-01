@@ -55,6 +55,16 @@ struct Trade: Codable, Identifiable, Equatable {
     var lost: Bool { result < 0 }
 }
 
+extension [Trade] {
+    var net: Int { reduce(0) { $0 + $1.result } }
+    /// The most these trades were down, in order, as zero or less.
+    var low: Int {
+        var net = 0, low = 0
+        for trade in self { net += trade.result; low = Swift.min(low, net) }
+        return low
+    }
+}
+
 /// The questions at the end of the day.
 struct Closing: Codable, Equatable {
     enum Kept: String, Codable, CaseIterable {
@@ -116,8 +126,36 @@ struct Closing: Codable, Equatable {
     var note = ""
     var signedAt: Date?
 
+    /// The stop signed that morning, and how many trades there were at the close.
+    var stop: CheckIn.Stop?
+    var count: Int?
+    /// What the log says was broken, whatever the answer was.
+    var logged: Kept?
+
+    var outcome: Kept? { kept == .kept ? logged ?? .kept : kept }
+
     /// A day with no trade is a day the limits were kept.
-    var keptLimits: Bool { !traded || kept == .kept }
+    var keptLimits: Bool { !traded || outcome == .kept }
+
+    /// Follows "I traded twice and".
+    var result: [Phrase] {
+        guard let kept, let outcome else { return [] }
+        if kept == outcome { return [.mine(kept.label + ".")] }
+        return [.app("said I"), .mine(kept.label + ","), .app("but"), .mine(outcome.label + ".")]
+    }
+
+    /// Going a little past the stop on the last trade is slippage. Trading again after it, or far past it, is not.
+    static func broken(_ trades: [Trade], stop: CheckIn.Stop?) -> Kept? {
+        guard let stop, !trades.isEmpty else { return nil }
+        if stop.trades == 0 { return .tooMany }
+        var net = 0
+        for trade in trades {
+            net += trade.result
+            if -net * 10 > stop.loss * 11 { return .pastLoss }
+            if net <= -stop.loss, trade != trades.last { return .pastLoss }
+        }
+        return trades.count > stop.trades ? .tooMany : nil
+    }
 }
 
 struct Money: Codable, Identifiable, Equatable {

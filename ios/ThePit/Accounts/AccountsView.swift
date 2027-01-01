@@ -50,6 +50,7 @@ extension PropAccount {
 
     func line(_ day: TradingDay) -> String {
         guard let limit else {
+            if failed { return "Nothing left, by the number I typed. I don’t know its rules." }
             return room(on: day) == nil ? "Tell me how its limit moves and I’ll work it out." : "left, the way I typed it. I don’t know its rules."
         }
         if failed { return "It reached \(limit.balance)." }
@@ -200,15 +201,18 @@ struct BalanceView: View {
 struct RulesView: View {
     let id: UUID
     @Environment(Pit.self) private var pit
-    private enum Field: Equatable { case name, rule, maxLoss, limit, highest, lock, target, daily }
+    private enum Field: Equatable { case name, rule, maxLoss, limit, balance, highest, lock, target, daily }
     @State private var editing: Field?
     @State private var digits = ""
     @State private var name = ""
     @State private var removing = false
+    /// An account known only by its room, while its rules are being told. Nothing is kept until they add up.
+    @State private var draft: PropAccount?
+    @State private var left: Int?
 
     var body: some View {
         if let account = pit.ledger.account(id) {
-            if let editing { edit(editing, account) } else { list(account) }
+            if let editing { edit(editing, draft ?? account) } else { list(account) }
         } else {
             Color.white.onAppear { pit.show(.accounts) }
         }
@@ -281,9 +285,17 @@ struct RulesView: View {
             }
         case .rule:
             RuleQuestion(name: account.name, maxLoss: account.maxLoss, cancel: { editing = nil }) { rule in
-                pit.ledger.update(id) { $0.setRule(rule, maxLoss: $0.maxLoss, lock: $0.lock, highest: max($0.mark, $0.balance)) }
                 // An account known only by its room has no numbers yet.
-                if rule != .unknown, account.maxLoss == 0 { open(.maxLoss) } else { editing = nil }
+                if rule != .unknown, account.maxLoss == 0 {
+                    left = account.room(on: pit.day)
+                    var new = account
+                    new.setRule(rule, maxLoss: 0, lock: nil, highest: max(new.mark, new.balance))
+                    draft = new
+                    open(.maxLoss)
+                } else {
+                    pit.ledger.update(id) { $0.setRule(rule, maxLoss: $0.maxLoss, lock: $0.lock, highest: max($0.mark, $0.balance)) }
+                    editing = nil
+                }
             }
         default:
             number(field, account)
@@ -295,15 +307,16 @@ struct RulesView: View {
         let (words, question): (String, String) = switch field {
         case .maxLoss: ("The most it can lose is", "The firm calls it maximum loss or drawdown.")
         case .limit: ("It fails at", "Copy the number from the firm’s dashboard.")
+        case .balance: ("It’s at", "The balance the firm shows now.")
         case .highest: (account.rule == .highestClose ? "Its highest close was" : "The highest it’s been is", account.rule == .highestClose ? "End-of-day balances only." : "Open profit counts.")
         case .lock: ("The limit stops rising at", "Often the starting balance.")
         case .target: ("To pass I need", "Profit, not balance.")
         default: ("The firm stops me for the day at", "Dollars lost in one day.")
         }
         let optional = field == .lock || field == .target || field == .daily
-        return Asking(left: account.name, cancel: { editing = nil }, phrases: [.app(words), typed.map { .mine($0.balance) } ?? .blank], largest: 72) {
+        return Asking(left: account.name, cancel: { editing = nil; draft = nil }, phrases: [.app(words), typed.map { .mine($0.balance) } ?? .blank], largest: 72) {
             Tray(question: question) {
-                Keypad(digits: $digits, minus: account.start == 0 && (field == .limit || field == .highest))
+                Keypad(digits: $digits, minus: account.start == 0 && (field == .limit || field == .highest || field == .balance))
                 Main(label: "Keep it") { keep(field, typed, account) }.disabled(typed == nil).padding(.top, 6).padding(.bottom, optional ? 0 : 8)
                 if optional { Plain(label: field == .lock ? "It never stops" : "There isn’t one") { keep(field, nil, account) }.frame(maxWidth: .infinity) }
             }
@@ -316,14 +329,15 @@ struct RulesView: View {
             pit.ledger.change { book in
                 for i in book.accounts.indices where book.accounts[i].id == id { book.accounts[i].name = new }
                 for i in book.money.indices where book.money[i].account == account.name { book.money[i].account = new }
+                if book.taken?.account.name == account.name { book.taken?.account.name = new }
             }
+            pit.store.rename(account: account.name, to: new)
         }
         editing = nil
     }
 
     private func keep(_ field: Field, _ value: Int?, _ account: PropAccount) {
-        // An account that was only a typed room starts from here: its balance comes next.
-        let fresh = account.maxLoss == 0
+        if let draft { return tell(field, value, draft) }
         pit.ledger.update(id) { edited in
             switch field {
             case .maxLoss: if let value, value > 0 { edited.maxLoss = value }
@@ -332,10 +346,33 @@ struct RulesView: View {
             case .lock: edited.lock = value
             case .target: edited.target = value
             case .daily: edited.dailyLoss = value
-            case .name, .rule: break
+            case .name, .rule, .balance: break
             }
         }
-        if fresh, field == .maxLoss { open(.limit) } else if fresh || (field == .limit && account.balance == 0 && account.start == 0) { pit.page = .balance(id) } else { editing = nil }
+        editing = nil
+    }
+
+    /// The most it can lose, then where it fails, then its balance unless the room left already says it.
+    private func tell(_ field: Field, _ value: Int?, _ account: PropAccount) {
+        guard let value else { return }
+        var new = account
+        switch field {
+        case .maxLoss:
+            guard value > 0 else { return }
+            new.maxLoss = value
+            draft = new
+            return open(.limit)
+        case .limit:
+            new.type(limit: value)
+            if new.rule == .fixed { new.start = value + new.maxLoss }
+            guard let left else { draft = new; return open(.balance) }
+            new.type(room: left)
+        default:
+            new.type(balance: value, closed: false)
+        }
+        pit.ledger.update(id) { $0 = new }
+        draft = nil
+        editing = nil
     }
 }
 

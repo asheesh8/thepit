@@ -69,7 +69,7 @@ struct ReviewView: View {
 
     private func row(_ day: TradingDay) -> some View {
         let closing = pit.ledger.closing(day)
-        let text: String = if let closing { closing.traded ? closing.kept?.label ?? "" : "didn’t need a trade" }
+        let text: String = if let closing { closing.traded ? closing.outcome?.label ?? "" : "didn’t need a trade" }
             else if day > pit.day { "" }
             else if day == pit.day { "still open" }
             else { pit.checkIn(on: day) == nil ? "nothing written" : "never closed it" }
@@ -172,7 +172,7 @@ struct WeekView: View {
 
     /// Most broken first.
     private var options: [(kept: Closing.Kept, days: Int)] {
-        Closing.Kept.allCases.filter { $0 != .kept }.map { kept in (kept, closings.filter { $0.traded && $0.kept == kept }.count) }.sorted { $0.1 > $1.1 }
+        Closing.Kept.allCases.filter { $0 != .kept }.map { kept in (kept, closings.filter { $0.traded && $0.outcome == kept }.count) }.sorted { $0.1 > $1.1 }
     }
 
     var body: some View {
