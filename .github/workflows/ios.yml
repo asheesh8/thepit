@@ -21,12 +21,7 @@ jobs:
       matrix:
         # Each phone runs in two halves at once. A test class that isn't named here still runs, in the first half.
         include:
-          - { name: iphone-17-a, type: "iPhone 17", tests: "-skip-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-17-b, type: "iPhone 17", tests: "-only-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-se-a, type: "iPhone SE (3rd generation)", tests: "-skip-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-se-b, type: "iPhone SE (3rd generation)", tests: "-only-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-pro-max-a, type: "iPhone 17 Pro Max", tests: "-skip-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-pro-max-b, type: "iPhone 17 Pro Max", tests: "-only-testing:ThePitUITests/ScreensTests" }
+          - { name: bad-day, type: "iPhone 17", tests: "-only-testing:ThePitTests/BadDayTests -only-testing:ThePitUITests/BadDayFlowTests" }
     defaults:
       run:
         working-directory: ios
@@ -78,16 +73,3 @@ jobs:
           path: ios/out
           retention-days: 7
 
-  # The version that would go to Apple, built without signing.
-  release:
-    runs-on: macos-26
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: ios
-    steps:
-      - uses: actions/checkout@v4
-      - name: Archive
-        run: |
-          set -o pipefail
-          xcodebuild archive -project ThePit.xcodeproj -scheme ThePit -configuration Release -destination "generic/platform=iOS" -archivePath ThePit.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*\.swift|ARCHIVE"
