@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -173,19 +172,19 @@ fun CloseView(day: TradingDay) {
     }
 }
 
-/** One day: what they said, then what they did in the other color. */
+/** One day: what they said, then what they did on the panel. */
 @Composable
 fun DayView(day: TradingDay) {
     val pit = LocalPit.current
     LocalPlatform.current.Back(true) { pit.page = Page.Tabs }
-    Column(Modifier.fillMaxSize().background(Look.onPaper.back).belowClock()) {
+    Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         TopBar("${day.name}, ${day.short}") { Small("Done") { pit.page = Page.Tabs } }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val tall = maxHeight
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Half("What I said", pit.checkIn(day)?.said ?: listOf(app("I"), mine("didn’t check in.")))
-                // The color carries on to the bottom, however short the day was.
-                On(Look.onBroke) { Half("What I did", did(pit, day), Modifier.background(Look.onBroke.back).heightIn(min = tall).padding(bottom = bottomSpace())) }
+                // The panel carries on to the bottom, however short the day was.
+                On(LocalLook.current.onPanel) { Half("What I did", did(pit, day), Modifier.background(LocalLook.current.panel).heightIn(min = tall).padding(bottom = bottomSpace())) }
             }
         }
     }

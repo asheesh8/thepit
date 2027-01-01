@@ -1,73 +1,115 @@
 package com.asheesh8.tradejournal
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
- * Every color in the app, named after what it is for. The names are the same as in the iPhone app's Colors.swift, so one
- * choice goes into both. Pages never use a color itself. For now the names hold the red and white the app already has.
- * Android reads two colors before the app has started, and those are in res/values/styles.xml.
+ * Every color in the app, named for what it is for. The names and values are the same as in the iPhone app's Colors.swift,
+ * so one choice goes into both. Pages use these names and never a color itself. Android reads the page's color before the
+ * app has started, and that one is also in res/values/colors.xml and res/values-night/colors.xml.
+ *
+ * No words ever sit on red. Red is for small marks that mean something, and for the few words that are a warning.
  */
-object Look {
-    private val red = Color(0xFFC92A37)
-    private val white = Color.White
-
+@Immutable
+class Look(
     /** The page, and the words on it. */
-    val paper = white
-    val ink = red
+    val paper: Color,
+    val ink: Color,
     /** Dates, hints and anything that can wait. */
-    val soft = red
+    val soft: Color,
     /** Lines between things on the page. */
-    val line = red
+    val line: Color,
+
+    /** A block that stands on the page, such as one post in the feed. Its words are ink, its edge is line. */
+    val card: Color,
 
     /** The panel at the bottom, and the words on it. */
-    val panel = red
-    val panelInk = white
-    val panelLine = white.copy(alpha = 0.45f)
+    val panel: Color,
+    val panelInk: Color,
+    val panelLine: Color,
     /** The line under the tab that is open, and the cursor. */
-    val panelMark = white
+    val panelMark: Color,
 
     /** The main button on the panel, and its label. */
-    val button = white
-    val buttonInk = red
+    val button: Color,
+    val buttonInk: Color,
     /** A small button on the page that is switched on, such as props. */
-    val on = red
-    val onInk = white
+    val on: Color,
+    val onInk: Color,
 
     /** My own chat messages. */
-    val said = red
-    val saidInk = white
+    val said: Color,
+    val saidInk: Color,
 
     /** The one color that means something: the blank being filled in, a limit, signing. */
-    val mark = red
-    /** A trade outside the plan, or a day a limit was broken: behind it, its words, and the words that say so. */
-    val broke = red
-    val brokeInk = white
-    val brokeMark = white
-
-    /** Words that stand in for what will be typed, and the choice that isn't taken. */
-    const val FAINT = 0.8f
-
+    val mark: Color,
+) {
     // What words are written on, put together from the names above.
 
-    val onPaper = Surface(paper, ink, soft = soft, line = line, mark = mark, button = on, buttonInk = onInk)
-    val onPanel = Surface(panel, panelInk, faintLine = panelLine, mark = panelMark, button = button, buttonInk = buttonInk)
-    /** A page that is all one color, because a limit is reached or it has been signed, and what fills an account as its room runs out. */
-    val onMark = Surface(mark, brokeInk)
-    /** One row or half a page. */
-    val onBroke = Surface(broke, brokeInk, mark = brokeMark)
+    val onPaper = Surface(paper, ink, soft, line, mark, on, onInk)
+    val onPanel = Surface(panel, panelInk, panelInk, panelLine, panelMark, button, buttonInk)
+
+    companion object {
+        val day = Look(
+            paper = Color(0xFFF5F5F4), ink = Color(0xFF1B1C1E), soft = Color(0xFF5F6266), line = Color(0xFFD3D4D6),
+            card = Color(0xFFFFFFFF),
+            panel = Color(0xFFE5E6E7), panelInk = Color(0xFF1B1C1E), panelLine = Color(0xFFC6C8CA), panelMark = Color(0xFFC92A37),
+            button = Color(0xFF1B1C1E), buttonInk = Color(0xFFF5F5F4), on = Color(0xFF1B1C1E), onInk = Color(0xFFF5F5F4),
+            said = Color(0xFFE1E2E4), saidInk = Color(0xFF1B1C1E),
+            mark = Color(0xFFC92A37),
+        )
+
+        /** For a phone that is set to dark. */
+        val night = Look(
+            paper = Color(0xFF17181A), ink = Color(0xFFDEDEDB), soft = Color(0xFF9A9DA1), line = Color(0xFF34363A),
+            card = Color(0xFF202225),
+            panel = Color(0xFF232528), panelInk = Color(0xFFDEDEDB), panelLine = Color(0xFF3D4044), panelMark = Color(0xFFEE6068),
+            button = Color(0xFFDEDEDB), buttonInk = Color(0xFF17181A), on = Color(0xFFDEDEDB), onInk = Color(0xFF17181A),
+            said = Color(0xFF303337), saidInk = Color(0xFFDEDEDB),
+            mark = Color(0xFFEE6068),
+        )
+    }
 }
+
+/** The colors in use, by day or by night. */
+val LocalLook = staticCompositionLocalOf { Look.day }
 
 /** Something words are written on, and every color used on it. */
 @Immutable
 class Surface(
     val back: Color,
     val ink: Color,
-    val soft: Color = ink,
-    val line: Color = ink,
-    val faintLine: Color = line.copy(alpha = 0.45f),
-    /** What stands out: the blank, the cursor, the open tab, the words that say a limit broke. */
-    val mark: Color = ink,
-    val button: Color = ink,
-    val buttonInk: Color = back,
+    val soft: Color,
+    val line: Color,
+    /** What stands out: the blank, the cursor, the open tab, the words that are a warning. */
+    val mark: Color,
+    val button: Color,
+    val buttonInk: Color,
 )
+
+/** Words that stand in for what will be typed. */
+const val FAINT = 0.72f
+
+/** Something to look at twice: a trade outside the plan, or a day a limit was broken. A red bar stands at its left edge. */
+@Composable
+fun Modifier.marked(on: Boolean): Modifier {
+    val mark = LocalLook.current.mark
+    return if (!on) this else drawWithContent { drawContent(); drawRect(mark, size = Size(6.dp.toPx(), size.height)) }
+}
+
+/** A red line over a quiet one, this much of the way across: how far a signature is, or how much of an account's room is gone. */
+@Composable
+fun Filling(track: Color, modifier: Modifier = Modifier, amount: () -> Float) {
+    val mark = LocalLook.current.mark
+    Box(modifier.fillMaxWidth().height(6.dp).background(track).drawWithContent { drawRect(mark, size = Size(size.width * amount().coerceIn(0f, 1f), size.height)) })
+}

@@ -129,6 +129,16 @@ abstract class ScreenFlows {
         tab("Today"); says("$300"); tab("Accounts"); says("$700")
     }
 
+    /** The same pages on a phone that is set to dark. */
+    @Test fun night() = on {
+        night(true)
+        try {
+            launch("-demo", "-signed")
+            says("$300"); shot("N1-today"); tab("Log"); offers("Log a trade"); shot("N2-log"); tab("Accounts"); offers("Add an account"); shot("N3-accounts"); tab("Review"); offers("Settings"); shot("N4-review")
+            launch(); offers("5 to 6 hours"); shot("N5-check-in"); quit()
+        } finally { night(false) }
+    }
+
     @Test fun empty() = on {
         launch()
         tap("Skip for now"); offers("Check in"); shot("90-empty-today")

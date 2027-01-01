@@ -44,6 +44,8 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
         SystemClock.sleep(700)
         shell("screencap -p $SHOTS/$name.png")
     }
+    // Android 8 and 9 have no such switch for people, and stay light.
+    override fun night(on: Boolean) { shell("cmd uimode night ${if (on) "yes" else "no"}"); SystemClock.sleep(1000) }
     override fun wait(what: String, until: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + 10_000
         while (!until()) {

@@ -1,11 +1,8 @@
 package com.asheesh8.tradejournal
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
@@ -81,7 +77,7 @@ private fun OpenDay(state: DayState) {
                 Tap({ pit.page = Page.Logging(kind) }, Modifier.heightIn(min = 66.dp)) { OneLine(label, minOf(44.dp, LocalWidth.current / 7.8f).fixed) }
         }
         if (state.count > 0) Plain("Close the day") { pit.page = Page.Close(pit.day) }
-        Rule(faint = true)
+        Rule()
     }) {
         // The note shows in full or not at all: smaller on a short phone, gone when the text is very large.
         FirstThatFits({ Standing(state, tight = false, note = true) }, { Standing(state, tight = true, note = true) }) {
@@ -105,7 +101,7 @@ private fun Standing(state: DayState, tight: Boolean, note: Boolean) {
     Column(Modifier.fillMaxWidth().page(20.dp).padding(bottom = if (tight) 14.dp else 20.dp), Arrangement.spacedBy(if (tight) 10.dp else 18.dp)) {
         Huge(state.left.dollars, if (tight) 124 else 176, Modifier.padding(top = if (tight) 0.dp else 10.dp))
         Words(meaning(state), if (tight) 30 else 38)
-        Rule(modifier = Modifier.padding(top = if (tight) 2.dp else 10.dp))
+        Rule(Modifier.padding(top = if (tight) 2.dp else 10.dp))
         // The plan, until a loss. Then the promise.
         val promise = pit.checkIn.promise
         Words(if (promise != null && pit.ledger.lossesInARow(pit.day) > 0) listOf(app("If I lose again, I"), mine("${promise.words}.")) else pit.checkIn.plan, if (tight) 22 else 26)
@@ -145,7 +141,7 @@ private fun Morning(started: Boolean) {
     Screen({ TopBar(pit.day.name) }, {
         Shout(if (started) "Finish checking in" else "Check in", if (started) 40 else 56, pit::openCheckIn)
         pit.unclosed?.let { day -> Plain("Close ${if (day == pit.day) "today" else day.name}") { pit.page = Page.Close(day) } }
-        Rule(faint = true)
+        Rule()
     }) {
         Scrolling(18) {
             Words(if (started) listOf(app("I haven’t"), mine("finished"), app("checking in.")) else listOf(app("I haven’t"), mine("checked in"), app("yet.")), 80)
@@ -163,7 +159,7 @@ private fun Resting() {
     Screen({ TopBar(pit.day.name) { Signed() } }, {
         Shout("Close the day", 44) { pit.page = Page.Close(pit.day) }
         Plain("I took a trade anyway") { pit.page = Page.Logging(null) }
-        Rule(faint = true)
+        Rule()
     }) {
         Scrolling(18) {
             Words(listOf(app("I’m"), mine("not trading"), app("today.")), 80)
@@ -179,7 +175,7 @@ private fun ClosedDay() {
     val trades = pit.ledger.trades(pit.day)
     Screen({ TopBar(pit.day.name) { Signed() } }, {
         Plain("See the week") { pit.show(Tab.review) }
-        Rule(faint = true)
+        Rule()
     }) {
         Scrolling(18) {
             Words(listOf(mine(pit.day.name), app("is closed.")), 80)
@@ -194,15 +190,14 @@ private fun ClosedDay() {
 
 // Stopping
 
-/** A page in one color. Reading it is the point, so there is little to tap. */
+/** A page that stops the day. Calm, with the one thing to read in red and little to tap. */
 @Composable
-private fun StopPage(panel: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) = On(Look.onMark) {
-    Column(Modifier.fillMaxSize().background(Look.onMark.back).belowClock()) {
-        TopBar(LocalPit.current.day.name) { Signed(tappable = false) }
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).page(20.dp).padding(top = 6.dp), Arrangement.spacedBy(22.dp), content = content)
-        Column(Modifier.fillMaxWidth().page().padding(top = 8.dp, bottom = 4.dp + bottomSpace())) { panel(); TabWords() }
-    }
-}
+private fun StopPage(panel: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    Screen({ TopBar(LocalPit.current.day.name) { Signed(tappable = false) } }, panel) { Scrolling(22, Modifier.padding(top = 6.dp), content) }
+
+/** The thing to read. */
+@Composable
+private fun Red(content: @Composable () -> Unit) = Ink(LocalSurface.current.mark, content)
 
 /** The promise, being kept. */
 @Composable
@@ -213,7 +208,7 @@ private fun HoldView(hold: Hold) {
             Main("I’ve dropped to one micro", onClick = pit::carryOn)
             Plain("I’m done for today", onClick = pit::stop)
         }) {
-            Words(listOf(mine("One micro.")), 92)
+            Red { Words(listOf(mine("One micro.")), 92) }
             Words(why(hold), 36)
         }
         return
@@ -224,10 +219,10 @@ private fun HoldView(hold: Hold) {
     LaunchedEffect(hold) { while (true) { left = left(); if (left == 0L) break; withContext(Dispatchers.Default) { delay(250) } } }
     if (left > 0) StopPage({
         Label("The market will still be here.", 20, Modifier.padding(bottom = 14.dp))
-        Rule(faint = true)
+        Rule()
         Plain("I’m done for today", onClick = pit::stop)
     }) {
-        Huge("%d:%02d".format(left / 60, left % 60), 160, Modifier.padding(top = 4.dp), says = "${left / 60} minutes ${left % 60} seconds left")
+        Red { Huge("%d:%02d".format(left / 60, left % 60), 160, Modifier.padding(top = 4.dp), says = "${left / 60} minutes ${left % 60} seconds left") }
         Words(why(hold), 36)
     } else StopPage({
         // Both are fine choices, so neither is bigger.
@@ -248,14 +243,14 @@ private fun why(hold: Hold): List<Phrase> {
     }
 }
 
-/** A limit was reached, and the page stays that way until the next session. Choosing to stop is an ordinary page. */
+/** A limit was reached, and the page says so in red until the next session. Choosing to stop is said in plain ink. */
 @Composable
 private fun StoppedView(why: Why, state: DayState) {
     val pit = LocalPit.current
     val name = state.account?.name ?: "The account"
     val panel: @Composable ColumnScope.() -> Unit = { Main("Close the day", Modifier.padding(bottom = 6.dp)) { pit.page = Page.Close(pit.day) } }
     val content: @Composable ColumnScope.() -> Unit = {
-        Words(listOf(mine(if (why == Why.account) "$name has nothing left." else "I’m done for today.")), if (why == Why.account) 64 else 88)
+        Ink(if (why.isLimit) LocalSurface.current.mark else LocalInk.current) { Words(listOf(mine(if (why == Why.account) "$name has nothing left." else "I’m done for today.")), if (why == Why.account) 64 else 88) }
         Words(reason(why, state, name, pit.checkIn.stop?.label ?: ""), 32)
     }
     if (why.isLimit) StopPage(panel, content) else Screen({ TopBar(pit.day.name) }, panel) { Scrolling(22, content = content) }

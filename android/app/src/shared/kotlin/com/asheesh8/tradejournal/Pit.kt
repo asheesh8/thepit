@@ -115,18 +115,6 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     val unclosed: TradingDay?
         get() = listOf(day.previous, day).lastOrNull { ledger.closing(it) == null && (checkIn(it) != null || ledger.trades(it).isNotEmpty()) }
 
-    /** What the whole page is, also behind the clock and battery. */
-    val behind: Surface
-        get() {
-            if (page == Page.CheckingIn) return if (checkIn.signedAt != null) Look.onMark else Look.onPaper
-            if (page != Page.Tabs || tab != Tab.today) return Look.onPaper
-            return when (val at = state.page) {
-                is DayState.Page.Holding -> Look.onMark
-                is DayState.Page.Stopped -> if (at.why.isLimit) Look.onMark else Look.onPaper
-                else -> Look.onPaper
-            }
-        }
-
     fun erase() { ledger.erase(); store.erase(); show(Tab.today) }
 
     // Android may close an app in the background. This brings the trader back to the page they were on.

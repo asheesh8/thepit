@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -51,12 +50,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.asheesh8.tradejournal.rules.dollars
 
 /** The panel that holds the answers. It reaches under the gesture bar, or sits on top of the keyboard. */
 @Composable
-fun Tray(question: String? = null, content: @Composable ColumnScope.() -> Unit) = On(Look.onPanel) {
-    Column(Modifier.fillMaxWidth().background(Look.onPanel.back).page().padding(top = 22.dp, bottom = 4.dp + bottomSpace())) {
+fun Tray(question: String? = null, content: @Composable ColumnScope.() -> Unit) = On(LocalLook.current.onPanel) {
+    Column(Modifier.fillMaxWidth().background(LocalSurface.current.back).page().padding(top = 22.dp, bottom = 4.dp + bottomSpace())) {
         if (question != null) Label(question, 16, Modifier.padding(bottom = 8.dp).semantics { heading() })
         content()
     }
@@ -163,7 +161,7 @@ fun Line(
         decorationBox = { typed ->
             Column {
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), Alignment.CenterStart) {
-                    if (text.isEmpty()) Ink(LocalInk.current.copy(alpha = Look.FAINT)) { OneLine(label, size.dp.fixed, tracking = 0f) }
+                    if (text.isEmpty()) Ink(LocalInk.current.copy(alpha = FAINT)) { OneLine(label, size.dp.fixed, tracking = 0f) }
                     typed()
                 }
                 Box(Modifier.fillMaxWidth().height(2.dp).background(LocalInk.current))

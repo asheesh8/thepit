@@ -1,7 +1,6 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,18 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,14 +33,14 @@ import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
 import kotlinx.serialization.Serializable
 
-/** Color rises in each account as its room runs out. */
+/** A red line grows under each account as its room runs out. */
 @Composable
 fun AccountsView() {
     val pit = LocalPit.current
     val accounts = pit.ledger.book.accounts
     Screen({ TopBar("Accounts") { Small("Fees and payouts") { pit.page = Page.MoneyList } } }, {
         Shout("Add an account", if (accounts.isEmpty()) 44 else 28) { pit.page = Page.AddAccount }
-        Rule(faint = true)
+        Rule()
     }) {
         if (accounts.isEmpty()) Scrolling(22) {
             Words(listOf(app("I haven’t"), mine("added an account"), app("yet.")), 72)
@@ -64,8 +56,8 @@ fun AccountsView() {
     }
 }
 
-/** How far the color has risen. It means room is gone, so an account nobody can work out stays empty and says so. */
-private fun PropAccount.flood(day: TradingDay) = if (room(day) == null && !failed) 0f else used(day).toFloat()
+/** How much room is gone. Null for an account nobody can work out, which says so instead. */
+private fun PropAccount.gone(day: TradingDay) = if (room(day) == null && !failed) null else used(day).toFloat()
 
 private fun PropAccount.headline(day: TradingDay) = if (failed) "Failed" else room(day)?.dollars ?: "No idea"
 
@@ -80,51 +72,17 @@ private fun PropAccount.line(day: TradingDay): String {
     }
 }
 
-/** Where the words and numbers sit on a page that fills with color, so its edge can go between them and each one stays in a single color. */
-private class Clear {
-    var page: LayoutCoordinates? = null
-    var height by mutableStateOf(0f)
-    val spans = mutableStateMapOf<String, ClosedFloatingPointRange<Float>>()
-
-    /** How far the color rises: as far as it really has, or to the nearer side of whatever its edge would cut through. */
-    fun amount(real: Float): Float {
-        val edge = height * (1 - real)
-        val cut = spans.values.firstOrNull { edge > it.start && edge < it.endInclusive }
-        if (real <= 0f || real >= 1f || height <= 1f || cut == null) return real
-        return (1 - (if (edge - cut.start < cut.endInclusive - edge) cut.start else cut.endInclusive) / height).coerceIn(0f, 1f)
-    }
-}
-
-/** The page itself. Goes on the outside of [flooded]. */
-private fun Modifier.measures(clear: Clear) = onGloballyPositioned {
-    clear.page = it
-    if (clear.height != it.size.height.toFloat()) { clear.height = it.size.height.toFloat(); clear.spans.clear() }
-}
-
-/**
- * Something the edge goes around. It is measured once, so the color stays still while the page scrolls.
- * In a big number the $ and the comma reach out of their line, so it needs more room below.
- */
 @Composable
-private fun Modifier.keptWhole(clear: Clear, called: String, big: Boolean = false): Modifier {
-    val around = with(LocalDensity.current) { 3.dp.toPx() }
-    return onGloballyPositioned {
-        val page = clear.page
-        if (called !in clear.spans && page != null && page.isAttached) {
-            val top = page.localPositionOf(it, Offset.Zero).y
-            clear.spans[called] = top - around..top + it.size.height * (if (big) 1.1f else 1f) + around
-        }
-    }
-}
+private fun RoomBar(account: PropAccount, day: TradingDay, modifier: Modifier) { account.gone(day)?.let { Filling(LocalSurface.current.line, modifier) { it } } }
 
 @Composable
-private fun Band(account: PropAccount, day: TradingDay, modifier: Modifier) {
-    val clear = remember(account, day) { Clear() }
-    Column(modifier.fillMaxWidth().measures(clear).flooded(Look.onMark) { clear.amount(account.flood(day)) }.page().padding(bottom = 14.dp)) {
-        Rule(faint = true)
-        Short(account.name, 20, Modifier.padding(top = 12.dp).keptWhole(clear, "name"))
-        Huge(account.headline(day), 88, Modifier.padding(top = 10.dp).keptWhole(clear, "number", big = true))
-        Label(account.line(day), 18, Modifier.padding(top = 14.dp).keptWhole(clear, "line"))
+private fun Band(account: PropAccount, day: TradingDay, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
+    Rule()
+    Column(Modifier.page().padding(top = 12.dp, bottom = 18.dp)) {
+        Short(account.name, 20)
+        Huge(account.headline(day), 88, Modifier.padding(top = 10.dp))
+        Label(account.line(day), 18, Modifier.padding(top = 14.dp))
+        RoomBar(account, day, Modifier.padding(top = 16.dp))
     }
 }
 
@@ -139,15 +97,15 @@ fun AccountView(id: String) {
     Screen({}, {
         Main(if (unknown) "Tell me its rules" else "Update the balance", Modifier.padding(bottom = 4.dp)) { pit.page = if (unknown) Page.Rules(id) else Page.Balance(id) }
     }) {
-        val clear = remember(account, pit.day) { Clear() }
-        Column(Modifier.fillMaxSize().measures(clear).flooded(Look.onMark) { clear.amount(account.flood(pit.day)) }) {
+        Column(Modifier.fillMaxSize()) {
             TopBar("Accounts", { pit.show(Tab.accounts) }) { Small("Change rules") { pit.page = Page.Rules(id) } }
             Scrolling(14) {
-                Words(listOf(app(if (account.failed || room == null) account.name else "${account.name} has")), 38, Modifier.keptWhole(clear, "name"))
-                Huge(account.headline(pit.day), modifier = Modifier.padding(vertical = 4.dp).keptWhole(clear, "number", big = true))
-                if (room != null && !account.failed) Words(listOf(app(if (account.rule == LimitRule.highestBalance && !account.isLocked) "left at most." else "left before it fails.")), 38, Modifier.keptWhole(clear, "left"))
+                Words(listOf(app(if (account.failed || room == null) account.name else "${account.name} has")), 38)
+                Huge(account.headline(pit.day), modifier = Modifier.padding(vertical = 4.dp))
+                if (room != null && !account.failed) Words(listOf(app(if (account.rule == LimitRule.highestBalance && !account.isLocked) "left at most." else "left before it fails.")), 38)
+                RoomBar(account, pit.day, Modifier.padding(top = 4.dp, end = 4.dp))
                 Gap(0)
-                Words(explain(account), 25, Modifier.keptWhole(clear, "why"))
+                Words(explain(account), 25)
                 val more = account.toTarget
                 if (more != null && !unknown && !account.failed) Words(if (more == 0) listOf(app("It’s at"), mine("the target.")) else listOf(app("I need"), mine(more.dollars), app("more to pass.")), 25)
                 account.dailyLoss?.let { Words(listOf(app("The firm stops me at"), mine(it.dollars), app("lost in one day.")), 25) }
@@ -267,7 +225,7 @@ fun RulesView(id: String) {
                     pit.ledger.change { book -> book.copy(accounts = book.accounts.filter { it.id != id }) }
                     pit.show(Tab.accounts)
                 } else Plain("Remove this account") { at = Changing(removing = true) }
-                Rule(faint = true)
+                Rule()
             }) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).page().padding(bottom = 20.dp)) {
                     Setting("Name", account.name) { at = Changing(Field.called, name = account.name) }

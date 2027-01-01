@@ -40,7 +40,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.json
 import kotlinx.serialization.KSerializer
@@ -55,15 +54,15 @@ fun <T> rememberDraft(serializer: KSerializer<T>, vararg keys: Any?, first: () -
 @Composable
 fun Root(pit: Pit, platform: Platform) {
     val density = LocalDensity.current
+    val look = if (platform.night()) Look.night else Look.day
     CompositionLocalProvider(
-        LocalPit provides pit, LocalPlatform provides platform, LocalSurface provides Look.onPaper, LocalInk provides Look.onPaper.ink,
+        LocalPit provides pit, LocalPlatform provides platform, LocalLook provides look, LocalSurface provides look.onPaper, LocalInk provides look.ink,
         // Text grows with the phone's setting up to twice its size. Past that there is no room left for the answers.
         // The check-in fills its pages with large words already, so it stops a little sooner.
         LocalDensity provides Density(density.density, minOf(density.fontScale, if (pit.page == Page.CheckingIn) 1.6f else 2f)),
     ) {
-        val behind = pit.behind.back
-        platform.Bars(behind.luminance() < 0.5f)
-        BoxWithConstraints(Modifier.fillMaxSize().background(behind)) {
+        platform.Bars(look.paper.luminance() < 0.5f, look.panel.luminance() < 0.5f)
+        BoxWithConstraints(Modifier.fillMaxSize().background(look.paper)) {
             // On tablets and unfolded phones the words keep a phone's line length, in the middle of a full page of color.
             val column = minOf(maxWidth, 480.dp)
             CompositionLocalProvider(
@@ -149,10 +148,10 @@ fun TabWords() {
 @Composable
 fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
     val pit = LocalPit.current
-    Column(Modifier.fillMaxSize().background(Look.onPaper.back).belowClock()) {
+    Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         top()
-        if (pit.ledger.saveFailed || pit.store.saveFailed) On(Look.onMark) {
-            Tap({ pit.ledger.save(); pit.store.save() }, Modifier.fillMaxWidth().background(Look.onMark.back).page().padding(vertical = 12.dp)) {
+        if (pit.ledger.saveFailed || pit.store.saveFailed) On(LocalLook.current.onPanel) {
+            Tap({ pit.ledger.save(); pit.store.save() }, Modifier.fillMaxWidth().background(LocalSurface.current.back).marked(true).page().padding(vertical = 12.dp)) {
                 Label("This phone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.", 16)
             }
         }
@@ -180,7 +179,7 @@ private fun Modifier.wholeOrNothing() = layout { measurable, constraints ->
 @Composable
 fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit, back: (() -> Unit)? = null, answers: @Composable () -> Unit) {
     LocalPlatform.current.Back(true, back ?: cancel)
-    Column(Modifier.fillMaxSize().background(Look.onPaper.back).belowClock()) {
+    Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         TopBar(if (back != null) "Back" else left, back) { Small("Cancel", onClick = cancel) }
         SentenceView(phrases, largest.toFloat(), Modifier.weight(1f).wholeOrNothing().fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true)
         answers()

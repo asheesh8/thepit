@@ -161,12 +161,14 @@ data class CheckIn(
 
 /** A run of words. Thin words are the app's, bold words are the trader's answers. */
 @Serializable
-data class Phrase(val text: String, val answers: Step? = null, val isBlank: Boolean = false, val startsParagraph: Boolean = false, val bold: Boolean = answers != null)
+data class Phrase(val text: String, val answers: Step? = null, val isBlank: Boolean = false, val startsParagraph: Boolean = false, val bold: Boolean = answers != null, /** Said in red. */ val warns: Boolean = false)
 
 fun app(text: String) = Phrase(text)
 fun answer(text: String, step: Step) = Phrase(text, step)
 /** Bold words that aren't a check-in answer, so they can't be tapped to change one. */
 fun mine(text: String) = Phrase(text, bold = true)
+/** Said in red when it wasn't, as that is the thing to notice. */
+fun plan(kept: Boolean, starts: Boolean = false) = Phrase((if (kept) "in my plan." else "not in my plan.").let { if (starts) it.replaceFirstChar(Char::uppercase) else it }, bold = true, warns = !kept)
 val blank = Phrase("", isBlank = true)
 
 private const val GLUE = "\u00A0"

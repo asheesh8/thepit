@@ -38,12 +38,12 @@ import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Side
 import com.asheesh8.tradejournal.rules.Tag
 import com.asheesh8.tradejournal.rules.Trade
-import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.Want
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.signedDollars
 import com.asheesh8.tradejournal.rules.spoken
@@ -74,7 +74,7 @@ private data class Logged(
             if (step == Ask.market) return words + blank
             words = words + mine("${side.name} ${market ?: ""}.") + app("It was")
             if (step == Ask.plan) return words + blank
-            words = words + mine(if (inPlan == true) "in my plan." else "not in my plan.")
+            words = words + plan(inPlan == true)
             if (step == Ask.tag) return words + app("I") + blank
             if (step == Ask.handled) return words + app("Once in, I") + blank
             tag?.let { words = words + app("I") + mine("${it.label}.") }
@@ -118,19 +118,19 @@ fun LogView(kind: Kind?) {
                 Choosing.market -> Tray("Which way, and on what?") {
                     Row(Modifier.fillMaxWidth()) {
                         for (option in Side.entries) Tap({ at = at.copy(side = option) }, Modifier.weight(1f).heightIn(min = 66.dp), chosen = at.side == option) {
-                            Column(Modifier.width(IntrinsicSize.Max).alpha(if (at.side == option) 1f else Look.FAINT)) {
+                            Column(Modifier.width(IntrinsicSize.Max).alpha(if (at.side == option) 1f else 0.8f)) {
                                 OneLine(option.name, 44.dp.fixed)
                                 Box(Modifier.fillMaxWidth().height(5.dp).background(if (at.side == option) LocalSurface.current.mark else Color.Transparent))
                             }
                         }
                     }
-                    Rule(faint = true, Modifier.padding(top = 6.dp))
+                    Rule(Modifier.padding(top = 6.dp))
                     val markets = (pit.ledger.book.trades.reversed().map { it.market }.filter { it.isNotEmpty() } + Trade.markets).distinct().take(5)
                     Pairs(markets + "Other") { name, modifier ->
                         Answer(name, 40, 62, modifier) { if (name == "Other") at = at.copy(choosing = Choosing.other) else set(at.copy(market = name).go(Ask.plan)) }
                     }
                     pit.ledger.account(at.account)?.let {
-                        Rule(faint = true, Modifier.padding(top = 6.dp))
+                        Rule(Modifier.padding(top = 6.dp))
                         Choice("On ${it.name}") { at = at.copy(choosing = Choosing.account) }
                     }
                 }
@@ -166,7 +166,7 @@ fun LogListView() {
     val days = (here.keys + there.keys).sortedDescending().map { Triple(it, here[it].orEmpty().reversed(), there[it].orEmpty()) }
     Screen({ TopBar("Log") }, {
         Shout("Log a trade", 44) { pit.page = Page.Logging(null) }
-        Rule(faint = true)
+        Rule()
     }) {
         if (days.isEmpty()) Scrolling(22) {
             Words(listOf(app("I haven’t"), mine("logged a trade"), app("yet.")), 72)
@@ -175,8 +175,10 @@ fun LogListView() {
             for ((day, trades, website) in days) {
                 item {
                     Ends(Modifier.page().padding(top = 14.dp, bottom = 8.dp).semantics(mergeDescendants = true) { heading() }) {
+                        Ink(LocalSurface.current.soft) {
                         Label(if (day in pit.day.week) day.name else "${day.name}, ${day.short}", 16)
                         Label(listOfNotNull(trades.size.of("trade").takeIf { trades.isNotEmpty() }, "${website.size} from the website".takeIf { website.isNotEmpty() }).joinToString(", "), 16)
+                        }
                     }
                 }
                 items(trades, key = { it.id }) { TradeRow(it) { pit.page = Page.OneTrade(it.id) } }
@@ -187,22 +189,21 @@ fun LogListView() {
     }
 }
 
-/** Trades outside the plan are marked, the same as a broken limit in Review. */
+/** Trades outside the plan carry the red mark, the same as a broken limit in Review. */
 @Composable
-private fun TradeRow(trade: Trade, open: () -> Unit) = On(if (trade.inPlan) Look.onPaper else Look.onBroke) {
-    Tap(open, Modifier.fillMaxWidth().background(LocalSurface.current.back), says = trade.sentence.spoken) {
+private fun TradeRow(trade: Trade, open: () -> Unit) =
+    Tap(open, Modifier.fillMaxWidth().marked(!trade.inPlan), says = trade.sentence.spoken) {
         Column(Modifier.page()) {
-            Rule(modifier = Modifier.alpha(if (trade.inPlan) 1f else 0f))
+            Rule()
             Row(Modifier.padding(top = 9.dp, bottom = 13.dp), Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.width(124.dp).height(38.dp), Alignment.CenterStart) { OneLine(trade.result.signedDollars, 36.dp.fixed, tracking = -0.045f, smallest = 0.5f) }
                 Column(Modifier.weight(1f).padding(top = 8.dp), Arrangement.spacedBy(2.dp)) {
-                    Words(trade.short, 19, stands = if (trade.inPlan) null else trade.short.firstOrNull { it.bold })
+                    Words(trade.short, 19)
                     if (trade.note.isNotEmpty()) Label(trade.note, 15)
                 }
             }
         }
     }
-}
 
 /** One trade, with room for a note. */
 @Composable
@@ -232,7 +233,7 @@ fun TradeView(id: String) {
             (if (trade.hasChart == true) "New chart" else "Add a chart") to { platform.pickChart { picture -> chartFailed = !pit.ledger.keepChart(picture, id); charts++ } },
             "Remove" to { removing = true },
         )
-        Rule(faint = true)
+        Rule()
     }) {
         Scrolling {
             Words(trade.sentence, 50)

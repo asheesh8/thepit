@@ -17,6 +17,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
@@ -115,5 +116,9 @@ class Phone(private val activity: ComponentActivity) : Platform {
 
     @Composable override fun Back(enabled: Boolean, action: () -> Unit) = BackHandler(enabled, action)
 
-    @Composable override fun Bars(dark: Boolean) = SideEffect { WindowCompat.getInsetsController(activity.window, activity.window.decorView).isAppearanceLightStatusBars = !dark }
+    @Composable override fun night() = isSystemInDarkTheme()
+
+    @Composable override fun Bars(darkPage: Boolean, darkPanel: Boolean) = SideEffect {
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = !darkPage; isAppearanceLightNavigationBars = !darkPanel }
+    }
 }

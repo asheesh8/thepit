@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -68,9 +67,9 @@ fun ReviewView() {
         val open = pit.unclosed
         if (open != null) Shout("Close ${open.name}", 44) { pit.page = Page.Close(open) }
         else if (book.closings.isEmpty()) Plain("Learn to journal") { pit.page = Page.Learn }
-        if (open != null || book.closings.isEmpty()) Rule(faint = true)
+        if (open != null || book.closings.isEmpty()) Rule()
     }) {
-        // The red days reach both edges, so the margins belong to each part and not to the page.
+        // The marked days reach the left edge, so the margins belong to each part and not to the page.
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), Arrangement.spacedBy(20.dp)) {
             Words(
                 if (closings.isEmpty()) listOf(app("I haven’t"), mine("closed a day"), app(if (pit.earlier == null) "this week." else "that week."))
@@ -93,7 +92,7 @@ fun ReviewView() {
                 // Straight after the week's own last line, a second line would only double it.
                 Patterns(pit, line = habit != null || mistakes.isNotEmpty() || streak > 1 || pit.earlier != null || before)
                 pit.unfinishedWeek()?.let { unfinished ->
-                    Tap({ pit.page = Page.Week(unfinished) }, Modifier.fillMaxWidth().heightIn(min = 58.dp).background(Look.on), align = Alignment.Center) { Ink(Look.onInk) { OneLine("Finish the week", 21.dp.fixed, tracking = 0f) } }
+                    Tap({ pit.page = Page.Week(unfinished) }, Modifier.fillMaxWidth().heightIn(min = 58.dp).background(LocalSurface.current.button), align = Alignment.Center) { Ink(LocalSurface.current.buttonInk) { OneLine("Finish the week", 21.dp.fixed, tracking = 0f) } }
                 }
             }
         }
@@ -112,17 +111,15 @@ private fun DayRow(pit: Pit, day: TradingDay) {
     }
     val broke = closing != null && !closing.keptLimits
     val said = if (broke) morning?.stop?.let { "That morning I said I’d stop at ${it.label}." } else null
-    // The day a limit broke is the one to look at, so it is the marked one, edge to edge.
-    On(if (broke) Look.onBroke else Look.onPaper) {
-        Tap({ pit.page = Page.Day(day) }, Modifier.fillMaxWidth().background(LocalSurface.current.back), says = "${day.name}, ${text.ifEmpty { "not yet" }}${if (said == null) "" else ". $said"}", enabled = closing != null || morning != null) {
-            Column(Modifier.page(20.dp)) {
-                Rule(modifier = Modifier.alpha(if (broke) 0f else 1f))
-                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Label(day.shortName, 18, Modifier.widthIn(min = 46.dp))
-                    Ink(if (broke) LocalSurface.current.mark else LocalInk.current) { OneLine(text, 31.dp.fixed, weight = if (closing != null) Bold else Regular, tracking = -0.032f) }
-                }
-                if (said != null) Label(said, 17, Modifier.padding(bottom = 12.dp))
+    // The day a limit broke is the one to look at, so it carries the red mark.
+    Tap({ pit.page = Page.Day(day) }, Modifier.fillMaxWidth().marked(broke), says = "${day.name}, ${text.ifEmpty { "not yet" }}${if (said == null) "" else ". $said"}", enabled = closing != null || morning != null) {
+        Column(Modifier.page(20.dp)) {
+            Rule()
+            Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Label(day.shortName, 18, Modifier.widthIn(min = 46.dp))
+                Ink(if (broke) LocalSurface.current.mark else LocalInk.current) { OneLine(text, 31.dp.fixed, weight = if (closing != null) Bold else Regular, tracking = -0.032f) }
             }
+            if (said != null) Label(said, 17, Modifier.padding(bottom = 12.dp))
         }
     }
 }

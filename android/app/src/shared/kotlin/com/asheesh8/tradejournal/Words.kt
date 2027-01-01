@@ -172,12 +172,12 @@ fun Statement(text: String, size: Float) {
  * Lines sit closer than the font's own line box, which is too open for sizes above 20.
  */
 @Composable
-fun Words(phrases: List<Phrase>, size: Int, modifier: Modifier = Modifier, heading: Boolean = false, /** The words that say what went wrong. */ stands: Phrase? = null) {
+fun Words(phrases: List<Phrase>, size: Int, modifier: Modifier = Modifier, heading: Boolean = false) {
     // Big words are already big, so they grow less than small ones at the largest text settings.
     val scaled = minOf(size * LocalDensity.current.fontScale, size * (if (size >= 42) 1.15f else if (size >= 30) 1.35f else 2f))
     val mark = LocalSurface.current.mark
     val ink = LocalInk.current
-    val words = remember(phrases, size, stands, ink, mark) { phrases.flatMap { phrase -> (if (size > 44) phrase.text else phrase.text.glued).split(" ").filter { it.isNotEmpty() }.map { Triple(it, phrase.bold, if (phrase == stands) mark else ink) } } }
+    val words = remember(phrases, size, ink, mark) { phrases.flatMap { phrase -> (if (size > 44) phrase.text else phrase.text.glued).split(" ").filter { it.isNotEmpty() }.map { Triple(it, phrase.bold, if (phrase.warns) mark else ink) } } }
     Layout({
         for ((word, bold, color) in words) Ink(color) { OneLine(word, scaled.dp.fixed, weight = if (bold) Bold else Regular, tracking = if (scaled > 24) TRACKING else -0.01f, smallest = 0.5f) }
     }, modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = phrases.spoken }) { measurables, constraints ->

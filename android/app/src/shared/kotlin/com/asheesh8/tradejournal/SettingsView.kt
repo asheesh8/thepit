@@ -93,7 +93,7 @@ fun HabitView() {
                 }
             }
         }
-        Rule(faint = true, Modifier.padding(top = 8.dp))
+        Rule(Modifier.padding(top = 8.dp))
     }) {
         Scrolling {
             Words(if (habit == null) listOf(app("When I check in, I’m asked about trading and"), mine("nothing else.")) else listOf(app("When I check in, I’m also asked about"), mine("${habit.title.lowercase()}.")), 56)
@@ -165,7 +165,7 @@ fun AboutView() {
             "Save a copy" to { platform.saveCopy(readable.encodeToString(Copy.serializer(), Copy(pit.store.signed, pit.ledger.book))) },
             "Delete everything" to { erasing = true },
         )
-        Rule(faint = true)
+        Rule()
     }) {
         Scrolling {
             if (failed) Words(listOf(mine("Couldn’t reach $name, so nothing was deleted.")), 25)

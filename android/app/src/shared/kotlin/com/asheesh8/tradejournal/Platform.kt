@@ -27,8 +27,10 @@ interface Platform {
     fun fills(what: Fill): Modifier = Modifier
     /** The system's Back. */
     @Composable fun Back(enabled: Boolean, action: () -> Unit)
-    /** A white clock and battery on a dark page, dark ones on a light page. */
-    @Composable fun Bars(dark: Boolean)
+    /** Whether the phone is set to dark. */
+    @Composable fun night(): Boolean
+    /** White signs on a dark color, dark ones on a light color: the clock and battery on the page, the gesture bar on the panel. */
+    @Composable fun Bars(darkPage: Boolean, darkPanel: Boolean)
 }
 
 val LocalPlatform = staticCompositionLocalOf<Platform> { error("No platform") }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -110,7 +111,7 @@ fun CheckInView(note: String?) {
         return
     }
 
-    Column(Modifier.fillMaxSize().background(Look.onPaper.back).belowClock()) {
+    Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         if (step == null) {
             TopBar(checkIn.day.name) { Small("Cancel") { at = at.copy(choosing = false) } }
             SentenceView(checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true, change = { change(it) })
@@ -158,7 +159,7 @@ fun CheckInView(note: String?) {
                     Level.entries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth()) { pair.forEachIndexed { i, option -> Answer(option.label, 27, 56, Modifier.weight(if (i == 0) 1.15f else 1f)) { answer { it.copy(level = option) } } } }
                     }
-                    Rule(faint = true, Modifier.padding(top = 8.dp))
+                    Rule(Modifier.padding(top = 8.dp))
                     Choice("Entry off the ${checkIn.entryMinutes}-minute") { at = at.copy(choosingEntry = true) }
                 }
                 Step.promise -> Tray("What will you do?" + last(previous?.promise != null, "first")) {
@@ -186,13 +187,17 @@ private fun Reply(text: String, button: String, action: () -> Unit, keepGoing: (
 }
 
 @Composable
-private fun Signed(checkIn: CheckIn, done: () -> Unit) = On(Look.onMark) {
-    Column(Modifier.fillMaxSize().background(Look.onMark.back).belowClock()) {
+private fun Signed(checkIn: CheckIn, done: () -> Unit) {
+    val look = LocalLook.current
+    Column(Modifier.fillMaxSize().background(look.paper).belowClock()) {
         TopBar("Signed ${checkIn.day.name}, ${LocalPlatform.current.time(checkIn.signedAt!!)}")
-        SentenceView(checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp), scrolls = true)
-        // The same height as the page they signed, so the words stay where they were.
-        Box(Modifier.fillMaxWidth().padding(bottom = bottomSpace()).height(48.dp + 76.dp).page().padding(bottom = 10.dp), Alignment.BottomCenter) {
-            Main(if (checkIn.notTrading) "Done" else "Start the day", onClick = done)
+        SentenceView(checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp + 48.dp), scrolls = true)
+        // The same height as the panel they held, so nothing moves and the words stay where they were signed.
+        On(look.onPanel) {
+            Column(Modifier.fillMaxWidth().background(look.panel).padding(bottom = bottomSpace()).heightIn(min = HOLD_HEIGHT)) {
+                Filling(look.panelLine) { 1f }
+                Main(if (checkIn.notTrading) "Done" else "Start the day", Modifier.page().padding(top = 9.dp, bottom = 3.dp), onClick = done)
+            }
         }
     }
 }

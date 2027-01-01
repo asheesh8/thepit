@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_edge">#E63946</color>
+    <!-- The same as in Look.day. The dark ones are in values-night. -->
+    <color name="paper">#F5F5F4</color>
+    <color name="mark">#C92A37</color>
+</resources>

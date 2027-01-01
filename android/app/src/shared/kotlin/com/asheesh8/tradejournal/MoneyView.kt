@@ -36,7 +36,7 @@ fun MoneyView() {
         val item = items.firstOrNull { it.id == removing }
         if (item != null) Sure("Remove this ${item.amount.dollars}?", no = { removing = null }) { pit.ledger.remove(item); removing = null }
         else Choices("I paid a fee" to { pit.page = Page.Entry(MoneyKind.fee) }, "I got paid" to { pit.page = Page.Entry(MoneyKind.payout) })
-        Rule(faint = true)
+        Rule()
     }) {
         Scrolling(10) {
             Words(listOf(app("This year I’ve paid")), 32)

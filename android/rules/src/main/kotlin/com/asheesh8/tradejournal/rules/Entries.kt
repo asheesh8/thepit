@@ -45,7 +45,7 @@ data class Trade(
     val short: List<Phrase>
         get() = buildList {
             add(app("${if (side == Side.long) "Long" else "Short"} $market."))
-            add(mine(if (inPlan) "In my plan." else "Not in my plan."))
+            add(plan(inPlan, starts = true))
             tag?.let { add(app("I ${it.label}.")) }
             handled?.let { if (it != Handled.leftAlone) add(app("I ${it.label}.")) }
         }
@@ -53,7 +53,7 @@ data class Trade(
     val sentence: List<Phrase>
         get() = buildList {
             if (result == 0) addAll(listOf(app("I"), mine("broke even"))) else addAll(listOf(app(if (lost) "I lost" else "I made"), mine(abs(result).dollars)))
-            addAll(listOf(mine("${side.name} $market."), app("It was"), mine(if (inPlan) "in my plan." else "not in my plan.")))
+            addAll(listOf(mine("${side.name} $market."), app("It was"), plan(inPlan)))
             tag?.let { add(app("I")); add(mine("${it.label}.")) }
             handled?.let { add(app("Once in, I")); add(mine("${it.label}.")) }
             want?.let { add(app("I wanted")); add(mine("${it.label}.")) }

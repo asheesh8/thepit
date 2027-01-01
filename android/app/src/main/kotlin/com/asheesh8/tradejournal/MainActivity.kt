@@ -46,8 +46,8 @@ class MainActivity : ComponentActivity() {
             app.pit = opened
             savedInstanceState?.getString(PLACE)?.let(opened::restore)
         }
-        // The bottom of every page is red, so the gesture bar is white. The clock follows the page: see Phone.Bars.
-        enableEdgeToEdge(SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        // The app draws behind the clock and the gesture bar. Their signs follow its colors: see Phone.Bars.
+        enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         val phone = Phone(this)
         setContent { Root(pit, phone) }

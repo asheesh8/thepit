@@ -63,14 +63,14 @@ fun SyncView() {
         if (sync.isOn) {
             val checkIns = sync.known?.checkIns == true
             Plain(if (checkIns) "Stop sending my check-ins" else "Send my check-ins too", Modifier.fillMaxWidth()) { work("Couldn’t reach $name. Nothing has changed.") { sync.send(!checkIns) } }
-            Rule(faint = true)
+            Rule()
             Choices("Send now" to { work { sync.now(everything = true); true } }, "Sign out" to { work { sync.signOut(); true } })
         } else {
             Main("Sign in", Modifier.padding(vertical = 8.dp)) { way = Way.SignIn }
             // This phone already holds someone's journal when they are only signed out.
             if (sync.known == null) Plain("Make an account", Modifier.fillMaxWidth()) { way = Way.SignUp }
         }
-        Rule(faint = true)
+        Rule()
     }) { Scrolling { if (sync.isOn) On(sync, problem) { way = Way.Delete } else Off(sync) } }
 }
 

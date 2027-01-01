@@ -68,7 +68,7 @@ data class FloorItem(
             }
             val what = listOfNotNull(side.takeIf { it != "flat" }, symbol).filter { it.isNotEmpty() }.joinToString("\u00A0")
             add(mine("${what.ifEmpty { "a trade" }}."))
-            inPlan?.let { add(app("It was")); add(mine(if (it) "in my plan." else "not in my plan.")) }
+            inPlan?.let { add(app("It was")); add(plan(it)) }
             // Two at most. The rest are on the website.
             val did = did.filter { tags?.contains(it.first) == true }.take(2).joinToString(" and ") { it.second }
             if (did.isNotEmpty()) { add(app("I")); add(mine("$did.")) }

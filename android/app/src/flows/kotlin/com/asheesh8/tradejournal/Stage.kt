@@ -32,6 +32,8 @@ abstract class Stage(private val nodes: SemanticsNodeInteractionsProvider) {
     abstract fun quit()
     abstract fun back()
     abstract fun shot(name: String)
+    /** Sets the phone to dark, or back. */
+    abstract fun night(on: Boolean)
     protected abstract fun wait(what: String, until: () -> Boolean)
     /** Lets this much time pass, and no more. */
     protected abstract fun pass(millis: Long)
