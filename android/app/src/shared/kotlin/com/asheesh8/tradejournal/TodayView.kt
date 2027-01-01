@@ -256,13 +256,15 @@ private fun StoppedView(why: Why, state: DayState) {
     val isAccountGone = why == Why.account
     val headline = if (isAccountGone) "$accountName has nothing left." else "I’m done for today."
     val surface = LocalSurface.current
+    // On a narrow phone it still stands on two lines.
+    val headlineSize = minOf(84, (LocalWidth.current.value * 0.225f).toInt())
     TodayPage(
         // A trade past the limit is logged from Journal. Here the day is over.
         panel = { CloseTheDay() },
         line = { MyPlanLine() },
     ) {
         Ink(if (isAccountGone) surface.mark else surface.ink) {
-            Words(listOf(mine(headline)), if (isAccountGone) 60 else 84)
+            Words(listOf(mine(headline)), if (isAccountGone) 60 else headlineSize)
         }
         val stop = pit.checkIn.stop
         val past = if (stop == null) null else pastTheStop(stop, pit.ledger.trades(pit.day))

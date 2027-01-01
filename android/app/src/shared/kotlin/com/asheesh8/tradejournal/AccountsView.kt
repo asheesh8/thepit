@@ -107,8 +107,12 @@ private val PropAccount.countsOpenProfit
 /** The number, and what it is a number of beside it, or under it when there is no room. */
 @Composable
 private fun AmountBeside(number: String, words: String) {
-    if (stacked)
-        Column {
+    val ruler = rememberRuler()
+    // The block is a little narrower than the page.
+    val room = LocalWidth.current.value - 4
+    val fits = ruler.measure(number, true) * 62 + 10 + ruler.measure(words, false) * 17 <= room
+    if (stacked || !fits)
+        Column(Modifier.padding(top = if (stacked) 0.dp else 10.dp)) {
             OneLine(number, 62.dp.fixed, tracking = -0.055f)
             Label(words, 17, weight = Regular)
         }
