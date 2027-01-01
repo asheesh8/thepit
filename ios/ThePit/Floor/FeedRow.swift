@@ -6,6 +6,8 @@ struct FloorRow: View {
     let item: FloorItem
     /// In the feed a tap opens it. On its own page it is already open.
     var opens = true
+    /// Off on a page that is all one person's.
+    var showsPerson = true
     /// Just to look at, before it is shared.
     var still = false
     /// On its own page, where the replies are counted under it.
@@ -17,8 +19,7 @@ struct FloorRow: View {
 
     var body: some View {
         Block(marked: item.inPlan == false) {
-            Button { pit.floor.open(.person(item.by)) } label: { Byline(name: item.name, photo: item.photo, note: kind, at: item.at).padding(.horizontal, 14).padding(.vertical, 11) }
-                .buttonStyle(Pressed()).disabled(still)
+            if showsPerson { person } else { kindAndDay }
             if opens {
                 Button(action: open) { middle }.buttonStyle(Pressed()).accessibilityLabel(spoken).accessibilityHint("Opens it")
             } else {
@@ -28,6 +29,26 @@ struct FloorRow: View {
         }
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place = $0 }
         .opacity(opens && pit.floor.isLifted(key) ? 0 : 1)
+    }
+
+    private var person: some View {
+        Button { pit.floor.open(.person(item.by)) } label: {
+            Byline(name: item.name, photo: item.photo, note: kind, at: item.at)
+                .padding(.horizontal, 14).padding(.vertical, 11)
+        }
+        .buttonStyle(Pressed())
+        .disabled(still)
+    }
+
+    private var kindAndDay: some View {
+        HStack {
+            Text(kind)
+            Spacer(minLength: 8)
+            Text(item.at.onTheFloor)
+        }
+        .font(.pitLabel(15)).foregroundStyle(Color.soft)
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
     }
 
     private func open() { pit.floor.open(.item(item.ref), lifting: key, from: place) }

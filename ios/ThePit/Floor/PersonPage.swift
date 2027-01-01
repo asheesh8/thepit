@@ -17,7 +17,7 @@ struct PersonPage: View {
     var body: some View {
         let floor = pit.floor
         VStack(spacing: 0) {
-            FloorBar(more: person?.blocked == false && !mine) {
+            FloorBar(title: mine ? "How others see my page" : nil, more: person?.blocked == false && !mine) {
                 if let person {
                     Button("Report") { floor.open(.report(Reported(.person, id, by: id, name: person.name))) }
                     Button("Block", role: .destructive) { asking = true }
@@ -37,7 +37,8 @@ struct PersonPage: View {
                         }
                         if !person.blocked { PersonDetailsBlock(person: person) }
                         if person.blocked { ForEach(floor.groups(with: id)) { group(in: $0) } } else if let refs {
-                            Shared(refs: refs)
+                            if !refs.isEmpty { BlockTitle(title: "Posts") }
+                            OnePersonsPosts(refs: refs)
                         }
                     }
                 }
@@ -187,13 +188,18 @@ private struct PlanLine: View {
     }
 }
 
-/// What someone shared, newest first.
-struct Shared: View {
+/// What one person shared, newest first. The page says whose it is, so the posts don't.
+struct OnePersonsPosts: View {
     let refs: [FloorItem.Ref]
     @Environment(Pit.self) private var pit
+
     var body: some View {
-        BlockTitle(title: refs.isEmpty ? "No posts yet" : "Posts")
-        LazyVStack(spacing: 12) { ForEach(refs, id: \.self) { ref in if let item = pit.floor.items[ref] { FloorRow(item: item) } } }
+        if refs.isEmpty { BlockTitle(title: "No posts yet") }
+        LazyVStack(spacing: 12) {
+            ForEach(refs, id: \.self) { ref in
+                if let item = pit.floor.items[ref] { FloorRow(item: item, showsPerson: false) }
+            }
+        }
     }
 }
 
