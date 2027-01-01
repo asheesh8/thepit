@@ -170,7 +170,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(d, m).page, .stopped(.trades))
         let n = ledger(), e = signed(.stopForDay)
         for _ in 0..<2 { n.add(trade(-10, on: n), promise: e.promise, now: monday) }
-        XCTAssertEqual(state(e, n).page, .stopped(.chose))
+        XCTAssertEqual(state(e, n).page, .stopped(.promised))
     }
 
     func testTradingAfterSigningNoTradeStops() {
@@ -328,9 +328,36 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(l.book.hold?.promise, .walkAway)
         let slip = trade(-50, want: .nextSetup, on: l)
         l.add(slip, promise: c.promise, now: monday)
-        XCTAssertEqual(state(c, l).page, .stopped(.chose))
+        XCTAssertEqual(state(c, l).page, .stopped(.promised))
         l.remove(slip)
         XCTAssertNil(l.book.hold)
+    }
+
+    func testAPromiseThatEndedTheDayIsNotSwappedForAWalk() {
+        let l = ledger(), c = signed(.stopForDay, trades: 9), first = trade(10, on: l)
+        l.add(first, promise: c.promise, now: monday)
+        for _ in 0..<2 { l.add(trade(-20, on: l), promise: c.promise, now: monday) }
+        l.add(trade(5, on: l), promise: c.promise, now: monday)
+        l.add(trade(-20, want: .moneyBack, on: l), promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.promised))
+        l.remove(first)
+        XCTAssertEqual(state(c, l).page, .stopped(.promised), "Removing another trade changes nothing")
+    }
+
+    func testTradingAfterChoosingToStopSaysSo() {
+        let l = ledger(), c = signed()
+        for _ in 0..<2 { l.add(trade(-20, on: l), promise: c.promise, now: monday) }
+        l.change { $0.hold = nil; $0.doneDay = TradingDay(self.monday); $0.doneCount = 2 }
+        XCTAssertEqual(state(c, l).page, .stopped(.chose))
+        l.add(trade(-20, on: l), promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.again))
+    }
+
+    func testRemovingAnotherTradeKeepsTheAccountFailed() {
+        let l = ledger(account(.fixed, balance: 48_100)), win = trade(10, on: l)
+        for t in [win, trade(-120, on: l), trade(300, on: l)] { l.add(t, promise: nil, now: monday) }
+        l.remove(win)
+        XCTAssertTrue(l.book.accounts[0].failed)
     }
 
     // MARK: Patterns

@@ -12,12 +12,17 @@ struct DayState: Equatable {
     }
     enum Why: Equatable {
         case loss, trades, account, chose
+        /// They signed that two losses in a row end the day.
+        case promised
+        /// They chose to stop, and then traded.
+        case again
         /// They signed that they wouldn’t trade, and did.
         case noTrade
         /// They closed the day, and then traded.
         case reopened
         /// Stopping because they felt like it isn't an alarm.
-        func isRed(_ ledger: Ledger) -> Bool { self != .chose || ledger.book.hold != nil }
+        static func stopping(after done: Int?, count: Int) -> Why { done.map { count > $0 } ?? false ? .again : .chose }
+        var isRed: Bool { self != .chose }
     }
     enum Smallest: Equatable { case stop, account, daily }
 
@@ -41,8 +46,9 @@ struct DayState: Equatable {
         page = .open
         if ledger.closing(day) != nil { page = .closed; return }
         let reopened = ledger.book.reopened?.day == day, done = ledger.book.doneDay == day
+        let stopped = Why.stopping(after: ledger.book.doneCount, count: count)
         guard checkIn.signedAt != nil else {
-            page = reopened ? .stopped(.reopened) : done ? .stopped(.chose)
+            page = reopened ? .stopped(.reopened) : done ? .stopped(stopped)
                 : ledger.book.hold.map { .hold($0) } ?? .notCheckedIn(started: checkIn.sleep != nil)
             return
         }
@@ -71,7 +77,7 @@ struct DayState: Equatable {
         else if left == 0 { page = .stopped(nearest == .account ? .account : .loss) }
         else if tradesLeft == 0 { page = .stopped(.trades) }
         else if reopened { page = .stopped(.reopened) }
-        else if done { page = .stopped(.chose) }
-        else if let hold = ledger.book.hold { page = hold.promise == .stopForDay && hold.signed ? .stopped(.chose) : .hold(hold) }
+        else if done { page = .stopped(stopped) }
+        else if let hold = ledger.book.hold { page = hold.promise == .stopForDay && hold.signed ? .stopped(.promised) : .hold(hold) }
     }
 }

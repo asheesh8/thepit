@@ -110,10 +110,11 @@ struct PropAccount: Codable, Identifiable, Equatable {
         if atLimit { reached = true }
     }
 
-    /// A trade that was logged by mistake.
-    mutating func undo(_ result: Int) {
+    /// A trade that was logged by mistake. `dip` is how far below today's balance the other trades went, as zero or less.
+    mutating func undo(_ result: Int, dip: Int) {
         reached = nil
         traded(-result)
+        if limit.map({ balance + dip <= $0 }) ?? told.map({ $0 + dip <= 0 }) ?? false { reached = true }
     }
 
     /// The trader typed what the firm shows, in the middle of a session or after the close.
