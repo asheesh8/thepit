@@ -20,7 +20,8 @@ final class PitBossFlowTests: XCTestCase {
 
     private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[label].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "No button: \(label)", file: file, line: line)
+        // Which buttons were there instead says what the last tap really did.
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "No button: \(label). Here: \(app.buttons.allElementsBoundByIndex.map(\.label))", file: file, line: line)
         button.tap()
     }
 
