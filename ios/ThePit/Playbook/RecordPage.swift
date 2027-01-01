@@ -82,8 +82,32 @@ struct RecordPage: View {
     }
 
     private func row(_ trade: Trade) -> some View {
-        let what = "\(trade.side.rawValue.capitalized) \(trade.market), \(trade.day.short)"
-        return BlockRow(name: trade.result.signedDollars, value: what) { pit.page = .trade(trade.id) }
-            .modifier(Marked(on: !trade.inPlan))
+        Button { pit.page = .trade(trade.id) } label: {
+            HStack(spacing: 12) {
+                MarketTile(market: trade.market)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(trade.side.rawValue.capitalized) \(trade.market)").font(.pitButton(18)).tracking(-0.2)
+                    Text("\(reason(trade)), \(trade.day.short)")
+                        .font(.pitLabel(14))
+                        .foregroundStyle(trade.inPlan ? Color.soft : .mark)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(trade.result.signedDollars).font(.pitButton(18)).tracking(-0.2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
+        .modifier(Marked(on: !trade.inPlan))
+    }
+
+    /// "In my plan", or what went wrong: "Chased it".
+    private func reason(_ trade: Trade) -> String {
+        if trade.inPlan { return "In my plan" }
+        guard let label = trade.tag?.label else { return "Not in my plan" }
+        return label.prefix(1).uppercased() + label.dropFirst()
     }
 }

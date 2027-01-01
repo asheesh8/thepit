@@ -29,10 +29,14 @@ struct StrategyList: View {
     }
 
     private func row(_ strategy: Strategy) -> some View {
-        let trades = Score(pit.ledger.book.trades.filter { $0.strategy == strategy.id })
-        let record = trades.all == 0 ? "Not traded yet" : "\(trades.won) of \(trades.all) made money"
+        let trades = pit.ledger.book.trades.filter { $0.strategy == strategy.id }
+        let score = Score(trades)
+        let record = score.all == 0 ? "Not traded yet" : "\(score.won) of \(score.all) made money"
+        let tested = pit.playbook.tests(of: strategy.id).map(\.market)
+        let market = strategy.onlyMarket(tradedOn: trades.map(\.market) + tested)
         return Button { pit.open(.strategy(strategy.id)) } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
+                if let market { MarketTile(market: market) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(strategy.name).font(.pitButton(20)).tracking(-0.3)
                     Text(record).font(.pitLabel(15)).foregroundStyle(Color.soft)

@@ -120,6 +120,7 @@ struct TestingPage: View {
             ])
             Button { change(desk) } label: {
                 HStack(spacing: 12) {
+                    MarketTile(market: desk.market, size: 28)
                     Text("\(desk.side.rawValue.capitalized) \(desk.market), 1R is \(desk.risk.dollars)")
                     Spacer(minLength: 0)
                     Text("Change").underline()
