@@ -1,0 +1,190 @@
+import SwiftUI
+
+/// Typing on the red panel, as many lines as it takes.
+struct Typing: View {
+    let label: String
+    @Binding var text: String
+    var limit = 500
+    var size: CGFloat = 26
+    var focus = true
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("", text: $text, prompt: Text(label).foregroundStyle(.white.opacity(0.8)), axis: .vertical)
+            .lineLimit(1...4)
+            .font(.pitBold(size)).tint(.white)
+            .focused($focused)
+            .onChange(of: text) { _, new in if new.count > limit { text = String(new.prefix(limit)) } }
+            .frame(minHeight: 50)
+            .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
+            .accessibilityLabel(label)
+            .onAppear { if focus { focused = true } }
+    }
+}
+
+/// One trade or post, and what people said about it.
+struct ItemPage: View {
+    let ref: FloorItem.Ref
+    @Environment(Pit.self) private var pit
+    @Environment(\.leave) private var leave
+    @State private var replies: [FloorReply]?
+    @State private var gone = false
+    @State private var writing = false
+    /// Nil answers the trade or post itself.
+    @State private var under: FloorReply?
+    @State private var text = ""
+    @State private var open: UUID?
+    @State private var working = false
+    @State private var removing = false
+
+    var body: some View {
+        let floor = pit.floor, item = floor.items[ref], mine = item?.by == floor.me?.id
+        VStack(spacing: 0) {
+            TopBar(left: "") { Button("Done", action: leave).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }.modifier(Settles(by: 0))
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if gone {
+                            Words([.app("This"), .mine("isn’t here"), .app("any more.")], size: 60).padding(.leading, 24).padding(.trailing, 20)
+                        } else if let item {
+                            FloorRow(item: item, opens: false).modifier(Lead())
+                        }
+                        VStack(spacing: 0) {
+                            ForEach(FloorThread.order(replies ?? [])) { reply in
+                                row(reply).id(reply.id).transition(.offset(y: 60).combined(with: .opacity))
+                            }
+                            if replies?.isEmpty == true, !gone {
+                                Words([.app(mine ? "Nobody has said anything yet." : "Nobody has said anything yet. What would you tell \(item?.name ?? "them")?")], size: 23).padding(.leading, 24).padding(.trailing, 20).padding(.top, 16)
+                            }
+                        }
+                        .overlay(alignment: .top) { Rule() }
+                        .modifier(Settles())
+                    }
+                    .padding(.bottom, 20)
+                }
+                .onChange(of: replies?.count) { old, new in
+                    if let old, let new, new > old, let last = replies?.last { withAnimation(.settle) { scroll.scrollTo(last.id, anchor: .bottom) } }
+                }
+            }
+            FloorTray(tabs: !writing) {
+                if writing {
+                    Typing(label: under == nil ? "What do you want to say?" : "Answer \(under!.name)", text: $text)
+                    HStack(spacing: 20) {
+                        Plain(label: "Cancel") { writing = false; text = "" }
+                        Main(label: "Reply", action: send).disabled(working || text.trimmed.isEmpty)
+                    }
+                    .padding(.vertical, 10)
+                } else if let item, !gone {
+                    HStack {
+                        if item.kind == .trade, !mine { Plain(label: "Call it out") { floor.open(.callOut(trade: item.id, name: item.name)) }; Spacer() }
+                        Plain(label: "Reply") { under = nil; writing = true }
+                        Spacer()
+                        if mine { Plain(label: item.kind == .trade ? "Stop sharing" : "Take it down") { removing = true } } else { Plain(label: "Report") { floor.open(.report(Reported(item))) } }
+                    }
+                    Rule(faint: true)
+                }
+            }
+        }
+        // Comes back after a callout too, to show it.
+        .task(id: floor.path.last?.page) { if floor.path.last?.page == .item(ref) { await load() } }
+        .confirmationDialog(ref.kind == .trade ? "Stop sharing this trade?" : "Take this down?", isPresented: $removing, titleVisibility: .visible) {
+            Button(ref.kind == .trade ? "Stop sharing" : "Take it down", role: .destructive) { remove() }
+        } message: { Text(ref.kind == .trade ? "It stays in my own log." : "The replies go too.") }
+    }
+
+    private func row(_ reply: FloorReply) -> some View {
+        let mine = reply.by == pit.floor.me?.id
+        return VStack(alignment: .leading, spacing: 0) {
+            Button { pit.floor.open(.person(reply.by)) } label: { Byline(name: reply.name, at: reply.at) }.buttonStyle(Pressed())
+            Button { withAnimation(.settle) { open = open == reply.id ? nil : reply.id } } label: {
+                Words(reply.sentence, size: 25).contentShape(Rectangle())
+            }
+            .buttonStyle(Pressed())
+            .accessibilityHint(open == reply.id ? "Hides what I can do with it" : "Shows what I can do with it")
+            if open == reply.id {
+                HStack(spacing: 24) {
+                    if reply.kind == .callout { Button("Answer") { under = reply; writing = true; open = nil } .frame(minHeight: 44) }
+                    if mine { Button("Take it back") { takeBack(reply) }.frame(minHeight: 44) } else { Button("Report") { open = nil; pit.floor.open(.report(Reported(reply))) }.frame(minHeight: 44) }
+                }
+                .font(.pitButton(17)).transition(.opacity)
+            }
+        }
+        .padding(.leading, reply.under == nil ? 24 : 48).padding(.trailing, 20).padding(.bottom, 14)
+        .overlay(alignment: .top) { Rule(faint: reply.under != nil).padding(.leading, reply.under == nil ? 0 : 48) }
+        .foregroundStyle(Color.pit)
+    }
+
+    private func load() async {
+        do {
+            let thread = try await pit.floor.thread(ref)
+            gone = thread == nil
+            withAnimation(.settle) { replies = thread?.replies ?? [] }
+        } catch is CancellationError {} catch { pit.floor.problem = Floor.words(for: error) }
+    }
+
+    private func send() {
+        let words = text.trimmed, under = under
+        guard !words.isEmpty, !working, let home = pit.floor.home else { return }
+        working = true
+        Task {
+            let sent = await pit.floor.attempt {
+                if let under { try await home.answer(callout: under.under ?? under.id, words) } else { try await home.reply(to: ref, words) }
+            }
+            working = false
+            if sent { text = ""; writing = false; await load() }
+        }
+    }
+
+    private func takeBack(_ reply: FloorReply) {
+        guard let home = pit.floor.home else { return }
+        Task { if await pit.floor.attempt({ try await home.remove(reply) }) { await load() } }
+    }
+
+    private func remove() {
+        guard let home = pit.floor.home else { return }
+        Task { if await pit.floor.attempt({ try await home.remove(ref) }) { pit.floor.drop(ref); leave() } }
+    }
+}
+
+extension String { var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) } }
+
+/// Calling a trade out is finishing a sentence.
+struct CallOutPage: View {
+    let trade: UUID
+    let name: String
+    @Environment(Pit.self) private var pit
+    @Environment(\.leave) private var leave
+    @State private var what: Callout?
+    @State private var because = ""
+    @State private var working = false
+
+    var body: some View {
+        Asking(left: "", back: what == nil ? nil : { what = nil }, cancel: leave, phrases: phrases, largest: what == nil ? 76 : 60) {
+            if let what {
+                Tray(question: "Say why, if you want to.") {
+                    Typing(label: "Because", text: $because, limit: 300)
+                    Main(label: because.trimmed.isEmpty ? "Leave it at that" : "Say it") { send(what) }.disabled(working).padding(.vertical, 12)
+                }
+            } else {
+                Tray(question: "About the trade, not the trader.") {
+                    ForEach(Callout.allCases, id: \.self) { option in Answer(label: option.label, size: 31, height: 47) { what = option } }
+                }
+            }
+        }
+        .modifier(Settles(by: 0))
+    }
+
+    private var phrases: [Phrase] {
+        guard let what else { return [.app("\(name), I call this"), .blank] }
+        return [.app("\(name), I call this"), .mine(what.label + ".")] + (because.trimmed.isEmpty ? [] : [.mine(because)])
+    }
+
+    private func send(_ what: Callout) {
+        guard let home = pit.floor.home, !working else { return }
+        working = true
+        Task {
+            if await pit.floor.attempt({ try await home.callOut(trade: trade, what, because.trimmed) }) { leave() }
+            working = false
+        }
+    }
+}

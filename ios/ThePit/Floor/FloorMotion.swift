@@ -1,0 +1,158 @@
+import SwiftUI
+
+// How the Floor moves. Nothing grows, shrinks or slides as a whole page. What was tapped travels to its new place
+// at the same size, the rest fades in around it, and going back runs the same way in reverse.
+
+private struct HereKey: EnvironmentKey { static let defaultValue = true }
+private struct StopKey: EnvironmentKey { static let defaultValue: Floor.Stop? = nil }
+private struct LeaveKey: EnvironmentKey { static let defaultValue: () -> Void = {} }
+extension EnvironmentValues {
+    /// The page has arrived. False while it is on its way in or out.
+    var here: Bool {
+        get { self[HereKey.self] }
+        set { self[HereKey.self] = newValue }
+    }
+    var stop: Floor.Stop? {
+        get { self[StopKey.self] }
+        set { self[StopKey.self] = newValue }
+    }
+    /// Goes back to the page before.
+    var leave: () -> Void {
+        get { self[LeaveKey.self] }
+        set { self[LeaveKey.self] = newValue }
+    }
+}
+
+extension Animation {
+    /// Quick to start and slow to rest.
+    static let settle = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.5)
+}
+
+/// Holds one page over the feed, and brings it in and out.
+struct Arriving<Content: View>: View {
+    let stop: Floor.Stop
+    @ViewBuilder var content: Content
+    @Environment(Pit.self) private var pit
+    @State private var here = false
+    @State private var leaving = false
+
+    var body: some View {
+        content
+            .background { Color.white.opacity(here ? 1 : 0).ignoresSafeArea() }
+            .environment(\.here, here)
+            .environment(\.stop, stop)
+            .environment(\.leave, leave)
+            // One turn later, so the page knows where its parts are before they move.
+            .task { try? await Task.sleep(for: .milliseconds(20)); withAnimation(.settle) { here = true } }
+    }
+
+    private func leave() {
+        guard !leaving else { return }
+        leaving = true
+        pit.floor.panel = stop.panel ?? pit.floor.panel
+        withAnimation(.settle) { here = false } completion: { pit.floor.path.removeAll { $0.id == stop.id } }
+    }
+}
+
+/// What was tapped: it starts where it was and goes to where it belongs.
+struct Lead: ViewModifier {
+    @Environment(\.here) private var here
+    @Environment(\.stop) private var stop
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var top: CGFloat?
+
+    func body(content: Content) -> some View {
+        let from = still ? nil : stop?.from
+        content
+            .offset(y: here ? 0 : from.flatMap { from in top.map { from - $0 } } ?? 0)
+            .opacity(here || from != nil && top != nil ? 1 : 0)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
+    }
+}
+
+/// Everything else on a page fades in, a little below where it ends up.
+struct Settles: ViewModifier {
+    var by: CGFloat = 14
+    @Environment(\.here) private var here
+    @Environment(\.accessibilityReduceMotion) private var still
+    func body(content: Content) -> some View { content.opacity(here ? 1 : 0).offset(y: here || still ? 0 : by) }
+}
+
+/// The red panel on the Floor. It grows or shrinks from where it was on the page before, and a thin white line keeps
+/// it apart from a red trade that scrolls up against it.
+struct FloorTray<Content: View>: View {
+    var tabs = true
+    @ViewBuilder var content: Content
+    @Environment(Pit.self) private var pit
+    @Environment(\.here) private var here
+    @Environment(\.stop) private var stop
+    @Environment(\.pitScale) private var scale
+    @State private var top: CGFloat?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) { content }.opacity(here ? 1 : 0)
+            if tabs { TabWords() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24)
+        .padding(.top, 18)
+        .padding(.bottom, scale < 0.9 ? 12 : 4)
+        .foregroundStyle(.white)
+        .background(alignment: .bottom) {
+            Color.pit
+                .overlay(alignment: .top) { Color.white.frame(height: 1.5) }
+                .padding(.top, here ? 0 : inset)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { new in
+            top = new
+            if here { pit.floor.panel = new }
+        }
+        .onChange(of: here) { if here, let top { pit.floor.panel = top } }
+    }
+
+    /// How far below or above its own top the red starts while the page comes in.
+    private var inset: CGFloat { stop?.panel.flatMap { old in top.map { old - $0 } } ?? 0 }
+}
+
+/// Covers the bottom share of whatever it masks, and can move.
+struct Filling: Shape {
+    var amount: CGFloat
+    var animatableData: CGFloat { get { amount } set { amount = newValue } }
+    func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX, y: rect.maxY - rect.height * amount, width: rect.width, height: rect.height * amount)) }
+}
+
+/// A box that fills from the bottom when it is on, the way the page fills when a day is signed.
+struct FillButton: View {
+    let label: String
+    let on: Bool
+    var ink = Color.pit, paper = Color.white
+    var size: CGFloat = 17
+    var height: CGFloat = 44
+    var wide = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            words(ink, paper)
+                .overlay { words(paper, ink).mask { Filling(amount: on ? 1 : 0) } }
+                .overlay { Rectangle().strokeBorder(ink, lineWidth: 2) }
+                .animation(.easeOut(duration: 0.3), value: on)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
+        .sensoryFeedback(.selection, trigger: on)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func words(_ ink: Color, _ paper: Color) -> some View {
+        Text(label).font(.pitButton(size)).lineLimit(1).minimumScaleFactor(0.7).monospacedDigit().contentTransition(.numericText())
+            .animation(.easeOut(duration: 0.3), value: label)
+            .padding(.horizontal, 12).frame(maxWidth: wide ? .infinity : nil, minHeight: height - 8)
+            .foregroundStyle(ink).background(paper)
+    }
+}
