@@ -1,43 +1,51 @@
 import SwiftUI
 
-/// Today while I can still trade: what I can lose, what I signed, and the three ways a trade can end.
+/// Today while I can still trade: what I can lose, and the three ways a trade can end. The plan is one tap away.
 struct OpenDayView: View {
     let state: DayState
     @Environment(Pit.self) private var pit
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         Screen {
-            TabTitle(title: pit.day.name, note: pit.day.short) {}
+            TabTitle(title: pit.day.name) {}
         } content: {
             GeometryReader { area in
                 ScrollView {
-                    VStack(spacing: 0) {
-                        whatIsLeft
-                        Hair()
-                        blocks.frame(maxHeight: .infinity, alignment: .top).background(Color.ground)
-                    }
-                    .frame(minHeight: area.size.height, alignment: .top)
+                    page(isShort: area.size.height < 430)
+                        .padding(.horizontal, 24)
+                        .frame(minHeight: area.size.height, alignment: .top)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
             }
         } panel: {
-            justTraded
-            resultButtons
+            if pit.day.newYorkHasClosed() {
+                PanelButton(label: "Close the day") { pit.page = .close(pit.day) }.padding(.bottom, 4)
+            } else {
+                Text("Just traded? How did it go?")
+                    .font(.pitLabel(16))
+                    .padding(.bottom, 10)
+                    .modifier(Arrives())
+                resultButtons
+            }
         }
     }
 
-    // MARK: What is left
-
-    private var whatIsLeft: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Tally(value: state.left, largest: 132)
-            Words(meaning, size: 24)
-            if let stop = pit.checkIn.stop {
-                LimitRuler(stop: stop.loss, left: state.left, lastLoss: lastLoss)
+    /// A short page, as on an iPhone SE, has room for the ruler or a line of words, not both.
+    private func page(isShort: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 8).frame(maxHeight: 84)
+            Tally(value: state.left, largest: 158)
+            Words(meaning, size: 25).padding(.top, 20)
+            if let stop = pit.checkIn.stop, !textSize.isAccessibilitySize, !isShort || aside == nil {
+                LimitRuler(stop: stop.loss, left: state.left).padding(.top, 22)
             }
+            Spacer(minLength: 20)
+            if let aside { asideWords(aside) }
+            Hair()
+            planLine
         }
-        .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 10)
     }
 
     private var meaning: [Phrase] {
@@ -50,59 +58,68 @@ struct OpenDayView: View {
         }
     }
 
-    /// Says when, but only if losing is why the number is lower.
-    private var lastLoss: String? {
-        guard state.nearest == .stop, state.net < 0 else { return nil }
-        guard let trade = pit.ledger.trades(on: pit.day).last(where: \.lost) else { return nil }
-        return "lost \(trade.at.formatted(date: .omitted, time: .shortened))"
+    // MARK: One line about the number
+
+    private struct Aside {
+        let name: String
+        let value: String
+        var open: (() -> Void)?
     }
 
-    // MARK: Blocks
-
-    private var blocks: some View {
-        VStack(spacing: 10) {
-            SignedSlip(checkIn: pit.checkIn, number: pit.store.signed.count, nextLossCounts: pit.ledger.lossesInARow(on: pit.day) > 0) {
-                pit.page = .checkIn
-            }
-            warningBlock
-            if let last = pit.ledger.noteForToday(pit.day) {
-                let when = last.day == pit.day.previous ? "Last session" : "On \(last.day.short)"
-                Block { BlockRow(name: "\(when) I told myself", value: last.note, style: .over) }
-            }
-        }
-        .padding(.vertical, 10)
-    }
-
-    /// Why the number may be wrong, when the app can't be sure of it.
-    @ViewBuilder private var warningBlock: some View {
+    /// At most one: why the number may be wrong, or what I told myself, until my first trade.
+    private var aside: Aside? {
         if let account = state.account, account.rule == .unknown {
-            Block {
-                BlockRow(name: "I can’t warn you before \(account.name) fails", value: "Tell me how its limit moves", style: .over) {
-                    pit.page = .rules(account.id)
-                }
+            return Aside(name: "I can’t warn you before \(account.name) fails", value: "Tell me how its limit moves") {
+                pit.page = .rules(account.id)
             }
-        } else if let missing = state.missing {
-            Block { BlockRow(name: "Why it’s lower than my log", value: missing, style: .over) }
-        } else if let account = state.account, account.rule == .highestBalance, !account.isLocked {
-            Block { BlockRow(name: account.name, value: "It counts open profit, so it may have less room than I show.", style: .over) }
         }
+        if let missing = state.missing { return Aside(name: "Why it’s lower than my log", value: missing) }
+        guard state.count == 0, let last = pit.ledger.noteForToday(pit.day) else { return nil }
+        let when = last.day == pit.day.previous ? "Last session" : "On \(last.day.short)"
+        return Aside(name: "\(when) I told myself", value: last.note)
+    }
+
+    @ViewBuilder private func asideWords(_ aside: Aside) -> some View {
+        let words = VStack(alignment: .leading, spacing: 1) {
+            Text(aside.name).foregroundStyle(Color.soft)
+            Text(aside.value).underline(aside.open != nil)
+        }
+        .font(.custom(PitFont.regular, size: 19, relativeTo: .body))
+        .multilineTextAlignment(.leading)
+        .padding(.bottom, 18)
+        if let open = aside.open {
+            Button(action: open) { words }.buttonStyle(Pressed())
+        } else {
+            words.accessibilityElement(children: .combine)
+        }
+    }
+
+    // MARK: The plan
+
+    private var planLine: some View {
+        Button { pit.page = .plan } label: {
+            HStack(spacing: 10) {
+                let layout = textSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(spacing: 10))
+                layout {
+                    Text("My plan")
+                        .font(.custom(PitFont.regular, size: 19, relativeTo: .body))
+                        .foregroundStyle(Color.soft)
+                    Text(pit.checkIn.waitingFor ?? "")
+                        .font(.pitButton(19))
+                        .lineLimit(textSize.isAccessibilitySize ? 3 : 1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
+            }
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
     }
 
     // MARK: Panel
-
-    private var justTraded: some View {
-        HStack {
-            Text("Just traded? How did it go?").lineLimit(1).minimumScaleFactor(0.7)
-            Spacer(minLength: 12)
-            if state.count > 0 {
-                Button { pit.page = .close(pit.day) } label: { Text("Close the day").underline().lineLimit(1) }
-                    .buttonStyle(Reach(.trailing))
-            }
-        }
-        .font(.pitLabel(16))
-        .frame(minHeight: 44)
-        .modifier(Arrives())
-    }
 
     /// All three the same size. A loss isn't the day's main event.
     private var resultButtons: some View {
@@ -124,7 +141,7 @@ struct OpenDayView: View {
         Flying(text: label, behind: .card) { pit.page = .log(kind) } words: { lifts in
             Text(label).font(.pitBold(24)).tracking(-0.6).lineLimit(1).fixedSize()
                 .modifier(lifts)
-                .frame(maxWidth: .infinity, minHeight: 54)
+                .frame(maxWidth: .infinity, minHeight: 62)
                 .contentShape(Rectangle())
         }
     }

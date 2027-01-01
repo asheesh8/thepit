@@ -49,6 +49,20 @@ struct BackBar<Trailing: View>: View {
     }
 }
 
+/// The name of an opened page, under its way back.
+struct PageTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.pitBold(30)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 24).padding(.top, 4).padding(.bottom, 12)
+            .overlay(alignment: .bottom) { Hair() }
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// Three squares. Remove, rename, report and block live here, away from the main action.
 struct MoreMenu<Choices: View>: View {
     @ViewBuilder var choices: Choices

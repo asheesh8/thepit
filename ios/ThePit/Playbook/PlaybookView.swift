@@ -493,7 +493,7 @@ private struct LinkPage: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        Asking(left: "", cancel: { pit.page = .trade(id) }, phrases: [.app("This trade was"), .blank], largest: 84) {
+        Asking(left: "", cancel: { pit.page = .moreOfTrade(id) }, phrases: [.app("This trade was"), .blank], largest: 84) {
             Tray(question: "Which of my strategies was it?") {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -513,6 +513,6 @@ private struct LinkPage: View {
         pit.ledger.change { book in
             if let i = book.trades.firstIndex(where: { $0.id == id }) { book.trades[i].strategy = strategy }
         }
-        pit.page = .trade(id)
+        pit.page = .moreOfTrade(id)
     }
 }

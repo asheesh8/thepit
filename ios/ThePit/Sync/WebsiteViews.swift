@@ -18,22 +18,7 @@ struct WebsiteRow: View {
 
     var body: some View {
         Button(action: open) {
-            VStack(spacing: 0) {
-                Rule()
-                HStack(alignment: .top, spacing: 14) {
-                    Text(entry.amount)
-                        .font(.custom(PitFont.regular, fixedSize: 36)).tracking(-1.6).lineLimit(1).minimumScaleFactor(0.5)
-                        .frame(width: 124, height: 36, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Words([.app(entry.what), .app("From the website.")], size: 19)
-                        if !entry.reflection.isEmpty { Text(entry.reflection).font(.pitLabel(15)).lineLimit(2).multilineTextAlignment(.leading) }
-                    }
-                    .padding(.top, 8)
-                }
-                .padding(.top, 9).padding(.bottom, 13)
-            }
-            .padding(.horizontal, 24)
-            .contentShape(Rectangle())
+            TradeRowParts(result: entry.amount, what: entry.what, aside: "website")
         }
         .buttonStyle(Pressed())
         .accessibilityElement(children: .ignore)

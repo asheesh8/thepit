@@ -33,11 +33,25 @@ final class TradeDetailsTests: XCTestCase {
 
     func testTheRulerPutsNothingAtOneEndAndTheStopAtTheOther() {
         let scale = RulerScale(stop: 300, width: 308)
-        XCTAssertEqual(scale.x(0), 4)
-        XCTAssertEqual(scale.x(300), 304)
+        XCTAssertEqual(scale.x(0), 1)
+        XCTAssertEqual(scale.x(300), 307)
         XCTAssertEqual(scale.x(-50), scale.x(0))
         XCTAssertEqual(scale.ticks.last, 300)
-        XCTAssertEqual(scale.labels.first, 0)
-        XCTAssertEqual(scale.labels.last, 300)
+        XCTAssertEqual(scale.ticks.count, 13)
+    }
+
+    func testTheDayCanBeClosedOnceNewYorkHasClosed() throws {
+        let parser = ISO8601DateFormatter()
+        let friday = TradingDay(try XCTUnwrap(parser.date(from: "2027-01-15T15:07:00Z")))
+        let before = try XCTUnwrap(parser.date(from: "2027-01-15T20:59:00Z"))
+        let after = try XCTUnwrap(parser.date(from: "2027-01-15T21:00:00Z"))
+        XCTAssertFalse(friday.newYorkHasClosed(at: before))
+        XCTAssertTrue(friday.newYorkHasClosed(at: after))
+    }
+
+    func testOnlyWhatWentWrongIsNamed() {
+        XCTAssertEqual(Trade(inPlan: false, tag: .chased).planLine, "Not in my plan. I chased it.")
+        XCTAssertEqual(Trade(inPlan: true, handled: .leftAlone).planLine, "In my plan.")
+        XCTAssertEqual(Trade(inPlan: true, handled: .movedStop).planLine, "In my plan. I moved my stop.")
     }
 }

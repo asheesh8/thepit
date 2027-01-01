@@ -1,37 +1,30 @@
 import SwiftUI
 
-/// What I signed this morning, kept in sight like a slip of paper. Tapping it opens every answer.
+/// What I signed this morning, like a slip of paper.
 struct SignedSlip: View {
     let checkIn: CheckIn
     /// The first check-in on this iPhone is number 1.
     let number: Int
-    /// I have just lost, so the promise is about the very next trade.
-    var nextLossCounts = false
-    let open: () -> Void
 
     var body: some View {
-        Button(action: open) {
-            Block {
-                header
-                Color.ink.frame(height: 2)
-                VStack(alignment: .leading, spacing: 7) {
-                    ForEach(lines) { line in SlipLine(line: line) }
-                }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                stub
+        Block {
+            header
+            Color.ink.frame(height: 2)
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(lines) { line in SlipLine(line: line) }
             }
+            .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 18)
+            stub
         }
-        .buttonStyle(Pressed())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
-        .accessibilityAddTraits(.isButton)
     }
 
     private var signedTime: String { (checkIn.signedAt ?? .now).formatted(date: .omitted, time: .shortened) }
 
     private var header: some View {
         HStack {
-            Text("What I signed").font(.pitButton(17))
+            Text("Signed").font(.pitButton(17))
             Spacer(minLength: 12)
             Text(signedTime).font(.pitLabel(15)).foregroundStyle(Color.soft)
         }
@@ -53,15 +46,13 @@ struct SignedSlip: View {
 
     private var lines: [SlipLine.Line] {
         var lines: [SlipLine.Line] = []
-        if let stop = checkIn.stop { lines.append(.init(name: "Stop", value: stop.label)) }
         if let waitingFor = checkIn.waitingFor {
             lines.append(.init(name: "Wait for", value: waitingFor))
             // My own strategy says for itself when I get in.
             if checkIn.setup != .own { lines.append(.init(name: "Get in", value: "off the \(checkIn.entryMinutes)-minute")) }
         }
-        if let promise = checkIn.promise {
-            lines.append(.init(name: nextLossCounts ? "If I lose again" : "Two losses", value: promise.words))
-        }
+        if let stop = checkIn.stop { lines.append(.init(name: "Stop", value: stop.label)) }
+        if let promise = checkIn.promise { lines.append(.init(name: "Two losses", value: promise.words)) }
         return lines
     }
 

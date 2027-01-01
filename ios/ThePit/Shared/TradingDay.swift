@@ -28,6 +28,12 @@ struct TradingDay: Codable, Equatable {
         Self.newYork.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
     }
 
+    /// New York stock trading ends at 4:00 PM. Futures go on, but for most people the day is done.
+    func newYorkHasClosed(at now: Date = Clock.now) -> Bool {
+        let close = DateComponents(year: year, month: month, day: day, hour: 16)
+        return now >= Self.newYork.date(from: close)!
+    }
+
     func isDayBefore(_ other: TradingDay) -> Bool {
         Self.newYork.dateComponents([.day], from: noon, to: other.noon).day == 1
     }
