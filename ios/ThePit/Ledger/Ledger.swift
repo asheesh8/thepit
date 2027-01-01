@@ -211,6 +211,23 @@ final class Ledger {
         }
     }
 
+    /// Gives an account a new name everywhere the journal mentions it.
+    /// Fees and payouts point to their account by name, so they have to move with it.
+    func renameAccount(_ id: UUID, to newName: String) {
+        guard let oldName = account(id)?.name else { return }
+        change { book in
+            for i in book.accounts.indices where book.accounts[i].id == id {
+                book.accounts[i].name = newName
+            }
+            for i in book.money.indices where book.money[i].account == oldName {
+                book.money[i].account = newName
+            }
+            if book.taken?.account.name == oldName {
+                book.taken?.account.name = newName
+            }
+        }
+    }
+
     func close(_ closing: Closing) {
         change { book in
             book.closings.removeAll { $0.day == closing.day }
