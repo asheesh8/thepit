@@ -40,6 +40,16 @@ extension PitBoss {
         var parts: Parts?
 
         var paragraphs: [String] { text.paragraphsWithoutMarks }
+
+        /// The first sentence and everything after it, for a page that says the first one larger.
+        /// No opening when the first sentence is too long to read as a headline.
+        var openingAndRest: (opening: String?, rest: String) {
+            let all = paragraphs.joined(separator: "\n\n")
+            let firstSentence = all.prefixMatch(of: #/[^\n]+?(?:[.!?]+(?=\s|$)|(?=\n|$))/#)?.output ?? ""
+            guard !firstSentence.isEmpty, firstSentence.count <= 80 else { return (nil, all) }
+            let rest = all.dropFirst(firstSentence.count).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (String(firstSentence), rest)
+        }
     }
 
     /// A critique in the parts the server names. The app never works them out from the text.
