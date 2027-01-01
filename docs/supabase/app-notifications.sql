@@ -8,6 +8,7 @@
 
 create extension if not exists pg_net;
 
+-- An iPhone has two addresses, one for alerts and one for calls. An Android phone has one for both, kept as 'alert'.
 create table if not exists public.devices (
   token      text        primary key check (length(token) between 32 and 4096),
   user_id    uuid        not null references public.profiles(id) on delete cascade,
@@ -135,7 +136,7 @@ begin
   left join public.alert_settings a on a.user_id = d.user_id
   where case
     when m.is_call and m.room_type = 'dm' then
-      coalesce(a.calls, true) and d.kind = 'call'
+      coalesce(a.calls, true) and (d.kind = 'call' or d.platform = 'android')
       and m.created_at > now() - interval '30 seconds'
       -- The same rule as for the live ring: both follow each other.
       and exists (select 1 from public.follows f where f.follower_id = m.user_id and f.following_id = people.id)

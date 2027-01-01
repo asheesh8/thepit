@@ -93,7 +93,7 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
     const say = (who: typeof a, body: string, where = room) => call('rest/v1/live_room_messages', { room_id: where, user_id: who.id, body }, who.token)
     // Apple's addresses are hex, so the names are written that way: the pretend server reads them back.
     const phone = (who: typeof a, token: string, kind: string, platform = 'ios') => call('rest/v1/rpc/register_device', { p_token: address(token, platform), p_kind: kind, p_platform: platform, p_app: 'com.example.pit', p_test: true }, who.token)
-    for (const [token, kind, platform] of [['alert', 'alert', 'ios'], ['ring', 'call', 'ios'], ['dead', 'alert', 'ios'], ['gring', 'call', 'android'], ['galert', 'alert', 'android']]) assertEquals((await phone(b, token, kind, platform)).status, 204)
+    for (const [token, kind, platform] of [['alert', 'alert', 'ios'], ['ring', 'call', 'ios'], ['dead', 'alert', 'ios'], ['google', 'alert', 'android']]) assertEquals((await phone(b, token, kind, platform)).status, 204)
     await phone(a, 'mine', 'alert')
     const clear = () => { apple.length = 0; google.length = 0 }
 
@@ -136,6 +136,9 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
       assertEquals([apple.length, google.length], [1, 1])
       assertEquals([apple[0].headers['apns-topic'], apple[0].headers['apns-push-type'], apple[0].headers['apns-expiration']], ['com.example.pit.voip', 'voip', '0'])
       assertEquals(apple[0].body.room, room)
+      // An Android phone has one address, so the same one that gets messages has to ring.
+      const { token, data } = google[0].body.message
+      assertEquals([token, data.how, data.room], [address('google', 'android'), 'ring', room])
       assert(apple[0].body.name !== '@liar')
     })
     await t.step('choices are kept to', async () => {
@@ -157,7 +160,7 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
     await t.step('a phone follows whoever signed in last', async () => {
       clear()
       const c = await trader()
-      await phone(c, 'alert', 'alert'); await phone(c, 'galert', 'alert', 'android')
+      await phone(c, 'alert', 'alert'); await phone(c, 'google', 'alert', 'android')
       await say(a, 'for b only'); await rest()
       assertEquals(apple.length + google.length, 0)
       await phone(b, 'alert', 'alert')
