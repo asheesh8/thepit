@@ -30,6 +30,8 @@ struct SettingsView: View {
                     Block {
                         BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
                         Hair()
+                        BlockRow(name: "News and sessions") { pit.page = .market }
+                        Hair()
                         BlockRow(name: "Learn to journal") { pit.page = .learn }
                         if !pit.sync.website.rules.isEmpty { Hair(); BlockRow(name: "My rules", value: "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
                     }
