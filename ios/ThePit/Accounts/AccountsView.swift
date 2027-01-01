@@ -22,6 +22,9 @@ struct AccountsView: View {
                         }
                     }
                     Block { BlockRow(name: "Fees and payouts") { pit.page = .money } }
+                    if let removed = pit.ledger.returnableAccount {
+                        Plain(label: "Bring back \(removed.name)") { pit.ledger.bringBackAccount() }
+                    }
                 }
                 .padding(.vertical, 12)
             }
@@ -178,7 +181,7 @@ struct RulesView: View {
         } panel: {}
         .confirmationDialog("Remove \(account.name)?", isPresented: $removing, titleVisibility: .visible) {
             Button("Remove it", role: .destructive) {
-                pit.ledger.change { $0.accounts.removeAll { $0.id == id } }
+                pit.ledger.remove(account: id)
                 pit.show(.accounts)
             }
         } message: { Text("Its trades stay in the log.") }

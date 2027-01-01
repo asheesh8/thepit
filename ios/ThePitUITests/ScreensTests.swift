@@ -196,6 +196,16 @@ final class ScreensTests: XCTestCase {
         type("24000"); tap("Keep it"); type("24600"); tap("Keep it"); tap("Back to Account"); says("$600")
     }
 
+    func testAnAccountRemovedByMistakeComesBack() {
+        launch("-demo", "-signed")
+        tab("Accounts"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lucid")).firstMatch.tap()
+        tap("Tell me its rules"); tap("More"); tap("Remove this account"); tap("Remove it")
+        let bringBack = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bring back Lucid")).firstMatch
+        XCTAssertTrue(bringBack.waitForExistence(timeout: 5)); shot("79-bring-back"); bringBack.tap()
+        let account = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lucid")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout: 5)); XCTAssertFalse(bringBack.exists)
+    }
+
     /// The walk goes by the clock, so closing the app or locking the phone doesn't stop it.
     func testTheWalkKeepsGoingWhileTheAppIsClosed() {
         launch("-demo", "-signed")
