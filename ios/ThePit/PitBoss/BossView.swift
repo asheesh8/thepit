@@ -163,20 +163,21 @@ private struct BossReply: View {
                                     .opacity(shown > i + 1 ? 1 : 0)
                                 }
                             } else {
-                                // No critique, so no headline and no labels.
-                                ForEach(Array(critique.paragraphs.enumerated()), id: \.offset) { i, line in
-                                    Words([.app(line)], size: 26).opacity(shown > i ? 1 : 0)
-                                }
+                                // No critique, so no headline and no labels. The trader may need help, so nothing here waits.
+                                ForEach(Array(critique.paragraphs.enumerated()), id: \.offset) { _, line in Words([.app(line)], size: 26) }
+                                BossHelp()
                             }
-                            Text("An AI wrote this from my words alone. It can be wrong, and it isn’t financial advice.").font(.pitLabel(16))
+                            Text(parts == nil ? "Pit Boss is an AI. Nobody at \(Bundle.main.appName) has read this." : "An AI wrote this from my words alone. It can be wrong, and it isn’t financial advice.").font(.pitLabel(16))
                             if pit.boss.saveFailed { Text("This iPhone is full or locked, so this answer isn’t saved.").font(.pitLabel(16)) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, 24).padding(.trailing, 20).padding(.top, 22).padding(.bottom, 26)
                         Rectangle().fill(Color.line).frame(height: 1).padding(.leading, 24).padding(.trailing, 20).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("What it read").font(.pitLabel(16)).foregroundStyle(Color.soft).accessibilityAddTraits(.isHeader)
-                            Words([.app(critique.words)], size: 21)
+                            if parts != nil {
+                                Text("What it read").font(.pitLabel(16)).foregroundStyle(Color.soft).accessibilityAddTraits(.isHeader)
+                                Words([.app(critique.words)], size: 21)
+                            }
                             if changed, parts != nil {
                                 Words([.app("I’ve changed this since.")], size: 25).padding(.top, 10)
                                 Button(action: again) {
@@ -201,11 +202,48 @@ private struct BossReply: View {
             Button("Delete it", role: .destructive, action: forget)
         }
         .task {
-            guard fresh, !still else { shown = .max; return }
+            guard fresh, !still, let parts else { shown = .max; return }
             // The words stay where they are and come up one part at a time.
-            for part in 1...max(1, parts.map { $0.labeled.count + 1 } ?? critique.paragraphs.count) {
+            for part in 1...(parts.labeled.count + 1) {
                 withAnimation(.easeOut(duration: 0.3)) { shown = part }
                 try? await Task.sleep(for: .milliseconds(450))
+            }
+        }
+    }
+}
+
+/// People to call, under any reply that isn't a critique. Both lines are only in the US.
+/// Numbers checked 2027-01-01 at 988lifeline.org and ncpgambling.org. Check them again before launch.
+private struct BossHelp: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Free, day and night, in the US").font(.pitLabel(16)).foregroundStyle(Color.soft).accessibilityAddTraits(.isHeader).padding(.bottom, 8)
+            Line(name: "988", number: "988", when: "If I’m thinking about hurting myself")
+            Line(name: "1-800-MY-RESET", number: "18006973738", when: "If trading has started to feel like gambling")
+            Rectangle().fill(Color.line).frame(height: 1).accessibilityHidden(true)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private struct Line: View {
+        let name: String, number: String, when: String
+        @State private var asking = false
+        @Environment(\.openURL) private var open
+
+        var body: some View {
+            Button { asking = true } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Call or text \(name)").font(.pitButton(21))
+                    Text(when).font(.pitLabel(16))
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading).contentShape(Rectangle())
+                .overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 1) }
+            }
+            .buttonStyle(Pressed())
+            .confirmationDialog(name, isPresented: $asking, titleVisibility: .visible) {
+                Button("Call") { open(URL(string: "tel:\(number)")!) }
+                Button("Text") { open(URL(string: "sms:\(number)")!) }
             }
         }
     }

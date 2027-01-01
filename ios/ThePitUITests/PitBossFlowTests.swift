@@ -66,6 +66,12 @@ final class PitBossFlowTests: XCTestCase {
         launch("-server"); chase(); tap("Ask Pit Boss"); says("my ThePit account."); shot("980-signed-out"); app.terminate()
         launch("-server", "-in", "-boss-done"); chase(); tap("Ask Pit Boss"); tap("I agree, show me the words"); tap("Send these words")
         says("done for today"); XCTAssertFalse(app.buttons["Done for today"].isEnabled); shot("981-done-for-today"); app.terminate()
+        // Someone who needs help gets words and people to call, and no critique.
+        launch("-server", "-in", "-boss-help"); chase(); tap("Ask Pit Boss"); tap("I agree, show me the words"); tap("Send these words")
+        says("This matters more"); shot("982-help")
+        XCTAssertFalse(app.staticTexts["What happened"].exists || app.staticTexts["What it read"].exists || app.buttons["Ask again"].exists)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Call or text 988")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Call"].waitForExistence(timeout: 5) && app.buttons["Text"].exists); app.terminate()
         // Without a server there is nothing to ask, so there is no button.
         launch(); chase()
         XCTAssertTrue(app.buttons["Add a note"].waitForExistence(timeout: 5))

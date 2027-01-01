@@ -55,7 +55,8 @@ enum Samples {
                 // Long enough to see that it is reading.
                 try await Task.sleep(for: .seconds(2))
                 if ProcessInfo.processInfo.arguments.contains("-boss-done") { return (Data(), 429) }
-                reply = roast
+                reply = ProcessInfo.processInfo.arguments.contains("-boss-help")
+                    ? ["text": "This matters more than any trade. You don’t have to carry it alone.\n\nPlease talk to someone you trust today, or to one of the people below."] : roast
             case "profiles": reply = query.contains("eq.taken") ? [["id": UUID().uuidString]] : []
             case "entries":
                 func trade(_ n: Int, _ symbol: String, _ side: String, _ pnl: Double?, _ text: String, hoursAgo: Double) -> [String: Any] {
