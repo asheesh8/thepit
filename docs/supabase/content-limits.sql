@@ -147,7 +147,8 @@ end $$;
 
 -- Posting speed ------------------------------------------------------------------
 
--- Trades and the journal have no speed limit, so syncing a phone is not slowed down.
+-- Private trades and journal entries have no speed limit, so syncing a phone is not
+-- slowed down. Sharing them publicly does (below).
 create or replace function public.limit_posting_speed()
 returns trigger
 language plpgsql
@@ -182,6 +183,24 @@ begin
   end loop;
 end $$;
 
+do $$
+declare r record;
+begin
+  for r in
+    select * from (values ('entries', 30), ('strategies', 30), ('backtest_reflections', 30)) as t(name, per_minute)
+  loop
+    execute format('drop trigger if exists limit_sharing_speed on public.%I', r.name);
+    execute format('drop trigger if exists limit_sharing_speed_update on public.%I', r.name);
+    execute format(
+      'create trigger limit_sharing_speed before insert on public.%I
+       for each row when (new.is_public) execute function public.limit_posting_speed(%L)', r.name, r.per_minute);
+    execute format(
+      'create trigger limit_sharing_speed_update before update on public.%I
+       for each row when (new.is_public and not old.is_public)
+       execute function public.limit_posting_speed(%L)', r.name, r.per_minute);
+  end loop;
+end $$;
+
 -- Cleanup is for signed-in users ---------------------------------------------
 
 revoke all on function public.cleanup_stale_live_rooms() from public, anon;
@@ -191,3 +210,8 @@ commit;
 
 -- To see usernames that would not be allowed today:
 --   select id, username from public.profiles where username !~ '^[a-z0-9_]{3,30}$';
+-- Before running: these addresses should all be the project's own address, the same
+-- one that sign-in tokens carry as "iss". With a custom domain they can differ.
+--   select distinct substring(avatar_url from '^https?://[^/]+') from public.profiles
+--   union select substring(media_url from '^https?://[^/]+') from public.posts
+--   union select substring(chart_url from '^https?://[^/]+') from public.entries;

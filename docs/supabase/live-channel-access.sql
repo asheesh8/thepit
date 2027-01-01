@@ -35,16 +35,12 @@ begin
         and ((r.host_id = auth.uid() and r.dm_peer_id = v_id)
           or (r.dm_peer_id = auth.uid() and r.host_id = v_id))
     )
-    and exists (
-      select 1 from public.follows f1
-      where f1.follower_id = auth.uid() and f1.following_id = v_id
-    )
-    and exists (
-      select 1 from public.follows f2
-      where f2.follower_id = v_id and f2.following_id = auth.uid()
-    );
+    and public.follow_each_other(auth.uid(), v_id);
   end if;
 
+  if p_sending then
+    return public.can_post_in_live_room(v_id);
+  end if;
   return public.can_enter_live_room(v_id);
 end;
 $$;
