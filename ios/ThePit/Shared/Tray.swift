@@ -11,7 +11,8 @@ struct Tray<Content: View>: View {
             if let question {
                 Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8).modifier(Arrives(part: .question)).id(question).accessibilityAddTraits(.isHeader)
             }
-            content
+            // Keypads, switches and lines wait until the old answers have gone.
+            content.modifier(Arrives(part: .tray))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 24)

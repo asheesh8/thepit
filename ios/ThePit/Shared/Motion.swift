@@ -101,7 +101,6 @@ final class Motion {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if self.turn == mine, !self.arrived { self.moving = false } }
         // In case nothing is ever drawn.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Self.length * Self.pace) { if self.turn == mine { self.moving = false } }
-        NSLog("AUDIT move %d, picture %d", turn, old == nil ? 0 : 1)
     }
 
     /// The clock starts with the first picture drawn, so a phone that needs a moment shows the whole movement.
@@ -110,7 +109,6 @@ final class Motion {
         started = true
         start = date
         let mine = turn
-        NSLog("AUDIT drawn %d", turn)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.length * Self.pace) { if self.turn == mine { self.moving = false } }
     }
 
@@ -375,14 +373,14 @@ struct PanelBack: ViewModifier {
 
 /// New answers rise into place, the lower ones from a little further down. The button itself is there from the start.
 struct Arrives: ViewModifier {
-    enum Part { case question, answer, page }
+    enum Part { case question, answer, page, tray }
     var part = Part.answer
     @Environment(Motion.self) private var motion: Motion?
     @State private var here = false
 
     func body(content: Content) -> some View {
         let here = here, part = part
-        let delay = switch part { case .question: 0.26; case .answer: 0.4; case .page: 0.14 }
+        let delay = switch part { case .question: 0.26; case .answer: 0.4; case .page: 0.14; case .tray: 0.22 }
         content
             .animation(motion?.moving == true ? .timingCurve(0.16, 1, 0.3, 1, duration: (part == .answer ? 0.55 : 0.4) * Motion.pace).delay(delay * Motion.pace) : nil) { view in
                 view

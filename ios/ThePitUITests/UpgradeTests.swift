@@ -26,6 +26,7 @@ final class UpgradeTests: XCTestCase {
         let name = app.textFields["Account name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Apex 50K")
         let room = app.textFields["Dollars left"]; room.tap(); room.typeText("1250"); tap("$1,250 left")
+        for _ in 0..<3 { tap("plus most trades") }
         tap("type most you can lose"); let loss = app.textFields["Most you can lose"]
         XCTAssertTrue(loss.waitForExistence(timeout: 10)); loss.typeText("200")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stop at $200")).firstMatch.tap(); tap("I walk away for 15 minutes")
