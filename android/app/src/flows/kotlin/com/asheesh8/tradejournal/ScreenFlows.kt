@@ -67,6 +67,14 @@ abstract class ScreenFlows {
         }
     }
 
+    @Test fun aHeldTabIsShownLarge() = on(largeText = true) {
+        launch("-demo", "-signed")
+        offers("Lost")
+        hold(tag = "tab Journal") { shot("99-large-held-tab") }
+        offers("Log a trade")
+        shot("99-large-after-holding")
+    }
+
     @Test fun aMarketOffTheShortList() = on {
         launch("-demo", "-signed")
         tap("Lost")

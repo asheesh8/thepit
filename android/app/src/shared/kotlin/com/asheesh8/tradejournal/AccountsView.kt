@@ -69,13 +69,21 @@ private fun AccountBlock(account: PropAccount) {
     val headline = account.headline(pit.day)
     val line = account.line(pit.day)
     Block {
-        if (!isAmountKnown) Detail(account.name, "Add its rules", first = true, tile = { SizeTile(account) }, open = open)
+        if (!isAmountKnown)
+            Detail(
+                account.nameWithoutSize,
+                "Add its rules",
+                first = true,
+                tile = { SizeTile(account) },
+                spokenName = account.name,
+                open = open,
+            )
         else
             Tap(open, Modifier.fillMaxWidth(), says = "${account.name}, $headline $line") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         SizeTile(account)
-                        Box(Modifier.weight(1f)) { Short(account.name, 18, weight = Bold) }
+                        Box(Modifier.weight(1f)) { Short(account.nameWithoutSize, 18, weight = Bold) }
                         Chevron()
                     }
                     AmountBeside(headline, line)

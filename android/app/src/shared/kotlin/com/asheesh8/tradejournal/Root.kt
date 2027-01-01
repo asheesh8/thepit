@@ -1,6 +1,9 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -26,10 +29,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -46,6 +52,7 @@ import com.asheesh8.tradejournal.rules.answers
 import com.asheesh8.tradejournal.rules.json
 import kotlin.math.floor
 import kotlin.math.max
+import kotlinx.coroutines.delay
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.serializer
 
@@ -73,7 +80,10 @@ fun Root(pit: Pit, platform: Platform) {
             CompositionLocalProvider(
                 LocalScale provides ((maxHeight - 60.dp) / 780.dp).coerceIn(0.7f, 1f),
                 LocalWidth provides column - 48.dp, LocalMargin provides 24.dp + (maxWidth - column) / 2,
-            ) { Here(pit) }
+            ) {
+                Here(pit)
+                pit.heldTab?.let { LargeTab(it, Modifier.align(Alignment.Center)) }
+            }
         }
     }
 }
@@ -180,12 +190,47 @@ private fun TabButton(tab: Tab, isOpen: Boolean, hasNews: Boolean, modifier: Mod
     // Five words have to fit beside each other, so large text makes them only a little larger.
     val letters = if (stacked) 14.dp else 12.dp
     val says = if (hasNews) "${tab.title}, something new" else tab.title
-    Tap(open, modifier, says = says, tag = "tab ${tab.title}", chosen = isOpen, align = Alignment.Center) {
+    val touch = remember { MutableInteractionSource() }
+    ShowLargeWhileHeld(tab, touch)
+    Tap(open, modifier, says, "tab ${tab.title}", chosen = isOpen, align = Alignment.Center, touch = touch) {
         Ink(if (isOpen) look.panelInk else look.soft) {
             Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.newsMark(hasNews, look.panelMark)) { Picture(tab.symbol, 26.dp, isFilled = isOpen) }
                 OneLine(tab.title, letters.fixed, weight = if (isOpen) Bold else Medium, tracking = 0f)
             }
+        }
+    }
+}
+
+/** The words under the symbols are small and hardly grow, so a finger that stays on a tab shows it large. */
+@Composable
+private fun ShowLargeWhileHeld(tab: Tab, touch: InteractionSource) {
+    val pit = LocalPit.current
+    val isPressed by touch.collectIsPressedAsState()
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            delay(LONG_PRESS_MILLIS)
+            pit.heldTab = tab
+        } else if (pit.heldTab == tab) pit.heldTab = null
+    }
+    // A page can close under the finger, and then nothing says that it was lifted.
+    DisposableEffect(tab) { onDispose { if (pit.heldTab == tab) pit.heldTab = null } }
+}
+
+private const val LONG_PRESS_MILLIS = 500L
+
+/** Letting go opens the tab, and sliding off it first does not. */
+@Composable
+private fun LargeTab(tab: Tab, modifier: Modifier) {
+    val look = LocalLook.current
+    Ink(look.buttonInk) {
+        Column(
+            modifier.background(look.button).padding(horizontal = 36.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Picture(tab.symbol, 84.dp, isFilled = true)
+            Gap(8)
+            OneLine(tab.title, 44.dp.fixed, tracking = 0f)
         }
     }
 }

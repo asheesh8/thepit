@@ -124,9 +124,8 @@ fun Rule(modifier: Modifier = Modifier) =
 @Composable
 fun Tap(
     onClick: () -> Unit, modifier: Modifier = Modifier, says: String? = null, tag: String? = null, enabled: Boolean = true, chosen: Boolean? = null,
-    align: Alignment = Alignment.CenterStart, content: @Composable BoxScope.() -> Unit,
+    align: Alignment = Alignment.CenterStart, touch: MutableInteractionSource = remember { MutableInteractionSource() }, content: @Composable BoxScope.() -> Unit,
 ) {
-    val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     var all = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
     if (tag != null) all = all.testTag(tag)

@@ -109,6 +109,8 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     /** Which part of Journal is open: trades or days. */
     var days by mutableStateOf(false)
     private var now by mutableStateOf<Page>(Page.Tabs)
+    /** The tab under a finger that has stayed on it, which is then shown large. */
+    var heldTab by mutableStateOf<Tab?>(null)
     /** The pages under this one, oldest first. Back goes to the last of them. */
     private var under by mutableStateOf(emptyList<Page>())
     var page: Page

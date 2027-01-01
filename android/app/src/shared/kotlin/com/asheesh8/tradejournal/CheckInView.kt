@@ -180,7 +180,18 @@ private fun <T> List<T>.startingWith(first: T?) = if (first == null || first !in
 /** A setting that is already filled in, and a way to change it. */
 @Composable
 fun Choice(label: String, onClick: () -> Unit) = Tap(onClick, Modifier.fillMaxWidth(), says = "$label. Change") {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Box(Modifier.weight(1f)) { Short(label, 17, weight = Bold) }; Label("Change", 17, weight = Bold, lines = 1) }
+    if (stacked) {
+        // Both keep the size that was asked for, so they take a line each.
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Label(label, 17, weight = Bold)
+            Ink(LocalSurface.current.soft) { Label("Change", 17, weight = Bold) }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Short(label, 17, weight = Bold) }
+            Label("Change", 17, weight = Bold, lines = 1)
+        }
+    }
 }
 
 /** What the app says back. They can always keep going. */

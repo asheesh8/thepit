@@ -46,10 +46,19 @@ data class PropAccount(
 ) {
     /** 50 for a 50K account. An account without a starting balance can still say it in its name: "Lucid 25K". */
     val sizeInThousands: Int?
+        get() = if (start >= 1_000) start / 1_000 else sizeInName?.groupValues?.get(1)?.toIntOrNull()
+
+    /** The name where the size already stands beside it: "Topstep Combine" for "Topstep 50K Combine". */
+    val nameWithoutSize: String
         get() {
-            val inName = Regex("(\\d+)\\s?[kK]\\b").find(name)?.groupValues?.get(1)?.toIntOrNull()
-            return if (start >= 1_000) start / 1_000 else inName
+            val size = sizeInName ?: return name
+            if (size.groupValues[1].toIntOrNull() != sizeInThousands) return name
+            val rest = name.removeRange(size.range).replace(Regex("\\s+"), " ").trim()
+            return rest.ifEmpty { name }
         }
+
+    private val sizeInName: MatchResult?
+        get() = Regex("\\b(\\d+)\\s?[kK]\\b").find(name)
 
     /** The balance that fails the account. */
     val limit: Int? get() = if (rule == LimitRule.unknown) null else minOf(mark - maxLoss, lock ?: Int.MAX_VALUE)

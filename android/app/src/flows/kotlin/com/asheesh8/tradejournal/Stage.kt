@@ -109,8 +109,8 @@ abstract class Stage(private val nodes: SemanticsNodeInteractionsProvider) {
     open fun up() { nodes.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performTouchInput { swipeUp(startY = centerY, endY = top + height * 0.1f) } }
 
     /** Holds the button for this long. [during] runs just before letting go. */
-    fun hold(millis: Long = 1500, during: () -> Unit = {}) {
-        val button = nodes.onNode(hasTestTag("hold"))
+    fun hold(millis: Long = 1500, tag: String = "hold", during: () -> Unit = {}) {
+        val button = nodes.onNode(hasTestTag(tag))
         wait("Nothing to hold") { button.exists }
         freeze(true)
         down(button)

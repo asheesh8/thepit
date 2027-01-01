@@ -210,6 +210,8 @@ fun Detail(
     symbol: Symbol? = null,
     /** A tile at the left, in place of a symbol. */
     tile: (@Composable () -> Unit)? = null,
+    /** The name as it is read aloud, when the one on the screen is shorter. */
+    spokenName: String = name,
     open: (() -> Unit)?,
 ) {
     if (!first) Hair()
@@ -225,7 +227,7 @@ fun Detail(
         }
     }
     val tall = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-    if (open != null) Tap(open, tall, says = if (value.isEmpty()) name else "$name, $value", content = face) else Box(tall.semantics(mergeDescendants = true) {}, Alignment.CenterStart, content = face)
+    if (open != null) Tap(open, tall, says = if (value.isEmpty()) spokenName else "$spokenName, $value", content = face) else Box(tall.semantics(mergeDescendants = true) {}, Alignment.CenterStart, content = face)
 }
 
 /** How wide the value is next to its name, which has 1. A short one such as "Off" leaves the name its line. */
