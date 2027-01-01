@@ -239,12 +239,12 @@ struct LogListView: View {
                                 Spacer()
                                 Text(group.trades.count.of("trade"))
                             }
-                            .font(.pitLabel(16)).padding(.top, 14).padding(.bottom, 8)
+                            .font(.pitLabel(16)).padding(.top, 14).padding(.bottom, 8).padding(.horizontal, 24)
                             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                             ForEach(group.trades) { trade in row(trade) }
                         }
                     }
-                    .padding(.horizontal, 24).padding(.bottom, 20)
+                    .padding(.bottom, 20)
                 }
             }
         } panel: {
@@ -255,10 +255,11 @@ struct LogListView: View {
 
     private func name(_ day: TradingDay) -> String { pit.day.week.contains(day) ? day.name : "\(day.name), \(day.short)" }
 
+    /// Trades outside the plan are red, the same as a broken limit in Review.
     private func row(_ trade: Trade) -> some View {
         Button { pit.page = .trade(trade.id) } label: {
             VStack(spacing: 0) {
-                Rule()
+                Rule().opacity(trade.inPlan ? 1 : 0)
                 HStack(alignment: .top, spacing: 14) {
                     Text(trade.result.signedDollars)
                         .font(.pitBold(36)).tracking(-1.6).lineLimit(1).minimumScaleFactor(0.5)
@@ -271,6 +272,9 @@ struct LogListView: View {
                 }
                 .padding(.top, 9).padding(.bottom, 13)
             }
+            .padding(.horizontal, 24)
+            .foregroundStyle(trade.inPlan ? Color.pit : .white)
+            .background(trade.inPlan ? .white : Color.pit)
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())

@@ -7,8 +7,8 @@ final class ScreensTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    private func launch(_ extra: String...) {
-        app.launchArguments = ["-uitest", "-at", friday] + extra
+    private func launch(_ extra: String..., at: String? = nil) {
+        app.launchArguments = ["-uitest", "-at", at ?? friday] + extra
         app.launch()
     }
 
@@ -35,14 +35,14 @@ final class ScreensTests: XCTestCase {
 
     private func hold() { app.descendants(matching: .any)["hold"].firstMatch.press(forDuration: 2) }
 
-    private func lose(_ digits: String, want: String, from button: String = "I took a loss") {
+    private func lose(_ digits: String, want: String, from button: String = "Lost") {
         tap(button); type(digits); tap("I lost $\(digits)"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap(want)
     }
 
     func testADay() {
         launch("-demo", "-signed")
         says("$300"); shot("40-today")
-        tap("I took a loss"); shot("41-log-amount-empty"); type("100"); shot("42-log-amount"); tap("I lost $100")
+        tap("Lost"); shot("41-log-amount-empty"); type("100"); shot("42-log-amount"); tap("I lost $100")
         shot("43-log-market"); tap("short"); tap("MNQ")
         shot("44-log-plan"); tap("not in my plan")
         shot("45-log-tag"); tap("chased it")
@@ -75,6 +75,18 @@ final class ScreensTests: XCTestCase {
         app.terminate()
         launch("-demo"); tap("Look around first")
         says("checked in"); shot("63-morning")
+    }
+
+    /// The walk goes by the clock, so closing the app or locking the phone doesn't stop it.
+    func testTheWalkKeepsGoingWhileTheAppIsClosed() {
+        launch("-demo", "-signed")
+        lose("50", want: "my next setup"); lose("40", want: "my next setup")
+        says("minutes"); app.terminate()
+        launch("-keep", at: "2027-01-01T15:14:00Z")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", "[789] minutes .* seconds left")).firstMatch.waitForExistence(timeout: 5))
+        shot("64-walk-later"); app.terminate()
+        launch("-keep", at: "2027-01-01T15:30:00Z")
+        says("15 minutes."); shot("65-walk-over"); tap("Back to my plan"); says("$210")
     }
 
     func testAccounts() {

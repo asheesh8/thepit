@@ -41,7 +41,10 @@ struct ReviewView: View {
                     }
                     if let habit { Words(habit, size: 27) }
                     if streak > 1 { Words([.app("I’ve opened and closed"), .mine("\(streak) days in a row.")], size: 27) }
-                    ForEach(mistakes, id: \.self) { text in Words([.app(text.said), .mine(text.count)], size: 27) }
+                    ForEach(mistakes, id: \.self) { found in
+                        Words([.app("When I \(found.tag.label), I lost"), .mine("\(found.lost) of \(found.all)."),
+                               .app("On my other trades,"), .mine("\(found.otherLost) of \(found.otherAll).")], size: 27)
+                    }
                     patterns
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
@@ -66,22 +69,32 @@ struct ReviewView: View {
             else if day > pit.day { "" }
             else if day == pit.day { "still open" }
             else { pit.checkIn(on: day) == nil ? "nothing written" : "never closed it" }
+        let broke = closing.map { !$0.keptLimits } ?? false
         let written = closing != nil || pit.checkIn(on: day) != nil
-        return Button { pit.page = .day(day) } label: { VStack(spacing: 0) {
-            Rule()
+        return Button { pit.page = .day(day) } label: { VStack(alignment: .leading, spacing: 0) {
+            Rule().opacity(broke ? 0 : 1)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(day.shortName).font(.pitLabel(18)).frame(minWidth: 46, alignment: .leading)
                 Text(text)
-                    .font(closing?.keptLimits == true ? .pitBold(31) : .custom(PitFont.regular, fixedSize: 31))
+                    .font(closing != nil ? .pitBold(31) : .custom(PitFont.regular, fixedSize: 31))
                     .tracking(-1).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 45)
-            .contentShape(Rectangle())
-        } }
+            if broke, let stop = pit.checkIn(on: day)?.stop {
+                Text("That morning I said I’d stop at \(stop.label).").font(.pitLabel(17)).multilineTextAlignment(.leading).padding(.bottom, 12)
+            }
+        }
+        // The day a limit broke is the one to look at, so it is the red one, edge to edge.
+        .padding(.leading, 24).padding(.trailing, 20)
+        .foregroundStyle(broke ? .white : Color.pit)
+        .background(broke ? Color.pit : .white)
+        .padding(.leading, -24).padding(.trailing, -20)
+        .contentShape(Rectangle())
+        }
         .buttonStyle(Pressed())
         .disabled(!written)
-        .accessibilityLabel("\(day.name), \(text.isEmpty ? "not yet" : text)")
+        .accessibilityLabel("\(day.name), \(text.isEmpty ? "not yet" : text)" + (broke ? pit.checkIn(on: day)?.stop.map { ". That morning I said I’d stop at \($0.label)." } ?? "" : ""))
     }
 
     /// Earlier weeks, one at a time.
@@ -105,16 +118,7 @@ struct ReviewView: View {
             + (later > 0 ? [.app("and planned it for after on"), .mine("\(later).")] : [])
     }
 
-    private struct Pair: Hashable { var said: String; var count: String }
-
-    /// What happened on trades outside the plan, once it has happened five times.
-    private var mistakes: [Pair] {
-        Trade.Tag.allCases.compactMap { tag in
-            let trades = pit.ledger.book.trades.filter { $0.tag == tag }
-            guard trades.count >= Pattern.daysNeeded else { return nil }
-            return Pair(said: "I \(tag.label) \(trades.count.times) and lost", count: "\(trades.filter(\.lost).count) of \(trades.count).")
-        }
-    }
+    private var mistakes: [Pattern.Mistake] { Pattern.mistakes(pit.ledger.book.trades) }
 
     @ViewBuilder private var patterns: some View {
         let days = Pattern.days(pit.store.signed, pit.ledger.book.closings).count

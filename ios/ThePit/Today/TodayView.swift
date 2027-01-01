@@ -27,16 +27,31 @@ struct TodayView: View {
                 Rule().padding(.top, 10)
                 Words(reminder, size: 26)
                 if let warning = warning(state) { Words([.app(warning)], size: 19) }
+                if let last = pit.ledger.noteForToday(pit.day) {
+                    Spacer(minLength: 20)
+                    Text(last.day == pit.day.previous ? "Last session I told myself" : "On \(last.day.short) I told myself").font(.pitLabel(16))
+                    Words([.mine(last.note.ended)], size: 38)
+                }
             }
         } panel: {
-            Shout(label: "I took a loss") { pit.page = .log(.lost) }
+            Text("Just traded? Tell me how it went.").font(.pitLabel(16)).padding(.bottom, 4)
             HStack {
-                Plain(label: "I made money") { pit.page = .log(.made) }
-                Spacer()
-                Plain(label: "Broke even") { pit.page = .log(.even) }
+                result("Lost", .lost)
+                Spacer(minLength: 8)
+                result("Made", .made)
+                Spacer(minLength: 8)
+                result("Even", .even)
             }
             Rule(faint: true)
         }
+    }
+
+    /// All three the same size. A loss isn't the day's main event.
+    private func result(_ label: String, _ kind: LogView.Kind) -> some View {
+        Button { pit.page = .log(kind) } label: {
+            Text(label).font(.pitBold(44)).tracking(-1.1).fixedSize().frame(minHeight: 66).contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
     }
 
     private func meaning(_ state: DayState) -> [Phrase] {
@@ -79,10 +94,10 @@ struct TodayView: View {
             page {
                 Words(started ? [.app("I haven’t"), .mine("finished"), .app("checking in.")] : [.app("I haven’t"), .mine("checked in"), .app("yet.")], size: 80)
                 if let last = pit.ledger.noteForToday(pit.day) {
-                    Words([.app(last.day == pit.day.previous ? "Last session I wrote:" : "On \(last.day.short) I wrote:"), .mine(last.note)], size: 28)
+                    Words([.app(last.day == pit.day.previous ? "Last session I wrote:" : "On \(last.day.short) I wrote:"), .mine(last.note.ended)], size: 28)
                 }
                 if let change = pit.ledger.book.weeks.last?.change, !change.isEmpty {
-                    Words([.app("This week I’m changing one thing:"), .mine(change)], size: 28)
+                    Words([.app("This week I’m changing one thing:"), .mine(change.ended)], size: 28)
                 }
             }
         } panel: {
@@ -118,7 +133,7 @@ struct TodayView: View {
                 Words([.mine(pit.day.name), .app("is closed.")], size: 80)
                 Words([.app(closing?.traded == true ? "I traded \(max(1, pit.ledger.trades(on: pit.day).count).times) and" : "I didn’t trade, and I"),
                        .mine((closing?.keptLimits == true ? "kept my limits" : closing?.kept?.label ?? "") + ".")], size: 30)
-                if let note = closing?.note, !note.isEmpty { Words([.app("Next session:"), .mine(note)], size: 30) }
+                if let note = closing?.note, !note.isEmpty { Words([.app("Next session:"), .mine(note.ended)], size: 30) }
             }
         } panel: {
             Plain(label: "See the week") { pit.show(.review) }
@@ -127,12 +142,15 @@ struct TodayView: View {
     }
 
     private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18, content: content)
-                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
+        GeometryReader { area in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18, content: content)
+                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
+                    .frame(minHeight: area.size.height, alignment: .top)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollIndicators(.hidden)
     }
 }
 
@@ -227,19 +245,29 @@ struct HoldView: View {
     }
 }
 
-/// A limit was reached. The page stays red until the next session.
+/// A limit was reached, and the page stays red until the next session. Choosing to stop is a calm white page.
 struct StoppedView: View {
     let why: DayState.Why
     let state: DayState
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        RedPage {
-            Words([.mine(why == .account ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today.")], size: why == .account ? 64 : 88).padding(.top, 6)
-            Words(reason, size: 32)
-        } panel: {
-            Main(label: "Close the day") { pit.page = .close(pit.day) }.padding(.bottom, 6)
+        if why.isRed(pit.ledger) {
+            RedPage { content } panel: { panel }
+        } else {
+            Screen {
+                TopBar(left: pit.day.name) { EmptyView() }
+            } content: {
+                ScrollView { VStack(alignment: .leading, spacing: 22) { content }.padding(.leading, 24).padding(.trailing, 20) }.scrollBounceBehavior(.basedOnSize)
+            } panel: { panel }
         }
+    }
+
+    private var panel: some View { Main(label: "Close the day") { pit.page = .close(pit.day) }.padding(.bottom, 6) }
+
+    @ViewBuilder private var content: some View {
+        Words([.mine(why == .account ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today.")], size: why == .account ? 64 : 88).padding(.top, 6)
+        Words(reason, size: 32)
     }
 
     private var reason: [Phrase] {

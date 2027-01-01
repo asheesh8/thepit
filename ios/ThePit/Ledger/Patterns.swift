@@ -52,6 +52,17 @@ struct Pattern: Equatable, Identifiable {
         return nil
     }
 
+    struct Mistake: Hashable { var tag: Trade.Tag; var lost: Int, all: Int, otherLost: Int, otherAll: Int }
+
+    /// Trades with one reason against every other trade. Both sides need five different days.
+    static func mistakes(_ trades: [Trade]) -> [Mistake] {
+        Trade.Tag.allCases.compactMap { tag in
+            let some = trades.filter { $0.tag == tag }, others = trades.filter { $0.tag != tag }
+            guard Set(some.map(\.day)).count >= daysNeeded, Set(others.map(\.day)).count >= daysNeeded else { return nil }
+            return Mistake(tag: tag, lost: some.filter(\.lost).count, all: some.count, otherLost: others.filter(\.lost).count, otherAll: others.count)
+        }
+    }
+
     /// Trades off plan after 10:30 in New York, against the ones before it.
     static func late(_ trades: [Trade]) -> (off: Int, all: Int, earlyOff: Int, earlyAll: Int)? {
         var calendar = Calendar(identifier: .gregorian)

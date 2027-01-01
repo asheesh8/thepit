@@ -23,7 +23,7 @@ struct AccountsView: View {
                         VStack(spacing: 0) {
                             ForEach(accounts) { account in
                                 Button { pit.page = .account(account.id) } label: {
-                                    Band(account: account, day: pit.day).frame(height: max(176, area.size.height / CGFloat(accounts.count)))
+                                    Band(account: account, day: pit.day).frame(minHeight: max(176, area.size.height / CGFloat(accounts.count)))
                                 }
                                 .buttonStyle(Pressed())
                             }
@@ -40,6 +40,9 @@ struct AccountsView: View {
 }
 
 extension PropAccount {
+    /// How far the red has risen. Red means room is gone, so an account nobody can work out stays white and says so.
+    func flood(on day: TradingDay) -> Double { room(on: day) == nil && !failed ? 0 : used(on: day) }
+
     func headline(_ day: TradingDay) -> String {
         if failed { return "Failed" }
         return room(on: day)?.dollars ?? "No idea"
@@ -59,7 +62,7 @@ private struct Band: View {
     let day: TradingDay
 
     var body: some View {
-        Flooded(amount: account.used(on: day)) {
+        Flooded(amount: account.flood(on: day)) {
             VStack(alignment: .leading, spacing: 0) {
                 Rule(faint: true)
                 Text(account.name).font(.pitLabel(20)).lineLimit(1).padding(.top, 12).padding(.horizontal, 24)
@@ -86,7 +89,7 @@ struct AccountView: View {
                 EmptyView()
             } content: {
                 ZStack(alignment: .top) {
-                    Flooded(amount: account.used(on: pit.day)) { words(account) }
+                    Flooded(amount: account.flood(on: pit.day)) { words(account) }
                     // Buttons sit outside the flooded copy so each exists once.
                     bar(account)
                 }
@@ -102,7 +105,7 @@ struct AccountView: View {
     }
 
     private func bar(_ account: PropAccount) -> some View {
-        let red = account.used(on: pit.day) > 0.94
+        let red = account.flood(on: pit.day) > 0.94
         return TopBar(left: "") { Button("Change rules") { pit.page = .rules(id) }.frame(minHeight: 44) }
             .overlay(alignment: .leading) {
                 Button("Accounts") { pit.show(.accounts) }.font(.pitLabel(15)).frame(minHeight: 44).padding(.leading, 24)

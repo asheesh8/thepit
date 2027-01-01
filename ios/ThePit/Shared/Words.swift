@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension String {
+    /// Words a trader typed, closed with a period if they left it off.
+    var ended: String { last.map { ".!?".contains($0) } ?? true ? self : self + "." }
+}
+
 extension Phrase {
     /// Bold words that aren't a check-in answer, so they can't be tapped to change one.
     static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) }

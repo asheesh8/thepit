@@ -68,7 +68,7 @@ final class CheckInFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Open ThePit"].waitForExistence(timeout: 5))
         shot("13-signed")
         tap("Open ThePit")
-        XCTAssertTrue(app.buttons["I took a loss"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Lost"].waitForExistence(timeout: 5))
     }
 
     func testGymQuestionWhenChosen() {

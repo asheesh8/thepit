@@ -10,7 +10,11 @@ struct DayState: Equatable {
         case stopped(Why)
         case closed
     }
-    enum Why: Equatable { case loss, trades, account, chose }
+    enum Why: Equatable {
+        case loss, trades, account, chose
+        /// Stopping because they felt like it isn't an alarm.
+        func isRed(_ ledger: Ledger) -> Bool { self != .chose || ledger.book.hold != nil }
+    }
     enum Smallest: Equatable { case stop, account, daily }
 
     var page: Page

@@ -120,8 +120,7 @@ struct CloseView: View {
     private var sentence: [Phrase] {
         var words: [Phrase] = []
         if let note = closing.goalNote {
-            let text = note.hasSuffix(".") ? note : note + "."
-            words = [.app("I told myself:"), .mine(text), .app("I")]
+            words = [.app("I told myself:"), .mine(note.ended), .app("I")]
             guard step != .goal, let goal = closing.goal else { return words + [.blank] }
             // Once answered, only the answer stays, so the sentence doesn't run long.
             words = [.app("I said I’d do one thing and"), .mine(goal.label + ".")]
@@ -147,7 +146,7 @@ struct CloseView: View {
             }
         }
         if step == .note { return words + [.app("Next time,")] + (closing.note.isEmpty ? [.blank] : [.mine(closing.note)]) }
-        return closing.note.isEmpty ? words : words + [.app("Next time,"), .mine(closing.note)]
+        return closing.note.isEmpty ? words : words + [.app("Next time,"), .mine(closing.note.ended)]
     }
 
     private func go(_ next: Step) {

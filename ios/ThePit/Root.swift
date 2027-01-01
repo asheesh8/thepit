@@ -69,7 +69,8 @@ final class Pit {
     var red: Bool {
         guard page == .tabs, tab == .today else { return page == .checkIn && checkIn.signedAt != nil }
         switch state.page {
-        case .hold, .stopped: return true
+        case .hold: return true
+        case .stopped(let why): return why.isRed(ledger)
         default: return false
         }
     }

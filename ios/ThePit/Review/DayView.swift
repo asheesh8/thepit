@@ -62,7 +62,7 @@ struct DayView: View {
     }
 
     private func next(_ closing: Closing) -> [Phrase] {
-        closing.note.isEmpty ? [] : [.app("Next time,"), .mine(closing.note.hasSuffix(".") ? closing.note : closing.note + ".")]
+        closing.note.isEmpty ? [] : [.app("Next time,"), .mine(closing.note.ended)]
     }
 }
 
