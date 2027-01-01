@@ -171,7 +171,11 @@ fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier
     val time = LocalPlatform.current::time
     val shown = time(now)
     val from = day.opens
-    BoxWithConstraints(modifier, Alignment.Center) { val side = minOf(336.dp, maxWidth); Drawn(side.value, "$shown. A dial from ${hour(from, time)} to ${hour(from.plusSeconds(86400), time)}. $said", Modifier.width(side), grows = 0f) {
+    val line = Session.entries.mapNotNull { session -> session.isOpen(now)?.let { session to it.closes } }.minByOrNull { it.second }
+    val left = if (line == null) "All closed" else Duration.between(now, line.second).toMinutes().let { m -> (if (m >= 60) "${m / 60} h " else "") + "${m % 60} min of ${line.first.title} left" }
+    // There is no room for large words in the middle, so then they go under it.
+    val under = stacked
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { BoxWithConstraints(contentAlignment = Alignment.Center) { val side = minOf(336.dp, maxWidth); Drawn(side.value, "$shown. A dial from ${hour(from, time)} to ${hour(from.plusSeconds(86400), time)}. $said", Modifier.width(side), grows = 0f) {
         val c = width / 2
         // The ring leaves room for the hours at its sides, on a small phone too.
         val k = width / 336 * 0.91f
@@ -185,11 +189,11 @@ fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier
         for (session in Session.entries) session.hours(day)?.let { open -> arc(c, (if (session == Session.newYork) 103f else 117f) * k, turn(open.opens) * 360 - 90, (turn(open.closes) - turn(open.opens)) * 360, if (now >= open.closes) look.panelLine else look.ink, 10f) }
         for (release in releases) dot(x(87f, turn(release)), y(87f, turn(release)), 3f)
         if (turn(now) in 0f..1f) ray(turn(now), 146f, 78f, look.mark, 2.5f)
-        say(c, c + 4, shown.substringBefore(' '), 46f / grow, look.ink, Bold)
-        val line = Session.entries.mapNotNull { session -> session.isOpen(now)?.let { session to it.closes } }.minByOrNull { it.second }
-        val under = if (line == null) "All closed" else Duration.between(now, line.second).toMinutes().let { m -> (if (m >= 60) "${m / 60} h " else "") + "${m % 60} min of ${line.first.title} left" }
-        say(c, c + 26, under, 14f / grow)
+        say(c, c + if (under) 14 else 4, shown.substringBefore(' '), 46f / grow, look.ink, Bold)
+        if (!under) say(c, c + 26, left, 14f / grow)
     } }
+        if (under) Label(left, 16, Modifier.padding(horizontal = 14.dp).padding(bottom = 10.dp))
+    }
 }
 
 /** An account from where it fails to where it passes, one tick for every $100. The room that is gone is red, up to its best close. */

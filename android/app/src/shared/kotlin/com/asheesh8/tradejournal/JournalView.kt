@@ -45,6 +45,7 @@ import com.asheesh8.tradejournal.rules.Account
 import com.asheesh8.tradejournal.rules.Closing
 import com.asheesh8.tradejournal.rules.HabitAnswer
 import com.asheesh8.tradejournal.rules.Journal
+import com.asheesh8.tradejournal.rules.Kept
 import com.asheesh8.tradejournal.rules.Limits
 import com.asheesh8.tradejournal.rules.Pattern
 import com.asheesh8.tradejournal.rules.Phrase

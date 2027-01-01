@@ -74,6 +74,10 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
             post(lena, 1_600, "Long one, because I kept asking myself what changed this month. I stopped looking at the number. I write the stop down before the open, I say it out loud, and when it’s gone I close the laptop and go outside. The first week I hated it. The second week I missed two good moves and lived. By the third I noticed I was sleeping. I’m not better at reading ES than I was in November. I’m just not there any more for the trades that used to cost me the whole week. That’s it. That’s the edge, for now.", 31),
             post(lena, 2_900, "Flat and fine.", 5),
         )
+        // Older ones, so that how they stuck to the plan can be seen beside their names.
+        for ((by, kept) in listOf(marcus to "10110111", dee to "111110111")) kept.forEachIndexed { i, one ->
+            items += trade(by, 11_000L + i * 1_440, if (i % 3 == 0) -90 else 130, if (i % 2 == 0) "long" else "short", "MNQ", if (one == '1') listOf("planned") else listOf("unplanned", "fomo"), props = i % 4)
+        }
         // What this trader shared before.
         if (!alone) {
             val me = FloorPerson(mine.id, mine.name)

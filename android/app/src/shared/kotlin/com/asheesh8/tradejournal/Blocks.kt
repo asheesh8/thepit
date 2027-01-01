@@ -124,7 +124,7 @@ fun Heading(title: String, sub: String? = null) = Title(title, sub, Modifier.fil
 @Composable
 fun BackBar(to: String, back: () -> Unit, more: (() -> Unit)? = null, end: @Composable RowScope.() -> Unit = {}) =
     Row(Modifier.fillMaxWidth().padding(start = LocalMargin.current - 6.dp, end = LocalMargin.current).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Tap(back, says = "Back to $to", tag = "back") { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Chevron(back = true); Short(to, 17, weight = Bold) } } }
+        Box(Modifier.weight(1f)) { Tap(back, says = "Back to $to", tag = "back") { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Chevron(back = true); OneLine(to, minOf(17 * LocalDensity.current.fontScale, 23f).dp.fixed, tracking = 0f, smallest = 0f) } } }
         end()
         if (more != null) Tap(more, says = "More", align = Alignment.CenterEnd) { Dots() }
     }
