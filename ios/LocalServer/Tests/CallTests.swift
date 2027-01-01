@@ -276,6 +276,26 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
         #expect(try await phone.sync.asking { try await $0.notices($1) }.isEmpty, "Nothing from someone I blocked, also from before")
     }
 
+    @Test func whatIsNewAndWhatGoesTogether() async throws {
+        let (a, b, _) = try await friends()
+        let c = try await Trader.make(), entry = UUID()
+        _ = try await Trader.call("rest/v1/entries", ["id": entry.uuidString, "user_id": a.id.uuidString, "symbol": "MNQ", "is_public": true] as [String: Any], a.access)
+        for person in [b, c] { _ = try await Trader.call("rest/v1/reactions", ["entry_id": entry.uuidString, "user_id": person.id.uuidString, "type": "props"], person.access) }
+        let phone = Phone(), book = NoticeBook(sync: phone.sync, defaults: phone.defaults)
+        await phone.signIn(a)
+        await book.load()
+        #expect(book.new().count == 3)
+        let lines = NoticeLine.lines(book.notices ?? [])
+        #expect(lines.count == 2 && lines.first { $0.notice.kind == .props }?.others == 1)
+        book.look()
+        #expect(book.new().isEmpty)
+        // Opened again, it still knows.
+        let again = NoticeBook(sync: phone.sync, defaults: phone.defaults)
+        _ = try await Trader.call("rest/v1/comments", ["entry_id": entry.uuidString, "user_id": c.id.uuidString, "body": "nice"], c.access)
+        await again.load()
+        #expect(again.new().map(\.kind) == [.comment])
+    }
+
     @Test func signingOutWithoutAConnectionIsFinishedLater() async throws {
         let a = try await Trader.make(), phone = Phone(), token = UUID().uuidString.replacingOccurrences(of: "-", with: "")
         await phone.signIn(a)

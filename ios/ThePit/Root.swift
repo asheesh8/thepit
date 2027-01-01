@@ -25,6 +25,7 @@ final class Pit {
     let screenShare: ScreenShare
     let window = PictureWindow()
     let alerts: Alerts
+    let notices: NoticeBook
     let floor: Floor
     @ObservationIgnored let motion = Motion()
     /// What Today last said they can still lose, so the next number can count from it.
@@ -43,6 +44,7 @@ final class Pit {
         calls = Calls(sync: sync, tools: tools)
         screenShare = ScreenShare(calls: calls)
         alerts = Alerts(sync: sync, defaults: defaults)
+        notices = NoticeBook(sync: sync, defaults: defaults)
         if let bell = tools?.bell as? PhoneBell {
             bell.onAddress = { [alerts] in alerts.address(.call, $0) }
             alerts.onReach = { bell.reach($0) }
@@ -165,12 +167,12 @@ struct RootView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .preferredColorScheme(pit.red ? .dark : .light)
         .onChange(of: phase) { _, now in
-            if now == .active { pit.refresh(); pit.remind(); pit.calls.listen(); Task { await pit.alerts.look() } }
+            if now == .active { pit.refresh(); pit.remind(); pit.calls.listen(); Task { await pit.alerts.look(); await pit.notices.load() } }
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
         .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.remind() }
-        .onChange(of: pit.sync.session?.user) { pit.calls.listen(); pit.alerts.account() }
+        .onChange(of: pit.sync.session?.user) { pit.calls.listen(); pit.alerts.account(); Task { await pit.notices.load() } }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
 }

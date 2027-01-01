@@ -63,10 +63,11 @@ returns void language sql security definer set search_path = '' as $$
 $$;
 
 -- What others did that is about me, newest first. Runs as the caller, so the usual access rules decide what shows.
-create or replace function public.my_notices(p_limit integer default 60)
-returns table (id text, kind text, who text, symbol text, words text, entry uuid, post uuid, at timestamptz)
+drop function if exists public.my_notices(integer);
+create function public.my_notices(p_limit integer default 60)
+returns table (id text, kind text, who text, photo text, symbol text, words text, entry uuid, post uuid, at timestamptz)
 language sql stable security invoker set search_path = '' as $$
-  select n.id, n.kind, p.username, n.symbol, left(n.words, 200), n.entry, n.post, n.at
+  select n.id, n.kind, p.username, nullif(p.avatar_url, ''), n.symbol, left(n.words, 200), n.entry, n.post, n.at
   from (
     select 'f' || f.follower_id id, 'follow' kind, f.follower_id who, null::text symbol, null::text words, null::uuid entry, null::uuid post, f.created_at at
       from public.follows f where f.following_id = (select auth.uid())

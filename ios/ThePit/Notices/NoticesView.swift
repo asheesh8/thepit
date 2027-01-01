@@ -3,31 +3,31 @@ import SwiftUI
 /// What others did about me, all in one place, so it never has to interrupt.
 struct NoticesView: View {
     @Environment(Pit.self) private var pit
-    @AppStorage("notices.seen") private var seen = 0.0
-    @State private var notices: [Notice]?
-    @State private var failed = false
     /// Where "new" began when the page opened, so the line doesn't move while reading.
     @State private var since = 0.0
 
+    private var book: NoticeBook { pit.notices }
+
     var body: some View {
+        let notices = book.notices ?? [], new = book.new(since: since)
         Screen {
             TopBar(left: "Notices") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Words(headline, size: 56).padding(.bottom, 22)
-                    ForEach(notices ?? []) { notice in
-                        let new = notice.at.timeIntervalSince1970 > since
+                    ForEach(NoticeLine.lines(new) + NoticeLine.lines(notices.filter { !new.contains($0) })) { line in
+                        let notice = line.notice, new = notice.at.timeIntervalSince1970 > since
                         VStack(alignment: .leading, spacing: 6) {
                             Rule(faint: !new)
-                            Words([.mine(notice.who), .app(notice.deed)], size: 26)
+                            Words(line.others == 0 ? [.mine(notice.who), .app(notice.deed)] : [.mine(notice.who), .app("and \(line.others.of("other")) \(notice.deed)")], size: 26)
                             if let words = notice.words, !words.isEmpty { Words([.mine("“\(words)”")], size: 20) }
                             Text(notice.at, format: .relative(presentation: .named)).font(.pitLabel(15))
                         }
                         .padding(.bottom, 16)
                         .accessibilityElement(children: .combine)
                     }
-                    if failed { Plain(label: "Try again") { Task { await load() } } }
+                    if book.failed { Plain(label: "Try again") { Task { await load() } } }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
@@ -36,24 +36,22 @@ struct NoticesView: View {
             Plain(label: "What can interrupt me") { pit.page = .alerts }
             Rule(faint: true)
         }
-        .task { since = seen; await load() }
+        .task { await load(first: true) }
     }
 
     private var headline: [Phrase] {
-        if failed { return [.app("I couldn’t get the notices."), .mine("Is there a connection?")] }
-        guard let notices else { return [.app("Looking for what’s new.")] }
-        let new = notices.filter { $0.at.timeIntervalSince1970 > since }.count
+        if book.failed { return [.app("I couldn’t get the notices."), .mine("Is there a connection?")] }
+        guard let notices = book.notices else { return [.app("Looking for what’s new.")] }
+        let new = book.new(since: since).count
         if notices.isEmpty { return [.app("When someone follows me or writes on my trades,"), .mine("it waits here.")] }
         return new == 0 ? [.app("Nothing new"), .mine("since I last looked.")] : [.mine(new.of("new thing")), .app("since I last looked.")]
     }
 
-    private func load() async {
-        do {
-            let found = try await pit.sync.asking { try await $0.notices($1) }
-            notices = found
-            failed = false
-            if let newest = found.first { seen = max(seen, newest.at.timeIntervalSince1970) }
-        } catch { failed = notices == nil }
+    private func load(first: Bool = false) async {
+        if first { since = book.seen }
+        await book.load()
+        if first { since = book.seen }
+        book.look()
     }
 }
 

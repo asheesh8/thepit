@@ -7,6 +7,8 @@ struct Notice: Decodable, Identifiable, Equatable {
     var kind: Kind
     /// Who did it, without the @.
     var who: String
+    /// Where their photo is.
+    var photo: String?
     /// The market of the trade it's about. Nil for a post.
     var symbol: String?
     /// What they wrote, if they wrote something.
@@ -25,6 +27,24 @@ struct Notice: Decodable, Identifiable, Equatable {
         case .comment: return "wrote on \(what)."
         case .review: return "opened a review of \(what)."
         }
+    }
+}
+
+/// One line on the Notices page. Props for the same thing share a line, or a good trade would fill the page.
+struct NoticeLine: Identifiable, Equatable {
+    /// The newest of them.
+    var notice: Notice
+    /// How many more people did the same.
+    var others = 0
+    var id: String { notice.id }
+
+    static func lines(_ notices: [Notice]) -> [NoticeLine] {
+        var lines: [NoticeLine] = [], places: [UUID: Int] = [:]
+        for notice in notices {
+            guard notice.kind == .props, let what = notice.entry ?? notice.post else { lines.append(NoticeLine(notice: notice)); continue }
+            if let place = places[what] { lines[place].others += 1 } else { places[what] = lines.count; lines.append(NoticeLine(notice: notice)) }
+        }
+        return lines
     }
 }
 
