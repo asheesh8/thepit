@@ -200,13 +200,7 @@ fun RulesView(id: String) {
     fun rename() {
         val new = at.name.trim()
         if (new.isNotEmpty() && pit.ledger.accountNamed(new) == null) {
-            pit.ledger.change { book ->
-                book.copy(
-                    accounts = book.accounts.map { if (it.id == id) it.copy(name = new) else it },
-                    money = book.money.map { if (it.account == kept.name) it.copy(account = new) else it },
-                    taken = book.taken?.let { if (it.account.name == kept.name) it.copy(account = it.account.copy(name = new)) else it },
-                )
-            }
+            pit.ledger.renameAccount(id, new)
             pit.store.rename(kept.name, new)
         }
         at = Changing()

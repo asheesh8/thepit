@@ -109,6 +109,23 @@ class Ledger(private val file: File?) {
     fun accountNamed(name: String) = book.accounts.firstOrNull { it.name == name }
     fun account(id: String?) = book.accounts.firstOrNull { it.id == id }
 
+    /**
+     * Gives an account a new name everywhere the book mentions it.
+     * Fees, payouts and the check-in's room point to their account by name, so they have to move with it.
+     */
+    fun renameAccount(id: String, newName: String) {
+        val oldName = account(id)?.name ?: return
+        change { book ->
+            val taken = book.taken
+            val takenFromThisAccount = taken?.account?.name == oldName
+            book.copy(
+                accounts = book.accounts.map { if (it.id == id) it.copy(name = newName) else it },
+                money = book.money.map { if (it.account == oldName) it.copy(account = newName) else it },
+                taken = if (takenFromThisAccount) taken?.copy(account = taken.account.copy(name = newName)) else taken,
+            )
+        }
+    }
+
     fun add(trade: Trade, promise: Promise?, now: Instant = Clock.now) {
         open(trade.day)
         change { book ->

@@ -338,7 +338,7 @@ class Sync(
             val name = Journal.read(PropAccount.serializer(), text)?.name ?: continue
             val old = ledger.accountNamed(name) ?: continue
             val free = generateSequence(2) { it + 1 }.map { "$name #$it" }.first { ledger.accountNamed(it) == null }
-            ledger.update(old.id) { it.copy(name = free) }
+            ledger.renameAccount(old.id, free)
             store.rename(name, free)
         }
     }
