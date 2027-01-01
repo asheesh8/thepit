@@ -115,10 +115,10 @@ struct SignInView: View {
         .onAppear { focus = .email }
     }
 
-    private func prompt(_ text: String) -> Text { Text(text).foregroundStyle(.white.opacity(0.8)) }
+    private func prompt(_ text: String) -> Text { Text(text).foregroundStyle(Color.panelInk.opacity(0.72)) }
 
     private func field<F: View>(@ViewBuilder _ field: () -> F) -> some View {
-        field().font(.pitBold(26)).tint(.white).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
+        field().font(.pitBold(26)).tint(Color.panelMark).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
             .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
     }
 

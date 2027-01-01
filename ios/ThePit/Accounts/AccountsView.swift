@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Red rises in each account as its room runs out.
+/// A red line grows under each account as its room runs out.
 struct AccountsView: View {
     @Environment(Pit.self) private var pit
 
@@ -40,8 +40,8 @@ struct AccountsView: View {
 }
 
 extension PropAccount {
-    /// How far the red has risen. Red means room is gone, so an account nobody can work out stays white and says so.
-    func flood(on day: TradingDay) -> Double { room(on: day) == nil && !failed ? 0 : used(on: day) }
+    /// How much room is gone. Nil for an account nobody can work out, which says so instead.
+    func gone(on day: TradingDay) -> Double? { room(on: day) == nil && !failed ? nil : used(on: day) }
 
     func headline(_ day: TradingDay) -> String {
         if failed { return "Failed" }
@@ -58,56 +58,22 @@ extension PropAccount {
     }
 }
 
-/// Keeps the edge of the red from running through words or a number, where it looks like a mistake.
-/// It moves to the nearer side of whatever it would cut.
-struct Clear {
-    private var spots: [String: ClosedRange<CGFloat>] = [:]
-    var height: CGFloat = 1
-
-    mutating func keep(_ name: String, _ frame: CGRect) {
-        // The $ and the comma of a big number reach below its line.
-        spots[name] = frame.minY - 3...frame.maxY + 3 + (name == "number" ? frame.height * 0.1 : 0)
-    }
-
-    func amount(_ real: Double) -> Double {
-        guard real > 0, real < 1, height > 1 else { return real }
-        // Spots that touch count as one.
-        let joined = spots.values.sorted { $0.lowerBound < $1.lowerBound }.reduce(into: [ClosedRange<CGFloat>]()) { all, next in
-            if let last = all.last, last.upperBound >= next.lowerBound { all[all.count - 1] = last.lowerBound...max(last.upperBound, next.upperBound) } else { all.append(next) }
-        }
-        let edge = height * (1 - real)
-        guard let spot = joined.first(where: { $0.contains(edge) }) else { return real }
-        let side = edge - spot.lowerBound < spot.upperBound - edge ? spot.lowerBound : spot.upperBound
-        return min(1, max(0, 1 - side / height))
-    }
-}
-
-private extension View {
-    func clear(_ name: String, _ clear: Binding<Clear>) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .named("band")) } action: { clear.wrappedValue.keep(name, $0) }
-    }
-}
-
 private struct Band: View {
     let account: PropAccount
     let day: TradingDay
-    @State private var clear = Clear()
 
     var body: some View {
-        Flooded(amount: clear.amount(account.flood(on: day))) {
-            VStack(alignment: .leading, spacing: 0) {
-                Rule(faint: true)
-                Text(account.name).font(.pitLabel(20)).lineLimit(1).minimumScaleFactor(0.6).clear("name", $clear).padding(.top, 12).padding(.horizontal, 24)
-                Huge(text: account.headline(day), largest: 88).clear("number", $clear).padding(.top, 10).padding(.horizontal, 24)
-                Text(account.line(day)).font(.pitLabel(18)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .clear("line", $clear)
-                    .padding(.top, 12).padding(.horizontal, 24)
-                Spacer(minLength: 14)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        VStack(alignment: .leading, spacing: 0) {
+            Rule()
+            Text(account.name).font(.pitLabel(20)).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 12).padding(.horizontal, 24)
+            Huge(text: account.headline(day), largest: 88).padding(.top, 10).padding(.horizontal, 24)
+            Text(account.line(day)).font(.pitLabel(18)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 12).padding(.horizontal, 24)
+            if let gone = account.gone(on: day) { RoomBar(used: gone).padding(.top, 16).padding(.horizontal, 24) }
+            Spacer(minLength: 18)
         }
-        .coordinateSpace(.named("band"))
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { clear.height = $0 }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(account.name), \(account.headline(day)) \(account.line(day))")
         .accessibilityAddTraits(.isButton)
@@ -117,7 +83,6 @@ private struct Band: View {
 struct AccountView: View {
     let id: UUID
     @Environment(Pit.self) private var pit
-    @State private var clear = Clear()
 
     var body: some View {
         if let account = pit.ledger.account(id) {
@@ -125,9 +90,7 @@ struct AccountView: View {
                 EmptyView()
             } content: {
                 ZStack(alignment: .top) {
-                    Flooded(amount: clear.amount(account.flood(on: pit.day))) { words(account) }
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { clear.height = $0 }
-                    // Buttons sit outside the flooded copy so each exists once.
+                    words(account)
                     bar(account)
                 }
             } panel: {
@@ -137,27 +100,26 @@ struct AccountView: View {
                 .padding(.bottom, 4)
             }
         } else {
-            Color.white.onAppear { pit.show(.accounts) }
+            Color.paper.onAppear { pit.show(.accounts) }
         }
     }
 
     private func bar(_ account: PropAccount) -> some View {
-        let red = account.flood(on: pit.day) > 0.94
-        return TopBar(left: "") { Button("Change rules") { pit.page = .rules(id) }.buttonStyle(Reach(.trailing)) }
+        TopBar(left: "") { Button("Change rules") { pit.page = .rules(id) }.buttonStyle(Reach(.trailing)) }
             .overlay(alignment: .leading) {
-                Button("Accounts") { pit.show(.accounts) }.font(.pitLabel(15)).buttonStyle(Reach(.leading)).padding(.leading, 24)
+                Button("Accounts") { pit.show(.accounts) }.font(.pitLabel(15)).foregroundStyle(Color.soft).buttonStyle(Reach(.leading)).padding(.leading, 24)
             }
-            .foregroundStyle(red ? .white : Color.pit)
     }
 
     private func words(_ account: PropAccount) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Words([.app(account.failed || account.room(on: pit.day) == nil ? account.name : "\(account.name) has")], size: 38).clear("name", $clear)
-                Huge(text: account.headline(pit.day)).clear("number", $clear).padding(.vertical, 4)
-                if account.room(on: pit.day) != nil, !account.failed { Words([.app(account.rule == .highestBalance && !account.isLocked ? "left at most." : "left before it fails.")], size: 38).clear("line", $clear) }
+                Words([.app(account.failed || account.room(on: pit.day) == nil ? account.name : "\(account.name) has")], size: 38)
+                Huge(text: account.headline(pit.day)).padding(.vertical, 4)
+                if account.room(on: pit.day) != nil, !account.failed { Words([.app(account.rule == .highestBalance && !account.isLocked ? "left at most." : "left before it fails.")], size: 38) }
+                if let gone = account.gone(on: pit.day) { RoomBar(used: gone).padding(.trailing, 4).padding(.top, 4) }
                 VStack(alignment: .leading, spacing: 14) {
-                    Words(explain(account), size: 25).clear("why", $clear)
+                    Words(explain(account), size: 25)
                     if let more = account.toTarget, account.rule != .unknown, !account.failed {
                         Words(more == 0 ? [.app("It’s at"), .mine("the target.")] : [.app("I need"), .mine(more.dollars), .app("more to pass.")], size: 25)
                     }
@@ -167,8 +129,6 @@ struct AccountView: View {
                 .padding(.top, 14)
             }
             .padding(.top, 48).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
-            // Measured from the top of the words, so the red stays still while they scroll.
-            .coordinateSpace(.named("band"))
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -241,7 +201,7 @@ struct RulesView: View {
         if let account = pit.ledger.account(id) {
             if let editing { edit(editing, draft ?? account) } else { list(account) }
         } else {
-            Color.white.onAppear { pit.show(.accounts) }
+            Color.paper.onAppear { pit.show(.accounts) }
         }
     }
 

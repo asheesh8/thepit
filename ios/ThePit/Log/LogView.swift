@@ -78,13 +78,19 @@ struct LogView: View {
                     }
                 }
             case .logged:
-                Tray { Text("Logged.").font(.pitBold(46)).tracking(-1.1).modifier(Arrives()).frame(minHeight: 168, alignment: .topLeading) }
+                Tray { Text("Logged.").font(.pitBold(46)).tracking(-1.1).modifier(Arrives()).frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading) }
+                    .task {
+                        try? await Task.sleep(for: .seconds(0.55 * Motion.pace))
+                        if !Task.isCancelled { pit.show(.today) }
+                    }
             }
         }
         .onAppear {
             account = pit.checkIn.account.flatMap { pit.ledger.account(named: $0.name)?.id } ?? pit.ledger.book.accounts.first?.id
             side = pit.ledger.book.trades.last?.side ?? .long
         }
+        // No need to wait for it.
+        .gesture(TapGesture().onEnded { pit.show(.today) }, including: step == .logged ? .all : .subviews)
         .sensoryFeedback(.selection, trigger: path.count)
     }
 
@@ -118,10 +124,9 @@ struct LogView: View {
     private var largest: CGFloat {
         switch step {
         case .kind: 124
-        case .amount: 112
-        case .market: 84
-        case .plan: 72
-        default: 56
+        case .amount: 96
+        case .market, .plan: 76
+        default: 60
         }
     }
 
@@ -209,16 +214,13 @@ struct LogView: View {
 
     private func next() { if kind == .lost { go(.want) } else { save() } }
 
-    /// Saved at once. The last answer lands in the sentence before Today takes over.
+    /// Saved at once. Today takes over as soon as the last answer has landed in the sentence.
     private func save() {
         let result = kind == .lost ? -amount : kind == .made ? amount : 0
         let trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
                           inPlan: inPlan ?? true, tag: tag, handled: handled, want: want)
         pit.ledger.add(trade, promise: pit.checkIn.signedAt == nil ? nil : pit.checkIn.promise)
         go(.logged)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1 * Motion.pace) {
-            if case .log = pit.page { pit.show(.today) }
-        }
     }
 }
 
@@ -249,7 +251,7 @@ struct LogListView: View {
                                 Spacer()
                                 Text(group.trades.count.of("trade"))
                             }
-                            .font(.pitLabel(16)).padding(.top, 14).padding(.bottom, 8).padding(.horizontal, 24)
+                            .font(.pitLabel(16)).foregroundStyle(Color.soft).padding(.top, 14).padding(.bottom, 8).padding(.horizontal, 24)
                             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                             ForEach(group.trades) { trade in row(trade) }
                         }
@@ -265,11 +267,11 @@ struct LogListView: View {
 
     private func name(_ day: TradingDay) -> String { pit.day.week.contains(day) ? day.name : "\(day.name), \(day.short)" }
 
-    /// Trades outside the plan are red, the same as a broken limit in Review.
+    /// Trades outside the plan carry the red mark, the same as a broken limit in Review.
     private func row(_ trade: Trade) -> some View {
         Button { pit.page = .trade(trade.id) } label: {
             VStack(spacing: 0) {
-                Rule().opacity(trade.inPlan ? 1 : 0)
+                Rule()
                 HStack(alignment: .top, spacing: 14) {
                     Text(trade.result.signedDollars)
                         .font(.pitBold(36)).tracking(-1.6).lineLimit(1).minimumScaleFactor(0.5)
@@ -283,8 +285,8 @@ struct LogListView: View {
                 .padding(.top, 9).padding(.bottom, 13)
             }
             .padding(.horizontal, 24)
-            .foregroundStyle(trade.inPlan ? Color.pit : .white)
-            .background(trade.inPlan ? .white : Color.pit)
+            .foregroundStyle(Color.ink)
+            .modifier(Marked(on: !trade.inPlan))
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
@@ -296,14 +298,14 @@ struct LogListView: View {
 
 extension Trade {
     var short: [Phrase] {
-        [.app("\(side == .long ? "Long" : "Short") \(market)."), .mine(inPlan ? "In my plan." : "Not in my plan.")]
+        [.app("\(side == .long ? "Long" : "Short") \(market)."), .plan(inPlan, starts: true)]
             + (tag.map { [.app("I \($0.label).")] } ?? [])
             + (handled.map { $0 == .leftAlone ? [] : [.app("I \($0.label).")] } ?? [])
     }
 
     var sentence: [Phrase] {
         var words: [Phrase] = result == 0 ? [.app("I"), .mine("broke even")] : [.app(lost ? "I lost" : "I made"), .mine(abs(result).dollars)]
-        words += [.mine("\(side.rawValue) \(market)."), .app("It was"), .mine(inPlan ? "in my plan." : "not in my plan.")]
+        words += [.mine("\(side.rawValue) \(market)."), .app("It was"), .plan(inPlan)]
         if let tag { words += [.app("I"), .mine(tag.label + ".")] }
         if let handled { words += [.app("Once in, I"), .mine(handled.label + ".")] }
         if let want { words += [.app("I wanted"), .mine(want.label + ".")] }
@@ -370,7 +372,7 @@ struct TradeView: View {
                 Button("Remove it", role: .destructive) { pit.ledger.remove(trade); pit.page = .tabs }
             } message: { Text("The account’s balance goes back too, unless you typed it after this trade.") }
         } else {
-            Color.white.onAppear { pit.page = .tabs }
+            Color.paper.onAppear { pit.page = .tabs }
         }
     }
 

@@ -10,6 +10,12 @@ extension String {
 }
 
 extension Phrase {
+    static func plan(_ kept: Bool, starts: Bool = false) -> Phrase {
+        var phrase = mine(kept ? "in my plan." : "not in my plan.")
+        if starts { phrase.text = phrase.text.prefix(1).uppercased() + phrase.text.dropFirst() }
+        phrase.warns = !kept
+        return phrase
+    }
     /// Bold words that aren't a check-in answer, so they can't be tapped to change one.
     static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) }
 }
@@ -29,10 +35,10 @@ struct Words: View {
         _scaled = ScaledMetric(wrappedValue: size, relativeTo: .body)
     }
 
-    private struct Word: Identifiable { let id: Int; let text: String; let bold: Bool }
+    private struct Word: Identifiable { let id: Int; let text: String; let bold, warns: Bool }
     private var words: [Word] {
-        phrases.flatMap { phrase in (base > 44 ? phrase.text : phrase.text.glued).split(separator: " ").map { (String($0), phrase.answers != nil) } }
-            .enumerated().map { Word(id: $0.offset, text: $0.element.0, bold: $0.element.1) }
+        phrases.flatMap { phrase in (base > 44 ? phrase.text : phrase.text.glued).split(separator: " ").map { (String($0), phrase.answers != nil, phrase.warns) } }
+            .enumerated().map { Word(id: $0.offset, text: $0.element.0, bold: $0.element.1, warns: $0.element.2) }
     }
 
     var body: some View {
@@ -41,6 +47,7 @@ struct Words: View {
                 Text(verbatim: word.text)
                     .font(.custom(word.bold ? PitFont.bold : PitFont.regular, fixedSize: size))
                     .tracking(size * (size > 24 ? -0.025 : -0.01))
+                    .foregroundStyle(word.warns ? AnyShapeStyle(Color.mark) : AnyShapeStyle(.foreground))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
@@ -109,41 +116,13 @@ extension View {
     }
 }
 
-/// Covers the bottom share of whatever it masks.
-struct Flood: Shape {
-    var amount: Double
-    func path(in rect: CGRect) -> Path {
-        let height = rect.height * amount
-        return Path(CGRect(x: rect.minX, y: rect.maxY - height, width: rect.width, height: height))
-    }
-}
-
-/// Red rises from the bottom, and words turn white where it reaches them.
-struct Flooded<Content: View>: View {
-    let amount: Double
-    @ViewBuilder var content: Content
-
-    var body: some View {
-        content
-            .foregroundStyle(Color.pit)
-            .background(.white)
-            .overlay {
-                content
-                    .foregroundStyle(.white)
-                    .background(Color.pit)
-                    .mask { Flood(amount: amount) }
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-    }
-}
-
 struct Rule: View {
+    /// On the panel, not on the page.
     var faint = false
-    var body: some View { Rectangle().frame(height: faint ? 1 : 1.5).opacity(faint ? 0.45 : 1).accessibilityHidden(true) }
+    var body: some View { (faint ? Color.panelLine : .line).frame(height: 1.5).accessibilityHidden(true) }
 }
 
-/// A large tappable line on the red panel.
+/// A large tappable line on the panel.
 struct Shout: View {
     let label: String
     var size: CGFloat = 56
@@ -218,7 +197,7 @@ private struct Key<Label: View>: View {
     }
 }
 
-/// A question: the sentence so far on white, the answers on red.
+/// A question: the sentence so far on the page, the answers on the panel.
 struct Asking<Answers: View>: View {
     let left: String
     var back: (() -> Void)?
@@ -236,22 +215,23 @@ struct Asking<Answers: View>: View {
                     if let cancel { Button("Cancel", action: cancel).buttonStyle(Reach(.trailing)) }
                 }
                 .font(.pitLabel(15))
+                .foregroundStyle(Color.soft)
                 .frame(minHeight: 44)
                 .padding(.horizontal, 24)
                 .modifier(Arrives(part: .bar))
-                SentenceView(phrases: phrases, largest: largest, ink: .pit, moves: true)
+                SentenceView(phrases: phrases, largest: largest, ink: .ink, moves: true)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
                     .padding(.bottom, 14)
                 answers.fitted(to: screen.size)
             }
         }
-        .foregroundStyle(Color.pit)
+        .foregroundStyle(Color.ink)
         .background { Paper() }
     }
 }
 
-/// A line of typing on the red panel.
+/// A line of typing on the panel.
 struct Line: View {
     let label: String
     @Binding var text: String
@@ -262,9 +242,9 @@ struct Line: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("", text: $text, prompt: Text(label).foregroundStyle(.white.opacity(0.8)))
+            TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.panelInk.opacity(0.72)))
                 .font(.pitBold(30))
-                .tint(.white)
+                .tint(Color.panelMark)
                 .focused($focused)
                 .submitLabel(.done)
                 .onSubmit(done)
@@ -275,13 +255,13 @@ struct Line: View {
         }
         // The first keyboard takes a moment to load and holds everything up, so the page shows first.
         .task {
-            try? await Task.sleep(for: .seconds(motion?.moving == true ? 0.6 * Motion.pace : 0.05))
+            try? await Task.sleep(for: .seconds(motion?.moving == true ? 0.4 * Motion.pace : 0.05))
             focused = true
         }
     }
 }
 
-/// Read it back, then hold. Red fills the page from the bottom while the finger is down.
+/// Read it back, then hold.
 struct HoldPage: View {
     let left: String
     let phrases: [Phrase]
@@ -289,29 +269,9 @@ struct HoldPage: View {
     var back: (() -> Void)?
     let cancel: () -> Void
     let done: () -> Void
-    @State private var holding = false
     @State private var letGo = false
-    @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(Motion.self) private var motion: Motion?
-    private let seconds = 1.2 * Motion.pace
 
     var body: some View {
-        ZStack {
-            page(.pit, .white, label, moves: true)
-            page(.white, .pit, "Keep holding")
-                .mask { Rise(amount: still || holding ? 1 : 0).ignoresSafeArea() }
-                .opacity(still && !holding ? 0 : 1)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-        .animation(holding ? .linear(duration: seconds) : .easeOut(duration: 0.2), value: holding)
-        .sensoryFeedback(.impact, trigger: holding) { _, now in now }
-    }
-
-    /// The red has reached the top, so the next page starts from there.
-    private func filled() { motion?.panel = 0; done() }
-
-    private func page(_ ink: Color, _ paper: Color, _ label: String, moves: Bool = false) -> some View {
         VStack(spacing: 0) {
             TopBar(left: left) {
                 HStack(spacing: 20) {
@@ -319,37 +279,55 @@ struct HoldPage: View {
                     Button("Cancel", action: cancel).buttonStyle(Reach(.trailing))
                 }
             }
-            SentenceView(phrases: phrases, largest: 50, ink: ink, moves: moves)
+            SentenceView(phrases: phrases, largest: 50, ink: .ink, moves: true)
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
             if letGo {
                 Button("Can’t hold? Tap here instead", action: done).font(.pitLabel(17)).frame(maxWidth: .infinity, minHeight: 48)
             }
-            Text(label)
-                .font(.pitBold(30)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.7)
-                .modifier(Arrives())
-                .frame(maxWidth: .infinity, minHeight: 76)
-                .foregroundStyle(.white)
-                .modifier(PanelBack(moves: moves))
-                .contentShape(Rectangle())
-                .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: filled) { now in
-                    if holding, !now { letGo = true }
-                    holding = now
-                }
-                .accessibilityElement()
-                .accessibilityLabel(self.label)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(.default, done)
-                .accessibilityIdentifier("hold")
+            HoldPanel(label: label, slipped: { letGo = true }, done: done)
         }
-        .foregroundStyle(ink)
-        .background { if moves { Paper() } else { paper.ignoresSafeArea() } }
+        .foregroundStyle(Color.ink)
+        .background { Paper() }
     }
 }
 
-private struct Rise: Shape {
-    var amount: CGFloat
-    var animatableData: CGFloat { get { amount } set { amount = newValue } }
-    func path(in rect: CGRect) -> Path {
-        Path(CGRect(x: rect.minX, y: rect.maxY - rect.height * amount, width: rect.width, height: rect.height * amount))
+/// The panel to hold. A red line is drawn across its top while the finger is down, and nothing else moves.
+struct HoldPanel: View {
+    let label: String
+    var says: String?
+    var identifier = "hold"
+    var slipped: () -> Void = {}
+    let done: () -> Void
+    @State private var holding = false
+    private let seconds = 1.2 * Motion.pace
+
+    var body: some View {
+        Text(holding ? "Keep holding" : label)
+            .font(.pitBold(30)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.7)
+            .modifier(Arrives())
+            .frame(maxWidth: .infinity, minHeight: 76)
+            .foregroundStyle(Color.panelInk)
+            .overlay(alignment: .top) {
+                SignedLine(drawn: holding ? 1 : 0).animation(holding ? .linear(duration: seconds) : .easeOut(duration: 0.2), value: holding)
+            }
+            .modifier(PanelBack())
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: done) { now in
+                if holding, !now { slipped() }
+                holding = now
+            }
+            .sensoryFeedback(.impact, trigger: holding) { _, now in now }
+            .accessibilityElement()
+            .accessibilityLabel(says ?? label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, done)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+struct SignedLine: View {
+    let drawn: CGFloat
+    var body: some View {
+        Color.panelLine.overlay { Color.mark.scaleEffect(x: drawn, anchor: .leading) }.frame(height: 6).accessibilityHidden(true)
     }
 }

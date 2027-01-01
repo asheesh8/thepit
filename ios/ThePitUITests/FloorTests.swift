@@ -132,6 +132,16 @@ final class FloorTests: XCTestCase {
         open("I lost $150"); shot("98f-large-trade"); tap("Done"); tap("Chats"); shot("99f-large-chats"); open("marcus,"); shot("99g-large-chat")
     }
 
+    /// On an iPhone that is set to dark.
+    func testNight() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        launch()
+        tap("tab Floor"); says("No trade is a trade."); shot("69f-night-feed")
+        open("I lost $150"); says("Walk away"); shot("69g-night-trade"); tap("Done")
+        tap("Chats"); open("marcus,"); says("holding you"); shot("69h-night-chat")
+    }
+
     /// Apple's own accessibility checker, on the main pages.
     func testAccessibility() throws {
         launch()
