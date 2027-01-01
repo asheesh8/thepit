@@ -183,11 +183,38 @@ struct Keypad: View {
     }
 
     private func key(_ label: String, says: String? = nil, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Key(action: action) {
             Text(label).font(.pitBold(44 * max(scale, 0.8))).frame(maxWidth: .infinity, minHeight: height).contentShape(Rectangle())
         }
-        .buttonStyle(Pressed())
         .accessibilityLabel(says ?? label)
+    }
+}
+
+/// A key counts the moment the finger touches it, like the keys of a phone. A button waits for the finger to lift,
+/// and when the phone is busy it can light up and still not count.
+private struct Key<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder var label: Label
+    @State private var counted = false
+
+    var body: some View {
+        // VoiceOver presses without touching, so the button still has its own action.
+        Button { if counted { counted = false } else { action() } } label: { label }
+            .buttonStyle(Touch { down in
+                if down {
+                    counted = true
+                    action()
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { counted = false }
+                }
+            })
+    }
+
+    private struct Touch: ButtonStyle {
+        let changed: (Bool) -> Void
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.opacity(configuration.isPressed ? 0.55 : 1).onChange(of: configuration.isPressed) { _, down in changed(down) }
+        }
     }
 }
 
