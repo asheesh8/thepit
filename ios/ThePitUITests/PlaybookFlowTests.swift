@@ -39,11 +39,14 @@ final class PlaybookFlowTests: XCTestCase {
     private func write(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = app.descendants(matching: .any)["typing"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "Nowhere to type", file: file, line: line)
-        // The first keyboard on a new simulator is slow to come, and what is typed before it does is lost.
+        // The first keyboard on a new simulator can lose what is typed, or open on a page about sliding to type.
         _ = app.keyboards.firstMatch.waitForExistence(timeout: 20)
-        for _ in 1...3 {
+        for attempt in 1...3 {
             field.typeText(text)
             if holds(text, field) { return }
+            shot("09-nothing-typed-\(attempt)")
+            let introduction = app.buttons["Continue"]
+            if introduction.exists { introduction.tap() } else { field.tap() }
         }
         XCTFail("Typed \(text), but the field says \(field.value ?? "nothing")", file: file, line: line)
     }
