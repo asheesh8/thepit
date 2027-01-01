@@ -43,20 +43,21 @@ final class PitBossFlowTests: XCTestCase {
         tap("I agree, show me the words"); says("I said I’d wait for a sweep of Asia high"); shot("972-everything-it-gets")
         tap("Send these words"); shot("973-reading", after: 0.2)
         says("You had a plan."); says("An AI wrote this"); shot("974-reply", after: 2.5)
-        app.swipeUp(); says("What it read"); shot("975-what-it-read")
+        XCUIDevice.shared.appearance = .dark; shot("974n-reply-night", after: 1); XCUIDevice.shared.appearance = .light
+        tap("What it read"); says("I said I’d wait for a sweep of Asia high"); shot("975-what-it-read"); tap("Back to Pit Boss")
         // Written down since, so it can be asked again.
-        tap("Done"); tap("What Pit Boss said"); says("You had a plan."); tap("Done")
+        tap("Back to Trade"); tap("What Pit Boss said"); says("You had a plan."); tap("Back to Trade")
         tap("Add a note")
         let field = app.textFields["What do you want to remember?"]
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.typeText("fomo"); tap("Keep the note")
-        tap("What Pit Boss said"); app.swipeUp(); says("I’ve changed this since."); tap("Ask again"); says("fomo"); shot("976-again"); tap("Not now")
+        tap("What Pit Boss said"); says("I’ve changed this since."); shot("976-changed"); tap("Ask again"); says("fomo"); tap("Back to Trade")
         // A closed day.
         tap("Done"); tap("tab Review")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
         says("What I did"); app.swipeUp(); shot("977-day"); tap("Ask Pit Boss")
-        says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Done"); tap("Done")
+        says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Back to Wednesday"); tap("Done")
         // The way out.
-        tap("Settings"); tap("Pit Boss, on"); shot("979-settings"); tap("Turn it off and delete its answers"); says("off."); tap("Done")
+        tap("Settings"); tap("Pit Boss, on"); shot("979-settings"); tap("Turn it off and delete its answers"); says("Pit Boss is off."); tap("Back to Settings")
         says("Pit Boss, off")
         tap("Done"); tap("tab Log"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I lost $100 short MNQ")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Ask Pit Boss"].waitForExistence(timeout: 5))
@@ -69,7 +70,7 @@ final class PitBossFlowTests: XCTestCase {
         // Someone who needs help gets words and people to call, and no critique.
         launch("-server", "-in", "-boss-help"); chase(); tap("Ask Pit Boss"); tap("I agree, show me the words"); tap("Send these words")
         says("This matters more"); shot("982-help")
-        XCTAssertFalse(app.staticTexts["What happened"].exists || app.staticTexts["What it read"].exists || app.buttons["Ask again"].exists)
+        XCTAssertFalse(app.staticTexts["What happened"].exists || app.buttons["What it read"].exists || app.buttons["Ask again"].exists)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Call or text 988")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Call"].waitForExistence(timeout: 5) && app.buttons["Text"].exists); app.terminate()
         // Without a server there is nothing to ask, so there is no button.
