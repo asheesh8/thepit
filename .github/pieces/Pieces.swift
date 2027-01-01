@@ -238,3 +238,26 @@ struct Ticks: View {
         .accessibilityLabel("\(done) of \(of) answered")
     }
 }
+
+/// A square with a picture on it, and its words beside it. Red only for ending something, such as hanging up:
+/// the red holds the picture, never the words.
+struct SquareButton: View {
+    let label: String
+    let symbol: String
+    var ends = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(ends ? Color.card : .onInk)
+                    .frame(width: 54, height: 54).background(ends ? Color.mark : .on).accessibilityHidden(true)
+                Text(label).font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Color.ink)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
+    }
+}
