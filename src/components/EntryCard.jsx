@@ -1,5 +1,5 @@
 ﻿import { useState, useRef } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, functionErrorMessage } from '../lib/supabase'
 import { Link } from 'react-router-dom'
 import { getTradeContext, TRADE_TAGS } from '../lib/discipline'
 import CalloutThreadList from './CalloutThreadList'
@@ -128,37 +128,12 @@ export default function EntryCard({ entry, session, showActions = true, onDelete
     haptic([10, 60, 20])
     setPitBossLoading(true)
     setPitBossResponse(null)
-    try {
-      const res = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': import.meta.env.VITE_ANTHROPIC_KEY,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: JSON.stringify({
-          model: 'claude-haiku-4-5-20251001',
-          max_tokens: 400,
-          messages: [{
-            role: 'user',
-            content: `You are The Pit Boss — a brutally honest trading coach. No sugarcoating, no corporate speak. Read this trader's reflection and give them real, direct feedback. Call out cope, emotional trading, bad habits. Give credit where it's genuinely due. Keep it under 150 words. Be direct, not mean.
-
-Trade: ${entry.symbol} ${entry.direction?.toUpperCase()}
-P&L: ${pnlLabel}
-Mindset rating they gave themselves: ${entry.mindset_rating}/10
-Reflection: ${entry.reflection}
-What they'd do differently: ${entry.what_id_do_differently || 'nothing stated'}
-
-Give your honest assessment:`
-          }]
-        })
-      })
-      const data = await res.json()
-      setPitBossResponse(data.content?.[0]?.text || 'No response.')
-    } catch {
-      setPitBossResponse('Pit Boss is offline right now.')
-    }
+    const { data, error: pitBossError } = await supabase.functions.invoke('pit-boss', {
+      body: { entry_id: entry.id },
+    })
+    setPitBossResponse(pitBossError
+      ? await functionErrorMessage(pitBossError, 'Pit Boss is offline right now.')
+      : data?.text || 'No response.')
     setPitBossLoading(false)
   }
 

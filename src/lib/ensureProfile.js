@@ -16,22 +16,16 @@ export async function ensureProfile(session) {
 
   const { data: existing } = await supabase
     .from('profiles')
-    .select('id, username, email')
+    .select('id, username')
     .eq('id', id)
     .maybeSingle()
 
-  if (existing) {
-    // Back-fill email if it's missing (old accounts)
-    if (!existing.email && email) {
-      await supabase.from('profiles').update({ email }).eq('id', id)
-    }
-    return existing
-  }
+  if (existing) return existing
 
   // Profile missing — create it now
   const { data, error } = await supabase
     .from('profiles')
-    .insert({ id, username: fallbackUsername, email: email || '' })
+    .insert({ id, username: fallbackUsername })
     .select()
     .single()
 
@@ -40,7 +34,7 @@ export async function ensureProfile(session) {
     const safe = `${fallbackUsername}_${id.slice(0, 5)}`
     await supabase
       .from('profiles')
-      .insert({ id, username: safe, email: email || '' })
+      .insert({ id, username: safe })
   }
 
   return data

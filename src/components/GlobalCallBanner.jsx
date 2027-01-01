@@ -23,7 +23,7 @@ export default function GlobalCallBanner({ session }) {
   useEffect(() => {
     if (!userId) return
     const ch = supabase
-      .channel(`user-calls-${userId}`)
+      .channel(`user-calls-${userId}`, { config: { private: true } })
       .on('broadcast', { event: 'call-invite' }, ({ payload }) => {
         if (!payload?.roomId) return
         // Use window.location (always current) to avoid stale closure

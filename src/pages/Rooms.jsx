@@ -392,12 +392,10 @@ export default function Rooms({ session }) {
       : []  // group peer IDs would require a separate query; handled by DB message notification
     for (const peerId of peerIds) {
       try {
-        const peerCh = supabase.channel(`user-calls-${peerId}`)
-        await new Promise(resolve => {
-          const t = setTimeout(resolve, 3000)
-          peerCh.subscribe(status => { if (status === 'SUBSCRIBED') { clearTimeout(t); resolve() } })
-        })
-        await peerCh.send({ type: 'broadcast', event: 'call-invite', payload: invitePayload })
+        // Sent without joining: only the peer can listen on their own channel.
+        const peerCh = supabase.channel(`user-calls-${peerId}`, { config: { private: true } })
+        const sent = await peerCh.httpSend('call-invite', invitePayload)
+        if (!sent.success) console.warn('Could not send peer call notification', sent.error)
         supabase.removeChannel(peerCh)
       } catch (e) {
         console.warn('Could not send peer call notification', e)
