@@ -42,7 +42,8 @@ struct ThisWeekView: View {
             }
             .background(Color.ground)
         } panel: {
-            if let unfinished {
+            // Only on the week it finishes: on an older week the button would open a different one.
+            if let unfinished, unfinished == week[0] {
                 PanelButton(label: "Finish the week") { pit.page = .week(unfinished) }.padding(.bottom, 4)
             }
         }

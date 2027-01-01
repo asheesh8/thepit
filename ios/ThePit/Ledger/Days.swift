@@ -32,8 +32,6 @@ extension TradingDay: Comparable, Hashable {
         style.timeZone = Self.newYork.timeZone
         return middle.formatted(style)
     }
-
-    var shortName: String { String(name.prefix(3)) }
 }
 
 extension Int {
