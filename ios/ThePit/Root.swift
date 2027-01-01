@@ -121,6 +121,9 @@ struct RootView: View {
     let pit: Pit
     @Environment(\.scenePhase) private var phase
 
+    /// Signed in, with the app in front.
+    private var canHaveNewChats: Bool { phase == .active && pit.floor.home?.isOpen == true }
+
     var body: some View {
         Group {
             switch pit.page {
@@ -174,6 +177,9 @@ struct RootView: View {
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
+        .task(id: canHaveNewChats) {
+            if canHaveNewChats { await pit.floor.watchForNewChats() }
+        }
         .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.boss.forgetDeletedSubjects() }
         .onChange(of: pit.playbook.book) { pit.sync.soon() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
@@ -203,6 +209,7 @@ struct TabWords: View {
                     .buttonStyle(Pressed())
                     .accessibilityAddTraits(pit.tab == tab ? .isSelected : [])
                     .accessibilityIdentifier("tab \(tab.rawValue)")
+                    .accessibilityValue(hasNews(tab) ? "New messages" : "")
                     // The words don't grow with the text size, so holding a tab shows it large, as in Apple's own bars.
                     .accessibilityShowsLargeContentViewer {
                         SymbolPicture(symbol: tab.symbol, size: 28, isFilled: pit.tab == tab)
@@ -212,13 +219,15 @@ struct TabWords: View {
         }
     }
 
+    private func hasNews(_ tab: Tab) -> Bool { tab == .chats && pit.tab != tab && pit.floor.hasNewChats }
+
     private func label(of tab: Tab) -> some View {
         let isOpen = pit.tab == tab
         return VStack(spacing: 3) {
             SymbolPicture(symbol: tab.symbol, size: 20, isFilled: isOpen)
                 .frame(height: 26)
                 .overlay(alignment: .topTrailing) {
-                    if tab == .chats, !isOpen, pit.floor.hasNewChats {
+                    if hasNews(tab) {
                         Color.mark.frame(width: 8, height: 8).offset(x: 6, y: -1).accessibilityHidden(true)
                     }
                 }

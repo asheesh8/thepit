@@ -124,6 +124,11 @@ final class FloorTests: XCTestCase {
 
     func testChats() {
         launch()
+        // Known from the moment the app opens, before the Floor or Chats has been.
+        let chats = app.buttons["tab Chats"]
+        let isMarked = expectation(for: NSPredicate(format: "value == 'New messages'"), evaluatedWith: chats)
+        XCTAssertEqual(XCTWaiter().wait(for: [isMarked], timeout: 6), .completed, "No red square on Chats")
+        shot("87k-new-on-today")
         tap("tab Floor"); tap("Chats"); says("NY open crew"); shot("88f-chats")
         open("marcus,"); says("holding you to that"); shot("89f-chat")
         write("It swept.", in: "Message marcus"); tap("Send"); shot("90f-sending", after: 0.05)

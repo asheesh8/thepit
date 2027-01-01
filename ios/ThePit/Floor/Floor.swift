@@ -248,6 +248,23 @@ final class Floor {
         return true
     }
 
+    /// Keeps the red square on the Chats tab true from the moment the app opens, whatever page is showing.
+    func watchForNewChats() async {
+        while !Task.isCancelled {
+            await checkForNewChats()
+            try? await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    /// Nobody asked for this check, so a lost connection says nothing. The next one tries again.
+    private func checkForNewChats() async {
+        guard let home, home.isOpen, !isLoadingChats else { return }
+        // Without knowing who I am, my own last message would count as a new one.
+        if me == nil { await enter() }
+        guard me != nil, let found = try? await home.chats() else { return }
+        chats = found
+    }
+
     var hasNewChats: Bool { chats?.contains(where: isNew) == true }
 
     func isNew(_ chat: FloorChat) -> Bool {
