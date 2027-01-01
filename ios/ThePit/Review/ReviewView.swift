@@ -46,15 +46,19 @@ struct ReviewView: View {
                                .app("On my other trades,"), .mine("\(found.otherLost) of \(found.otherAll).")], size: 27)
                     }
                     patterns
+                    if let unfinished {
+                        Button { pit.page = .week(unfinished) } label: {
+                            Text("Finish the week").font(.pitButton(21)).foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 58).background(Color.pit)
+                        }
+                        .buttonStyle(Pressed())
+                    }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
         } panel: {
             if let day = pit.unclosed {
                 Shout(label: "Close \(day.name)", size: 44) { pit.page = .close(day) }
-                Rule(faint: true)
-            } else if let unfinished {
-                Shout(label: "Finish the week", size: 44) { pit.page = .week(unfinished) }
                 Rule(faint: true)
             } else if pit.ledger.book.closings.isEmpty {
                 Plain(label: "Learn to journal") { pit.page = .learn }
@@ -232,7 +236,7 @@ struct AboutView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Words([.app("What I write"), .mine("stays on this iPhone.")], size: 62)
-                        Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Bundle.main.appName), and they never reach the feed. They’re in this phone’s backups if I make them.")], size: 25)
+                        Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Bundle.main.appName), and they never reach the feed. Losing this iPhone loses the journal, unless it was backed up.")], size: 25)
                         Words([.app("\(Bundle.main.appName) is a journal. It places no trades and gives no advice.")], size: 25)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)

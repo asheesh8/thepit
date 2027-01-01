@@ -139,7 +139,7 @@ final class ScreensTests: XCTestCase {
         tap("Skip for now"); shot("90-empty-today")
         tab("Log"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Review"); shot("93-empty-review")
         tap("Settings"); shot("93b-settings")
-        tap("One more question, off"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
+        tap("Add a habit question, off"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
         tap("Learn to journal"); shot("93d-learn"); tap("Done"); tap("My data, on this iPhone"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
         says("checked in")
     }

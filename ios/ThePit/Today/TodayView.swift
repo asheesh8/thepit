@@ -148,7 +148,7 @@ struct TodayView: View {
             page {
                 Words([.mine(pit.day.name), .app("is closed.")], size: 80)
                 Words([.app(closing?.traded == true ? "I traded \(max(1, pit.ledger.trades(on: pit.day).count).times) and" : "I didn’t trade, and I"),
-                       .mine((closing?.keptLimits == true ? "kept my limits" : closing?.kept?.label ?? "") + ".")], size: 30)
+                       .mine((closing?.keptLimits == true ? "kept my limits" : closing?.kept?.label ?? "") + ".")] + pit.ledger.trades(on: pit.day).outsidePlan, size: 30)
                 if let note = closing?.note, !note.isEmpty { Words([.app("Next session:"), .mine(note.ended)], size: 30) }
             }
         } panel: {
@@ -240,17 +240,21 @@ struct HoldView: View {
                         Text("The market will still be here.").font(.pitLabel(20)).padding(.bottom, 14)
                         Rule(faint: true)
                     } else {
+                        // Both are fine choices, so neither is bigger.
                         Main(label: "Back to my plan") { pit.ledger.change { $0.hold = nil } }
+                        Main(label: "I’m done for today", action: stop).padding(.vertical, 10)
                     }
-                    done
+                    if left > 0 { done }
                 }
             }
         }
     }
 
     private var done: some View {
-        Plain(label: "I’m done for today") { pit.ledger.change { $0.hold = nil; $0.doneDay = pit.day } }
+        Plain(label: "I’m done for today", action: stop)
     }
+
+    private func stop() { pit.ledger.change { $0.hold = nil; $0.doneDay = pit.day } }
 
     private var why: [Phrase] {
         switch (hold.signed, hold.reason) {

@@ -18,7 +18,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(spacing: 0) {
-                        row("One more question", pit.store.habit?.name.lowercased() ?? "off") { pit.page = .habit }
+                        row("Add a habit question", pit.store.habit?.name.lowercased() ?? "off") { pit.page = .habit }
                         row("Learn to journal", "") { pit.page = .learn }
                         row("My data", "on this iPhone") { pit.page = .about }
                         if let privacy = Links.privacy { link("Privacy policy", privacy) }
@@ -60,7 +60,7 @@ struct HabitView: View {
     var body: some View {
         let habit = pit.store.habit
         Screen {
-            TopBar(left: "One more question") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "Habit question") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

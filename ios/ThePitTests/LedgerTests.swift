@@ -181,6 +181,25 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).page, .stopped(.noTrade))
     }
 
+    func testTheNumberIsNeverMoreThanTheAccountHasOrTheMorningAllowed() {
+        let l = ledger(account(.fixed, balance: 48_250)), c = signed()
+        XCTAssertEqual(state(c, l).left, 250, "A $300 stop with $250 of room")
+        l.add(trade(200, on: l), promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).left, 300, "The win made room in the account, and the signed stop still holds")
+    }
+
+    func testHowLongTheyStayedAway() {
+        let l = ledger()
+        func add(_ result: Int, _ minute: Double) {
+            var t = trade(result, on: l); t.at = monday.addingTimeInterval(minute * 60)
+            l.add(t, promise: .walkAway, now: t.at)
+        }
+        add(-10, 0); add(20, 1); add(-10, 2); add(-10, 5)
+        XCTAssertNil(l.minutesAway(on: TradingDay(monday)))
+        add(-10, 11)
+        XCTAssertEqual(l.minutesAway(on: TradingDay(monday)), 6)
+    }
+
     func testTheNearestLimitWins() {
         let small = ledger(account(.fixed, balance: 48_120)), c = signed()
         XCTAssertEqual(state(c, small).left, 120)

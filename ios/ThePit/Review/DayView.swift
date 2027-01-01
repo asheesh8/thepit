@@ -51,16 +51,35 @@ struct DayView: View {
             words = [.app("I traded and"), .mine((closing.kept?.label ?? "") + ".")]
         } else {
             words = [.app("I traded"), .mine(trades.count.times), .app("and"), .mine((closing.kept?.label ?? "") + ".")]
-            let off = trades.filter { !$0.inPlan }.count
-            if off > 0 { words += [.mine(off.of("trade")), .app(off == 1 ? "wasn’t in my plan." : "weren’t in my plan.")] }
+            words += trades.outsidePlan
+            words += promise
         }
         if let hit = closing.hit { words += [.app("It hit me"), .mine(hit.label + ".")] }
         if let note = closing.goalNote, let goal = closing.goal { words += [.app("I’d told myself"), .mine("\(note.unended),"), .app("and"), .mine(goal.label + ".")] }
         return words + next(closing)
     }
 
+    /// What happened to the promise about two losses in a row. Said plainly, kept or not.
+    private var promise: [Phrase] {
+        guard let minutes = pit.ledger.minutesAway(on: day), let promise = pit.checkIn(on: day)?.promise else { return [] }
+        switch promise {
+        case .walkAway:
+            return [.app("After two losses in a row I"), .mine(minutes < 15 ? "came back after \(max(1, minutes).of("minute"))." : "walked away for \(minutes.of("minute")).")]
+        case .stopForDay: return [.app("After two losses in a row I"), .mine("kept trading.")]
+        case .oneMicro: return []
+        }
+    }
+
     private func next(_ closing: Closing) -> [Phrase] {
         closing.note.isEmpty ? [] : [.app("Next time,"), .mine(closing.note.ended)]
+    }
+}
+
+extension [Trade] {
+    /// "1 trade wasn’t in my plan."
+    var outsidePlan: [Phrase] {
+        let off = filter { !$0.inPlan }.count
+        return off == 0 ? [] : [.mine(off.of("trade")), .app(off == 1 ? "wasn’t in my plan." : "weren’t in my plan.")]
     }
 }
 

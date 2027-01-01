@@ -107,6 +107,15 @@ final class Ledger {
     /// Losses since the last trade that did not lose.
     func lossesInARow(on day: TradingDay) -> Int { trades(on: day).reversed().prefix { $0.lost }.count }
 
+    /// How long they stayed away after the day's first two losses in a row. Nil if that never happened, or nothing followed.
+    func minutesAway(on day: TradingDay) -> Int? {
+        let trades = trades(on: day)
+        for i in trades.indices.dropFirst() where trades[i].lost && trades[i - 1].lost && i + 1 < trades.count {
+            return max(0, Int(trades[i + 1].at.timeIntervalSince(trades[i].at) / 60))
+        }
+        return nil
+    }
+
     /// What last time's self wrote for today.
     func noteForToday(_ day: TradingDay) -> (day: TradingDay, note: String)? {
         book.closings.filter { $0.day < day }.max { $0.day < $1.day }.flatMap { $0.note.isEmpty ? nil : ($0.day, $0.note) }

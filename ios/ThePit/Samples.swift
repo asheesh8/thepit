@@ -63,7 +63,7 @@ enum Samples {
                 if !rest {
                     for n in 0..<(i == 24 ? 4 : 1 + i % 2) {
                         let off = broke[i] != nil && n > 0 || i == 1
-                        book.trades.append(Trade(at: day.middle.addingTimeInterval(Double(n) * 1200 - 7200), day: day, result: off ? -[80, 120, 95, 140][n % 4] : i % 3 == 0 ? 220 : -75,
+                        book.trades.append(Trade(at: day.middle.addingTimeInterval(Double(n) * 360 - 7200), day: day, result: off ? -[80, 120, 95, 140][n % 4] : i % 3 == 0 ? 220 : -75,
                                                  side: n % 2 == 0 ? .short : .long, market: i % 5 == 0 ? "MES" : "MNQ", account: topstep.id, inPlan: !off, tag: off ? (i == 4 ? .bored : .chased) : nil, handled: off ? nil : .leftAlone))
                     }
                 }
