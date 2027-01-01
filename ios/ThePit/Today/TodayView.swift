@@ -131,7 +131,7 @@ struct TodayView: View {
         } content: {
             page {
                 Words([.app("I’m"), .mine("not trading"), .app("today.")], size: 80)
-                Words([.app("Nothing was set up, and sitting out counts as a day I kept my limits.")], size: 28)
+                Words([.app("Sitting out counts as a day I kept my limits.")], size: 28)
             }
         } panel: {
             Shout(label: "Close the day", size: 44) { pit.page = .close(pit.day) }

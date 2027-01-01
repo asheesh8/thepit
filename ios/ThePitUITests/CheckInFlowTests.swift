@@ -162,6 +162,6 @@ final class CheckInFlowTests: XCTestCase {
         shot("23-not-trading")
         tap("Can’t hold? Tap here to sign")
         tap("Done")
-        XCTAssertTrue(app.buttons["Read today’s check-in"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Close the day"].waitForExistence(timeout: 5))
     }
 }

@@ -44,7 +44,7 @@ final class Pit {
     }
 
     func openCheckIn() {
-        store.replace(accounts: ledger.rooms(on: day, last: checkIn.account?.name ?? store.previous(to: day)?.account?.name))
+        store.replace(accounts: ledger.rooms(on: day, last: checkIn.account?.name ?? store.previousPlan(to: day)?.account?.name))
         page = .checkIn
     }
 

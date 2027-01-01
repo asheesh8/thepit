@@ -81,12 +81,14 @@ final class ScreensTests: XCTestCase {
     func testAWholeFirstDay() {
         launch()
         tap("7 hours or more"); tap("calm"); tap("Nothing is pushing me"); tap("No"); tap("sober and well")
+        tap("a liquidity sweep"); tap("Asia high")
         let name = app.textFields["Account name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("Apex 50K")
         let room = app.textFields["Dollars left"]; room.tap(); room.typeText("1250"); tap("$1,250 left")
-        for _ in 0..<4 { tap("plus most you can lose") }
         for _ in 0..<3 { tap("plus most trades") }
-        tap("Stop at $200 or 3 trades"); tap("a liquidity sweep"); tap("Asia high"); tap("I walk away for 15 minutes")
+        tap("type most you can lose"); let loss = app.textFields["Most you can lose"]
+        XCTAssertTrue(loss.waitForExistence(timeout: 5)); loss.typeText("200")
+        tap("Stop at $200 or 3 trades"); tap("I walk away for 15 minutes")
         app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 2)
         tap("Start the day"); says("$200"); shot("31-day-open")
         lose("50", want: "my next setup"); says("$150"); shot("32-day-one-loss")
@@ -157,7 +159,12 @@ final class ScreensTests: XCTestCase {
             // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
             do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
         }
+        // The first tap after Apple's checker is sometimes lost, so it is repeated while the page is still the old one.
+        func move(to name: String) {
+            tab(name)
+            if !app.buttons["tab \(name)"].wait(for: \.isSelected, toEqual: true, timeout: 3) { tab(name) }
+        }
         says("$300"); try audit("today")
-        tab("Log"); try audit("log"); tab("Accounts"); try audit("accounts"); tab("Review"); try audit("review")
+        move(to: "Log"); try audit("log"); move(to: "Accounts"); try audit("accounts"); move(to: "Review"); try audit("review")
     }
 }
