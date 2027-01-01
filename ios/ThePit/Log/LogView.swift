@@ -367,6 +367,10 @@ struct TradeView: View {
                         Spacer()
                         Plain(label: "Remove") { removing = true }
                     }
+                    if pit.floor.home != nil {
+                        Rule(faint: true)
+                        Plain(label: "Share on the Floor") { pit.show(.floor); pit.floor.path = [.init(.share(id))] }
+                    }
                 }
                 Rule(faint: true)
             }

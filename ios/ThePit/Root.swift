@@ -25,6 +25,7 @@ final class Pit {
     let ledger: Ledger
     let sync: Sync
     let playbook: Playbook
+    let floor: Floor
     @ObservationIgnored let motion = Motion()
     /// What Today last said they can still lose, so the next number can count from it.
     @ObservationIgnored var shown: Int?
@@ -44,12 +45,13 @@ final class Pit {
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook) {
+    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook, floor: Floor) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
         self.playbook = playbook
         sync.companions = [playbook]
+        self.floor = floor
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -76,8 +78,8 @@ final class Pit {
         show(.today)
     }
 
-    /// The tabs to offer. Floor and Chats join once their pages are in and there is a server for them.
-    var tabs: [Tab] { [.today, .journal, .accounts] }
+    /// The tabs to offer. Floor and Chats need a server, so without one they aren't there.
+    @MainActor var tabs: [Tab] { Tab.allCases.filter { ($0 != .floor && $0 != .chats) || floor.home != nil } }
     /// What the page under an opened one is called, for its way back.
     var under: String { tab == .journal ? journal.rawValue : tab.rawValue }
 
@@ -116,7 +118,8 @@ struct RootView: View {
                     case .strategies: StrategiesView()
                     }
                 case .accounts: AccountsView()
-                case .floor, .chats: Color.paper
+                case .floor: FloorView()
+                case .chats: FloorView(chats: true)
                 }
             case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, strategies: pit.playbook.picks(pit.store.signed), leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
@@ -165,12 +168,15 @@ struct TabWords: View {
         HStack(spacing: 0) {
             ForEach(tabs, id: \.self) { tab in
                 let here = pit.tab == tab
-                Button { pit.show(tab) } label: {
+                Button { if tab == .floor || tab == .chats { pit.floor.path = [] }; pit.show(tab) } label: {
                     Text(tab.rawValue)
                         .font(here ? .pitBold(18) : .custom(PitFont.medium, fixedSize: 18))
                         .fixedSize()
                         .padding(.bottom, 3)
                         .overlay(alignment: .bottom) { if here { Color.panelMark.frame(height: 3) } }
+                        .overlay(alignment: .topTrailing) {
+                            if tab == .chats, !here, pit.floor.hasNewChats { Color.mark.frame(width: 8, height: 8).offset(x: 9, y: 2).accessibilityHidden(true) }
+                        }
                         .frame(minWidth: 44, minHeight: 50, alignment: tab == tabs.first ? .leading : tab == tabs.last ? .trailing : .center)
                         .contentShape(Rectangle())
                 }
