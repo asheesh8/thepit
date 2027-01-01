@@ -41,7 +41,7 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
     }
     override fun shot(name: String) {
         if (rule.mainClock.autoAdvance) rule.waitForIdle()
-        SystemClock.sleep(350)
+        SystemClock.sleep(700)
         shell("screencap -p $SHOTS/$name.png")
     }
     override fun wait(what: String, until: () -> Boolean) {
