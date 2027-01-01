@@ -30,11 +30,17 @@ struct ChatList: View {
     }
 }
 
-/// A chat's name, at the same size in the list and on its own page.
+/// A chat's face and name, the same size in the list and on its own page, so it can travel between them.
 private struct ChatName: View {
     let name: String
+    var photo: String?
     var bold = true
-    var body: some View { Text(name).font(bold ? .pitBold(38) : .custom(PitFont.regular, fixedSize: 38)).tracking(-1.1).lineLimit(1).minimumScaleFactor(0.6) }
+    var body: some View {
+        HStack(spacing: 12) {
+            Photo(name: name, address: photo, size: 44)
+            Text(name).font(bold ? .pitBold(32) : .custom(PitFont.regular, fixedSize: 32)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
+        }
+    }
 }
 
 private struct ChatRow: View {
@@ -46,14 +52,14 @@ private struct ChatRow: View {
         let floor = pit.floor, new = floor.isNew(chat), key = AnyHashable(chat.id)
         Button { floor.open(.chat(chat.id), lifting: key, from: top) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline) {
-                    ChatName(name: chat.name, bold: new)
+                HStack {
+                    ChatName(name: chat.name, photo: chat.photo, bold: new)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
                         .opacity(floor.isLifted(key) ? 0 : 1)
                     Spacer(minLength: 12)
                     Text(new ? "New" : chat.at.onTheFloor).font(new ? .pitButton(16) : .pitLabel(16))
                 }
-                Text(line).font(new ? .pitButton(19) : .custom(PitFont.regular, size: 19, relativeTo: .body)).lineLimit(1)
+                Text(line).font(new ? .pitButton(19) : .custom(PitFont.regular, size: 19, relativeTo: .body)).lineLimit(1).padding(.leading, 56)
             }
             .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,9 +103,10 @@ struct ChatView: View {
         let floor = pit.floor, chat = floor.chats?.first { $0.id == id }
         VStack(spacing: 0) {
             HStack(alignment: .center) {
-                Button { if let chat, !chat.group, let who = chat.people.first { floor.open(.person(who.id)) } } label: { ChatName(name: chat?.name ?? "").modifier(Lead()) }
+                Button { if let chat, !chat.group, let who = chat.people.first { floor.open(.person(who.id)) } } label: { ChatName(name: chat?.name ?? "", photo: chat?.photo).modifier(Lead()) }
                     .buttonStyle(Pressed()).disabled(chat?.group != false)
                 Spacer(minLength: 12)
+                // The Call button goes here, between the name and the way back.
                 Button("Done", action: leave).font(.pitLabel(15)).buttonStyle(Reach(.trailing)).modifier(Settles(by: 0))
             }
             .padding(.horizontal, 24).padding(.top, 4)
@@ -119,7 +126,7 @@ struct ChatView: View {
                     VStack(spacing: 6) {
                         if lines?.isEmpty == true { Words([.app("Nothing written yet.")], size: 25).padding(.leading, 24) }
                         ForEach(Array((lines ?? []).enumerated()), id: \.element.id) { i, line in
-                            row(line, after: i > 0 ? lines![i - 1] : nil, group: chat?.group == true)
+                            row(line, after: i > 0 ? lines![i - 1] : nil, in: chat?.group == true ? chat : nil)
                                 .transition(still ? .opacity : line.message.by == floor.me?.id ? .offset(y: 90) : .offset(y: 14).combined(with: .opacity))
                         }
                         Color.clear.frame(height: 1).id("end")
@@ -157,7 +164,7 @@ struct ChatView: View {
         }
     }
 
-    @ViewBuilder private func row(_ line: Line, after: Line?, group: Bool) -> some View {
+    @ViewBuilder private func row(_ line: Line, after: Line?, in group: FloorChat?) -> some View {
         let message = line.message, mine = message.by == pit.floor.me?.id
         let pause = after.map { message.at.timeIntervalSince($0.message.at) > 600 } ?? true
         VStack(spacing: 4) {
@@ -175,7 +182,13 @@ struct ChatView: View {
                 .accessibilityLabel("Me: \(message.body)")
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    if group, pause || after?.message.by != message.by { Text(message.name).font(.pitButton(15)).padding(.top, 6) }
+                    if let group, pause || after?.message.by != message.by {
+                        HStack(spacing: 8) {
+                            Photo(name: message.name, address: group.people.first { $0.id == message.by }?.photo, size: 28)
+                            Text(message.name).font(.pitButton(15))
+                        }
+                        .padding(.top, 6)
+                    }
                     Button { withAnimation(.settle) { open = open == line.id ? nil : line.id } } label: {
                         Text(message.body).font(.custom(PitFont.regular, size: 24, relativeTo: .body)).tracking(-0.4).multilineTextAlignment(.leading).padding(.vertical, 6).contentShape(Rectangle())
                     }
@@ -293,7 +306,8 @@ struct NewChatPage: View {
     private func choice(_ person: FloorPerson) -> some View {
         let on = chosen.contains { $0.id == person.id }
         return Button { if on { chosen.removeAll { $0.id == person.id } } else { chosen.append(person) } } label: {
-            HStack {
+            HStack(spacing: 12) {
+                Photo(name: person.name, address: person.photo, size: 40, ink: .white, paper: .pit)
                 Text(person.name).font(on ? .pitBold(36) : .custom(PitFont.regular, fixedSize: 36)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
                 if on { Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true) }

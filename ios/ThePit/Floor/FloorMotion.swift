@@ -47,6 +47,11 @@ private struct Comes: ViewModifier {
     func body(content: Content) -> some View { content.opacity(here ? 1 : 0).animation(here ? .easeOut(duration: 0.3).delay(0.1) : .easeIn(duration: 0.12), value: here) }
 }
 
+extension AnyTransition {
+    /// What was there goes before what comes is read.
+    static var turn: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.12)), removal: .opacity.animation(.easeIn(duration: 0.12))) }
+}
+
 /// Holds one page over the feed, and brings it in and out.
 struct Arriving<Content: View>: View {
     let stop: Floor.Stop
@@ -97,6 +102,21 @@ struct Settles: ViewModifier {
     @Environment(\.here) private var here
     @Environment(\.accessibilityReduceMotion) private var still
     func body(content: Content) -> some View { content.offset(y: here || still ? 0 : by).modifier(Comes(here: here)) }
+}
+
+/// The line above an open page: a small thing to do about it on the left, and the way back on the right.
+struct FloorTop: View {
+    var aside: String?
+    var action: () -> Void = {}
+    @Environment(\.leave) private var leave
+    var body: some View {
+        HStack {
+            if let aside { Button(aside, action: action).buttonStyle(Reach()) }
+            Spacer()
+            Button("Done", action: leave).buttonStyle(Reach(.trailing))
+        }
+        .font(.pitLabel(15)).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
+    }
 }
 
 /// The red panel on the Floor. It grows or shrinks from where it was on the page before, and a thin white line keeps
@@ -152,6 +172,8 @@ struct FillButton: View {
     var size: CGFloat = 17
     var height: CGFloat = 44
     var wide = false
+    /// For a box that is filled because it matters most, not because it is on.
+    var selected: Bool?
     let action: () -> Void
 
     var body: some View {
@@ -167,7 +189,7 @@ struct FillButton: View {
         .sensoryFeedback(.selection, trigger: on)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(selected ?? on ? [.isButton, .isSelected] : .isButton)
     }
 
     private func words(_ ink: Color, _ paper: Color) -> some View {

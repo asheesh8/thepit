@@ -421,7 +421,7 @@ returns jsonb language sql stable set search_path = '' as $$
     union all select 'callout_reply', c.id, c.user_id, c.body, null, c.thread_id, c.created_at from public.callout_replies c join public.callout_threads t on t.id = c.thread_id where floor_item.kind = 'trade' and t.entry_id = floor_item.id
   )
   select jsonb_build_object('item', item.item, 'replies', (
-    select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id, 'by', s.user_id, 'name', coalesce(p.username, ''), 'body', s.body, 'reason', s.reason, 'under', s.under, 'at', public.floor_ms(s.created_at)) order by s.created_at), '[]')
+    select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id, 'by', s.user_id, 'name', coalesce(p.username, ''), 'photo', p.avatar_url, 'body', s.body, 'reason', s.reason, 'under', s.under, 'at', public.floor_ms(s.created_at)) order by s.created_at), '[]')
     from said s left join public.profiles p on p.id = s.user_id
     where not exists (select 1 from public.reports r where r.reporter_id = (select auth.uid()) and r.kind = s.kind and r.target_id = s.id)))
   from item;
@@ -469,7 +469,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     union select m.user_id from public.live_room_members m where m.room_id = room
   )
   select case when (select auth.uid()) in (select id from ids) and exists (select 1 from public.live_rooms r where r.id = room and r.room_type in ('dm', 'group'))
-    then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.username) order by p.username), '[]') from public.profiles p where p.id in (select id from ids) and p.id <> (select auth.uid()))
+    then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.username, 'photo', p.avatar_url) order by p.username), '[]') from public.profiles p where p.id in (select id from ids) and p.id <> (select auth.uid()))
     else '[]' end;
 $$;
 

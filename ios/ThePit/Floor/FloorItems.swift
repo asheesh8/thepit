@@ -6,6 +6,10 @@ enum Pictures {
     /// Set once, when the app starts.
     nonisolated(unsafe) static var server: URL?
     static func url(_ address: String?) -> URL? {
+        #if DEBUG
+        // The made-up people's pictures are on the phone.
+        if let address, server == nil, address.hasPrefix(URL.temporaryDirectory.absoluteString) { return URL(string: address) }
+        #endif
         guard let address, let server, address.hasPrefix(server.appending(path: "storage/v1/object/public/").absoluteString), !address.contains("..") else { return nil }
         return URL(string: address)
     }
@@ -41,6 +45,16 @@ struct FloorItem: Codable, Identifiable, Equatable {
 
     var ref: Ref { Ref(kind: kind, id: id) }
     var chart: URL? { Pictures.url(picture) }
+
+    /// How a long post begins, for the feed. Nil when all of it fits there.
+    var beginning: String? {
+        let lines = body.split(whereSeparator: \.isNewline)
+        guard body.count > 320 || lines.count > 8 else { return nil }
+        let start = String(lines.prefix(6).joined(separator: "\n").prefix(240))
+        return (start.lastIndex(of: " ").map { String(start[..<$0]) } ?? start) + "…"
+    }
+    /// Few words are said large, many small.
+    var size: CGFloat { body.count <= 36 ? 38 : body.count <= 90 ? 30 : body.count <= 200 ? 25 : 22 }
 
     private static let off: Set = ["unplanned", "fomo", "revenge", "chased", "boredom"]
     /// Nil when the trader didn't say either way.
@@ -85,6 +99,7 @@ struct FloorReply: Codable, Identifiable, Equatable {
     var id: UUID
     var by: UUID
     var name: String
+    var photo: String?
     var body: String
     var reason: String?
     /// The callout this answers.
@@ -167,7 +182,7 @@ struct FloorMessage: Codable, Identifiable, Equatable {
 }
 
 struct FloorChat: Codable, Identifiable, Equatable {
-    struct Who: Codable, Equatable, Identifiable { var id: UUID; var name: String }
+    struct Who: Codable, Equatable, Identifiable { var id: UUID; var name: String; var photo: String? }
     var id: UUID
     var group: Bool
     /// This trader made the group, so they can take people out of it.
@@ -177,6 +192,7 @@ struct FloorChat: Codable, Identifiable, Equatable {
     var at: Date
     var last: FloorMessage?
 
+    var photo: String? { group ? nil : people.first?.photo }
     var name: String { group ? title : people.first?.name ?? "someone who left" }
 }
 

@@ -22,7 +22,7 @@ enum Samples {
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
         let account = Secrets(read: { nil }, save: { _ in true })
         return Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger),
-                   floor: Floor(home: arguments.contains("-floor") ? PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), defaults: defaults) : nil, defaults: defaults))
+                   floor: Floor(home: arguments.contains("-floor") ? PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), alone: arguments.contains("-nobody"), defaults: defaults) : nil, defaults: defaults))
     }
 
     /// Stands in for ThePit's server in pictures. It knows one password and keeps nothing.

@@ -1,40 +1,60 @@
 import PhotosUI
 import SwiftUI
 
-/// Saying something to everyone. The words fill the page as they are typed.
+/// Saying something to everyone. It is typed where it will be read: straight onto the page, large while it is short.
 struct WritePage: View {
+    private static let most = 500
     @Environment(Pit.self) private var pit
     @Environment(\.leave) private var leave
     @State private var text = ""
     @State private var picked: PhotosPickerItem?
     @State private var picture: Data?
     @State private var working = false
+    @FocusState private var typing: Bool
+    @ScaledMetric(relativeTo: .body) private var larger: CGFloat = 1
 
     private var ready: Bool { !working && (!text.trimmed.isEmpty || picture != nil) }
+    /// A little smaller with every word, so it never jumps from one size to the next.
+    private var size: CGFloat { max(25, 60 * (40 / CGFloat(max(40, text.count))).squareRoot()) * min(larger, 1.35) }
 
     var body: some View {
-        Asking(left: "To everyone on the Floor", cancel: leave, phrases: text.trimmed.isEmpty ? [.blank] : [.mine(text.trimmed)], largest: 72) {
-            Tray {
-                if let picture, let image = UIImage(data: picture) {
-                    HStack {
-                        Image(uiImage: image).resizable().scaledToFill().frame(width: 72, height: 72).clipped().accessibilityLabel("My picture")
-                        Spacer()
-                        Plain(label: "Take it off") { self.picture = nil }
+        VStack(spacing: 0) {
+            TopBar(left: "To everyone on the Floor") { Button("Cancel", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    TextField("", text: $text, prompt: Text("What happened?").foregroundStyle(Color.pit.opacity(0.6)), axis: .vertical)
+                        .font(.pitBold(size)).tint(.pit)
+                        .focused($typing)
+                        .onChange(of: text) { _, new in if new.count > Self.most { text = String(new.prefix(Self.most)) } }
+                        .frame(minHeight: 76, alignment: .topLeading)
+                        .accessibilityLabel("What happened?")
+                    if let picture, let image = UIImage(data: picture) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).accessibilityLabel("My picture")
+                            .padding(.leading, -24).padding(.trailing, -20).transition(.opacity)
                     }
-                    .padding(.bottom, 10)
                 }
-                Typing(label: "What happened?", text: $text)
+                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { typing = true }
+            .modifier(Settles(by: 0))
+            FloorTray(tabs: false) {
+                if text.count > Self.most - 60 { Text("\((Self.most - text.count).of("letter")) left").font(.pitLabel(15)).monospacedDigit().padding(.bottom, 8) }
                 HStack(spacing: 20) {
-                    PhotosPicker(selection: $picked, matching: .images) { Text(picture == nil ? "Add a picture" : "Another one").font(.pitButton(20)).lineLimit(1).frame(minHeight: 50) }
+                    if picture == nil {
+                        PhotosPicker(selection: $picked, matching: .images) { Text("Add a picture").font(.pitButton(20)).lineLimit(1).frame(minHeight: 50).contentShape(Rectangle()) }
+                    } else {
+                        Plain(label: "Take it off") { withAnimation(.settle) { picture = nil } }
+                    }
                     Main(label: working ? "Posting" : "Post it", action: post).disabled(!ready)
                 }
-                .padding(.vertical, 12)
+                .padding(.bottom, 12)
             }
         }
-        .modifier(Settles(by: 0))
+        .onAppear { typing = true }
         .task(id: picked) {
             guard let picked else { return }
-            if let data = try? await picked.loadTransferable(type: Data.self), let small = UIImage(data: data)?.smaller(1600) { picture = small } else { pit.floor.problem = "That picture couldn’t be read. Try another one." }
+            if let data = try? await picked.loadTransferable(type: Data.self), let small = UIImage(data: data)?.smaller(1600) { withAnimation(.settle) { picture = small } } else { pit.floor.problem = "That picture couldn’t be read. Try another one." }
             self.picked = nil
         }
     }

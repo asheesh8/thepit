@@ -40,7 +40,9 @@ struct ItemPage: View {
     var body: some View {
         let floor = pit.floor, item = floor.items[ref], mine = item?.by == floor.me?.id
         VStack(spacing: 0) {
-            TopBar(left: "") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
+            FloorTop(aside: item == nil || gone ? nil : !mine ? "Report" : ref.kind == .trade ? "Stop sharing" : "Take it down") {
+                if mine { removing = true } else if let item { floor.open(.report(Reported(item))) }
+            }
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 0) {
@@ -75,12 +77,11 @@ struct ItemPage: View {
                     }
                     .padding(.vertical, 10)
                 } else if let item, !gone {
-                    HStack {
-                        if item.kind == .trade, !mine { Plain(label: "Call it out") { floor.open(.callOut(trade: item.id, name: item.name)) }; Spacer() }
-                        Plain(label: "Reply") { under = nil; writing = true }
-                        Spacer()
-                        if mine { Plain(label: item.kind == .trade ? "Stop sharing" : "Take it down") { removing = true } } else { Plain(label: "Report") { floor.open(.report(Reported(item))) } }
+                    HStack(spacing: 12) {
+                        Main(label: "Reply") { under = nil; writing = true }
+                        if item.kind == .trade, !mine { FillButton(label: "Call it out", on: false, ink: .white, paper: .pit, size: 21, height: 58, wide: true) { floor.open(.callOut(trade: item.id, name: item.name)) } }
                     }
+                    .padding(.bottom, 10)
                     Rule(faint: true)
                 }
             }
@@ -95,7 +96,7 @@ struct ItemPage: View {
     private func row(_ reply: FloorReply) -> some View {
         let mine = reply.by == pit.floor.me?.id
         return VStack(alignment: .leading, spacing: 0) {
-            Button { pit.floor.open(.person(reply.by)) } label: { Byline(name: reply.name, at: reply.at) }.buttonStyle(Pressed())
+            Button { pit.floor.open(.person(reply.by)) } label: { Byline(name: reply.name, photo: reply.photo, at: reply.at, size: 28) }.buttonStyle(Pressed())
             Button { withAnimation(.settle) { open = open == reply.id ? nil : reply.id } } label: {
                 Words(reply.sentence, size: 25).contentShape(Rectangle())
             }

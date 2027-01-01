@@ -15,24 +15,24 @@ import Foundation
     var isOpen: Bool { true }
     var isPretend: Bool { true }
 
-    init(ledger: Ledger, signed: Bool = false, defaults: UserDefaults = .standard) {
+    init(ledger: Ledger, signed: Bool = false, alone: Bool = false, defaults: UserDefaults = .standard) {
         self.ledger = ledger
         self.defaults = defaults
         mine = FloorMe(id: UUID(), name: "me_trading", bio: "", markets: ["futures"], signed: signed ? Floor.rules : defaults.integer(forKey: "pretend.signed"))
-        let marcus = add("marcus", "Funded. NY open only. Working on not chasing.", following: true, followsMe: true, 18, 24)
-        let dee = add("dee_trades", "Sweeps and fair value gaps. Three trades a day, max.", following: true, followsMe: true, 31, 33)
-        let kofi = add("kofi", "Combine number four.", following: true, followsMe: true, 9, 16)
-        let lena = add("lena_es", "ES only.", following: false, followsMe: true, 12, 13)
-        _ = add("tobias", "", following: false, followsMe: false, 0, 0)
+        let marcus = add("marcus", "Funded. NY open only. Working on not chasing.", PretendPictures.marcus, following: !alone, followsMe: true, 18, 24)
+        let dee = add("dee_trades", "Sweeps and fair value gaps. Three trades a day, max.", PretendPictures.dee, following: !alone, followsMe: true, 31, 33)
+        let kofi = add("kofi", "Combine number four.", PretendPictures.kofi, following: !alone, followsMe: true, 9, 16)
+        let lena = add("lena_es", "ES only.", PretendPictures.lena, following: false, followsMe: true, 12, 13)
+        _ = add("tobias", "", nil, following: false, followsMe: false, 0, 0)
         func ago(_ minutes: Double) -> Date { Clock.now.addingTimeInterval(-minutes * 60) }
         func trade(_ by: FloorPerson, _ minutes: Double, _ result: Int, _ side: String, _ market: String, _ tags: [String], _ note: String = "", props: Int = 0, on: Bool = false) -> FloorItem {
-            FloorItem(kind: .trade, id: UUID(), at: ago(minutes), by: by.id, name: by.name, symbol: market, side: side, result: result, tags: tags, body: note, props: props, mine: on)
+            FloorItem(kind: .trade, id: UUID(), at: ago(minutes), by: by.id, name: by.name, photo: by.photo, symbol: market, side: side, result: result, tags: tags, body: note, props: props, mine: on)
         }
         func post(_ by: FloorPerson, _ minutes: Double, _ words: String, props: Int = 0, on: Bool = false) -> FloorItem {
-            FloorItem(kind: .post, id: UUID(), at: ago(minutes), by: by.id, name: by.name, body: words, props: props, mine: on)
+            FloorItem(kind: .post, id: UUID(), at: ago(minutes), by: by.id, name: by.name, photo: by.photo, body: words, props: props, mine: on)
         }
         func reply(_ by: FloorPerson, _ minutes: Double, _ words: String, _ kind: FloorReply.Kind = .comment, _ reason: Callout? = nil, under: UUID? = nil) -> FloorReply {
-            FloorReply(kind: kind, id: UUID(), by: by.id, name: by.name, body: words, reason: reason?.rawValue, under: under, at: ago(minutes))
+            FloorReply(kind: kind, id: UUID(), by: by.id, name: by.name, photo: by.photo, body: words, reason: reason?.rawValue, under: under, at: ago(minutes))
         }
         items = [
             trade(marcus, 25, -150, "short", "MNQ", ["unplanned", "chased"], "Saw it leave without me and hit market. Asia high wasn’t even swept yet.", props: 4),
@@ -42,8 +42,15 @@ import Foundation
             post(kofi, 1_300, "Passed the combine on the fourth try. What changed: I stopped trading after two losses, every single day, even the days I was sure.", props: 23),
             trade(dee, 1_420, 340, "short", "MNQ", ["planned", "cut_early"], props: 7),
             trade(marcus, 1_500, -210, "long", "NQ", ["revenge", "oversized"], props: 2),
+            post(lena, 1_600, "Long one, because I kept asking myself what changed this month. I stopped looking at the number. I write the stop down before the open, I say it out loud, and when it’s gone I close the laptop and go outside. The first week I hated it. The second week I missed two good moves and lived. By the third I noticed I was sleeping. I’m not better at reading ES than I was in November. I’m just not there any more for the trades that used to cost me the whole week. That’s it. That’s the edge, for now.", props: 31),
             post(lena, 2_900, "Flat and fine.", props: 5),
         ]
+        items[2].picture = PretendPictures.chart
+        // What this trader shared before.
+        if !alone {
+            let me = FloorPerson(id: mine.id, name: mine.name)
+            items += [trade(me, 4_400, 180, "long", "MES", ["planned"], "Waited for the London high to go first.", props: 3), trade(me, 5_900, -120, "short", "MNQ", ["unplanned", "boredom"]), trade(me, 7_300, 260, "long", "MNQ", ["planned"], props: 5)]
+        }
         let callout = reply(dee, 23, "The level was right there. Wait for it.", .callout, .emotional)
         said[items[0].id] = [callout, reply(marcus, 21, "Yeah. I know.", .calloutReply, under: callout.id), reply(kofi, 16, "Did the same thing Tuesday. Walk away for a bit.")]
         said[items[1].id] = [reply(marcus, 30, "Needed this one today.", .postComment)]
@@ -55,15 +62,15 @@ import Foundation
         room([dee], nil, [line(dee.id, dee.name, 2_900, "you said two trades"), line(mine.id, mine.name, 2_890, "that one’s on me")])
     }
 
-    private func add(_ name: String, _ bio: String, following: Bool, followsMe: Bool, _ planned: Int, _ judged: Int) -> FloorPerson {
-        let person = FloorPerson(id: UUID(), name: name, bio: bio, markets: judged > 0 ? ["futures"] : [], following: following, followsMe: followsMe, followers: judged / 2, planned: planned, judged: judged)
+    private func add(_ name: String, _ bio: String, _ photo: String?, following: Bool, followsMe: Bool, _ planned: Int, _ judged: Int) -> FloorPerson {
+        let person = FloorPerson(id: UUID(), name: name, bio: bio, photo: photo, markets: judged > 0 ? ["futures"] : [], following: following, followsMe: followsMe, followers: judged / 2, planned: planned, judged: judged)
         who.append(person)
         return person
     }
 
     private func room(_ people: [FloorPerson], _ title: String?, _ messages: [FloorMessage]) {
         let id = UUID()
-        rooms.append(FloorChat(id: id, group: title != nil, mine: title != nil && messages.isEmpty, title: title ?? "", people: people.map { .init(id: $0.id, name: $0.name) }, at: messages.last?.at ?? Clock.now, last: messages.last))
+        rooms.append(FloorChat(id: id, group: title != nil, mine: title != nil && messages.isEmpty, title: title ?? "", people: people.map { .init(id: $0.id, name: $0.name, photo: $0.photo) }, at: messages.last?.at ?? Clock.now, last: messages.last))
         lines[id] = messages
     }
 
@@ -77,7 +84,7 @@ import Foundation
         if who.contains(where: { $0.name == me.name }) { throw Server.Failure.broken(409) }
         mine = me
     }
-    func save(photo: Data) async throws {}
+    func save(photo: Data) async throws { mine.photo = PretendPictures.keep(photo) }
 
     func feed(of person: UUID?, following: Bool, before: Date?) async throws -> [FloorItem] {
         items.filter { item in
@@ -89,7 +96,7 @@ import Foundation
             let tags = [trade.inPlan ? "planned" : "unplanned"] + (trade.tag.map { tag in
                 switch tag { case .chased: ["chased"]; case .gettingBack: ["revenge"]; case .tooBig: ["oversized"]; case .movedStop: ["moved_stop"]; case .bored: ["boredom"]; case .missingIt: ["fomo"] }
             } ?? [])
-            items.append(FloorItem(kind: .trade, id: trade.id, at: trade.at, by: mine.id, name: mine.name, symbol: trade.market, side: trade.side.rawValue, result: trade.result, tags: tags, body: trade.note, shared: false))
+            items.append(FloorItem(kind: .trade, id: trade.id, at: trade.at, by: mine.id, name: mine.name, photo: mine.photo, symbol: trade.market, side: trade.side.rawValue, result: trade.result, tags: tags, body: trade.note, shared: false))
         }
         return items.first { $0.ref == ref }.map { FloorThread(item: $0, replies: (said[ref.id] ?? []).filter { !hidden($0.by) }) }
     }
@@ -97,14 +104,14 @@ import Foundation
     func props(_ ref: FloorItem.Ref, on: Bool) async throws { change(ref) { if $0.mine != on { $0.mine = on; $0.props += on ? 1 : -1 } } }
     func post(_ body: String, picture: Data?) async throws {
         try check(body)
-        items.append(FloorItem(kind: .post, id: UUID(), at: Clock.now, by: mine.id, name: mine.name, body: body))
+        items.append(FloorItem(kind: .post, id: UUID(), at: Clock.now, by: mine.id, name: mine.name, photo: mine.photo, body: body, picture: picture.map { PretendPictures.keep($0) }))
     }
     func remove(_ ref: FloorItem.Ref) async throws { if ref.kind == .trade { try await share(trade: ref.id, on: false) } else { items.removeAll { $0.ref == ref } } }
     func share(trade: UUID, on: Bool) async throws { change(.init(kind: .trade, id: trade)) { $0.shared = on } }
 
     private func say(on id: UUID, _ kind: FloorReply.Kind, _ body: String, reason: Callout? = nil, under: UUID? = nil) throws {
         try check(body)
-        said[id, default: []].append(FloorReply(kind: kind, id: UUID(), by: mine.id, name: mine.name, body: body, reason: reason?.rawValue, under: under, at: Clock.now))
+        said[id, default: []].append(FloorReply(kind: kind, id: UUID(), by: mine.id, name: mine.name, photo: mine.photo, body: body, reason: reason?.rawValue, under: under, at: Clock.now))
         if let i = items.firstIndex(where: { $0.id == id }) { items[i].replies = said[id]!.filter { $0.under == nil }.count }
     }
     func reply(to ref: FloorItem.Ref, _ body: String) async throws { try say(on: ref.id, ref.kind == .trade ? .comment : .postComment, body) }
@@ -119,7 +126,7 @@ import Foundation
     func person(_ id: UUID) async throws -> FloorPerson? {
         if id == mine.id {
             let shared = items.filter { $0.by == id && $0.shared && $0.inPlan != nil }
-            return FloorPerson(id: id, name: mine.name, bio: mine.bio, markets: mine.markets, followers: 3, planned: shared.filter { $0.inPlan == true }.count, judged: shared.count)
+            return FloorPerson(id: id, name: mine.name, bio: mine.bio, photo: mine.photo, markets: mine.markets, followers: 3, planned: shared.filter { $0.inPlan == true }.count, judged: shared.count)
         }
         return who.first { $0.id == id }
     }

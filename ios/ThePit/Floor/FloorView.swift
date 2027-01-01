@@ -196,11 +196,9 @@ private struct Feed: View {
         let floor = pit.floor, refs = floor.lists[scope]
         ScrollView {
             if let refs, refs.isEmpty {
-                VStack(alignment: .leading, spacing: 20) {
-                    Words(scope == .following ? [.app("Nobody I follow has"), .mine("said anything"), .app("yet.")] : [.app("It’s quiet."), .mine("Go first.")], size: 60)
-                    if scope == .following { FillButton(label: "Find someone to follow", on: false) { floor.open(.people) } }
+                if scope == .following { NobodyYet() } else {
+                    Words([.app("It’s quiet."), .mine("Go first.")], size: 60).padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
                 }
-                .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
             }
             LazyVStack(spacing: 0) {
                 ForEach(refs ?? [], id: \.self) { ref in
@@ -213,6 +211,41 @@ private struct Feed: View {
         }
         .refreshable { await floor.load(scope) }
         .transition(.opacity)
+    }
+}
+
+/// Following, before there is anything in it: a few people to start with, right here.
+private struct NobodyYet: View {
+    @Environment(Pit.self) private var pit
+    @State private var people: [FloorPerson]?
+    /// This trader follows people already, and they haven't said anything.
+    @State private var some = false
+
+    var body: some View {
+        let floor = pit.floor
+        VStack(alignment: .leading, spacing: 0) {
+            if let people {
+                VStack(alignment: .leading, spacing: 14) {
+                    Words(some ? [.app("Nobody I follow has"), .mine("said anything"), .app("yet.")] : [.app("I don’t follow"), .mine("anyone"), .app("yet.")], size: 56)
+                    if people.contains(where: \.following) { FillButton(label: "See what they’ve said", on: false) { Task { await floor.load(.following) } }.transition(.opacity) }
+                }
+                .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10).padding(.bottom, 20)
+                ForEach(people) { person in
+                    PersonRow(person: person) { floor.open(.person(person.id)) } side: {
+                        FillButton(label: person.following ? "Following" : "Follow", on: person.following) { withAnimation(.settle) { floor.follow(person, in: $people) } }
+                    }
+                }
+                Rule()
+            }
+        }
+        .task {
+            guard people == nil, let home = floor.home else { return }
+            await floor.attempt {
+                let all = try await home.people("", .all)
+                some = all.contains(where: \.following)
+                withAnimation(.settle) { people = Array(all.filter { !$0.following }.prefix(6)) }
+            }
+        }
     }
 }
 
@@ -245,7 +278,7 @@ struct FloorRow: View {
             }
             .padding(.top, 8)
         }
-        .padding(.leading, 24).padding(.trailing, 20).padding(.top, 4).padding(.bottom, 12)
+        .padding(.leading, 24).padding(.trailing, 20).padding(.top, 6).padding(.bottom, 10)
         .foregroundStyle(ink)
         .background(paper)
         .overlay(alignment: .top) { ink.frame(height: 1.5) }
@@ -253,19 +286,20 @@ struct FloorRow: View {
         .opacity(opens && pit.floor.isLifted(key) ? 0 : 1)
     }
 
+    /// Only in the feed. Its own page has all of it.
+    private var short: String? { opens ? item.beginning : nil }
+
     private var said: some View {
         VStack(alignment: .leading, spacing: 10) {
             if item.kind == .trade {
                 Words(item.sentence, size: 38)
-                if !item.body.isEmpty { Written(text: item.body) }
+                if !item.body.isEmpty { Written(text: short ?? item.body) }
                 if let next = item.next, !next.isEmpty { Words([.app("Next time:"), .mine(next)], size: 23) }
             } else if !item.body.isEmpty {
-                Written(text: item.body, size: item.body.count <= 36 ? 56 : item.body.count <= 90 ? 40 : item.body.count <= 200 ? 30 : 24, bold: item.body.count <= 200)
+                Written(text: short ?? item.body, size: item.size, bold: item.body.count <= 200)
             }
-            if let chart = item.chart {
-                AsyncImage(url: chart) { $0.resizable().scaledToFit() } placeholder: { ink.opacity(0.12).frame(height: 200) }
-                    .frame(maxWidth: .infinity).accessibilityLabel("A picture \(item.name) added")
-            }
+            if short != nil { Text("Read it all").font(.pitButton(17)) }
+            if let chart = item.chart { Chart(url: chart, name: item.name, ink: ink, tallest: opens ? 460 : nil).padding(.leading, -24).padding(.trailing, -20) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -287,36 +321,17 @@ struct Byline: View {
     let name: String
     var photo: String?
     let at: Date
+    var size: CGFloat = 36
     var ink = Color.pit, paper = Color.white
     var body: some View {
-        HStack(spacing: 8) {
-            Photo(address: photo, size: 26, ink: ink, paper: paper)
+        HStack(spacing: 10) {
+            Photo(name: name, address: photo, size: size, ink: ink, paper: paper)
             Text(name).font(.pitButton(16)).lineLimit(1)
             Spacer()
             Text(at.onTheFloor).font(.pitLabel(15))
         }
         .frame(minHeight: 44).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Someone's picture, printed in the page's one color. Nothing when they don't have one.
-struct Photo: View {
-    let address: String?
-    let size: CGFloat
-    var ink = Color.pit, paper = Color.white
-
-    var body: some View {
-        if let url = Pictures.url(address) {
-            ZStack {
-                paper
-                AsyncImage(url: url) { image in
-                    // White where the picture is light, red where it is dark.
-                    ZStack { Color.pit; image.resizable().scaledToFill().grayscale(1).contrast(1.15).blendMode(.screen) }.compositingGroup()
-                } placeholder: { ink.opacity(0.15) }
-            }
-            .frame(width: size, height: size).clipped().accessibilityHidden(true)
-        }
     }
 }
 

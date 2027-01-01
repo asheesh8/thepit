@@ -57,8 +57,10 @@ final class Floor {
     // MARK: Getting around
 
     func open(_ page: FloorPage, lifting: AnyHashable? = nil, from: CGFloat? = nil) {
-        guard path.last?.page != page else { return }
-        path.append(Stop(page, lifted: lifting, from: from, panel: panel))
+        // This trader's own page is always the one they can change.
+        let next: FloorPage = page == me.map { FloorPage.person($0.id) } ? .me : page
+        guard path.last?.page != next else { return }
+        path.append(Stop(next, lifted: lifting, from: from, panel: panel))
     }
 
     func isLifted(_ key: AnyHashable) -> Bool { path.contains { $0.lifted == key } }
@@ -158,6 +160,14 @@ final class Floor {
     }
 
     // MARK: Doing
+
+    /// Follows or unfollows someone in a list. Shows at once, and goes back if it didn't work.
+    func follow(_ person: FloorPerson, in people: Binding<[FloorPerson]?>) {
+        guard let home else { return }
+        func set(_ on: Bool) { if let i = people.wrappedValue?.firstIndex(where: { $0.id == person.id }) { people.wrappedValue![i].following = on } }
+        set(!person.following)
+        Task { if await !attempt({ try await home.follow(person.id, on: !person.following) }) { set(person.following) } }
+    }
 
     /// Shows at once, and goes back if the server says no.
     func props(_ ref: FloorItem.Ref) {
