@@ -17,7 +17,7 @@ struct FloorRow: View {
 
     var body: some View {
         Block(marked: item.inPlan == false) {
-            Button { pit.floor.open(.person(item.by)) } label: { Byline(name: item.name, photo: item.photo, note: kind, at: item.at, marks: item.marks).padding(.horizontal, 14).padding(.vertical, 11) }
+            Button { pit.floor.open(.person(item.by)) } label: { Byline(name: item.name, photo: item.photo, note: kind, at: item.at).padding(.horizontal, 14).padding(.vertical, 11) }
                 .buttonStyle(Pressed()).disabled(still)
             if opens {
                 Button(action: open) { middle }.buttonStyle(Pressed()).accessibilityLabel(spoken).accessibilityHint("Opens it")
@@ -159,7 +159,6 @@ struct Byline: View {
     var note: String?
     let at: Date
     var size: CGFloat = 40
-    var marks: String?
     var body: some View {
         HStack(spacing: 10) {
             Photo(name: name, address: photo, size: size)
@@ -168,39 +167,11 @@ struct Byline: View {
                 if let note { Text(note).font(.pitLabel(14)).foregroundStyle(Color.soft).lineLimit(1) }
             }
             Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 7) {
-                Text(at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft)
-                if let marks { PlanMarks(marks: marks) }
-            }
-            .frame(maxHeight: note == nil ? nil : .infinity, alignment: .top)
+            Text(at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft)
+                .frame(maxHeight: note == nil ? nil : .infinity, alignment: .top)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: size).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// One small mark for each of someone's newest shared trades, the newest at the right: tall is in the plan, short and
-/// red is not. Only what they shared, and only as many as there are.
-struct PlanMarks: View {
-    let marks: String
-    var tall: CGFloat = 12
-
-    var body: some View {
-        // One or two would look like a stray dot, or like something new.
-        if marks.count >= 3 {
-            HStack(alignment: .bottom, spacing: 2.5) {
-                ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
-                    (mark == "1" ? Color.ink : .mark).frame(width: 4.5, height: mark == "1" ? tall : 6)
-                }
-            }
-            .frame(height: tall, alignment: .bottom)
-            .accessibilityElement()
-            .accessibilityLabel(spoken)
-        }
-    }
-
-    private var spoken: String {
-        "In the plan on \(marks.filter { $0 == "1" }.count) of their last \(marks.count) shared trades"
     }
 }
