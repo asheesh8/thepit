@@ -54,7 +54,7 @@ struct PicturePage: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "My strategy on one page") { Button("Done") { pit.open(.strategy(id)) }.buttonStyle(WholeWord(.trailing)) }
+            TopBar(left: "My strategy on one page") { Button("Done") { pit.open(.strategy(id)) }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 if let file, let image = UIImage(contentsOfFile: file.path) {

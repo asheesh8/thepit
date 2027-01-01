@@ -66,7 +66,7 @@ struct WriteUp: Codable, Identifiable, Equatable {
 }
 
 /// What a strategy's trades or tests add up to.
-struct Tally: Equatable {
+struct Score: Equatable {
     var all = 0, won = 0, lost = 0
     /// Nil when some of them don't say what was risked.
     var multiple: Double?

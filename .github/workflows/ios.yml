@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   test:
+    if: ${{ !contains(github.event.head_commit.message, ' only]') }}
     runs-on: ${{ matrix.on || 'macos-26' }}
     timeout-minutes: 45
     strategy:
@@ -90,7 +91,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
-    if: ${{ !contains(github.event.head_commit.message, '[accounts]') && !contains(github.event.head_commit.message, '[playbook]') }}
+    if: ${{ !contains(github.event.head_commit.message, ' only]') && !contains(github.event.head_commit.message, '[accounts]') && !contains(github.event.head_commit.message, '[playbook]') }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -103,29 +104,30 @@ jobs:
           set -o pipefail
           xcodebuild archive -project ThePit.xcodeproj -scheme ThePit -configuration Release -destination "generic/platform=iOS" -archivePath ThePit.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*\.swift|ARCHIVE"
 
-  # Films the whole day in real time, only when a commit message asks for it. It never fails the run.
+  # Films the words moving, only when a commit message asks for it. It never fails the run.
+  # [film only] skips the tests, for trying out a movement quickly.
   film:
-    if: contains(github.event.head_commit.message, '[film]')
-    needs: [test, release]
+    if: contains(github.event.head_commit.message, '[film')
     runs-on: macos-26
     timeout-minutes: 30
-    continue-on-error: true
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
-      - name: Film the day
+      - name: Film the words
         run: |
           id=$(xcrun simctl create "Pit film" "iPhone 17")
           sudo systemsetup -settimezone America/New_York >/dev/null 2>&1 || true
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
           xcrun simctl status_bar "$id" override --time 10:07 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           set -- -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-          xcodebuild build-for-testing "$@" | grep -E "error:|BUILD" || true
+          set -o pipefail
+          xcodebuild build-for-testing "$@" 2>&1 | grep -E "error:|warning: .*\.swift|BUILD"
+          set +o pipefail
           xcrun simctl io "$id" recordVideo --codec h264 --force day.mov & film=$!
           sleep 3
-          xcodebuild test-without-building "$@" -only-testing:ThePitUITests/ScreensTests/testAWholeFirstDay | grep -E "error:|Test Case|TEST" || true
+          TEST_RUNNER_FILM=1 xcodebuild test-without-building "$@" -only-testing:ThePitUITests/ScreensTests/testFilm 2>&1 | grep -E "error:|Test Case|TEST" || true
           kill -INT $film; wait $film || true
           avconvert --preset Preset960x540 --source day.mov --output day.mp4 --replace
           ls -l day.mov day.mp4
@@ -133,3 +135,43 @@ jobs:
           import base64
           data = base64.b64encode(open('day.mp4', 'rb').read()).decode()
           for i in range(0, len(data), 8000): print('VID', data[i:i + 8000])"
+
+  # Installs the version already on a real iPhone, writes a day in it, installs this one over the top, and looks for that day.
+  upgrade:
+    if: ${{ !contains(github.event.head_commit.message, ' only]') || contains(github.event.head_commit.message, '[upgrade') }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      OLD: 595ca12e3565583795ac39a4de8cfd614fb87bf1
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Write in the old one, read in the new one
+        run: |
+          id=$(xcrun simctl create "Pit upgrade" "iPhone 17")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+          git worktree add ../old "$OLD"
+          cp ios/ThePitUITests/UpgradeTests.swift ../old/ios/ThePitUITests/
+          set -o pipefail
+          go() {
+            (cd "$1" && TEST_RUNNER_UPGRADE=1 xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+              -only-testing:ThePitUITests/UpgradeTests/$2 2>&1 | grep -E "error:|Test Case|TEST|AUDIT")
+          }
+          go ../old/ios testWrite
+          go ios testRead
+
+  # Taps through the same few screens hundreds of times and counts the taps that did nothing. Only when asked for.
+  taps:
+    if: contains(github.event.head_commit.message, '[taps')
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          id=$(xcrun simctl create "Pit taps" "iPhone 17"); xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+          TEST_RUNNER_TAPS=1 xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" CODE_SIGNING_ALLOWED=NO \
+            -only-testing:ThePitUITests/TapsTests 2>&1 | grep -E "error:|Test Case|TEST|TAPS"

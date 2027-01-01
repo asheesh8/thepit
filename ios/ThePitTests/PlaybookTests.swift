@@ -15,7 +15,7 @@ final class PlaybookTests: XCTestCase {
         let p = book()
         for r in [1.0, -1, 3, 0] { p.log(r, for: sweep.id) }
         p.log(dollars: -25, for: sweep.id)
-        let tally = Tally(p.tests(of: sweep.id))
+        let tally = Score(p.tests(of: sweep.id))
         XCTAssertEqual(tally.all, 5); XCTAssertEqual(tally.won, 2); XCTAssertEqual(tally.lost, 2)
         XCTAssertEqual(tally.net, "up 2.5R")
         XCTAssertEqual(p.tests(of: sweep.id).map(\.short), ["−0.5R", "0R", "+3R", "−1R", "+1R"])
@@ -25,9 +25,9 @@ final class PlaybookTests: XCTestCase {
     /// One from the website without a risk turns the total into dollars, never a mix.
     func testDollarsWhenSomeRiskIsUnknown() {
         let tests = [TestTrade(result: 100, risk: 50), TestTrade(result: -180)]
-        XCTAssertEqual(Tally(tests).net, "down $80")
+        XCTAssertEqual(Score(tests).net, "down $80")
         XCTAssertEqual(tests[1].short, "−$180")
-        XCTAssertEqual(Tally([TestTrade]()).net, "even")
+        XCTAssertEqual(Score([TestTrade]()).net, "even")
     }
 
     func testRemovingAStrategyTakesItsTestsAndLeavesTheRest() {

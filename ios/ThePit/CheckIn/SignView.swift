@@ -7,11 +7,11 @@ struct SignView: View {
     let sign: () -> Void
     @State private var holding = false
     @Environment(\.accessibilityReduceMotion) private var still
-    private let seconds = 1.2
+    private let seconds = 1.2 * Motion.pace
 
     var body: some View {
         ZStack {
-            page(ink: .pit, paper: .white, label: "Hold to sign")
+            page(ink: .pit, paper: .white, label: "Hold to sign", moves: true)
             page(ink: .white, paper: .pit, label: "Keep holding")
                 .mask { Fill(amount: still || holding ? 1 : 0).ignoresSafeArea() }
                 .opacity(still && !holding ? 0 : 1)
@@ -22,7 +22,7 @@ struct SignView: View {
         .sensoryFeedback(.impact, trigger: holding) { _, now in now }
     }
 
-    private func page(ink: Color, paper: Color, label: String) -> some View {
+    private func page(ink: Color, paper: Color, label: String, moves: Bool = false) -> some View {
         VStack(spacing: 0) {
             TopBar(left: checkIn.day.name) {
                 Menu("Change something") {
@@ -30,7 +30,7 @@ struct SignView: View {
                 }
                 .frame(minHeight: 44)
             }
-            SentenceView(phrases: checkIn.sentence(paragraphs: true), largest: 42, ink: ink, change: change)
+            SentenceView(phrases: checkIn.sentence(paragraphs: true), largest: 42, ink: ink, moves: moves, change: change)
                 .padding(.leading, 24)
                 .padding(.trailing, 20)
                 .padding(.top, 6)
@@ -42,10 +42,11 @@ struct SignView: View {
             Text(label)
                 .font(.pitBold(30))
                 .tracking(-0.7)
+                .modifier(Arrives())
                 .frame(maxWidth: .infinity)
                 .frame(height: 76)
                 .foregroundStyle(.white)
-                .background(Color.pit.ignoresSafeArea(edges: .bottom))
+                .modifier(PanelBack(moves: moves))
                 .contentShape(Rectangle())
                 .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: sign) { now in
                     holding = now
@@ -58,7 +59,7 @@ struct SignView: View {
         }
         .foregroundStyle(ink)
         .tint(ink)
-        .background(paper.ignoresSafeArea())
+        .background { if moves { Paper() } else { paper.ignoresSafeArea() } }
     }
 }
 
@@ -97,7 +98,7 @@ struct SignedView: View {
                 .frame(height: 48 + 76, alignment: .bottom)
         }
         .foregroundStyle(.white)
-        .background(Color.pit.ignoresSafeArea())
+        .background { Paper(red: true) }
         .sensoryFeedback(.success, trigger: checkIn.signedAt, condition: { _, _ in true })
     }
 }

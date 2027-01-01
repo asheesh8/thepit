@@ -8,7 +8,7 @@ struct OthersPage: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Shared by other traders") { Button("Done") { pit.open(.list) }.buttonStyle(WholeWord(.trailing)) }
+            TopBar(left: "Shared by other traders") { Button("Done") { pit.open(.list) }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -56,7 +56,7 @@ struct OtherPage: View {
 
     var body: some View {
         Screen {
-            TopBar(left: item.map { "by \($0.trader)" } ?? "") { Button("Done") { pit.open(.others) }.buttonStyle(WholeWord(.trailing)) }
+            TopBar(left: item.map { "by \($0.trader)" } ?? "") { Button("Done") { pit.open(.others) }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

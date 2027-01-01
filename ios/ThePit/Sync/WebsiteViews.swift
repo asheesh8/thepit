@@ -51,7 +51,7 @@ struct WebsiteTradeView: View {
         if let entry = pit.sync.website.trades(besides: pit.ledger.book.trades).first(where: { $0.id == id }) {
             Screen {
                 TopBar(left: "\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))") {
-                    Button("Done") { pit.page = .tabs }.buttonStyle(Roomy())
+                    Button("Done") { pit.page = .tabs }.buttonStyle(Reach(.trailing))
                 }
             } content: {
                 ScrollView {
@@ -75,7 +75,7 @@ struct PinnedView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "My rules") { Button("Done") { pit.page = .settings }.buttonStyle(Roomy()) }
+            TopBar(left: "My rules") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {

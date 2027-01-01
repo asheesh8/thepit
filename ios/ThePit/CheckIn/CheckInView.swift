@@ -12,6 +12,7 @@ struct CheckInView: View {
     @State private var editing: CheckIn.Step?
     @State private var choosingEntry = false
     @Environment(\.scenePhase) private var phase
+    @Environment(Motion.self) private var motion: Motion?
 
     init(store: Store, note: String? = nil, strategies: [CheckIn.Own] = [], leave: @escaping () -> Void) {
         self.store = store
@@ -49,8 +50,8 @@ struct CheckInView: View {
     private func question(_ step: CheckIn.Step) -> some View {
         GeometryReader { screen in
             VStack(spacing: 0) {
-                TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).frame(minHeight: 44) }
-                SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .pit, scrolls: true, change: change)
+                TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).buttonStyle(Reach(.trailing)) }
+                SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .pit, scrolls: true, moves: true, change: change)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
                     .padding(.top, screen.size.height > 740 ? 10 : 0)
@@ -69,7 +70,7 @@ struct CheckInView: View {
             }
         }
         .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .background { Paper() }
     }
 
     private func phrases(_ step: CheckIn.Step) -> [Phrase] {
@@ -195,13 +196,14 @@ struct CheckInView: View {
                     Answer(label: option.label, size: 27, height: 56) { answer { $0.level = option } }
                 }
             }
-            Rectangle().frame(height: 1).opacity(0.45).padding(.top, 8)
+            Rectangle().frame(height: 1).opacity(0.45).padding(.top, 8).modifier(Arrives())
             Button { choosingEntry = true } label: {
                 HStack {
                     Text("Entry off the \(checkIn.entryMinutes)-minute")
                     Spacer()
                     Text("Change")
                 }
+                .modifier(Arrives())
                 .font(.pitButton(17)).frame(minHeight: 48).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())
@@ -233,6 +235,7 @@ struct CheckInView: View {
     private func answer(_ step: CheckIn.Step? = nil, _ set: (inout CheckIn) -> Void) {
         var next = checkIn
         set(&next)
+        motion?.move()
         if let step, next.needsReply(step) {
             editing = step
             checkIn = next
@@ -245,6 +248,7 @@ struct CheckInView: View {
 
     private func change(_ step: CheckIn.Step) {
         choosingEntry = false
+        motion?.move()
         // These can hold a reply that has to be read again.
         if step == .argument { checkIn.argument = nil }
         if step == .push { checkIn.push = nil }
@@ -253,6 +257,7 @@ struct CheckInView: View {
     }
 
     private func sign() {
+        motion?.stop()
         checkIn.signedAt = .now
         store.sign(checkIn)
     }
@@ -264,7 +269,7 @@ private struct Reply: View {
     @Environment(\.pitWidth) private var width
 
     var body: some View {
-        Statement(text: text, size: 50 * max(scale, 0.8), width: width)
+        Statement(text: text, size: 50 * max(scale, 0.8), width: width).modifier(Arrives())
     }
 }
 

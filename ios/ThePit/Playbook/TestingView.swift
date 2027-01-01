@@ -26,26 +26,26 @@ struct TestingPage: View {
                 } else {
                     Tray(question: "On which chart?") {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
-                            ForEach(Trade.markets, id: \.self) { name in Answer(label: name, size: 40, height: 62) { market = name; step = .risk } }
-                            Answer(label: "Other", size: 40, height: 62) { market = ""; step = .otherMarket }
+                            ForEach(Trade.markets, id: \.self) { name in Answer(label: name, size: 40, height: 62) { market = name; go(.risk) } }
+                            Answer(label: "Other", size: 40, height: 62) { market = ""; go(.otherMarket) }
                         }
                     }
                 }
             }
         case .risk:
-            Asking(left: name, back: { step = .market }, cancel: leave,
+            Asking(left: name, back: { go(.market) }, cancel: leave,
                    phrases: [.app("On"), .mine(market), .app("I risk"), number.map { .mine($0.dollars) } ?? .blank, .app("a trade.")], largest: 76) {
                 Tray(question: "That’s 1R. A trade that makes twice as much is 2R.") {
                     Keypad(digits: $digits)
                     Main(label: number.map { "Risk \($0.dollars)" } ?? "How much?") {
                         pit.playbook.set(desk: .init(market: market, side: desk?.side ?? .long, risk: number!), for: id)
-                        digits = ""; step = .board
+                        digits = ""; go(.board)
                     }
                     .disabled(number == nil).padding(.vertical, 8)
                 }
             }
         case .amount:
-            Asking(left: name, back: { digits = ""; step = .board }, cancel: leave, phrases: [.app("It moved"), number.map { .mine($0.dollars) } ?? .blank], largest: 84) {
+            Asking(left: name, back: { digits = ""; go(.board) }, cancel: leave, phrases: [.app("It moved"), number.map { .mine($0.dollars) } ?? .blank], largest: 84) {
                 Tray {
                     Keypad(digits: $digits)
                     HStack(spacing: 12) {
@@ -59,20 +59,26 @@ struct TestingPage: View {
     }
 
     private var number: Int? { Int(digits).flatMap { $0 > 0 ? $0 : nil } }
-    private func leave() { if desk == nil || step == nil || step == .board { pit.open(.strategy(id)) } else { digits = ""; step = .board } }
+    /// From one question to the next the words move. The board is a page of its own.
+    private func go(_ next: Step) {
+        let board = desk != nil && (step == nil || step == .board)
+        if board || next == .board { pit.motion.cross() } else { pit.motion.move() }
+        step = next
+    }
+    private func leave() { if desk == nil || step == nil || step == .board { pit.open(.strategy(id)) } else { digits = ""; go(.board) } }
     private func useMarket() {
         market = market.trimmingCharacters(in: .whitespaces).uppercased()
-        if !market.isEmpty { step = .risk }
+        if !market.isEmpty { go(.risk) }
     }
-    private func other(_ sign: Double) { pit.playbook.log(dollars: sign * Double(number!), for: id); digits = ""; step = .board }
+    private func other(_ sign: Double) { pit.playbook.log(dollars: sign * Double(number!), for: id); digits = ""; go(.board) }
 
     // MARK: The board
 
     private func board(_ name: String) -> some View {
-        let tests = pit.playbook.tests(of: id), tally = Tally(tests)
+        let tests = pit.playbook.tests(of: id), tally = Score(tests)
         return GeometryReader { screen in
             VStack(spacing: 0) {
-                TopBar(left: "Testing \(name)") { Button("Done") { pit.open(.strategy(id)) }.buttonStyle(WholeWord(.trailing)) }
+                TopBar(left: "Testing \(name)") { Button("Done") { pit.open(.strategy(id)) }.buttonStyle(Reach(.trailing)) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         if tests.isEmpty {
@@ -80,19 +86,22 @@ struct TestingPage: View {
                             Words([.app("The losers count too.")], size: 25)
                         } else {
                             Words([.mine("\(tally.all.of("test"))."), .app("I won"), .mine("\(tally.won)."), .app("I’m"), .mine("\(tally.net).")], size: 62)
-                            if tally.all < Tally.enough { Words([.app("Under \(Tally.enough), luck does most of the talking.")], size: 25) }
+                            if tally.all < Score.enough { Words([.app("Under \(Score.enough), luck does most of the talking.")], size: 25) }
                             results(tests)
                         }
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 16)
+                    // A tap changes the count and adds a row, so both fade instead of snapping.
+                    .animation(.easeOut(duration: 0.25), value: tests.count)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .modifier(Arrives(part: .page))
                 if let desk { buttons(desk, tests) }
             }
             .fitted(to: screen.size)
         }
         .foregroundStyle(Color.ink)
-        .background(Color.paper.ignoresSafeArea())
+        .background { Paper() }
         .sensoryFeedback(.selection, trigger: tests.count)
     }
 
@@ -130,10 +139,10 @@ struct TestingPage: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 3), spacing: 0) {
                 result("lost 1R", -1); result("even", 0); result("made 1R", 1)
                 result("made 2R", 2); result("made 3R", 3)
-                Answer(label: "other", size: 29, height: 62) { digits = ""; step = .amount }
+                Answer(label: "other", size: 29, height: 62) { digits = ""; go(.amount) }
             }
             Rule(faint: true).padding(.top, 4)
-            Button { market = desk.market; digits = ""; step = .market } label: {
+            Button { market = desk.market; digits = ""; go(.market) } label: {
                 HStack { Text("\(desk.market), 1R is \(desk.risk.dollars)").lineLimit(1); Spacer(); Text("Change") }
                     .font(.pitBold(17)).frame(minHeight: 46).contentShape(Rectangle())
             }
@@ -179,7 +188,7 @@ struct TestPage: View {
     var body: some View {
         if let test = pit.playbook.book.tests.first(where: { $0.id == id }) {
             Screen {
-                TopBar(left: "A test, not a real trade") { Button("Done") { leave(test) }.buttonStyle(WholeWord(.trailing)) }
+                TopBar(left: "A test, not a real trade") { Button("Done") { leave(test) }.buttonStyle(Reach(.trailing)) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
@@ -191,7 +200,7 @@ struct TestPage: View {
             } panel: {
                 if note != nil {
                     Typing(label: "What did it teach me?", text: Binding { note ?? "" } set: { note = $0 })
-                    Main(label: "Keep the note") {
+                    Main(label: "Keep the note", carries: false) {
                         pit.playbook.edit(test: id) { $0.note = (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
                         note = nil
                     }
@@ -234,12 +243,12 @@ struct WriteUpPage: View {
     var body: some View {
         let count = pit.playbook.fresh(id).count
         let before = (0..<step).flatMap { i -> [Phrase] in texts[i].isEmpty ? [] : [.app(starts[i]), .mine(texts[i].ended)] }
-        Asking(left: pit.playbook.strategy(id)?.name ?? "", back: step == 0 ? nil : { step -= 1 }, cancel: { pit.open(.testing(id)) },
+        Asking(left: pit.playbook.strategy(id)?.name ?? "", back: step == 0 ? nil : { pit.motion.move(); step -= 1 }, cancel: { pit.open(.testing(id)) },
                phrases: [.app("In"), .mine(count.of("test"))] + before + [.app(starts[step]), .blank], largest: step == 0 ? 76 : 46) {
             Tray(question: questions[step]) {
                 Typing(label: "In my words", text: $texts[step], ideas: ideas[step]).id(step)
                 HStack(spacing: 20) {
-                    Main(label: step == 2 ? "That’s it" : "Next") { texts[step] = typed; next(count) }.disabled(typed.isEmpty)
+                    Main(label: step == 2 ? "That’s it" : "Next", carries: false) { texts[step] = typed; next(count) }.disabled(typed.isEmpty)
                     if step > 0 { Plain(label: "Skip") { texts[step] = ""; next(count) } }
                 }
                 .padding(.vertical, 12)
@@ -249,7 +258,7 @@ struct WriteUpPage: View {
     }
 
     private func next(_ count: Int) {
-        if step < 2 { step += 1; return }
+        if step < 2 { pit.motion.move(); step += 1; return }
         pit.playbook.put(WriteUp(strategy: id, title: "\(count.of("test")), \(pit.day.short)", body: texts[0], tests: count, lesson: texts[1], next: texts[2]))
         pit.open(.strategy(id))
     }

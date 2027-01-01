@@ -120,6 +120,7 @@ struct Typing: View {
     @Binding var text: String
     var ideas: [String] = []
     @FocusState private var focused: Bool
+    @Environment(Motion.self) private var motion: Motion?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -150,7 +151,11 @@ struct Typing: View {
                 .padding(.top, 10)
             }
         }
-        .onAppear { focused = true }
+        // The words land first, then the keyboard comes.
+        .task {
+            try? await Task.sleep(for: .seconds(motion?.moving == true ? 0.6 * Motion.pace : 0.05))
+            focused = true
+        }
     }
 }
 
@@ -162,7 +167,7 @@ private struct StrategyList: View {
     var body: some View {
         let strategies = pit.playbook.picks(pit.store.signed).compactMap { pit.playbook.strategy($0.id) }
         Screen {
-            TopBar(left: "Strategies") { Button("Done") { pit.show(.log) }.buttonStyle(WholeWord(.trailing)) }
+            TopBar(left: "Strategies") { Button("Done") { pit.show(.log) }.buttonStyle(Reach(.trailing)) }
         } content: {
             if strategies.isEmpty {
                 VStack(alignment: .leading, spacing: 22) {
@@ -245,7 +250,7 @@ private struct WriteStrategy: View {
                 Typing(label: line == nil ? "Name" : "In my words", text: $text, ideas: line?.ideas ?? [])
                     .id(step)
                 HStack(spacing: 20) {
-                    Main(label: step == Strategy.Line.asked.count ? "That’s it" : "Next", action: next).disabled(typed.isEmpty)
+                    Main(label: step == Strategy.Line.asked.count ? "That’s it" : "Next", carries: false, action: next).disabled(typed.isEmpty)
                     if line != nil { Plain(label: "Skip") { text = ""; next() } }
                 }
                 .padding(.vertical, 12)
@@ -271,6 +276,7 @@ private struct WriteStrategy: View {
     }
 
     private func go(_ next: Int) {
+        pit.motion.move()
         step = next
         text = next == 0 ? strategy.name : strategy.words[Strategy.Line.asked[next - 1]] ?? ""
     }
@@ -290,7 +296,7 @@ private struct EditWords: View {
         Asking(left: strategy?.name ?? "", cancel: { pit.open(.strategy(id)) }, phrases: [.app(line?.start ?? "I call it"), .blank], largest: 76) {
             Tray(question: line?.question ?? "Days I already signed keep the old name.") {
                 Typing(label: line == nil ? "Name" : "In my words", text: Binding { text ?? "" } set: { text = $0 }, ideas: line?.ideas ?? [])
-                Main(label: typed.isEmpty && line != nil ? "Take the line out" : "Keep it") {
+                Main(label: typed.isEmpty && line != nil ? "Take the line out" : "Keep it", carries: false) {
                     pit.playbook.edit(id) { if let line { $0.write(typed, line) } else { $0.name = typed } }
                     pit.open(.strategy(id))
                 }
@@ -338,14 +344,14 @@ private struct StrategyPage: View {
             let trades = pit.ledger.book.trades.filter { $0.strategy == id }, tests = pit.playbook.tests(of: id)
             Screen {
                 TopBar(left: strategy.shared ? "Shared with other traders" : "Only I see this") {
-                    Button("Strategies") { pit.open(.list) }.buttonStyle(WholeWord(.trailing))
+                    Button("Strategies") { pit.open(.list) }.buttonStyle(Reach(.trailing))
                 }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         PlaybookTrouble().padding(.leading, -24).padding(.trailing, -20)
                         Words([.mine(strategy.name)], size: 62).accessibilityAddTraits(.isHeader)
-                        Words(counts(Tally(trades), Tally(tests)), size: 27)
+                        Words(counts(Score(trades), Score(tests)), size: 27)
                         VStack(spacing: 0) {
                             ForEach(strategy.written, id: \.self) { line in
                                 Button { pit.open(.line(id, line)) } label: {
@@ -399,13 +405,13 @@ private struct StrategyPage: View {
         }
     }
 
-    private func counts(_ trades: Tally, _ tests: Tally) -> [Phrase] {
+    private func counts(_ trades: Score, _ tests: Score) -> [Phrase] {
         if trades.all + tests.all == 0 { return [.app("I haven’t"), .mine("traded or tested it"), .app("yet.")] }
         var words: [Phrase] = []
         if trades.all > 0 { words += [.app("I’ve traded it"), .mine("\(trades.all.times)."), .app("It made money on"), .mine("\(trades.won).")] }
         if tests.all > 0 { words += [.app("I’ve tested it"), .mine("\(tests.all.times),"), .app("won"), .mine("\(tests.won)"), .app("and I’m"), .mine("\(tests.net).")] }
         let most = max(trades.all, tests.all)
-        if most < Tally.enough { words.append(.app("That’s too few to lean on.")) }
+        if most < Score.enough { words.append(.app("That’s too few to lean on.")) }
         return words
     }
 
@@ -442,6 +448,7 @@ struct SetupTray: View {
     let own: (CheckIn.Own) -> Void
     let setup: (CheckIn.Setup) -> Void
     @State private var more = false
+    @Environment(Motion.self) private var motion: Motion?
 
     private enum Option: Hashable { case own(CheckIn.Own), setup(CheckIn.Setup) }
 
@@ -469,16 +476,18 @@ struct SetupTray: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(maxHeight: 340).fixedSize(horizontal: false, vertical: true)
                 Rule(faint: true)
-                Plain(label: "Back to mine") { more = false }
+                Plain(label: "Back to mine") { turn(false) }
             } else {
                 ForEach(first, id: \.self) { answer($0) }
                 if strategies.count > 1 {
-                    Answer(label: "another setup", size: 28, height: 46) { more = true }
+                    Answer(label: "another setup", size: 28, height: 46) { turn(true) }
                     answer(.setup(.none))
                 }
             }
         }
     }
+
+    private func turn(_ on: Bool) { motion?.move(); more = on }
 
     private func answer(_ option: Option) -> some View {
         switch option {

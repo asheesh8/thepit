@@ -33,6 +33,7 @@ struct RoomTray: View {
         case .confirm:
             Tray(question: "Is this the room you have left on \(name)?") {
                 BigNumber(text: accounts[0].room.dollars, size: 124 * scale, width: width)
+                    .modifier(Arrives())
                     .padding(.bottom, 16)
                 Main(label: "Yes, \(accounts[0].room.dollars) left") { done(accounts[0]) }
                 HStack {
@@ -132,6 +133,7 @@ struct StopTray: View {
                     Counter(value: loss, shown: loss.dollars, caption: "most you can lose", step: 50, range: 0...room, type: { type(.loss) }) { loss = $0 }
                     Counter(value: trades, shown: "\(trades)", caption: "most trades", step: 1, range: 0...Self.mostTrades, type: { type(.trades) }) { trades = $0 }
                 }
+                .modifier(Arrives())
             }
             Main(label: ready ? "Stop at \(stop.label)" : "Continue") { done(stop) }
                 .disabled(!ready)

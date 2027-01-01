@@ -23,7 +23,7 @@ struct SyncView: View {
             .disabled(working)
         case nil:
             Screen {
-                TopBar(left: "\(name) account") { Button("Done") { pit.page = .settings }.buttonStyle(Roomy()) }
+                TopBar(left: "\(name) account") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
