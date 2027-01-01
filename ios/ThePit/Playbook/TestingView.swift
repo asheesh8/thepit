@@ -78,23 +78,20 @@ struct TestingPage: View {
         let tests = pit.playbook.tests(of: id), tally = Score(tests)
         return GeometryReader { screen in
             VStack(spacing: 0) {
-                TopBar(left: "Testing \(name)") { Button("Done") { pit.open(.strategy(id)) }.buttonStyle(Reach(.trailing)) }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        if tests.isEmpty {
-                            Words([.app("I scroll back, find"), .mine("the setup,"), .app("and tap what it did.")], size: 54)
-                            Words([.app("The losers count too.")], size: 25)
-                        } else {
-                            Words([.mine("\(tally.all.of("test"))."), .app("I won"), .mine("\(tally.won)."), .app("I’m"), .mine("\(tally.net).")], size: 62)
-                            if tally.all < Score.enough { Words([.app("Under \(Score.enough), luck does most of the talking.")], size: 25) }
-                            results(tests)
-                        }
-                    }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 16)
-                    // A tap changes the count and adds a row, so both fade instead of snapping.
-                    .animation(.easeOut(duration: 0.25), value: tests.count)
+                BackBar(to: name, back: { pit.open(.strategy(id)) }) {
+                    Button("Write it up") { pit.open(.writeUp(id)) }.buttonStyle(Reach(.trailing)).disabled(tests.isEmpty).opacity(tests.isEmpty ? 0.4 : 1)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                PlaybookTitle(name: "Testing")
+                PlaybookGround {
+                    Block {
+                        FactsRow([Fact(name: "Tests", value: "\(tally.all)"), Fact(name: "Won", value: "\(tally.won)"), Fact(name: "Net", value: tests.isEmpty ? "0R" : tally.sum)])
+                    }
+                    if 1..<Score.enough ~= tally.all { PlaybookNote(text: "Under \(Score.enough), luck does most of the talking.") }
+                    if !tests.isEmpty { results(tests) }
+                    if let desk { Block { BlockRow(name: "\(desk.market). 1R is \(desk.risk.dollars).", value: "Change") { market = desk.market; digits = ""; go(.market) } } }
+                }
+                // A tap changes the count and adds a box, so both fade instead of snapping.
+                .animation(.easeOut(duration: 0.25), value: tests.count)
                 .modifier(Arrives(part: .page))
                 if let desk { buttons(desk, tests) }
             }
@@ -105,61 +102,45 @@ struct TestingPage: View {
         .sensoryFeedback(.selection, trigger: tests.count)
     }
 
-    /// Newest first. Winners are bold.
     private func results(_ tests: [TestTrade]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 66), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 0) {
-            ForEach(tests.prefix(60)) { test in
-                let won = (test.result ?? 0) > 0
-                Button { pit.open(.test(test.id)) } label: {
-                    Text(test.short).font(.custom(won ? PitFont.bold : PitFont.regular, fixedSize: 24)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.6)
-                        .overlay(alignment: .bottom) { if !test.note.isEmpty { Rectangle().frame(height: 2) } }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        Block {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Last ones, newest first").font(.pitLabel(13)).foregroundStyle(Color.soft)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 50), spacing: 6)], alignment: .leading, spacing: 6) {
+                    ForEach(tests.prefix(60)) { test in
+                        Button { pit.open(.test(test.id)) } label: {
+                            Text(test.short).font(.pitBold(16)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 3)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1) }
+                                // A note on it shows as a line along the bottom.
+                                .overlay(alignment: .bottom) { if !test.note.isEmpty { Color.ink.frame(height: 3) } }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(Pressed())
+                        .accessibilityLabel("Test, \(test.short), \(test.side.rawValue) \(test.market)")
+                    }
                 }
-                .buttonStyle(Pressed())
-                .accessibilityLabel("Test, \(test.short), \(test.side.rawValue) \(test.market)")
             }
+            .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 13)
         }
     }
 
     private func buttons(_ desk: Playbook.Desk, _ tests: [TestTrade]) -> some View {
-        Tray {
-            HStack(spacing: 0) {
-                ForEach(Trade.Side.allCases, id: \.self) { side in
-                    Button { var new = desk; new.side = side; pit.playbook.set(desk: new, for: id) } label: {
-                        Text(side.rawValue).font(.pitBold(34)).tracking(-0.9)
-                            .overlay(alignment: .bottom) { if desk.side == side { Rectangle().frame(height: 4).offset(y: -1) } }
-                            .opacity(desk.side == side ? 1 : 0.8)
-                            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading).contentShape(Rectangle())
-                    }
-                    .buttonStyle(Pressed())
-                    .accessibilityAddTraits(desk.side == side ? .isSelected : [])
-                }
+        Tray(question: "Scroll an old chart back, find the setup, tap what it did.") {
+            AnswerGrid(rows: [[Trade.Side.long, .short].map { side in
+                AnswerGrid.Choice(label: side.rawValue.capitalized, on: desk.side == side) { var new = desk; new.side = side; pit.playbook.set(desk: new, for: id) }
+            }], size: 19, height: 46)
+            .padding(.bottom, 10)
+            AnswerGrid(rows: [[result("Lost 1R", -1), result("Even", 0), .init(label: "Other") { digits = ""; go(.amount) }],
+                              [result("Made 1R", 1), result("Made 2R", 2), result("Made 3R", 3)]])
+            Button { if let last = tests.first { pit.playbook.remove(test: last.id) } } label: {
+                Text("Undo the last one").underline().font(.pitButton(17)).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
             }
-            Rule(faint: true).padding(.vertical, 4)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 3), spacing: 0) {
-                result("lost 1R", -1); result("even", 0); result("made 1R", 1)
-                result("made 2R", 2); result("made 3R", 3)
-                Answer(label: "other", size: 29, height: 62) { digits = ""; go(.amount) }
-            }
-            Rule(faint: true).padding(.top, 4)
-            Button { market = desk.market; digits = ""; go(.market) } label: {
-                HStack { Text("\(desk.market), 1R is \(desk.risk.dollars)").lineLimit(1); Spacer(); Text("Change") }
-                    .font(.pitBold(17)).frame(minHeight: 46).contentShape(Rectangle())
-            }
-            .buttonStyle(Pressed())
-            Rule(faint: true)
-            HStack {
-                Plain(label: "Undo") { if let last = tests.first { pit.playbook.remove(test: last.id) } }.disabled(tests.isEmpty).opacity(tests.isEmpty ? 0.5 : 1)
-                Spacer()
-                Plain(label: "Write it up") { pit.open(.writeUp(id)) }.disabled(tests.isEmpty).opacity(tests.isEmpty ? 0.5 : 1)
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .buttonStyle(Pressed()).disabled(tests.isEmpty).opacity(tests.isEmpty ? 0.4 : 1)
         }
     }
 
-    private func result(_ label: String, _ multiple: Double) -> some View {
-        Answer(label: label, size: 29, height: 62) { pit.playbook.log(multiple, for: id) }
-    }
+    private func result(_ label: String, _ multiple: Double) -> AnswerGrid.Choice { .init(label: label) { pit.playbook.log(multiple, for: id) } }
 }
 
 extension TestTrade {
@@ -167,15 +148,6 @@ extension TestTrade {
     var short: String {
         guard let multiple else { return result.map { Int($0.rounded()).signedDollars } ?? "no result" }
         return (multiple > 0 ? "+" : multiple < 0 ? "−" : "") + abs(multiple).inR
-    }
-
-    var sentence: [Phrase] {
-        let what: String = switch result ?? 0 {
-        case let r where r > 0: "made \(multiple.map { abs($0).inR + ", " } ?? "")\(Int(abs(r).rounded()).dollars)."
-        case let r where r < 0: "lost \(multiple.map { abs($0).inR + ", " } ?? "")\(Int(abs(r).rounded()).dollars)."
-        default: result == nil ? "no result written." : "broke even."
-        }
-        return [.app("On an old chart I was"), .mine("\(side.rawValue) \(market)."), .app("It"), .mine(what)]
     }
 }
 
@@ -188,14 +160,17 @@ struct TestPage: View {
     var body: some View {
         if let test = pit.playbook.book.tests.first(where: { $0.id == id }) {
             Screen {
-                TopBar(left: "A test, not a real trade") { Button("Done") { leave(test) }.buttonStyle(Reach(.trailing)) }
+                BackBar(to: "Testing", back: { leave(test) }) { MoreMenu { Button("Remove", role: .destructive) { leave(test); pit.playbook.remove(test: id) } } }
+                PlaybookTitle(name: "One test", note: "On an old chart. It isn’t in my log.")
             } content: {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Words(test.sentence, size: 50)
-                        if !test.note.isEmpty, note == nil { Rule(); Words([.app(test.note)], size: 26) }
+                PlaybookGround {
+                    Block {
+                        FactsRow(facts(test))
+                        if note == nil {
+                            Hair()
+                            if test.note.isEmpty { BlockRow(name: "Note", value: "Add") { note = "" } } else { BlockRow(name: "Note", value: test.note, style: .over) { note = test.note } }
+                        }
                     }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                 }
             } panel: {
                 if note != nil {
@@ -205,19 +180,17 @@ struct TestPage: View {
                         note = nil
                     }
                     .padding(.vertical, 12)
-                } else {
-                    HStack {
-                        Plain(label: test.note.isEmpty ? "Add a note" : "Change the note") { note = test.note }
-                        Spacer()
-                        Plain(label: "Remove") { leave(test); pit.playbook.remove(test: id) }
-                    }
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    Rule(faint: true)
                 }
-                Rule(faint: true)
             }
         } else {
             Color.paper.onAppear { pit.open(.list) }
         }
+    }
+
+    private func facts(_ test: TestTrade) -> [Fact] {
+        let dollars = test.result.map { Int($0.rounded()).signedDollars }
+        return [Fact(name: "Result", value: test.short), Fact(name: "Trade", value: "\(test.side.rawValue.capitalized) \(test.market)"), Fact(name: "In dollars", value: dollars ?? "–")]
     }
 
     private func leave(_ test: TestTrade) { pit.open(test.strategy.map { .testing($0) } ?? .list) }
@@ -260,11 +233,27 @@ struct WriteUpPage: View {
     private func next(_ count: Int) {
         if step < 2 { pit.motion.move(); step += 1; return }
         pit.playbook.put(WriteUp(strategy: id, title: "\(count.of("test")), \(pit.day.short)", body: texts[0], tests: count, lesson: texts[1], next: texts[2]))
-        pit.open(.strategy(id))
+        pit.open(.taught(id))
     }
 }
 
-/// A write-up on its strategy's page. What they said they'd do next can be ticked off.
+/// What a strategy's tests showed, newest first.
+struct TaughtPage: View {
+    let id: UUID
+    @Environment(Pit.self) private var pit
+    var body: some View {
+        Screen {
+            BackBar(to: pit.playbook.strategy(id)?.name ?? "Strategy", back: { pit.open(.strategy(id)) }) {}
+            PlaybookTitle(name: "What the tests taught me")
+        } content: {
+            PlaybookGround { ForEach(pit.playbook.writeUps(of: id)) { WriteUpRow(writeUp: $0) } }
+        } panel: {
+            HStack { PanelButton(label: "Test it some more") { pit.open(.testing(id)) } }.padding(.bottom, 4)
+        }
+    }
+}
+
+/// One write-up. What they said they'd do next can be ticked off.
 struct WriteUpRow: View {
     let writeUp: WriteUp
     @Environment(Pit.self) private var pit
@@ -272,36 +261,38 @@ struct WriteUpRow: View {
     @State private var sharing = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Rule()
+        Block {
             HStack {
-                Text(writeUp.title).lineLimit(2)
+                Text(writeUp.title + (writeUp.shared ? ", shared" : "")).font(.pitLabel(15)).foregroundStyle(Color.soft).lineLimit(2)
                 Spacer()
-                if writeUp.shared { Text("Shared") }
-                Menu {
+                MoreMenu {
                     if pit.sync.isOn || writeUp.shared {
                         Button(writeUp.shared ? "Stop sharing" : "Share") { if writeUp.shared { share(false) } else { sharing = true } }
                     }
                     Button("Remove", role: .destructive) { removing = true }
-                } label: { Text("Change").underline().frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle()) }
+                }
             }
-            .font(.pitLabel(16))
-            ForEach(Array(writeUp.body.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { i, part in
-                Words((i == 0 ? [.app("I saw")] : []) + [.mine(String(part).ended)], size: 30)
-            }
-            if !writeUp.lesson.isEmpty { Words([.app("It taught me"), .mine(writeUp.lesson.ended)], size: 30) }
+            .padding(.horizontal, 14)
+            Hair()
+            BlockRow(name: "I saw", value: writeUp.body, style: .over)
+            if !writeUp.lesson.isEmpty { Hair(); BlockRow(name: "It taught me", value: writeUp.lesson, style: .over) }
             if !writeUp.next.isEmpty {
+                Hair()
                 Button {
                     var new = writeUp; new.done.toggle(); pit.playbook.put(new)
                 } label: {
-                    HStack(alignment: .top, spacing: 14) {
-                        Image(systemName: writeUp.done ? "checkmark" : "square").font(.system(size: 24, weight: .bold)).frame(width: 30, height: 34)
-                        Words([.app(writeUp.done ? "I did it:" : "Next time I’ll"), .mine(writeUp.next.ended)], size: 30)
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(writeUp.done ? "I did it" : "Next time I’ll").font(.pitLabel(13)).foregroundStyle(Color.soft)
+                            Text(writeUp.next).font(.pitButton(19)).tracking(-0.2)
+                        }
+                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(writeUp.done ? Color.onInk : .clear)
+                            .frame(width: 28, height: 28).background(writeUp.done ? Color.on : .clear)
+                            .overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1.5) }
                     }
-                    .padding(.vertical, 10).padding(.leading, 24).padding(.trailing, 20)
-                    .foregroundStyle(writeUp.done ? Color.ink : Color.panelInk)
-                    .background(writeUp.done ? Color.paper : Color.panel)
-                    .padding(.leading, -24).padding(.trailing, -20)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 52)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(Pressed())

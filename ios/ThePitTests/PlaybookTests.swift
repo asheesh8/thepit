@@ -17,7 +17,7 @@ final class PlaybookTests: XCTestCase {
         p.log(dollars: -25, for: sweep.id)
         let tally = Score(p.tests(of: sweep.id))
         XCTAssertEqual(tally.all, 5); XCTAssertEqual(tally.won, 2); XCTAssertEqual(tally.lost, 2)
-        XCTAssertEqual(tally.net, "up 2.5R")
+        XCTAssertEqual(tally.net, "up 2.5R"); XCTAssertEqual(tally.sum, "+2.5R")
         XCTAssertEqual(p.tests(of: sweep.id).map(\.short), ["−0.5R", "0R", "+3R", "−1R", "+1R"])
         XCTAssertTrue(p.fresh(UUID()).isEmpty)
     }
@@ -25,9 +25,9 @@ final class PlaybookTests: XCTestCase {
     /// One from the website without a risk turns the total into dollars, never a mix.
     func testDollarsWhenSomeRiskIsUnknown() {
         let tests = [TestTrade(result: 100, risk: 50), TestTrade(result: -180)]
-        XCTAssertEqual(Score(tests).net, "down $80")
+        XCTAssertEqual(Score(tests).net, "down $80"); XCTAssertEqual(Score(tests).sum, "−$80")
         XCTAssertEqual(tests[1].short, "−$180")
-        XCTAssertEqual(Score([TestTrade]()).net, "even")
+        XCTAssertEqual(Score([TestTrade]()).net, "even"); XCTAssertEqual(Score([TestTrade(result: 0, risk: 50)]).sum, "0R")
     }
 
     func testRemovingAStrategyTakesItsTestsAndLeavesTheRest() {
@@ -130,7 +130,7 @@ final class PlaybookTests: XCTestCase {
         let image = try XCTUnwrap(UIImage(contentsOfFile: url.path))
         XCTAssertEqual(image.size.width * image.scale, 1080); XCTAssertGreaterThanOrEqual(image.size.height * image.scale, 1350)
         XCTAssertEqual(url.lastPathComponent, "London sweep.png")
-        // The name is there, in red, above the first line of the strategy.
+        // The name is there, in ink, above the first line of the strategy.
         let top = try XCTUnwrap(image.cgImage?.cropping(to: CGRect(x: 78, y: 84, width: 924, height: 200)))
         var dots = [UInt8](repeating: 0, count: 924 * 200 * 4)
         let paper = try XCTUnwrap(CGContext(data: &dots, width: 924, height: 200, bitsPerComponent: 8, bytesPerRow: 924 * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))

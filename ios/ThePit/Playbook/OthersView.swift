@@ -8,34 +8,26 @@ struct OthersPage: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Shared by other traders") { Button("Done") { pit.open(.list) }.buttonStyle(Reach(.trailing)) }
+            BackBar(to: "Strategies", back: { pit.open(.list) }) {}
+            PlaybookTitle(name: "Shared by others")
         } content: {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if failed {
-                        Words([.mine("Couldn’t reach \(Bundle.main.appName)."), .app("My own strategies are still here.")], size: 50)
-                    } else if let found, found.isEmpty {
-                        Words([.app("Nobody has"), .mine("shared a strategy"), .app("yet.")], size: 66)
-                    }
-                    ForEach(found ?? []) { item in
-                        Button { pit.open(.other(item.id)) } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Rule()
-                                Words([.mine(item.strategy.name)], size: 36).padding(.top, 8)
-                                Text("by \(item.trader)").font(.pitLabel(17)).padding(.bottom, 14)
-                            }
-                            .contentShape(Rectangle())
+            PlaybookGround {
+                if failed {
+                    PlaybookWords(title: "I can’t reach \(Bundle.main.appName)", text: "Your own strategies are still here.")
+                } else if let found, found.isEmpty {
+                    PlaybookWords(title: "Nobody has shared one yet", text: "A strategy shows up here when a trader shares it.")
+                }
+                if let found, !found.isEmpty {
+                    Block {
+                        ForEach(found) { item in
+                            BlockRow(name: item.strategy.name, value: "by \(item.trader)") { pit.open(.other(item.id)) }
+                            if item.id != found.last?.id { Hair() }
                         }
-                        .buttonStyle(Pressed())
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(item.strategy.name), by \(item.trader)")
-                        .accessibilityAddTraits(.isButton)
                     }
                 }
-                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
             }
         } panel: {
-            if failed { Plain(label: "Try again") { Task { await load() } }; Rule(faint: true) }
+            if failed { PanelButton(label: "Try again") { Task { await load() } }.padding(.bottom, 4) }
         }
         .task { await load() }
     }
@@ -56,31 +48,24 @@ struct OtherPage: View {
 
     var body: some View {
         Screen {
-            TopBar(left: item.map { "by \($0.trader)" } ?? "") { Button("Done") { pit.open(.others) }.buttonStyle(Reach(.trailing)) }
+            BackBar(to: "Shared by others", back: { pit.open(.others) }) {}
+            if let item { PlaybookTitle(name: item.strategy.name, note: "by \(item.trader)") }
         } content: {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    if let item {
-                        Words([.mine(item.strategy.name)], size: 62).accessibilityAddTraits(.isHeader)
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(item.strategy.written, id: \.self) { line in
-                                Rule()
-                                StrategyLine(strategy: item.strategy, line: line).padding(.top, 10).padding(.bottom, 14)
-                            }
-                            Rule()
+            PlaybookGround {
+                if let item {
+                    Block {
+                        ForEach(item.strategy.written, id: \.self) { line in
+                            BlockRow(name: line.start, value: item.strategy.words[line] ?? "", style: .over)
+                            if line != item.strategy.written.last { Hair() }
                         }
-                        Text("This is another trader’s setup. Test it before trusting it.").font(.pitLabel(17))
-                    } else if gone {
-                        Words([.app("This one"), .mine("isn’t shared any more,"), .app("or there’s no connection.")], size: 50)
                     }
+                    PlaybookNote(text: "This is another trader’s setup. Test it before trusting it.")
+                } else if gone {
+                    PlaybookWords(title: "I can’t open this one", text: "It isn’t shared any more, or there’s no connection.")
                 }
-                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
             }
         } panel: {
-            if let item {
-                Shout(label: "Copy it into mine", size: 44) { pit.open(.strategy(pit.playbook.copy(item.strategy).id)) }
-                Rule(faint: true)
-            }
+            if let item { PanelButton(label: "Copy it into mine") { pit.open(.strategy(pit.playbook.copy(item.strategy).id)) }.padding(.bottom, 4) }
         }
         .task {
             if pit.sync.isOn, let found = try? await Playbook.shared(id, pit.sync.trader).first { item = found } else { gone = true }

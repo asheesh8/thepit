@@ -98,6 +98,9 @@ struct Score: Equatable {
         if size == "0R" || size == "$0" { return "even" }
         return (value > 0 ? "up " : "down ") + size
     }
+
+    /// The same as a figure: "+6.5R", "−$120", "0R"
+    var sum: String { net == "even" ? multiple == nil ? "$0" : "0R" : net.replacingOccurrences(of: "up ", with: "+").replacingOccurrences(of: "down ", with: "−") }
 }
 
 extension Double {

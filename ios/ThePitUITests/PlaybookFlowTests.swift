@@ -36,6 +36,12 @@ final class PlaybookFlowTests: XCTestCase {
         XCTAssertTrue(found.waitForExistence(timeout: 5), "Not on screen: \(text)", file: file, line: line)
     }
 
+    /// A small label over its value, read as one.
+    private func fact(_ name: String, _ value: String, file: StaticString = #filePath, line: UInt = #line) {
+        let found = app.descendants(matching: .any)["\(name), \(value)"].firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 5), "Not on screen: \(name) \(value)", file: file, line: line)
+    }
+
     private func write(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = app.descendants(matching: .any)["typing"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "Nowhere to type", file: file, line: line)
@@ -53,24 +59,25 @@ final class PlaybookFlowTests: XCTestCase {
     func testFromAnIdeaToATrade() {
         launch()
         tap("Skip for now"); tap("tab Log"); tap("Strategies"); shot("10-no-strategies")
-        tap("Write one down"); shot("11-name"); write("London sweep"); tap("Next")
+        says("No strategies yet"); tap("Write a strategy"); shot("11-name"); write("London sweep"); tap("Next")
         shot("12-setup"); tap("a sweep of Asia high"); shot("12b-setup-filled"); tap("Next")
         tap("the 5-minute closes back inside"); tap("Next")
         shot("13-stop"); tap("past the sweep"); tap("Next"); tap("Skip")
         tap("$100 a trade"); tap("Next"); write("getting in early"); shot("14-mistakes"); tap("That’s it")
-        says("traded or tested it"); says("I ruin it by getting in early."); shot("15-strategy")
+        says("Not yet"); says("getting in early"); shot("15-strategy")
         tap("Add a line"); shot("16-lines"); tap("I tell myself"); tap("no sweep, no trade"); tap("Keep it"); says("no sweep, no trade")
 
         tap("Test it"); shot("20-test-market"); tap("MNQ"); for digit in ["1", "0", "0"] { tap(digit) }
         shot("21-test-risk"); tap("Risk $100"); shot("22-board-empty")
-        tap("made 2R"); tap("lost 1R"); tap("short"); tap("made 1R"); tap("other"); tap("5"); tap("0"); tap("Lost it")
-        says("4 tests. I won 2. I’m up 1.5R."); shot("23-board")
-        tap("Undo"); says("3 tests. I won 2. I’m up 2R.")
-        tap(starting: "Test, +1R, short MNQ"); tap("Add a note"); write("second try"); tap("Keep the note"); says("second try"); shot("24-test"); tap("Done")
+        tap("Made 2R"); tap("Lost 1R"); tap("Short"); tap("Made 1R"); tap("Other"); tap("5"); tap("0"); tap("Lost it")
+        fact("Tests", "4"); fact("Won", "2"); fact("Net", "+1.5R"); shot("23-board")
+        tap("Undo the last one"); fact("Tests", "3"); fact("Net", "+2R")
+        tap(starting: "Test, +1R, short MNQ"); tap(starting: "Note"); write("second try"); tap("Keep the note"); says("second try"); shot("24-test"); tap("Back to Testing")
         tap("Write it up"); shot("25-write-up"); write("it works after a sweep"); tap("Next"); tap("wait for the close"); tap("Next")
         shot("26-write-up-next"); tap("test 20 more before I trade it"); tap("That’s it")
-        says("3 tests, Jan"); app.swipeUp(); shot("27-strategy-tested")
-        tap(starting: "Next time I’ll test 20 more"); says("I did it"); tap("Strategies"); says("3 tests"); shot("28-list"); tap("Done")
+        says("3 tests, Jan"); tap(starting: "Next time I’ll test 20 more"); says("I did it"); shot("27-taught"); tap("Back to London sweep")
+        fact("Tests net", "+2R"); app.swipeUp(); tap(starting: "What the tests taught me"); tap("Back to London sweep"); shot("27b-strategy-tested")
+        tap("Back to Strategies"); says("London sweep, 3 tests"); shot("28-list"); tap("Back to Log")
 
         tap("tab Today"); tap("Check in"); answerTheMorning()
         shot("30-setup-question"); tap("London sweep"); says("I’m waiting for London sweep.")
@@ -83,7 +90,7 @@ final class PlaybookFlowTests: XCTestCase {
         tap("Made"); for digit in ["8", "0"] { tap(digit) }; tap("I made $80"); tap("MNQ"); says("You were waiting for London sweep."); tap("in my plan"); tap("left it alone")
         tap("tab Log"); tap(starting: "I made $80"); says("Setup: London sweep"); shot("32-trade")
         tap(starting: "Setup: London sweep"); shot("33-link"); tap("none of them"); says("Not one of my strategies"); tap(starting: "Not one of my strategies"); tap("London sweep"); says("Setup: London sweep")
-        tap("Done"); tap("Strategies"); says("1 trade, 3 tests"); app.terminate()
+        tap("Done"); tap("Strategies"); says("1 trade, 3 tests"); tap(starting: "London sweep"); app.swipeUp(); tap(starting: "My trades of it"); says("+$80"); shot("34-trades-of-it"); app.terminate()
         launch("-keep"); tap("tab Log"); tap("Strategies"); says("1 trade, 3 tests")
     }
 
@@ -91,13 +98,13 @@ final class PlaybookFlowTests: XCTestCase {
     func testReadingAndThePicture() {
         launch("-demo", "-signed", "-strategies")
         tap("tab Log"); shot("40-log"); tap("Strategies"); shot("41-list")
-        tap(starting: "London sweep"); says("I’ve tested it"); shot("42-strategy"); app.swipeUp(); shot("43-strategy-lower")
-        tap("Make a picture"); XCTAssertTrue(app.buttons["Save, send or print"].waitForExistence(timeout: 10)); shot("44-picture")
+        tap(starting: "London sweep"); says("Tests net"); shot("42-strategy"); app.swipeUp(); shot("43-strategy-lower")
+        tap("More"); shot("43b-more"); tap("Make a picture"); XCTAssertTrue(app.buttons["Save, send or print"].waitForExistence(timeout: 10)); shot("44-picture")
         tap("Save, send or print"); Thread.sleep(forTimeInterval: 2); shot("45-share-sheet"); app.terminate()
         launch("-demo", "-signed", "-strategies"); tap("tab Log"); tap("Strategies")
-        tap(starting: "4-hour gap fade"); says("I wait for: Price trades"); shot("46-from-the-website"); tap("Make a picture")
-        XCTAssertTrue(app.buttons["Save, send or print"].waitForExistence(timeout: 10)); shot("47-picture-long"); tap("Done")
-        app.swipeUp(); tap("Remove"); tap("Remove it"); says("London sweep")
+        tap(starting: "4-hour gap fade"); says("Price trades"); shot("46-from-the-website"); tap("More"); tap("Make a picture")
+        XCTAssertTrue(app.buttons["Save, send or print"].waitForExistence(timeout: 10)); shot("47-picture-long"); tap("Back to 4-hour gap fade")
+        tap("More"); tap("Remove"); tap("Remove it"); says("London sweep")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "4-hour gap fade")).firstMatch.exists)
     }
 
@@ -118,8 +125,8 @@ final class PlaybookFlowTests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 15)); name.tap(); name.typeText("asia_high"); password.tap(); password.typeText("correct"); tap("Sign in")
         says("Signed in as"); tap("Done"); tap("Done"); tap("tab Log"); tap("Strategies")
         tap("See what others trade"); says("nightdesk"); shot("60-others"); tap(starting: "Silver bullet"); says("a fair value gap between 10 and 11"); shot("61-other")
-        tap("Copy it into mine"); says("Only I see this"); app.swipeUp(); tap("Share"); shot("62-share"); tap("Share it"); says("Shared with other traders")
-        app.swipeUp(); tap("Stop sharing"); says("Only I see this")
+        tap("Copy it into mine"); says("Only I see this"); tap("Share it"); shot("62-share"); tap("Share these lines"); says("Shared with other traders")
+        tap("Stop sharing"); says("Only I see this")
     }
 
     func testLargeText() throws {
@@ -136,7 +143,7 @@ final class PlaybookFlowTests: XCTestCase {
         }
         tap("tab Log"); tap("Strategies"); try audit("strategies")
         tap(starting: "London sweep"); if !app.buttons["Test it"].waitForExistence(timeout: 3) { tap(starting: "London sweep") }
-        try audit("strategy"); tap("Test it"); if !app.buttons["Undo"].waitForExistence(timeout: 3) { tap("Test it") }
-        XCTAssertTrue(app.buttons["Undo"].isHittable); try audit("testing")
+        try audit("strategy"); tap("Test it"); if !app.buttons["Undo the last one"].waitForExistence(timeout: 3) { tap("Test it") }
+        XCTAssertTrue(app.buttons["Undo the last one"].isHittable); try audit("testing")
     }
 }

@@ -54,28 +54,27 @@ struct PicturePage: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "My strategy on one page") { Button("Done") { pit.open(.strategy(id)) }.buttonStyle(Reach(.trailing)) }
+            BackBar(to: pit.playbook.strategy(id)?.name ?? "Strategy", back: { pit.open(.strategy(id)) }) {}
+            PlaybookTitle(name: "One page to keep", note: "Only the words of the strategy. No trades, no name.")
         } content: {
-            ScrollView {
+            PlaybookGround {
                 if let file, let image = UIImage(contentsOfFile: file.path) {
                     Image(uiImage: image).resizable().scaledToFit()
-                        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1.5) }
+                        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1) }
                         .accessibilityLabel("A picture of this strategy")
-                        .padding(.horizontal, 24).padding(.bottom, 20)
+                        .padding(.horizontal, 12)
                 } else if failed {
-                    Words([.mine("The picture couldn’t be made."), .app("This iPhone may be full.")], size: 40).padding(.horizontal, 24)
+                    PlaybookWords(title: "The picture couldn’t be made", text: "This iPhone may be full.")
                 }
             }
         } panel: {
             if let file {
                 ShareLink(item: file) {
-                    Text("Save, send or print").font(.pitBold(36)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading).contentShape(Rectangle())
+                    Text("Save, send or print").font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity, minHeight: 54).foregroundStyle(Color.buttonInk).background(Color.button).contentShape(Rectangle())
                 }
-                .buttonStyle(Pressed())
+                .buttonStyle(Pressed()).padding(.bottom, 4)
             }
-            Text("Only the words of the strategy. No trades, no name.").font(.pitLabel(16)).padding(.bottom, 10)
-            Rule(faint: true)
         }
         .task {
             file = pit.playbook.strategy(id).flatMap { StrategyPicture.file($0) }
