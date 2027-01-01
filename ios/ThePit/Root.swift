@@ -14,7 +14,7 @@ enum Page: Equatable {
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case playbook(PlaybookPage)
-    case settings, habit, learn, about, sync, pinned
+    case settings, habit, learn, about, sync, pinned, blocked
     case websiteTrade(UUID)
 }
 
@@ -81,7 +81,14 @@ final class Pit {
     /// The tabs to offer. Floor and Chats need a server, so without one they aren't there.
     @MainActor var tabs: [Tab] { Tab.allCases.filter { ($0 != .floor && $0 != .chats) || floor.home != nil } }
     /// What the page under an opened one is called, for its way back.
-    var under: String { tab == .journal ? journal.rawValue : tab.rawValue }
+    @MainActor var under: String {
+        switch tab {
+        case .journal: journal.rawValue
+        // Settings can open from my page there, and goes back to it.
+        case .floor, .chats: floor.path.isEmpty ? tab.rawValue : floor.under(nil)
+        case .today, .accounts: tab.rawValue
+        }
+    }
 
     func show(_ tab: Tab) { self.tab = tab; page = .tabs; earlier = nil }
     func show(_ part: JournalPart) { journal = part; show(.journal) }
@@ -141,6 +148,7 @@ struct RootView: View {
             case .about: AboutView()
             case .sync: SyncView()
             case .pinned: PinnedView()
+            case .blocked: BlockedPage()
             case .websiteTrade(let id): WebsiteTradeView(id: id)
             }
         }
