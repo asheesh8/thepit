@@ -10,14 +10,14 @@ import UIKit
 /// Everything drawn is worked out from one clock, so a tap halfway through carries on from where the words are.
 @Observable
 final class Motion {
-    struct Word: Equatable { var text: String; var bold: Bool; var x, y, width, size: CGFloat }
+    struct Word: Equatable { var text: String; var bold: Bool; var x, y, width, size: CGFloat; var line = 0; var hidden = false }
     struct Blank: Equatable { var x, y, width: CGFloat }
     struct Scene: Equatable { var words: [Word] = []; var blank: Blank? }
     struct Label { let text: String; let frame: CGRect; let leaves: Bool }
 
     /// Stretches every movement, so a film can be made in slow motion and played back smoothly.
     static var pace = 1.0
-    static let length = 0.86
+    static let length = 0.92
 
     private(set) var moving = false
     @ObservationIgnored private var start = Date.distantPast
@@ -35,7 +35,7 @@ final class Motion {
     @ObservationIgnored private var leaving: [Label] = []
 
     private struct Step {
-        enum Way { case stays, flies, written, leaves }
+        enum Way { case stays, flies, written, rewritten, leaves }
         let way: Way
         let from: Word
         let to: Word
@@ -99,10 +99,12 @@ final class Motion {
         var flights = 0, written = 0
         var along: CGFloat = 0
 
-        steps = old.values.joined().map { Step(way: .leaves, from: $0, to: $0) }
+        steps = old.values.joined().filter { !$0.hidden }.map { Step(way: .leaves, from: $0, to: $0) }
         for (index, word) in after.words.enumerated() {
             if let from = kept[index] {
-                steps.append(Step(way: .stays, from: from, to: word))
+                // A word that moves to another line is wiped and written there. Sliding across, it would run over the others.
+                if from.hidden { steps.append(Step(way: .written, from: word, to: word, delay: 0.1)) }
+                else { steps.append(Step(way: from.line == word.line ? .stays : .rewritten, from: from, to: word, delay: from.line == word.line ? 0 : 0.16)) }
             } else if flies(index, word), let flying {
                 let size = button.first?.size ?? Self.size(of: flying)
                 var from = Word(text: word.text, bold: word.bold, x: flying.frame.minX + along, y: flying.frame.midY - size * SentenceLayout.lineBox / 2, width: 0, size: size)
@@ -149,15 +151,20 @@ final class Motion {
         switch step.way {
         case .leaves: return Drawn(word: step.from, opacity: 1 - part(time, 0, 0.16))
         case .written: return Drawn(word: step.to, shown: ease(part(time, step.delay, 0.2)))
+        case .rewritten:
+            if time < step.delay { return Drawn(word: step.from, opacity: 1 - part(time, 0, 0.12)) }
+            return Drawn(word: step.to, shown: ease(part(time, step.delay, 0.24)))
         case .stays:
             let p = settle(part(time, 0.02, 0.5))
             return Drawn(word: Word(text: step.to.text, bold: step.to.bold, x: mix(step.from.x, step.to.x, p), y: mix(step.from.y, step.to.y, p),
                                     width: step.to.width, size: mix(step.from.size, step.to.size, p)))
         case .flies:
-            // Up first, then across, so the words travel in a curve and drop onto the line.
-            let p = part(time, step.delay, 0.48)
-            return Drawn(word: Word(text: step.to.text, bold: step.to.bold, x: mix(step.from.x, step.to.x, ease(p)), y: mix(step.from.y, step.to.y, land(p)),
-                                    width: step.to.width, size: mix(step.from.size, step.to.size, ease(p))),
+            // The phrase crosses together while each word rises in turn, so it travels as a wave and drops onto the line.
+            // Halfway it is a little larger, as if picked up off the page.
+            let p = part(time, step.delay, 0.5), q = part(time, 0.04, 0.56)
+            let size = mix(step.from.size, step.to.size, ease(q)) * (1 + 0.13 * sin(.pi * q))
+            return Drawn(word: Word(text: step.to.text, bold: step.to.bold, x: mix(step.from.x, step.to.x, ease(q)), y: mix(step.from.y, step.to.y, land(p)),
+                                    width: step.to.width, size: size),
                          opacity: step.appears ? part(p, 0, 0.35) : 1)
         }
     }
@@ -169,14 +176,23 @@ final class Motion {
         switch (before.blank, after.blank) {
         case let (old?, new?): return Blank(x: mix(old.x, new.x, p), y: mix(old.y, new.y, p), width: mix(old.width, new.width, p))
         case let (nil, new?): return Blank(x: new.x, y: new.y, width: new.width * p)
-        case let (old?, nil): return Blank(x: old.x + old.width * p, y: old.y, width: old.width * (1 - p))
+        case let (old?, nil):
+            let p = ease(part(time, 0, 0.16))
+            return Blank(x: old.x + old.width * p, y: old.y, width: old.width * (1 - p))
         case (nil, nil): return nil
         }
     }
 
     private func scene(at date: Date) -> Scene {
         let now = time(date)
-        return Scene(words: steps.filter { $0.way != .leaves }.map { drawn($0, now) }.filter { $0.shown > 0.5 }.map(\.word), blank: blank(now))
+        let words = steps.filter { $0.way != .leaves }.map { step in
+            let item = drawn(step, now)
+            var word = item.word
+            word.line = step.to.line
+            word.hidden = item.shown < 0.5
+            return word
+        }
+        return Scene(words: words, blank: blank(now))
     }
 
     // MARK: Drawing

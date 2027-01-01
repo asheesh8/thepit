@@ -129,11 +129,13 @@ struct SentenceView: View {
     private func scene(_ place: Place) -> Motion.Scene {
         let size = place.size
         var scene = Motion.Scene()
+        let lines = Array(Set(place.words.map(\.y))).sorted()
         for word in place.words {
             if word.isBlank {
                 scene.blank = .init(x: place.origin.x + word.x, y: place.origin.y + blankTop(word, size), width: word.width)
             } else {
-                scene.words.append(.init(text: word.text, bold: word.step != nil, x: place.origin.x + word.x, y: place.origin.y + word.y + box(size), width: word.width, size: size))
+                scene.words.append(.init(text: word.text, bold: word.step != nil, x: place.origin.x + word.x, y: place.origin.y + word.y + box(size), width: word.width, size: size,
+                                         line: lines.firstIndex(of: word.y) ?? 0))
             }
         }
         return scene

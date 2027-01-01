@@ -42,6 +42,7 @@ struct SignView: View {
             Text(label)
                 .font(.pitBold(30))
                 .tracking(-0.7)
+                .modifier(Arrives())
                 .frame(maxWidth: .infinity)
                 .frame(height: 76)
                 .foregroundStyle(.white)
