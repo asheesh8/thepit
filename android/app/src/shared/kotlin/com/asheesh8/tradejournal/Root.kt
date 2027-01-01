@@ -1,0 +1,183 @@
+package com.asheesh8.tradejournal
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.asheesh8.tradejournal.rules.Phrase
+import com.asheesh8.tradejournal.rules.json
+import kotlinx.serialization.KSerializer
+
+/** Half-finished answers, kept if Android closes the app in the background. */
+@Composable
+fun <T> rememberDraft(serializer: KSerializer<T>, vararg keys: Any?, first: () -> T): MutableState<T> = rememberSaveable(
+    inputs = keys,
+    saver = Saver({ json.encodeToString(serializer, it.value) }, { saved -> mutableStateOf(try { json.decodeFromString(serializer, saved) } catch (_: IllegalArgumentException) { first() }) }),
+) { mutableStateOf(first()) }
+
+@Composable
+fun Root(pit: Pit, platform: Platform) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalPit provides pit, LocalPlatform provides platform, LocalInk provides Red,
+        // Text grows with the phone's setting up to twice its size. Past that there is no room left for the answers.
+        // The check-in fills its pages with large words already, so it stops a little sooner.
+        LocalDensity provides Density(density.density, minOf(density.fontScale, if (pit.page == Page.CheckingIn) 1.6f else 2f)),
+    ) {
+        platform.Bars(pit.red)
+        BoxWithConstraints(Modifier.fillMaxSize().background(if (pit.red) Red else Color.White)) {
+            // On tablets and unfolded phones the words keep a phone's line length, in the middle of a full page of color.
+            val column = minOf(maxWidth, 480.dp)
+            CompositionLocalProvider(
+                LocalScale provides ((maxHeight - 60.dp) / 780.dp).coerceIn(0.7f, 1f),
+                LocalWidth provides column - 48.dp, LocalMargin provides 24.dp + (maxWidth - column) / 2,
+            ) { Here(pit) }
+        }
+    }
+}
+
+@Composable
+private fun Here(pit: Pit) {
+    val page = pit.page
+    if (page == Page.Tabs) LocalPlatform.current.Back(pit.tab != Tab.today) { if (pit.earlier != null) pit.earlier = null else pit.show(Tab.today) }
+    when (page) {
+        Page.Tabs -> when (pit.tab) {
+            Tab.today -> TodayView()
+            Tab.log -> LogListView()
+            Tab.accounts -> AccountsView()
+            Tab.review -> ReviewView()
+        }
+        Page.CheckingIn -> key(pit.day) { CheckInView(pit.ledger.noteForToday(pit.day)?.second) }
+        is Page.Logging -> LogView(page.kind)
+        is Page.OneTrade -> TradeView(page.id)
+        is Page.Close -> CloseView(page.day)
+        is Page.Week -> WeekView(page.week)
+        is Page.Day -> DayView(page.day)
+        is Page.OneAccount -> AccountView(page.id)
+        Page.AddAccount -> AddAccountView()
+        is Page.Balance -> BalanceView(page.id)
+        is Page.Rules -> RulesView(page.id)
+        Page.MoneyList -> MoneyView()
+        is Page.Entry -> EntryView(page.kind)
+        Page.Settings -> SettingsView()
+        Page.HabitChoice -> HabitView()
+        Page.Learn -> LearnView()
+        Page.About -> AboutView()
+    }
+}
+
+/** Leaves room for the clock and battery. */
+@Composable
+fun Modifier.belowClock() = padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+
+/** The gesture bar, or the keyboard while it is open. */
+@Composable
+fun bottomSpace(): Dp = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+
+/** A row that puts its parts at both ends. */
+@Composable
+fun Ends(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
+    Row(modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically, content)
+
+/** Plain buttons side by side. Each gets its share of the line, and no more. */
+@Composable
+fun Choices(vararg buttons: Pair<String, () -> Unit>) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    buttons.forEachIndexed { i, (label, action) ->
+        Plain(label, Modifier.weight(label.length + 2f), align = if (i == 0) Alignment.CenterStart else if (i == buttons.lastIndex) Alignment.CenterEnd else Alignment.Center, onClick = action)
+    }
+}
+
+/** The four screens, as words at the bottom of the red panel. */
+@Composable
+fun TabWords() {
+    val pit = LocalPit.current
+    Ends {
+        for (tab in Tab.entries) {
+            val here = pit.tab == tab
+            Tap({ pit.show(tab) }, tag = "tab ${tab.title}", chosen = here, align = when (tab) { Tab.today -> Alignment.CenterStart; Tab.review -> Alignment.CenterEnd; else -> Alignment.Center }) {
+                Column(Modifier.width(IntrinsicSize.Max)) {
+                    androidx.compose.foundation.text.BasicText(tab.title, style = style(18.dp.fixed, if (here) Bold else Medium), softWrap = false, maxLines = 1)
+                    Box(Modifier.padding(top = 1.dp).fillMaxWidth().height(3.dp).background(if (here) LocalInk.current else Color.Transparent))
+                }
+            }
+        }
+    }
+}
+
+/** White page, red panel, four words. */
+@Composable
+fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
+    val pit = LocalPit.current
+    Column(Modifier.fillMaxSize().background(Color.White).belowClock()) {
+        top()
+        if (pit.ledger.saveFailed || pit.store.saveFailed) Ink(Color.White) {
+            Tap({ pit.ledger.save(); pit.store.save() }, Modifier.fillMaxWidth().background(Red).page().padding(vertical = 12.dp)) {
+                Label("This phone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.", 16)
+            }
+        }
+        Box(Modifier.fillMaxWidth().weight(1f), content = content)
+        Tray { panel(); TabWords() }
+    }
+}
+
+/** Words that scroll when they don't fit. */
+@Composable
+fun Scrolling(gap: Int = 20, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).page(20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(gap.dp), content = content)
+
+/** A large tappable line on the red panel. */
+@Composable
+fun Shout(label: String, size: Int = 56, onClick: () -> Unit) = Answer(label, size, (size * 1.4f).toInt(), onClick = onClick)
+
+/** A question: the sentence so far on white, the answers on red. */
+@Composable
+fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit, back: (() -> Unit)? = null, answers: @Composable () -> Unit) {
+    LocalPlatform.current.Back(true, back ?: cancel)
+    Column(Modifier.fillMaxSize().background(Color.White).belowClock()) {
+        TopBar(if (back != null) "Back" else left, back) { Small("Cancel", onClick = cancel) }
+        SentenceView(phrases, largest.toFloat(), Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true)
+        answers()
+    }
+}
+
+/** A list of answers that scrolls inside the panel when there are many. */
+@Composable
+fun Many(most: Int, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.heightIn(max = (most * LocalScale.current).dp).verticalScroll(rememberScrollState()), content = content)
+
+

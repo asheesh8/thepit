@@ -1,0 +1,54 @@
+package com.asheesh8.tradejournal
+
+import android.app.Application
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.rules.Store
+import java.io.File
+
+class PitApp : Application() {
+    /** Outlives the screen, so turning a tablet doesn't read everything again. */
+    var pit: Pit? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        Familjen = FontFamily(
+            Font(R.font.familjen_grotesk_regular, FontWeight.Normal), Font(R.font.familjen_grotesk_medium, FontWeight.Medium), Font(R.font.familjen_grotesk_bold, FontWeight.Bold),
+        )
+    }
+
+    fun kept() = Pit(Store(File(filesDir, "check-ins.json")), Ledger(File(filesDir, "ledger.json")))
+}
+
+class MainActivity : ComponentActivity() {
+    private lateinit var pit: Pit
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val app = application as PitApp
+        pit = app.pit ?: app.start(intent).also { opened ->
+            app.pit = opened
+            savedInstanceState?.getString(PLACE)?.let(opened::restore)
+        }
+        // The bottom of every page is red, so the gesture bar is white. The clock follows the page: see Phone.Bars.
+        enableEdgeToEdge(SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        val phone = Phone(this)
+        setContent { Root(pit, phone) }
+    }
+
+    override fun onResume() { super.onResume(); pit.refresh() }
+
+    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); outState.putString(PLACE, pit.place) }
+
+    private companion object { const val PLACE = "place" }
+}

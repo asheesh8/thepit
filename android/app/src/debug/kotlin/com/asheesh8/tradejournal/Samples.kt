@@ -1,0 +1,70 @@
+package com.asheesh8.tradejournal
+
+import com.asheesh8.tradejournal.rules.*
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+
+/** Made-up days for pictures and tests. Nothing here belongs to a real trader, and none of it is in the app people install. */
+object Samples {
+    /** [folder] is emptied first, unless "-keep" is given. */
+    fun pit(folder: File, arguments: List<String>): Pit {
+        val at = arguments.indexOf("-at")
+        Clock.shiftMillis = if (at >= 0) Duration.between(Instant.now(), Instant.parse(arguments[at + 1])).toMillis() else 0
+        if ("-keep" !in arguments) folder.deleteRecursively()
+        val store = Store(File(folder, "check-ins.json"))
+        val ledger = Ledger(File(folder, "ledger.json"))
+        val day = TradingDay.at()
+        if ("-yesterday" in arguments) yesterday(store, ledger, day.previous)
+        if ("-gym" in arguments) store.habit = Habit.gym
+        if ("-demo" in arguments) demo(store, ledger, day)
+        if ("-signed" in arguments) store.sign(checkIn(day, Clock.now.minusSeconds(3600)))
+        if ("-demo" in arguments) store.today(day).account?.let { ledger.take(it) }
+        return Pit(store, ledger)
+    }
+
+    private fun checkIn(day: TradingDay, at: Instant? = null, sleep: Sleep = Sleep.sixToSeven, push: Push = Push.nothing, habit: HabitAnswer? = null) = CheckIn(
+        day, habit = if (habit == null) null else Habit.gym, habitAnswer = habit, sleep = sleep, mood = Mood.calm, push = push, argument = Argument.no, keptGoing = true, body = Body.fine,
+        account = Account("Topstep 50K Combine", 700), stop = Stop(300, 3), setup = Setup.sweep, level = Level.asiaHigh, promise = Promise.walkAway, signedAt = at ?: day.middle.minusSeconds(3 * 3600),
+    )
+
+    private fun yesterday(store: Store, ledger: Ledger, day: TradingDay) {
+        store.sign(checkIn(day).copy(account = Account("Topstep 50K", 700), stop = Stop(300, 2)))
+        val account = PropAccount.new("Topstep 50K", 50_000, 2_000, LimitRule.highestClose, lock = 50_000, balance = 50_200, highest = 51_500, now = day.middle)
+        ledger.change {
+            it.copy(accounts = listOf(account.typeBalance(50_200, closed = true, now = day.middle)),
+                closings = listOf(Closing(day, traded = false, note = "Don’t touch the first five minutes.", signedAt = day.middle)))
+        }
+    }
+
+    /** Twenty-six closed days, three accounts, and some fees. */
+    private fun demo(store: Store, ledger: Ledger, today: TradingDay) {
+        val days = generateSequence(today.previous) { it.previous }.take(26).toList().reversed()
+        val short = setOf(1, 4, 7, 11, 15, 18, 24)
+        val broke = mapOf(1 to Limits.pastLoss, 4 to Limits.tooMany, 6 to Limits.movedStop, 11 to Limits.tooMany, 18 to Limits.pastLoss, 24 to Limits.tooMany)
+        val topstep = Plan.all.first { it.name == "50K Combine" }.account(50_200, 51_500)
+        val trades = mutableListOf<Trade>()
+        val closings = mutableListOf<Closing>()
+        days.forEachIndexed { i, day ->
+            store.sign(checkIn(day, sleep = if (i in short) Sleep.fiveToSix else Sleep.sevenPlus, push = if (i % 4 == 1) Push.loss else Push.nothing, habit = listOf(HabitAnswer.later, HabitAnswer.done, HabitAnswer.notToday)[i % 3]))
+            val rest = i == 2 || i == 10 || i == 23
+            if (!rest) for (n in 0 until if (i == 24) 4 else 1 + i % 2) {
+                val off = broke[i] != null && n > 0 || i == 1
+                trades += Trade(
+                    at = day.middle.plusSeconds(n * 360L - 7200), day = day, result = if (off) -listOf(80, 120, 95, 140)[n % 4] else if (i % 3 == 0) 220 else -75, side = if (n % 2 == 0) Side.short else Side.long,
+                    market = if (i % 5 == 0) "MES" else "MNQ", account = topstep.id, inPlan = !off, tag = if (off) (if (i == 4) Tag.bored else Tag.chased) else null, handled = if (off) null else Handled.leftAlone,
+                )
+            }
+            closings += Closing(day, traded = !rest, kept = if (rest) null else broke[i] ?: Limits.kept, hit = if (rest) null else Hit.little, note = if (i == 25) "wait for the sweep, don’t guess it" else "", signedAt = day.middle)
+        }
+        ledger.change {
+            it.copy(
+                trades = trades, closings = closings,
+                accounts = listOf(topstep,
+                    PropAccount.new("Apex 50K intraday", 50_000, 2_000, LimitRule.highestBalance, target = 3_000, rulesChecked = Plan.checked, balance = 51_000, highest = 51_350),
+                    PropAccount.new("Lucid 25K", 25_000, 0, LimitRule.unknown)),
+                money = listOf(Money(kind = MoneyKind.fee, amount = 165, account = "Apex 50K intraday", day = today), Money(kind = MoneyKind.fee, amount = 95, account = "Topstep 50K Combine", day = today)),
+            )
+        }
+    }
+}
