@@ -1,170 +1,157 @@
 import Foundation
 
-/// The one line about the market on Today, and the one in the check-in. At most one thing at a time.
+/// What the app says about the market at one moment: the news, and which session opens or closes next.
 struct Market {
     let day: TradingDay
     let now: Date
-    /// Times are shown on the trader's own clock.
-    var zone = TimeZone.current
+    let clock: TraderClock
 
-    private static let hour: TimeInterval = 3600
+    init(day: TradingDay, now: Date, zone: TimeZone = .current) {
+        self.day = day
+        self.now = now
+        clock = TraderClock(now: now, zone: zone)
+    }
+
+    private static let minute: TimeInterval = 60
+    private static let hour: TimeInterval = 60 * minute
+
+    // MARK: News
 
     /// A big release within the hour, or one that came out in the last 15 minutes. It goes ahead of everything else.
     var urgent: String? {
-        let big = Releases.on(day).filter(\.kind.isBig)
-        if let next = big.first(where: { $0.at > now && $0.at <= now + Self.hour }) { return "\(next.kind.name) in \(wait(next.at)), at \(time(next.at))." }
-        if let last = big.last(where: { $0.at <= now && now < $0.at + 15 * 60 }) { return "\(last.kind.name) came out at \(time(last.at))." }
+        let bigReleases = Releases.on(day).filter(\.kind.isBig)
+        if let next = bigReleases.first(where: { $0.at > now }), next.at <= now + Self.hour {
+            return "\(next.kind.name) in \(clock.wait(until: next.at)), at \(clock.time(next.at))."
+        }
+        if let last = bigReleases.last(where: { $0.at <= now }), now < last.at + 15 * Self.minute {
+            return "\(last.kind.name) came out at \(clock.time(last.at))."
+        }
         return nil
     }
 
-    /// What Today shows: news that's close, then a session about to open, then news later on, then where the day is.
-    var line: String {
-        if let urgent { return urgent }
-        let next = Session.allCases.map { (session: $0, opens: $0.next(after: now).opens) }.min { $0.opens < $1.opens }!
-        if next.opens <= now + 2 * Self.hour { return "\(next.session.rawValue) opens in \(wait(next.opens))." }
-        if let ahead { return ahead }
-        for session in Session.allCases.reversed() {
-            if let hours = session.isOpen(at: now) { return "\(session.rawValue) is open until \(time(hours.closes))." }
-        }
-        return "\(next.session.rawValue) opens \(when(next.opens))."
+    /// In the check-in, next to the setup question, only on a day with big news ahead.
+    var warning: String? {
+        guard let bigNewsAhead else { return nil }
+        return "\(bigNewsAhead) Stops can slip."
     }
 
-    /// Whether there's big news today. Nil past the end of the lists.
-    private var news: String? {
-        if let urgent { return urgent }
-        return ahead ?? (Releases.on(day).contains(where: \.kind.isBig) ? "Today’s big news is out." : Releases.knows(day) ? "No big news today." : nil)
+    /// Big news still to come this futures day, however far off.
+    private var bigNewsAhead: String? {
+        guard let release = Releases.nextBig(on: day, now: now) else { return nil }
+        return "\(release.kind.name) is \(clock.dayAndTime(release.at))."
     }
 
-    /// Today in words, where the strip would be too small to read.
-    var row: String {
-        if let urgent { return urgent }
-        let next = next, soon = !next.closes && next.at <= now + 2 * Self.hour
-        return [news, "\(next.session.rawValue) \(next.closes ? "closes" : "opens") \(soon ? "in \(wait(next.at))" : when(next.at))."].compactMap { $0 }.joined(separator: " ")
+    /// Nil past the end of the release lists, because then the app can't know that a day is quiet.
+    private var todaysNews: String? {
+        if let sentence = urgent ?? bigNewsAhead { return sentence }
+        if Releases.on(day).contains(where: \.kind.isBig) { return "Today’s big news is out." }
+        return Releases.knows(day) ? "No big news today." : nil
     }
-
-    /// What VoiceOver says for the strip.
-    var stripSpoken: String { [news, spoken].compactMap { $0 }.joined(separator: " ") }
 
     /// "The next big one. 2:00 PM, then the Fed’s news conference at 2:30 PM."
-    func nextDetail(_ next: [Release]) -> String {
-        let times = next.enumerated().map { $0.offset == 0 ? time($0.element.at) : "then \($0.element.kind.midSentence) at \(time($0.element.at))" }
-        return "The next big one. \(times.joined(separator: ", "))."
+    func describeNextBigOne(_ releases: [Release]) -> String {
+        guard let first = releases.first else { return "" }
+        var sentence = "The next big one. \(clock.time(first.at))"
+        for release in releases.dropFirst() {
+            sentence += ", then \(release.kind.midSentence) at \(clock.time(release.at))"
+        }
+        return sentence + "."
     }
 
-    // MARK: The session clock
+    // MARK: Sessions
+
+    /// A session opening or closing.
+    struct Turn {
+        enum Kind { case opens, closes }
+        let session: Session
+        let kind: Kind
+        let at: Date
+    }
+
+    private var nextOpening: Turn {
+        let openings = Session.allCases.map { session in
+            Turn(session: session, kind: .opens, at: session.next(after: now).opens)
+        }
+        return Self.earliest(openings)
+    }
 
     /// Whichever session opens or closes first from now.
-    var next: (session: Session, at: Date, closes: Bool) {
-        let opens = Session.allCases.map { (session: $0, at: $0.next(after: now).opens, closes: false) }
-        let closes = Session.allCases.compactMap { session in session.isOpen(at: now).map { (session: session, at: $0.closes, closes: true) } }
-        return (closes + opens).min { $0.at < $1.at }!
+    private var nextTurn: Turn {
+        let closings = Session.allCases.compactMap { session in
+            session.openHours(at: now).map { Turn(session: session, kind: .closes, at: $0.closes) }
+        }
+        return Self.earliest(closings + [nextOpening])
     }
 
-    /// In the middle of the clock: "1 h 23 min of London left", "London opens in 40 min", "Asia opens tomorrow".
-    var short: String {
-        let next = next, name = next.session.rawValue
-        if next.closes { return "\(wait(next.at, short: true)) of \(name) left" }
-        if next.at <= now + 12 * Self.hour { return "\(name) opens in \(wait(next.at, short: true))" }
-        return "\(name) opens \(when(next.at).components(separatedBy: " at ")[0])"
-    }
-
-    /// "10:07", as the phone's own clock would say it.
-    var clock: String {
-        var style = Date.FormatStyle().hour(.defaultDigits(amPM: .omitted)).minute()
-        style.timeZone = zone
-        return now.formatted(style)
-    }
-
-    /// The same, as VoiceOver says it.
-    var spoken: String {
-        let next = next, name = next.session.rawValue
-        if next.closes { return "\(name) is open for \(wait(next.at)) more." }
-        return "\(name) opens \(next.at <= now + 12 * Self.hour ? "in \(wait(next.at))" : when(next.at))."
+    private static func earliest(_ turns: [Turn]) -> Turn {
+        guard let first = turns.min(by: { $0.at < $1.at }) else {
+            preconditionFailure("There is always a next opening")
+        }
+        return first
     }
 
     /// "to 11:30 AM" while it's open, "from 9:30 AM" before that, and "Closed" after it or on a holiday.
-    func fact(_ session: Session) -> String {
-        if let hours = session.isOpen(at: now) { return "to \(time(hours.closes))" }
-        if let hours = session.hours(in: day), now < hours.opens { return "from \(time(hours.opens))" }
+    func hoursInWords(_ session: Session) -> String {
+        if let hours = session.openHours(at: now) { return "to \(clock.time(hours.closes))" }
+        if let hours = session.hours(in: day), now < hours.opens { return "from \(clock.time(hours.opens))" }
         return "Closed"
     }
 
-    /// How far through the futures day it is, from 0 at 6 PM in New York to 1 at the next 6 PM.
-    static func part(_ date: Date) -> Double {
-        let parts = newYork.dateComponents([.hour, .minute], from: date)
-        return Double((parts.hour! * 60 + parts.minute! + 6 * 60) % (24 * 60)) / (24 * 60)
+    /// In the middle of the session clock: "1 h 23 min of London left", "London opens in 40 min",
+    /// "Asia opens tomorrow".
+    var shortCountdown: String {
+        let turn = nextTurn
+        let name = turn.session.rawValue
+        if turn.kind == .closes { return "\(clock.shortWait(until: turn.at)) of \(name) left" }
+        if turn.at <= now + 12 * Self.hour { return "\(name) opens in \(clock.shortWait(until: turn.at))" }
+        return "\(name) opens \(clock.dayInWords(turn.at))"
     }
 
-    /// Nil over a weekend, when the clock already shows Monday but the market hasn't reached it.
-    var hand: Double? {
-        // Six hours on, 6 PM is midnight, so the futures day has the same date as the calendar.
-        let date = Self.newYork.dateComponents([.year, .month, .day], from: Self.newYork.date(byAdding: .hour, value: 6, to: now)!)
-        return date == DateComponents(year: day.year, month: day.month, day: day.day) ? Self.part(now) : nil
+    /// The same as a full sentence, for VoiceOver.
+    var spokenCountdown: String {
+        let turn = nextTurn
+        let name = turn.session.rawValue
+        if turn.kind == .closes { return "\(name) is open for \(clock.wait(until: turn.at)) more." }
+        if turn.at <= now + 12 * Self.hour { return "\(name) opens in \(clock.wait(until: turn.at))." }
+        return "\(name) opens \(clock.dayAndTime(turn.at))."
     }
 
-    /// Nil for a session that doesn't open today.
-    func bar(_ session: Session) -> ClosedRange<Double>? { session.hours(in: day).map { Self.part($0.opens)...Self.part($0.closes) } }
+    // MARK: Today
 
-    /// The four hours written on the clock, a quarter of the day apart, on the trader's own clock.
-    var quarters: [String] {
-        let noon = Self.newYork.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12))!
-        return [-18, -12, -6, 0].map { hours in
-            let date = Self.newYork.date(byAdding: .hour, value: hours, to: noon)!
-            var style = Date.FormatStyle().hour()
-            // India and a few others are half an hour off.
-            if zone.secondsFromGMT(for: date) % 3600 != 0 { style = style.minute() }
-            style.timeZone = zone
-            return date.formatted(style)
+    /// News and sessions in words, where the strip's small letters couldn't be read.
+    var todayInWords: String {
+        if let urgent { return urgent }
+        return joined(todaysNews, nextTurnInWords)
+    }
+
+    /// The same, for VoiceOver.
+    var todaySpoken: String { joined(todaysNews, spokenCountdown) }
+
+    private var nextTurnInWords: String {
+        let turn = nextTurn
+        let name = turn.session.rawValue
+        if turn.kind == .closes { return "\(name) closes \(clock.dayAndTime(turn.at))." }
+        if turn.at <= now + 2 * Self.hour { return "\(name) opens in \(clock.wait(until: turn.at))." }
+        return "\(name) opens \(clock.dayAndTime(turn.at))."
+    }
+
+    /// One short line for the Today page that doesn't have the strip yet. At most one thing at a time:
+    /// news that's close, then a session about to open, then news later on, then where the day is.
+    var line: String {
+        if let urgent { return urgent }
+        let opening = nextOpening
+        let name = opening.session.rawValue
+        if opening.at <= now + 2 * Self.hour { return "\(name) opens in \(clock.wait(until: opening.at))." }
+        if let bigNewsAhead { return bigNewsAhead }
+        for session in Session.allCases.reversed() {
+            guard let hours = session.openHours(at: now) else { continue }
+            return "\(session.rawValue) is open until \(clock.time(hours.closes))."
         }
+        return "\(name) opens \(clock.dayAndTime(opening.at))."
     }
 
-    private static let newYork: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/New_York")!
-        return calendar
-    }()
-
-    /// Big news still to come this futures day, however far off.
-    var ahead: String? { Releases.bigAhead(on: day, now: now).map { "\($0.kind.name) is \(when($0.at))." } }
-
-    /// In the check-in, next to the setup question, only on a day with big news ahead.
-    var warning: String? { ahead.map { $0 + " Stops can slip." } }
-
-    func time(_ date: Date) -> String {
-        var style = Date.FormatStyle(date: .omitted, time: .shortened)
-        style.timeZone = zone
-        return date.formatted(style)
-    }
-
-    /// "Friday, January 15", the futures day's own name wherever the trader is.
-    var dayName: String { "\(day.name), \(Self.months[day.month - 1]) \(day.day)" }
-    private static let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-
-    /// "Jan 27" on the trader's own clock.
-    func date(_ date: Date) -> String {
-        // The app's words are in English, whatever the iPhone's region.
-        var style = Date.FormatStyle(locale: Locale(identifier: "en_US")).month(.abbreviated).day()
-        style.timeZone = zone
-        return date.formatted(style)
-    }
-
-    /// "at 8:30 AM", "tomorrow at 8:30 AM", "Monday at 9:30 AM"
-    func when(_ date: Date) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day!
-        if days == 0 { return "at \(time(date))" }
-        if days == 1 { return "tomorrow at \(time(date))" }
-        var style = Date.FormatStyle().weekday(.wide)
-        if days > 6 { style = style.month(.wide).day() }
-        style.timeZone = zone
-        return "\(date.formatted(style)) at \(time(date))"
-    }
-
-    /// "1 minute", "40 minutes", "1 hour 20 minutes"
-    private func wait(_ date: Date, short: Bool = false) -> String {
-        let minutes = max(1, Int((date.timeIntervalSince(now) / 60).rounded(.up)))
-        let parts = [(minutes / 60, "hour", "h"), (minutes % 60, "minute", "min")].filter { $0.0 > 0 }
-        return parts.map { short ? "\($0.0) \($0.2)" : "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }.joined(separator: " ")
+    private func joined(_ news: String?, _ sessions: String) -> String {
+        guard let news else { return sessions }
+        return "\(news) \(sessions)"
     }
 }
