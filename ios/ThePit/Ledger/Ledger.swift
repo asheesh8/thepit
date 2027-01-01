@@ -14,6 +14,8 @@ final class Ledger {
         var hold: Hold?
         /// A day the trader stopped before reaching a limit.
         var doneDay: TradingDay?
+        /// How many trades there were when they stopped.
+        var doneCount: Int?
         /// A day that was closed and then traded again, kept until it is closed again.
         var reopened: Closing?
         /// The last account and room the check-in handed over.
@@ -143,6 +145,8 @@ final class Ledger {
         guard trade.lost else { return }
         let reason: Hold.Reason? = lossesInARow(on: trade.day) >= 2 ? .twoLosses : trade.want == .moneyBack ? .moneyBack : nil
         guard let reason else { return }
+        // A day their own promise already ended stays ended.
+        if let hold = book.hold, hold.day == trade.day, hold.signed, hold.promise == .stopForDay { return }
         // They signed that two losses end the day. Wanting the money back after one only brings the walk.
         let kept = reason == .moneyBack && promise == .stopForDay ? .walkAway : promise ?? .walkAway
         change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(15 * 60)) }
@@ -154,13 +158,15 @@ final class Ledger {
         change { book in
             book.trades.removeAll { $0.id == trade.id }
             if let i = book.accounts.firstIndex(where: { $0.id == trade.account }), book.accounts[i].typedAt < trade.at {
-                book.accounts[i].undo(trade.result)
+                let typedAt = book.accounts[i].typedAt
+                let own = book.trades.filter { $0.account == trade.account && $0.at > typedAt }
+                book.accounts[i].undo(trade.result, dip: own.low - own.net)
             }
             let left = book.trades.filter { $0.day == trade.day }
             // The reason for the walk may have been the mistake.
             if let hold = book.hold, hold.day == trade.day {
-                let two = left.reversed().prefix { $0.lost }.count >= 2
-                if hold.reason == .twoLosses ? !two : left.last?.want != .moneyBack { book.hold = nil }
+                let two = zip(left, left.dropFirst()).contains { $0.lost && $1.lost }
+                if hold.reason == .twoLosses ? !two : !left.contains(where: { $0.want == .moneyBack }) { book.hold = nil }
             }
             if let closed = book.reopened, closed.day == trade.day, left.count <= closed.count ?? 0 {
                 book.closings.append(closed)

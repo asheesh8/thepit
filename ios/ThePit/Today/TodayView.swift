@@ -255,7 +255,7 @@ struct HoldView: View {
         Plain(label: "I’m done for today", action: stop)
     }
 
-    private func stop() { pit.ledger.change { $0.hold = nil; $0.doneDay = pit.day } }
+    private func stop() { pit.ledger.change { $0.hold = nil; $0.doneDay = pit.day; $0.doneCount = pit.ledger.trades(on: pit.day).count } }
 
     private var why: [Phrase] {
         switch (hold.signed, hold.reason) {
@@ -274,7 +274,7 @@ struct StoppedView: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        if why.isRed(pit.ledger) {
+        if why.isRed {
             RedPage { content } panel: { panel }
         } else {
             Screen {
@@ -304,8 +304,9 @@ struct StoppedView: View {
         case .reopened: return [.app("I closed the day, then"), .mine("traded again.")] + result
         case .noTrade: return [.app("I said I"), .mine("wouldn’t trade today.")] + result
         case .account: return [.app("If the firm shows something else, fix the balance in Accounts.")]
-        case .chose: return pit.ledger.book.hold == nil ? [.app("I chose to stop.")] + result
-            : [.app("I signed this: if I lose two in a row, I"), .mine("stop for the day.")] + result
+        case .chose: return [.app("I chose to stop.")] + result
+        case .again: return [.app("I chose to stop, then"), .mine("traded again.")] + result
+        case .promised: return [.app("I signed this: if I lose two in a row, I"), .mine("stop for the day.")] + result
         }
     }
 }
