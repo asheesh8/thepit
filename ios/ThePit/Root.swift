@@ -183,7 +183,7 @@ struct RootView: View {
             case .week(let week): WeekView(week: week)
             case .day(let day): DayView(day: day)
             case .dayTrades(let day): DayTradesView(day: day)
-            case .signed(let day): SignedView(day: day)
+            case .signed(let day): DayCheckInView(day: day)
             case .closed(let day): ClosedView(day: day)
             case .account(let id): AccountView(id: id)
             case .addAccount: AddAccountView()

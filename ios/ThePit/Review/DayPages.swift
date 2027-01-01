@@ -28,7 +28,7 @@ struct DayTradesView: View {
 }
 
 /// What I signed on the morning of a past day.
-struct SignedView: View {
+struct DayCheckInView: View {
     let day: TradingDay
     @Environment(Pit.self) private var pit
 
