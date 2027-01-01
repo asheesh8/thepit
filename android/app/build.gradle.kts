@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.asheesh8.tradejournal"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "com.asheesh8.tradejournal"
         minSdk = 26
