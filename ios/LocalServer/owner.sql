@@ -15,7 +15,7 @@ grant insert on realtime.messages to authenticated;
 grant usage on all sequences in schema realtime to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true) \g /dev/null
-insert into realtime.messages (topic) values ('anyone else still can');
+insert into realtime.messages (topic, extension) values ('anyone else still can', 'broadcast');
 do $$ begin assert not exists (select 1 from public.posts where user_id = '00000000-0000-0000-0000-00000000000b'), 'a banned person''s other posts are hidden'; end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true) \g /dev/null
 do $$ begin
@@ -38,7 +38,7 @@ begin
     exception when sqlstate 'PT423' then null; end;
   end loop;
   begin
-    insert into realtime.messages (topic) values ('live');
+    insert into realtime.messages (topic, extension) values ('live', 'broadcast');
     raise exception 'a banned person could send something live';
   exception when insufficient_privilege then null; end;
   insert into public.entries (user_id, symbol, direction, pnl, reflection, is_public) values (auth.uid(), 'MNQ', 'long', 1, 'my own journal still works', false);
