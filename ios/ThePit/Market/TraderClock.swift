@@ -12,11 +12,13 @@ struct TraderClock {
         return date.formatted(style)
     }
 
-    /// "10:07", large in the middle of the session clock, where AM or PM wouldn't fit.
+    /// "8:05", large in the middle of the session clock, where AM or PM wouldn't fit.
     var timeNow: String {
-        var style = Date.FormatStyle().hour(.defaultDigits(amPM: .omitted)).minute()
-        style.timeZone = zone
-        return now.formatted(style)
+        // Asking the formatter to leave AM and PM out gives "08:05", so they are cut off here.
+        let withAMOrPM = time(now)
+        guard let firstDigit = withAMOrPM.firstIndex(where: \.isNumber),
+              let lastDigit = withAMOrPM.lastIndex(where: \.isNumber) else { return withAMOrPM }
+        return String(withAMOrPM[firstDigit...lastDigit])
     }
 
     /// "6 PM"
@@ -75,13 +77,13 @@ struct TraderClock {
         return words.joined(separator: " ")
     }
 
-    /// "40 min", "1 h 20 min"
+    /// "40 min", "1 h 20 min". It never breaks over two lines, which would leave "1 h" and "20 min" apart.
     func shortWait(until date: Date) -> String {
         let wait = hoursAndMinutes(until: date)
         var words: [String] = []
-        if wait.hours > 0 { words.append("\(wait.hours) h") }
-        if wait.minutes > 0 { words.append("\(wait.minutes) min") }
-        return words.joined(separator: " ")
+        if wait.hours > 0 { words.append("\(wait.hours)\u{A0}h") }
+        if wait.minutes > 0 { words.append("\(wait.minutes)\u{A0}min") }
+        return words.joined(separator: "\u{A0}")
     }
 
     private func hoursAndMinutes(until date: Date) -> (hours: Int, minutes: Int) {

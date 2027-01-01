@@ -6,8 +6,10 @@ final class MarketTests: XCTestCase {
     private func market(_ text: String, _ zone: String = "America/New_York") -> Market {
         Market(day: TradingDay(date(text)), now: date(text), zone: TimeZone(identifier: zone)!)
     }
-    /// The time formatter puts a narrow space before AM and PM.
-    private func plain(_ text: String?) -> String? { text?.replacingOccurrences(of: "\u{202F}", with: " ") }
+    /// The time formatter puts a narrow space before AM and PM, and short waits have spaces that don't break.
+    private func plain(_ text: String?) -> String? {
+        text?.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{A0}", with: " ")
+    }
 
     // MARK: Sessions
 
@@ -125,17 +127,18 @@ final class MarketTests: XCTestCase {
     func testTheCountdownWhileASessionIsOpen() {
         let friday = market("2027-01-15T15:07:00Z")
         XCTAssertEqual(friday.clock.timeNow, "10:07")
-        XCTAssertEqual(friday.shortCountdown, "1 h 23 min of London left")
+        XCTAssertEqual(market("2027-01-13T13:05:00Z").clock.timeNow, "8:05")
+        XCTAssertEqual(plain(friday.shortCountdown), "1 h 23 min of London left")
         XCTAssertEqual(friday.spokenCountdown, "London is open for 1 hour 23 minutes more.")
     }
 
     func testTheCountdownBeforeASessionOpens() {
         let earlyTuesday = market("2027-01-12T07:20:00Z")
-        XCTAssertEqual(earlyTuesday.shortCountdown, "London opens in 40 min")
+        XCTAssertEqual(plain(earlyTuesday.shortCountdown), "London opens in 40 min")
         XCTAssertEqual(earlyTuesday.spokenCountdown, "London opens in 40 minutes.")
 
         let saturday = market("2027-01-16T17:00:00Z")
-        XCTAssertEqual(saturday.shortCountdown, "Asia opens tomorrow")
+        XCTAssertEqual(plain(saturday.shortCountdown), "Asia opens tomorrow")
         XCTAssertEqual(plain(saturday.spokenCountdown), "Asia opens tomorrow at 7:00 PM.")
     }
 
