@@ -18,8 +18,8 @@ struct SharedNotesPage: View {
             TopBar(left: "Notes, \(pit.floor.chats?.first { $0.id == id }?.name ?? "")") {
                 Button(changed ? "Leave without saving" : "Done", action: leave).buttonStyle(Reach(.trailing))
             }
-            TextField("", text: $text, prompt: Text(saved == nil ? "" : "Levels, plans, who said what.").foregroundStyle(Color.pit.opacity(0.75)), axis: .vertical)
-                .font(.custom(PitFont.bold, size: 28, relativeTo: .title2)).tracking(-0.6).tint(.pit)
+            TextField("", text: $text, prompt: Text(saved == nil ? "" : "Levels, plans, who said what.").foregroundStyle(Color.soft.opacity(0.75)), axis: .vertical)
+                .font(.custom(PitFont.bold, size: 28, relativeTo: .title2)).tracking(-0.6).tint(Color.mark)
                 .focused($focused).disabled(saved == nil)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
@@ -30,7 +30,7 @@ struct SharedNotesPage: View {
                 Main(label: working ? "Saving" : "Save it for everyone", action: save).disabled(!changed || working).padding(.vertical, 12)
             }
         }
-        .foregroundStyle(Color.pit)
+        .foregroundStyle(Color.ink)
         .task { await load() }
     }
 

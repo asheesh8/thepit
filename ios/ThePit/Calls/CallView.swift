@@ -25,8 +25,8 @@ struct CallView: View {
                 }
                 .fitted(to: screen.size)
             }
-            .foregroundStyle(Color.pit)
-            .background(Color.white.ignoresSafeArea())
+            .foregroundStyle(Color.ink)
+            .background(Color.paper.ignoresSafeArea())
     }
 
     private func top(_ call: Calls.Call) -> some View {
@@ -61,7 +61,7 @@ struct CallView: View {
                     HStack(spacing: 0) { Text("\(call.room.name)  "); Elapsed(stage: call.stage) }
                         .font(.pitButton(18)).lineLimit(1)
                         .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(.white).padding(.leading, 24)
+                        .background(Color.paper).padding(.leading, 24)
                 }
         } else {
             ScrollView {
@@ -172,11 +172,11 @@ private struct CallPictures: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.pit)
+        .background(Color.panel)
         .overlay(alignment: .bottomTrailing) {
             if let mine, !shown.isEmpty {
                 Video(track: mine).scaleEffect(x: front ? -1 : 1).frame(width: 96, height: 132)
-                    .overlay { Rectangle().strokeBorder(.white, lineWidth: 2) }.padding(16).accessibilityLabel("My camera")
+                    .overlay { Rectangle().strokeBorder(Color.paper, lineWidth: 2) }.padding(16).accessibilityLabel("My camera")
             }
         }
         .clipped()
@@ -198,8 +198,8 @@ struct CallStrip: View {
                 .font(.pitButton(17))
                 .padding(.horizontal, 24)
                 .frame(minHeight: 48)
-                .foregroundStyle(.white)
-                .background(Color.pit.ignoresSafeArea(edges: .top))
+                .foregroundStyle(Color.panelInk)
+                .background(Color.panel.ignoresSafeArea(edges: .top))
             }
             .buttonStyle(Pressed())
             .accessibilityIdentifier("call strip")
@@ -217,8 +217,8 @@ private struct NotesPage: View {
         @Bindable var calls = pit.calls
         VStack(spacing: 0) {
             TopBar(left: calls.call.map { "Notes, with \($0.room.name)" } ?? "Notes") { Button("Back to the call", action: done).buttonStyle(Reach(.trailing)) }
-            TextField("", text: $calls.notes, prompt: Text("What do I want to remember?").foregroundStyle(Color.pit.opacity(0.75)), axis: .vertical)
-                .font(.custom(PitFont.bold, size: 32, relativeTo: .title)).tracking(-0.8).tint(.pit)
+            TextField("", text: $calls.notes, prompt: Text("What do I want to remember?").foregroundStyle(Color.soft.opacity(0.75)), axis: .vertical)
+                .font(.custom(PitFont.bold, size: 32, relativeTo: .title)).tracking(-0.8).tint(Color.mark)
                 .focused($focused)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
@@ -228,8 +228,8 @@ private struct NotesPage: View {
             Text("Only I see this. After the call I can send it to the chat.").font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24).padding(.vertical, 14)
         }
-        .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .background(Color.paper.ignoresSafeArea())
         .onAppear { focused = true }
     }
 }
@@ -260,8 +260,8 @@ private struct KeptNotes: View {
             }
             .fitted(to: screen.size)
         }
-        .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .background(Color.paper.ignoresSafeArea())
     }
 }
 
@@ -277,8 +277,8 @@ struct CallPicture: View {
             Video(track: picture.track, whole: picture.isScreen)
                 .id(picture.id)
                 .frame(width: size.width, height: size.height)
-                .background(Color.pit)
-                .overlay { Rectangle().strokeBorder(Color.pit, lineWidth: 2) }
+                .background(Color.panel)
+                .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 2) }
                 .contentShape(Rectangle())
                 .onTapGesture { pit.calls.isOpen = true }
                 .offset(x: place.width + pull.width, y: place.height + pull.height)
