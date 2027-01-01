@@ -21,16 +21,34 @@ final class PitBoss {
         var words: String
         var text: String
         var at: Date
+        /// Nil when the reply is no critique, such as when the trader needs kind words instead. Then `text` is all there is.
+        var parts: Parts?
 
-        /// The short first line is set large. A reply without one is all body.
-        var parts: (verdict: String?, rest: [String]) {
-            var lines = text.replacing(#/[*`]+/#, with: "").split(whereSeparator: \.isNewline)
+        /// The text as paragraphs, without the marks an AI sometimes writes around words.
+        var paragraphs: [String] { Self.paragraphs(text) }
+
+        static func paragraphs(_ text: String) -> [String] {
+            text.replacing(#/[*`]+/#, with: "").split(whereSeparator: \.isNewline)
                 .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "# \t")) }.filter { !$0.isEmpty }
-            guard let first = lines.first, first.count <= 80 else { return (nil, lines) }
-            lines.removeFirst()
-            return (first, lines)
         }
     }
+
+    /// A critique as the server names its parts. Never worked out from the text.
+    struct Parts: Codable, Equatable {
+        var verdict: String
+        var happened: String
+        /// Nil when there was nothing to praise.
+        var right: String?
+        var next: String
+
+        /// What goes under the verdict, each with its label.
+        var labeled: [(label: String, text: String)] {
+            [("What happened", happened), ("What you did right", right ?? ""), ("One thing for next time", next)]
+                .map { ($0.0, Critique.paragraphs($0.1).joined(separator: " ")) }.filter { !$0.1.isEmpty }
+        }
+    }
+
+    struct Answer: Decodable { var text: String; var parts: Parts? }
 
     enum Trouble: Error, Equatable { case signedOut, offline, enough, broken }
 
@@ -75,9 +93,9 @@ final class PitBoss {
         let turn = turn
         defer { if turn == self.turn { reading = nil } }
         do {
-            let text = try await sync.asking { _, session in try await server.critique(words, about: subject.about, session) }
+            let answer = try await sync.asking { _, session in try await server.critique(words, about: subject.about, session) }
             guard turn == self.turn, isThere(subject.key) else { return nil }
-            saved.critiques[subject.key] = Critique(words: words, text: text, at: Clock.now)
+            saved.critiques[subject.key] = Critique(words: words, text: answer.text, at: Clock.now, parts: answer.parts)
             save()
             return nil
         } catch let trouble as Trouble { return trouble
@@ -121,8 +139,7 @@ final class PitBoss {
 
 extension Server {
     /// Asks ThePit’s server, which holds the AI key. The app never has it.
-    func critique(_ words: String, about: String, _ session: Session) async throws -> String {
-        struct Answer: Decodable { var text: String }
+    func critique(_ words: String, about: String, _ session: Session) async throws -> PitBoss.Answer {
         var request = URLRequest(url: URL(string: "functions/v1/pit-boss", relativeTo: address.appending(path: "/"))!.absoluteURL, timeoutInterval: 60)
         request.httpMethod = "POST"
         request.httpBody = try JSONEncoder().encode(["about": about, "words": words])
@@ -133,9 +150,9 @@ extension Server {
         do { (data, status) = try await send(request) } catch { throw Failure.unreachable }
         switch status {
         case 200:
-            guard let text = try? JSONDecoder().decode(Answer.self, from: data).text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            guard let answer = try? JSONDecoder().decode(PitBoss.Answer.self, from: data), !answer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else { throw PitBoss.Trouble.broken }
-            return text
+            return answer
         case 401: throw Failure.refused
         case 429: throw PitBoss.Trouble.enough
         default: throw PitBoss.Trouble.broken

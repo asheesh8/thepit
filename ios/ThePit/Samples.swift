@@ -55,7 +55,7 @@ enum Samples {
                 // Long enough to see that it is reading.
                 try await Task.sleep(for: .seconds(2))
                 if ProcessInfo.processInfo.arguments.contains("-boss-done") { return (Data(), 429) }
-                reply = ["text": roast]
+                reply = roast
             case "profiles": reply = query.contains("eq.taken") ? [["id": UUID().uuidString]] : []
             case "entries":
                 func trade(_ n: Int, _ symbol: String, _ side: String, _ pnl: Double?, _ text: String, hoursAgo: Double) -> [String: Any] {
@@ -76,15 +76,12 @@ enum Samples {
     }
 
     /// Written by hand for pictures. No AI was asked.
-    private static let roast = """
-        You had a plan. You chased anyway.
-
-        You said you’d wait for a sweep of Asia high, then a 5-minute entry. This trade had neither. You wrote “chased it” yourself, so you knew before the $100 was gone.
-
-        What you did right: you logged it straight away, and you said you wanted your next setup, not your money back. That’s the trader who signed the plan this morning.
-
-        One thing for next time. Before you click, say the setup out loud. If you can’t name it, you’re not in your plan.
-        """
+    private static let roast: [String: Any] = ["text": "You had a plan. You chased anyway.", "parts": [
+        "verdict": "You had a plan. You chased anyway.",
+        "happened": "You said you’d wait for a sweep of Asia high, then a 5-minute entry. This trade had neither. You wrote “chased it” yourself, so you knew before the $100 was gone.",
+        "right": "You logged it straight away, and you wanted your next setup, not your money back.",
+        "next": "Before you click, say the setup out loud. If you can’t name it, it isn’t in your plan.",
+    ]]
 
     private static func checkIn(_ day: TradingDay, at date: Date? = nil, sleep: CheckIn.Sleep = .sixToSeven, push: CheckIn.Push = .nothing,
                                 argument: CheckIn.Argument = .no, mood: CheckIn.Mood = .calm, habit: Habit.Answer? = nil) -> CheckIn {

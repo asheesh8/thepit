@@ -21,7 +21,7 @@ import Testing
         let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
         #expect(await boss.ask(trade, words: "I lost $100 short MNQ. I “chased” it.") == nil)
         let critique = try #require(boss.critique(trade))
-        #expect(critique.parts.verdict == "You chased it.")
+        #expect(critique.parts?.verdict == "You chased it." && critique.parts?.right == "You logged it." && critique.parts?.next == "Wait for the sweep.")
         #expect(critique.text.contains("about one trade") && critique.text.contains("<notes>\nI lost $100 short MNQ. I “chased” it.\n</notes>"))
         // Not the saved trade, and not who is asking.
         #expect(!critique.text.contains("never to be sent") && !critique.text.contains(trader.email) && !critique.text.contains(trader.id.key))
@@ -33,7 +33,21 @@ import Testing
         let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
         #expect(await boss.ask(trade, words: "the AI is cut off") == .broken)
         #expect(await boss.ask(trade, words: "the AI is down") == .broken)
+        #expect(await boss.ask(trade, words: "half an answer") == .broken)
         #expect(boss.critiques.isEmpty)
+    }
+
+    @Test func someoneInTroubleGetsKindWordsAndNoCritique() async throws {
+        let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
+        #expect(await boss.ask(trade, words: "in real trouble") == nil)
+        let critique = try #require(boss.critique(trade))
+        #expect(critique.parts == nil && critique.paragraphs == ["This matters more than any trade.", "Talk to someone you trust."])
+    }
+
+    @Test func praiseIsLeftOutWhenThereIsNone() async throws {
+        let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
+        #expect(await boss.ask(trade, words: "nothing to praise") == nil)
+        #expect(boss.critique(trade)?.parts?.labeled.count == 2)
     }
 
     @Test func aSignInTheServerNoLongerTakesIsRenewed() async throws {

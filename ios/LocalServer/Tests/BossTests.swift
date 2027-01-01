@@ -13,7 +13,7 @@ import Testing
         var boss: PitBoss
         var asked: [[String: String]] = [], tokens: [String] = []
         /// What the server says next, in order. The last one repeats.
-        var answers: [(Int, String)] = [(200, #"{"text":"You chased it.\n\nYou know better."}"#)]
+        var answers: [(Int, String)] = [(200, #"{"text":"You chased it.\n\nYou know better.\n\nWait.","parts":{"verdict":"You chased it.","happened":"You know better.","next":"Wait."}}"#)]
         var during: (() async -> Void)?
         var down = false
 
@@ -69,7 +69,9 @@ import Testing
         // The words on the page and what kind of thing it is. Nothing else.
         #expect(desk.asked == [["about": "trade", "words": "I lost $100."]])
         let critique = desk.boss.critique(trade)
-        #expect(critique?.words == "I lost $100." && critique?.parts.verdict == "You chased it." && critique?.parts.rest == ["You know better."])
+        #expect(critique?.words == "I lost $100." && critique?.parts?.verdict == "You chased it.")
+        // Nothing to praise, so there is no line about it.
+        #expect(critique?.parts?.labeled.map(\.label) == ["What happened", "One thing for next time"])
         desk.reopen()
         #expect(desk.boss.agreed && desk.boss.critique(trade) == critique && desk.asked.count == 1)
     }
@@ -77,7 +79,8 @@ import Testing
     @Test func troubleIsSaidPlainly() async {
         let desk = Desk(), trade = desk.trade()
         desk.boss.agree()
-        for (status, body, trouble) in [(429, "{}", PitBoss.Trouble.enough), (502, "{}", .broken), (400, "{}", .broken), (200, "{}", .broken), (200, #"{"text":"  "}"#, .broken)] {
+        for (status, body, trouble) in [(429, "{}", PitBoss.Trouble.enough), (502, "{}", .broken), (400, "{}", .broken), (200, "{}", .broken), (200, #"{"text":"  "}"#, .broken),
+                                       (200, #"{"text":"x","parts":{"verdict":"Half."}}"#, .broken)] {
             desk.answers = [(status, body)]
             #expect(await desk.boss.ask(trade, words: "x") == trouble)
             #expect(desk.boss.critique(trade) == nil && desk.boss.reading == nil)
@@ -128,9 +131,14 @@ import Testing
         #expect(!desk.boss.agreed && desk.boss.critiques.isEmpty)
     }
 
-    @Test func aReplyWithoutAShortFirstLineIsAllBody() {
-        func parts(_ text: String) -> (verdict: String?, rest: [String]) { PitBoss.Critique(words: "", text: text, at: .now).parts }
-        #expect(parts(String(repeating: "long ", count: 30)).verdict == nil)
-        #expect(parts("## **You sized up.**\n\nAgain.").verdict == "You sized up.")
+    /// Kind words instead of a critique get no headline and no labels.
+    @Test func aReplyWithoutPartsIsOnlyItsWords() async {
+        let desk = Desk(), trade = desk.trade()
+        desk.boss.agree()
+        desk.answers = [(200, ##"{"text":"**This matters more.**\n\nTalk to someone."}"##)]
+        #expect(await desk.boss.ask(trade, words: "x") == nil)
+        #expect(desk.boss.critique(trade)?.parts == nil && desk.boss.critique(trade)?.paragraphs == ["This matters more.", "Talk to someone."])
+        desk.reopen()
+        #expect(desk.boss.critique(trade)?.paragraphs.count == 2)
     }
 }

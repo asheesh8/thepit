@@ -93,7 +93,7 @@ struct BossView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let trouble { Words([.mine(says(trouble))], size: 30) }
                     Text("This is everything it gets").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
-                    Words(words, size: 38)
+                    Words(words, size: 25)
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
@@ -146,16 +146,27 @@ private struct BossReply: View {
     @State private var forgetting = false
 
     var body: some View {
-        let (verdict, rest) = critique.parts
+        let parts = critique.parts
         GeometryReader { screen in
             VStack(spacing: 0) {
                 TopBar(left: "Pit Boss") { Button("Done", action: done).buttonStyle(Reach(.trailing)) }
                 ScrollView {
                     VStack(spacing: 0) {
                         VStack(alignment: .leading, spacing: 16) {
-                            if let verdict { Words([.mine(verdict)], size: 50).opacity(shown > 0 ? 1 : 0) }
-                            ForEach(Array(rest.enumerated()), id: \.offset) { i, line in
-                                Words([.app(line)], size: 26).opacity(shown > i + 1 ? 1 : 0)
+                            if let parts {
+                                Words([.mine(parts.verdict)], size: 50).opacity(shown > 0 ? 1 : 0)
+                                ForEach(Array(parts.labeled.enumerated()), id: \.offset) { i, part in
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(part.label).font(.pitButton(16)).accessibilityAddTraits(.isHeader)
+                                        Words([.app(part.text)], size: 21)
+                                    }
+                                    .opacity(shown > i + 1 ? 1 : 0)
+                                }
+                            } else {
+                                // No critique, so no headline and no labels.
+                                ForEach(Array(critique.paragraphs.enumerated()), id: \.offset) { i, line in
+                                    Words([.app(line)], size: 26).opacity(shown > i ? 1 : 0)
+                                }
                             }
                             Text("An AI wrote this from my words alone. It can be wrong, and it isn’t financial advice.").font(.pitLabel(16))
                             if pit.boss.saveFailed { Text("This iPhone is full or locked, so this answer isn’t saved.").font(.pitLabel(16)) }
@@ -165,8 +176,8 @@ private struct BossReply: View {
                         Rectangle().fill(Color.line).frame(height: 1).padding(.leading, 24).padding(.trailing, 20).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 10) {
                             Text("What it read").font(.pitLabel(16)).foregroundStyle(Color.soft).accessibilityAddTraits(.isHeader)
-                            Words([.mine(critique.words)], size: 25)
-                            if changed {
+                            Words([.app(critique.words)], size: 21)
+                            if changed, parts != nil {
                                 Words([.app("I’ve changed this since.")], size: 25).padding(.top, 10)
                                 Button(action: again) {
                                     Text("Ask again").font(.pitButton(21)).foregroundStyle(Color.onInk)
@@ -192,7 +203,7 @@ private struct BossReply: View {
         .task {
             guard fresh, !still else { shown = .max; return }
             // The words stay where they are and come up one part at a time.
-            for part in 1...(rest.count + 1) {
+            for part in 1...max(1, parts.map { $0.labeled.count + 1 } ?? critique.paragraphs.count) {
                 withAnimation(.easeOut(duration: 0.3)) { shown = part }
                 try? await Task.sleep(for: .milliseconds(450))
             }
