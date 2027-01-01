@@ -13,7 +13,8 @@ final class ScreensTests: XCTestCase {
     }
 
     private func shot(_ name: String) {
-        Thread.sleep(forTimeInterval: 0.4)
+        // The words have landed by then.
+        Thread.sleep(forTimeInterval: 1.3)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -36,8 +37,10 @@ final class ScreensTests: XCTestCase {
     /// A slow simulator can drop everything typed while its keyboard is still coming up. Only an untouched field is typed again.
     private func write(_ text: String, in name: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = app.textFields[name]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "No field: \(name)", file: file, line: line)
+        // The first keyboard after a launch can hold a busy simulator up. If it isn't that, leave a picture of where it stopped.
+        if !field.waitForExistence(timeout: 15) { shot("98-no-field"); XCTFail("No field: \(name)", file: file, line: line); return }
         let empty = field.value as? String
+        field.tap()
         field.typeText(text)
         let typed = NSPredicate(format: "value == %@", text)
         if XCTWaiter().wait(for: [expectation(for: typed, evaluatedWith: field)], timeout: 5) != .completed, field.value as? String == empty { field.typeText(text) }
@@ -86,6 +89,32 @@ final class ScreensTests: XCTestCase {
         app.terminate()
         launch("-demo"); tap("Skip for now")
         says("checked in"); shot("63-morning")
+    }
+
+    /// Answers can be tapped while the words of the last one are still flying.
+    func testQuickAnswers() {
+        launch()
+        for answer in ["5 to 6 hours", "calm", "Nothing is pushing me", "No", "sober and well", "an opening range break"] { app.buttons[answer].firstMatch.tap() }
+        let sentence = app.descendants(matching: .any)["sentence"].firstMatch
+        XCTAssertTrue(sentence.label.hasPrefix("I slept 5 to 6 hours. I’m calm. Nothing is pushing me. I argued with no one. I’m sober and well. I’m waiting for an opening range break, then a 5-minute entry."), sentence.label)
+    }
+
+    /// Only the film job runs this, in slow motion.
+    func testFilm() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["FILM"] != nil)
+        func pick(_ label: String, wait: Double = 7) { tap(label); Thread.sleep(forTimeInterval: wait) }
+        launch("-yesterday", "-slow"); Thread.sleep(forTimeInterval: 4)
+        pick("5 to 6 hours"); pick("tired"); pick("I want to make back a loss", wait: 9); pick("Keep going anyway"); pick("Yes, and we made it right")
+        pick("sober and well"); pick("a liquidity sweep"); pick("Asia high"); pick("Yes, $700 left"); pick("Stop at $300 or 2 trades"); pick("I walk away for 15 minutes", wait: 10)
+        app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 8); Thread.sleep(forTimeInterval: 5)
+        tap("Start the day"); Thread.sleep(forTimeInterval: 5)
+        tap("Lost"); for digit in "100" { tap(String(digit)) }
+        Thread.sleep(forTimeInterval: 2)
+        pick("I lost $100"); pick("MNQ"); pick("not in my plan"); pick("chased it"); pick("my next setup", wait: 8)
+        pick("Close the day"); pick("mostly did it"); pick("kept my limits"); pick("a little"); pick("Yes, $50,100", wait: 9)
+        tap("Nothing to add"); Thread.sleep(forTimeInterval: 7)
+        app.descendants(matching: .any)["hold"].firstMatch.press(forDuration: 8); Thread.sleep(forTimeInterval: 7)
+        tab("Accounts"); pick("Add an account"); pick("Topstep")
     }
 
     /// One real day with nothing filled in beforehand: check in, lose twice, walk away, close, read it back.
@@ -239,8 +268,13 @@ final class ScreensTests: XCTestCase {
                     return true
                 }
             }
-            // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
-            do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
+            // Apple's checker sometimes gives up on a slow simulator, so it gets three goes. It has to finish one.
+            for go in 1... {
+                do { try run(); break } catch where go < 3 {
+                    print("AUDIT \(page): try \(go) did not finish")
+                    Thread.sleep(forTimeInterval: 5)
+                }
+            }
         }
         // The first tap after Apple's checker is sometimes lost, so it is repeated while the page is still the old one.
         func move(to name: String) {

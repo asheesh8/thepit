@@ -67,5 +67,6 @@ struct TopBar<Trailing: View>: View {
         .font(.pitLabel(15))
         .frame(minHeight: 44)
         .padding(.horizontal, 24)
+        .modifier(Arrives(part: .bar))
     }
 }

@@ -53,7 +53,7 @@ struct BossView: View {
     }
 
     private var top: some View {
-        TopBar(left: "Pit Boss") { Button("Not now", action: leave).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+        TopBar(left: "Pit Boss") { Button("Not now", action: leave).buttonStyle(Reach(.trailing)) }
     }
 
     private var signedOut: some View {
@@ -66,7 +66,7 @@ struct BossView: View {
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
         } panel: {
-            Main(label: "Sign in") { pit.page = .sync }.padding(.vertical, 8)
+            Main(label: "Sign in", carries: false) { pit.page = .sync }.padding(.vertical, 8)
             Rule(faint: true)
         }
     }
@@ -82,7 +82,7 @@ struct BossView: View {
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
         } panel: {
-            Main(label: "I agree, show me the words") { pit.boss.agree() }.padding(.vertical, 8)
+            Main(label: "I agree, show me the words", carries: false) { pit.motion.cross(); pit.boss.agree() }.padding(.vertical, 8)
             Rule(faint: true)
         }
     }
@@ -98,7 +98,7 @@ struct BossView: View {
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
         } panel: {
-            Main(label: reading ? "Reading it" : trouble == .enough ? "Done for today" : "Send these words", action: send)
+            Main(label: reading ? "Reading it" : trouble == .enough ? "Done for today" : "Send these words", carries: false, action: send)
                 .disabled(pit.boss.reading != nil || trouble == .enough).padding(.vertical, 8)
             Rule(faint: true)
         }
@@ -149,7 +149,7 @@ private struct BossReply: View {
         let (verdict, rest) = critique.parts
         GeometryReader { screen in
             VStack(spacing: 0) {
-                TopBar(left: "Pit Boss") { Button("Done", action: done).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: "Pit Boss") { Button("Done", action: done).buttonStyle(Reach(.trailing)) }
                 ScrollView {
                     VStack(spacing: 0) {
                         VStack(alignment: .leading, spacing: 16) {
@@ -207,7 +207,7 @@ struct BossSettings: View {
     var body: some View {
         let on = pit.boss.agreed
         Screen {
-            TopBar(left: "Pit Boss") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "Pit Boss") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
