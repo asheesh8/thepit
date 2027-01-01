@@ -53,6 +53,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
 
     val communityNeeds = CommunityNeeds(home?.communityNeeds)
     val profileDetails = ProfileDetailsStore(home?.profileDetails)
+    val notices = NoticeBook(home?.notices, File(kept.parentFile, "notices.json"))
 
     /** One page on top of the feed. [lifted] is what was tapped and [from] where on the screen it was, so the page can start from there. */
     class Stop(val page: FloorPage, val lifted: Any? = null, val from: Float? = null, /** Where the panel began on the page before. */ val panel: Float? = null) {
@@ -95,7 +96,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
     }
 
     /** Everything on this phone is being erased. */
-    fun erase() { seen.clear(); kept.delete() }
+    fun erase() { seen.clear(); kept.delete(); notices.erase() }
 
     // Getting around
 
@@ -136,7 +137,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
         } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) { away = me == null }
     }
 
-    private fun forget() { me = null; items.clear(); lists.clear(); finished.clear(); chats = null; path.clear(); away = false; communityNeeds.forget(); profileDetails.forget() }
+    private fun forget() { me = null; items.clear(); lists.clear(); finished.clear(); chats = null; path.clear(); away = false; communityNeeds.forget(); profileDetails.forget(); notices.forget() }
 
     suspend fun sign() { if (attempt { home?.sign(RULES) }) me = me?.copy(signed = RULES) }
 

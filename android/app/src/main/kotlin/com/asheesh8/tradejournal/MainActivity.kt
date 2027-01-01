@@ -1,6 +1,7 @@
 package com.asheesh8.tradejournal
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.asheesh8.tradejournal.rules.Interruptions
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.LiveFloor
 import com.asheesh8.tradejournal.rules.PitBoss
@@ -37,12 +39,13 @@ class PitApp : Application() {
         val scope = MainScope()
         val sync = Sync(Home.server, File(filesDir, "account.json"), PhoneSecrets(this), store, ledger, scope, packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
         val playbook = Playbook(File(filesDir, "playbook.json"))
-        return Pit(store, ledger, sync, playbook, Floor(if (Home.server == null) pretend(ledger) else LiveFloor(sync), File(filesDir, "floor.json")), PitBoss(File(filesDir, "pit-boss.json"), sync, ledger), scope)
+        return Pit(store, ledger, sync, playbook, Floor(if (Home.server == null) pretend(ledger) else LiveFloor(sync), File(filesDir, "floor.json")), PitBoss(File(filesDir, "pit-boss.json"), sync, ledger), Interruptions(File(filesDir, "interruptions.json")), CloseReminders(this), scope)
     }
 }
 
 class MainActivity : ComponentActivity() {
     private lateinit var pit: Pit
+    private lateinit var phone: Phone
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,11 +57,22 @@ class MainActivity : ComponentActivity() {
         // The app draws behind the clock and the gesture bar. Their signs follow its colors: see Phone.Bars.
         enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
-        val phone = Phone(this)
+        phone = Phone(this)
         setContent { Root(pit, phone) }
+        if (savedInstanceState == null) openPageOf(intent)
     }
 
-    override fun onResume() { super.onResume(); pit.refresh(); pit.sync.soon(0) }
+    /** A reminder was tapped while the app was open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openPageOf(intent)
+    }
+
+    private fun openPageOf(intent: Intent) {
+        if (intent.getBooleanExtra(CloseReminders.OPENS_CLOSING, false)) pit.openClosing()
+    }
+
+    override fun onResume() { super.onResume(); phone.lookAtNotificationPermission(); pit.refresh(); pit.sync.soon(0) }
 
     /** On the way out too, in case something was just written. */
     override fun onStop() { super.onStop(); pit.sync.soon(0) }

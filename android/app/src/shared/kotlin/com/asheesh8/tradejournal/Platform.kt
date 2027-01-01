@@ -29,6 +29,12 @@ interface Platform {
     fun picture(file: File): ImageBitmap?
     /** A picture read from its bytes, about this large on its longest side. */
     fun picture(bytes: ByteArray, side: Int): ImageBitmap?
+    val notificationPermission: NotificationPermission
+    /** Shows the phone's own question. Its answer shows in [notificationPermission]. */
+    fun askToNotify()
+    fun openNotificationSettings()
+    /** False when this build of the app can't receive anything while it is closed. */
+    val isReachableWhenClosed: Boolean
     /** Lets the phone's password manager fill in a field. */
     fun fills(what: Fill): Modifier = Modifier
     /** The system's Back. */

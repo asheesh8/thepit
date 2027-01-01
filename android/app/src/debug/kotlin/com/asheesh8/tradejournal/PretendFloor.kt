@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The Floor with made-up people, for trying the app out and for tests. Nothing leaves the phone. */
-class PretendFloor(private val ledger: Ledger, private val kept: File, signed: Boolean = false, alone: Boolean = false, isOwner: Boolean = false) : FloorHome {
+class PretendFloor(private val ledger: Ledger, private val kept: File, signed: Boolean = false, alone: Boolean = false, isOwner: Boolean = false, noticesFail: Boolean = false) : FloorHome {
     private val scope = MainScope()
     private var mine = FloorMe(new(), "me_trading", markets = listOf("futures"), signed = if (signed || kept.exists()) Floor.RULES else 0)
     private val items = mutableListOf<FloorItem>()
@@ -44,6 +44,13 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
 
     override val communityNeeds = PretendCommunityNeeds(mine.id, isOwner)
     override val profileDetails = PretendProfileDetails(mine.id)
+    override val notices =
+        PretendNotices(
+            isEmpty = alone,
+            failsOnce = noticesFail,
+            findMine = { items.filter { it.by == mine.id }.sortedByDescending { it.at } },
+            findPhoto = { name -> who.firstOrNull { it.name == name }?.photo },
+        )
     override val isOpen get() = true
     override val isPretend get() = true
 

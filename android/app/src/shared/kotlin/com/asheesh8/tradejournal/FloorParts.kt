@@ -262,6 +262,8 @@ private fun Loaded(address: String, /** The longest side it is shown at, in pixe
     val platform = LocalPlatform.current
     val key = address to side
     val picture by produceState(PictureBox[key], key) {
+        // The place on the page may have held another picture before.
+        value = PictureBox[key]
         if (value == null) value = try { home?.picture(address)?.let { platform.picture(it, side) }?.also { PictureBox[key] = it } } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) { null }
     }
     Crossfade(picture, animationSpec = tween(if (platform.still) 0 else 250)) { if (it == null) waiting() else shown(it) }

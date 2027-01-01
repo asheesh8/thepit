@@ -1,7 +1,8 @@
 #!/bin/bash
 # Starts a throwaway copy of ThePit's server on this machine, runs a command, and takes it down again.
 #   server.sh <folder with the server's files> <command...>
-# The files are the iPhone app's: ios/LocalServer, docs/supabase and supabase/functions. SCHEMA can name another copy of schema.sql to test against. Nothing here knows the real server.
+# The files are the iPhone app's: ios/LocalServer, docs/supabase and supabase/functions. SCHEMA can name another copy of schema.sql to test against, and MORE
+# further files in docs/supabase to load after the usual ones, without their .sql. Nothing here knows the real server.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$1" && pwd); shift
@@ -28,7 +29,7 @@ compose up -d >/dev/null 2>&1
 wait_for localhost:54322/auth/v1/health 200
 wait_for localhost:54321/storage/v1/status 200
 sql -U postgres < "${SCHEMA:-$root/docs/supabase/schema.sql}"
-for file in function-quotas community-needs iphone-journal floor floor-extras; do sql -U postgres < "$root/docs/supabase/$file.sql"; done
+for file in function-quotas community-needs iphone-journal floor floor-extras ${MORE:-}; do sql -U postgres < "$root/docs/supabase/$file.sql"; done
 wait_for localhost:54321/rest/v1/ 200
 wait_for localhost:54321/functions/v1/sign-in 405
 wait_for localhost:54321/functions/v1/delete-account 405
@@ -38,4 +39,4 @@ if [[ -z ${SCHEMA:-} ]]; then
     curl -sf localhost:54321/storage/v1/bucket -H "Authorization: Bearer $SERVICE" -H 'Content-Type: application/json' -d "{\"id\":\"$bucket\",\"name\":\"$bucket\",\"public\":true}" >/dev/null
   done
 fi
-LOCAL_SERVER=yes NEWER=${SCHEMA:+yes} "$@"
+LOCAL_SERVER=yes NEWER=${SCHEMA:+yes} NOTICES=$([[ " ${MORE:-} " == *" app-notifications "* ]] && echo yes) "$@"

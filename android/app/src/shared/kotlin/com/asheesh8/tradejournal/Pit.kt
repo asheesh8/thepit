@@ -6,7 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.asheesh8.tradejournal.rules.BossSubject
 import com.asheesh8.tradejournal.rules.CheckIn
+import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.DayState
+import com.asheesh8.tradejournal.rules.InterruptionChoices
+import com.asheesh8.tradejournal.rules.Interruptions
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.MoneyKind
 import com.asheesh8.tradejournal.rules.PitBoss
@@ -19,10 +22,13 @@ import com.asheesh8.tradejournal.rules.StrategyLine
 import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradingDay
+import com.asheesh8.tradejournal.rules.findReminderTimes
 import com.asheesh8.tradejournal.rules.json
 import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.session
+import com.asheesh8.tradejournal.rules.times
+import java.time.Instant
 import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -120,6 +126,10 @@ sealed interface Page {
     @Serializable data object NewsDates : Page
     @Serializable data object Me : Page
     @Serializable data object Settings : Page
+    /** What others did that is about me. */
+    @Serializable data object Notices : Page
+    /** What may interrupt me. */
+    @Serializable data object Interruptions : Page
     /** One week in limits kept. The latest one when it isn't said. */
     @Serializable data class TheWeek(val week: TradingDay? = null) : Page
     @Serializable data object WhatTheySay : Page
@@ -139,6 +149,11 @@ sealed interface Page {
     @Serializable data class WebsiteTrade(val id: String) : Page
 }
 
+/** Sets the phone to remind the trader to close the day at these times, in place of the ones it had. */
+fun interface Reminders {
+    fun plan(times: List<Instant>)
+}
+
 val LocalPit = staticCompositionLocalOf<Pit> { error("No pit") }
 
 /** ThePit's server. Signing in appears once both are filled in, and nothing can be sent before that. */
@@ -150,7 +165,7 @@ object Home {
 }
 
 /** Where the trader is, and what the app knows. One per app. */
-class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val critic: PitBoss, private val scope: CoroutineScope) {
+class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val critic: PitBoss, private val interruptionsKept: Interruptions, private val reminders: Reminders, private val scope: CoroutineScope) {
     /** Goes up with every change to what is kept, so the screens draw again. */
     private var changes by mutableStateOf(0)
     val store: Store get() { changes; return kept }
@@ -158,6 +173,8 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     val sync: Sync get() { changes; return account }
     val playbook: Playbook get() { changes; return plays }
     val boss: PitBoss get() { changes; return critic }
+    /** What may interrupt the trader. */
+    val interruptions: InterruptionChoices get() { changes; return interruptionsKept.choices }
     /** For what takes a moment. It finishes even if the trader leaves the page. */
     fun work(job: suspend () -> Unit) { scope.launch { job() } }
 
@@ -189,6 +206,7 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         is Page.TheWeek -> "The week"
         Page.Me -> "My page"
         Page.Settings -> "Settings"
+        Page.Notices -> "Notices"
         Page.AccountAndData -> "My account and data"
         is Page.OneStrategy -> playbook.findStrategy(page.id)?.name ?: "Strategy"
         is Page.RestOfStrategy -> "The rest of it"
@@ -204,6 +222,9 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     var sift by mutableStateOf(Sift())
     var day by mutableStateOf(TradingDay.at())
         private set
+    /** Goes up each time the trader comes back to the app. */
+    var visits by mutableStateOf(0)
+        private set
     /** A day of the earlier month being read in Journal. */
     var earlier by mutableStateOf<TradingDay?>(null)
 
@@ -211,10 +232,11 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         var signed = kept.signed
         var book = books.book
         kept.changed = { changes++; if (signed !== kept.signed) { signed = kept.signed; account.soon() } }
-        books.changed = { changes++; if (book !== books.book) { book = books.book; account.soon(); critic.forgetDeletedSubjects() } }
+        books.changed = { changes++; if (book !== books.book) { book = books.book; account.soon(); critic.forgetDeletedSubjects(); planReminders() } }
         account.changed = { changes++ }
         plays.changed = { changes++ }
         critic.changed = { changes++ }
+        interruptionsKept.changed = { changes++; planReminders() }
         plays.written = { account.soon() }
         account.parts = listOf(PlaybookSync(plays))
         refresh()
@@ -231,6 +253,30 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         val now = TradingDay.at()
         if (now != day) { day = now; show(Tab.today) }
         ledger.open(day)
+        planReminders()
+        visits++
+    }
+
+    fun chooseInterruptions(choices: InterruptionChoices) {
+        interruptionsKept.choose(choices)
+        work { tryQuietly { shareInterruptions() } }
+    }
+
+    /** Tells the server what it may send to this phone, if it doesn't know yet. */
+    suspend fun shareInterruptions() {
+        val service = floor.home?.notices ?: return
+        floor.me?.let { interruptionsKept.share(service, it.id) }
+    }
+
+    /** The phone reminds by itself, so it has to know the days ahead, and when one is already closed. */
+    private fun planReminders() {
+        val isClosed = books.closing(day) != null
+        reminders.plan(if (interruptions.closeTheDay) findReminderTimes(day, isClosed, Clock.now) else emptyList())
+    }
+
+    /** Opens the day that still waits to be closed, if there is one. */
+    fun openClosing() {
+        page = Page.Close(unclosed ?: return)
     }
 
     fun openCheckIn() {
@@ -254,7 +300,7 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     val unclosed: TradingDay?
         get() = listOf(day.previous, day).lastOrNull { ledger.closing(it) == null && (checkIn(it) != null || ledger.trades(it).isNotEmpty()) }
 
-    fun erase() { ledger.erase(); store.erase(); playbook.erase(); boss.erase(); floor.erase(); show(Tab.today) }
+    fun erase() { ledger.erase(); store.erase(); playbook.erase(); boss.erase(); floor.erase(); interruptionsKept.erase(); show(Tab.today) }
 
     // Android may close an app in the background. This brings the trader back to the page they were on.
 

@@ -26,6 +26,12 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** Made-up days for pictures and tests. Nothing here belongs to a real trader, and none of it is in the app people install. */
 object Samples {
+    /** What the phone was last asked to remind of. Made-up days never really set an alarm. */
+    var reminderTimes = emptyList<Instant>()
+        private set
+
+    private val reminders = Reminders { reminderTimes = it }
+
     /** [folder] is emptied first, unless "-keep" is given. */
     fun pit(folder: File, arguments: List<String>): Pit {
         val at = arguments.indexOf("-at")
@@ -51,7 +57,7 @@ object Samples {
         val sync = Sync(if ("-server" in arguments) pretend(arguments) else null, account, secrets, store, ledger, scope)
         val boss = PitBoss(File(folder, "pit-boss.json"), sync, ledger)
         return Pit(store, ledger, sync, playbook,
-            Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments, "-owner" in arguments) else null, File(folder, "floor.json")), boss, scope)
+            Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments, "-owner" in arguments, "-notices-fail" in arguments) else null, File(folder, "floor.json")), boss, Interruptions(File(folder, "interruptions.json")), reminders, scope)
     }
 
     /**

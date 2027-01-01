@@ -53,8 +53,9 @@ fun SettingsView() {
     val sync = pit.sync
     Page("Settings") {
         Block {
+            Detail("What can interrupt me", first = true, symbol = Symbol.Bell) { pit.open(Page.Interruptions) }
             val habit = pit.store.habit?.title ?: "Off"
-            Detail("Extra check-in question", habit, first = true, symbol = Symbol.Dumbbell) { pit.open(Page.HabitChoice) }
+            Detail("Extra check-in question", habit, symbol = Symbol.Dumbbell) { pit.open(Page.HabitChoice) }
             val rules = sync.website.rules
             if (rules.isNotEmpty()) Detail("My rules", "${rules.size}", symbol = Symbol.Plan) { pit.open(Page.Pinned) }
             if (sync.server != null) Detail("Pit Boss", symbol = Symbol.PitBoss) { pit.open(Page.BossSettings) }

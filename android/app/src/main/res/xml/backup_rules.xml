@@ -4,4 +4,6 @@
     <exclude domain="file" path="ledger-charts/" />
     <!-- The app promises that these answers stay on the phone. -->
     <exclude domain="file" path="pit-boss.json" />
+    <!-- What this phone was asked, and the alarms set on it. -->
+    <exclude domain="sharedpref" path="." />
 </full-backup-content>

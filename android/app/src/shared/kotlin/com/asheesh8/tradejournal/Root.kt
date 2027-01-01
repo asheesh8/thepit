@@ -95,6 +95,12 @@ fun Root(pit: Pit, platform: Platform) {
 private fun Here(pit: Pit) {
     // For my photo at the top of each tab. It says nothing when it doesn't come.
     LaunchedEffect(pit) { if (pit.floor.home?.isOpen == true && pit.floor.me == null) pit.floor.enter() }
+    val me = pit.floor.me?.id
+    LaunchedEffect(pit, me, pit.visits) {
+        if (me == null) return@LaunchedEffect
+        tryQuietly { pit.floor.notices.load(me) }
+        tryQuietly { pit.shareInterruptions() }
+    }
     // Only while the app is open, and not on the Chats tab, which looks more often itself.
     val isSignedIn = pit.floor.me != null
     LaunchedEffect(pit, isSignedIn, pit.tab == Tab.chats) {
@@ -168,6 +174,8 @@ private fun Here(pit: Pit) {
         Page.AccountAndData -> AccountAndDataView()
         Page.PrivacyAndHelp -> PrivacyAndHelpView()
         Page.Settings -> SettingsView()
+        Page.Notices -> NoticesView()
+        Page.Interruptions -> InterruptionsView()
         is Page.TheWeek -> key(page) { TheWeekView(page.week) }
         Page.WhatTheySay -> WhatTheySayView()
         Page.HabitChoice -> HabitView()

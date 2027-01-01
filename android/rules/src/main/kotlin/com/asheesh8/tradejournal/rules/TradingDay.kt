@@ -47,6 +47,12 @@ data class TradingDay(val year: Int, val month: Int, val day: Int, /** Sunday is
     /** The trading day before this one. Fridays come before Mondays. */
     val previous: TradingDay get() = TradingDay(date.minusDays(if (weekday == 2) 3 else 1))
 
+    /** The trading day after this one. Mondays come after Fridays. */
+    val next: TradingDay get() = TradingDay(date.plusDays(if (weekday == 6) 3 else 1))
+
+    /** A time of day in New York on this day. */
+    fun at(time: LocalTime): Instant = date.atTime(time).atZone(newYork).toInstant()
+
     override fun compareTo(other: TradingDay) = compareValuesBy(this, other, { it.year }, { it.month }, { it.day })
 
     companion object {

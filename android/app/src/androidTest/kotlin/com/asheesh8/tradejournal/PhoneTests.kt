@@ -1,7 +1,11 @@
 package com.asheesh8.tradejournal
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Intent
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
@@ -16,6 +20,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.asheesh8.tradejournal.rules.Server
 import java.io.File
+import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
 
@@ -66,6 +71,7 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
 
 private fun play(rule: ComposeTestRule, largeText: Boolean, play: Stage.() -> Unit) {
     shell("mkdir -p ${PhoneStage.SHOTS}")
+    letTheAppNotify()
     if (largeText) { shell("settings put system font_scale 2.0"); SystemClock.sleep(1500) }
     val stage = PhoneStage(rule)
     try { stage.play() } finally { stage.quit(); if (largeText) { shell("settings put system font_scale 1.0"); SystemClock.sleep(1500) } }
@@ -109,6 +115,66 @@ class PhoneNeedsTest : NeedsFlows() {
 class PhoneTodayTest : TodayFlows() {
     @get:Rule val rule = createEmptyComposeRule()
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
+}
+
+class PhoneNoticeTest : NoticeFlows() {
+    @get:Rule val rule = createEmptyComposeRule()
+    override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
+}
+
+/** The reminder to close the day, as the phone itself shows it. */
+class PhoneReminderTest {
+    private val app = instruments.targetContext
+    private val notifications = app.getSystemService(NotificationManager::class.java)
+
+    @Test
+    fun showsAReminderThatOpensTheClosing() {
+        letTheAppNotify()
+        try {
+            app.sendBroadcast(Intent(app, CloseReminderReceiver::class.java))
+            waitFor("No reminder") { notifications.activeNotifications.isNotEmpty() }
+            val shown = notifications.activeNotifications.single().notification
+            same("Close the day", shown.extras.getString(Notification.EXTRA_TITLE))
+            check(shown.contentIntent != null, "A tap does nothing")
+        } finally {
+            notifications.cancelAll()
+        }
+    }
+
+    @Test
+    fun setsItsAlarmsAgain() {
+        val reminders = CloseReminders(app)
+        try {
+            reminders.plan(listOf(Instant.now().plusSeconds(3600), Instant.now().plusSeconds(7200)))
+            waitFor("No alarms were set") { countAlarms() == 2 }
+            CloseReminderReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+            same(2, countAlarms())
+            reminders.plan(emptyList())
+            waitFor("The alarms are still set") { countAlarms() == 0 }
+        } finally {
+            reminders.plan(emptyList())
+        }
+    }
+
+    /** The phone's own list of what is waiting, which names whose each alarm is. */
+    private fun countAlarms(): Int {
+        val waiting = shell("dumpsys alarm").decodeToString().lines()
+        return waiting.count { it.trim().startsWith("RTC_WAKEUP #") && app.packageName in it }
+    }
+
+    private fun waitFor(what: String, until: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (!until()) {
+            check(SystemClock.uptimeMillis() < end, what)
+            SystemClock.sleep(200)
+        }
+    }
+}
+
+/** From Android 13 on the phone asks first, in a window of its own that no test can answer. */
+private fun letTheAppNotify() {
+    if (Build.VERSION.SDK_INT < 33) return
+    instruments.uiAutomation.grantRuntimePermission(instruments.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
 }
 
 /** The sign-in, locked with the phone's own key store. */

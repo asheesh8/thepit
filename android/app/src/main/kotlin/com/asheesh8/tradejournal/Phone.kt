@@ -1,9 +1,11 @@
 package com.asheesh8.tradejournal
 
+import android.Manifest
 import android.app.ActivityManager
 import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -12,6 +14,7 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -19,9 +22,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.ImageBitmap
@@ -29,7 +36,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -176,6 +185,47 @@ class Phone(private val activity: ComponentActivity) : Platform {
         return Bitmap.createBitmap(rough, 0, 0, rough.width, rough.height, Matrix().apply { postScale(scale, scale); postRotate(turn) }, true)
     }
 
+    // Android 13 asks the trader first. Before that the app may notify until it is told not to.
+
+    override var notificationPermission by mutableStateOf(readNotificationPermission())
+        private set
+
+    override val isReachableWhenClosed = false
+
+    private val notificationQuestion = activity.registerForActivityResult(RequestPermission()) { lookAtNotificationPermission() }
+
+    /** The trader may have changed it in the phone's settings. */
+    fun lookAtNotificationPermission() {
+        notificationPermission = readNotificationPermission()
+    }
+
+    override fun askToNotify() {
+        if (Build.VERSION.SDK_INT < 33) return openNotificationSettings()
+        answers().edit { putBoolean(ASKED, true) }
+        notificationQuestion.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** Android shows its question again after one no, and never after two. */
+    private fun readNotificationPermission(): NotificationPermission {
+        if (NotificationManagerCompat.from(activity).areNotificationsEnabled()) return NotificationPermission.Granted
+        if (Build.VERSION.SDK_INT < 33) return NotificationPermission.Refused
+        val canAskAgain = activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        val wasAsked = answers().getBoolean(ASKED, false)
+        return if (canAskAgain || !wasAsked) NotificationPermission.NotAsked else NotificationPermission.Refused
+    }
+
+    private fun answers() = activity.getSharedPreferences("notification-permission", Context.MODE_PRIVATE)
+
+    override fun openNotificationSettings() {
+        val settings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        settings.putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+        try {
+            activity.startActivity(settings)
+        } catch (_: ActivityNotFoundException) {
+            tell("This phone has no such settings.")
+        }
+    }
+
     override fun fills(what: Fill) = Modifier.semantics {
         contentType = when (what) { Fill.Name -> ContentType.Username + ContentType.EmailAddress; Fill.Email -> ContentType.EmailAddress; Fill.Password -> ContentType.Password; Fill.NewPassword -> ContentType.NewPassword }
     }
@@ -188,5 +238,9 @@ class Phone(private val activity: ComponentActivity) : Platform {
         // Older phones with little memory keep these bars black, whatever the app asks for, so there the signs stay white.
         val black = Build.VERSION.SDK_INT < 29 && activity.getSystemService(ActivityManager::class.java).isLowRamDevice
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = !darkPage && !black; isAppearanceLightNavigationBars = !darkPanel && !black }
+    }
+
+    private companion object {
+        const val ASKED = "asked"
     }
 }

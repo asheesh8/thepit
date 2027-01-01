@@ -108,6 +108,7 @@ fun TitleBar(title: String, beside: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().page(18.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
         Title(title, null, Modifier.weight(1f))
         beside()
+        NoticesBell()
         Tap({ pit.open(Page.Me) }, says = "My page", align = Alignment.CenterEnd) { pit.floor.me?.let { Photo(it.name, it.photo, 36.dp) } ?: Picture(Symbol.Person, 32.dp) }
     }
 }

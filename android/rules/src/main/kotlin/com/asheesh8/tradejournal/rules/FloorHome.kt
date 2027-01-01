@@ -23,6 +23,7 @@ interface FloorHome {
     val isPretend: Boolean
     val communityNeeds: CommunityNeedsService
     val profileDetails: ProfileDetailsService
+    val notices: NoticesService
 
     suspend fun me(): FloorMe
     suspend fun sign(version: Int)
@@ -65,6 +66,7 @@ class LiveFloor(private val sync: Sync) : FloorHome {
     override val isPretend get() = false
     override val communityNeeds = LiveCommunityNeeds(this)
     override val profileDetails = LiveProfileDetails(this)
+    override val notices = LiveNotices(this)
 
     override suspend fun me() = one("floor_me", FloorMe.serializer())?.let { it.copy(photo = ours(it.photo)) } ?: throw Server.Failure.Broken(404)
     override suspend fun sign(version: Int) = write("floor_rules_signed?on_conflict=user_id", row("version" to version), prefer = "resolution=merge-duplicates")
@@ -155,7 +157,7 @@ class LiveFloor(private val sync: Sync) : FloorHome {
     internal suspend fun call(function: String, vararg arguments: Pair<String, Any?>) = ask("rest/v1/rpc/$function", row(*arguments))
     internal suspend fun <T> one(function: String, form: KSerializer<T>, vararg arguments: Pair<String, Any?>): T? =
         call(function, *arguments).read { if (it is JsonNull) null else LiveFloor.form.decodeFromJsonElement(form, it) }
-    private suspend fun <T> list(function: String, form: KSerializer<T>, vararg arguments: Pair<String, Any?>): List<T> = call(function, *arguments).read { readable(it, form) }
+    internal suspend fun <T> list(function: String, form: KSerializer<T>, vararg arguments: Pair<String, Any?>): List<T> = call(function, *arguments).read { readable(it, form) }
 
     /** Nothing is asked back, because not everything that can be written can be read. */
     internal suspend fun write(path: String, row: JsonObject? = null, method: String = "POST", prefer: String? = null) {
@@ -172,7 +174,7 @@ class LiveFloor(private val sync: Sync) : FloorHome {
     // Reading
 
     /** Only pictures kept on our own server are loaded. An old post can hold a link to anywhere, and loading it would tell that place who is looking. */
-    private fun ours(address: String?) = address?.takeIf { server -> sync.server?.let { server.startsWith(it.pictures) } == true && ".." !in server }
+    internal fun ours(address: String?) = address?.takeIf { server -> sync.server?.let { server.startsWith(it.pictures) } == true && ".." !in server }
     private fun safe(item: FloorItem) = item.copy(photo = ours(item.photo), picture = ours(item.picture))
 
     private companion object {
