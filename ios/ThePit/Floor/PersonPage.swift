@@ -12,51 +12,44 @@ struct PersonPage: View {
     @State private var asking = false
     @State private var working = false
 
+    /// My own page, to look at the way others see it.
+    private var mine: Bool { id == pit.floor.me?.id }
+
     var body: some View {
         let floor = pit.floor
         VStack(spacing: 0) {
-            FloorTop(aside: person?.blocked == false ? "Report or block" : nil) { asking = true }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if gone { Words([.app("There’s"), .mine("nobody here"), .app("any more.")], size: 60) }
-                        if let person {
-                            Photo(name: person.name, address: person.photo, size: 88)
-                            Words(headline(person), size: person.name.count > 12 ? 34 : 40)
-                            if !person.blocked { About(person: person) }
-                        }
-                    }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
-                    if person?.blocked == true { ForEach(floor.groups(with: id)) { group(in: $0) } }
-                    if person?.blocked != true {
-                        LazyVStack(spacing: 12) { ForEach(refs ?? [], id: \.self) { ref in if let item = floor.items[ref] { FloorRow(item: item) } } }.padding(.vertical, refs?.isEmpty == false ? 12 : 0).background(Color.ground)
-                    }
-                }
-                .modifier(Settles())
-            }
-            FloorTray {
+            FloorBar(more: person?.blocked == false && !mine) {
                 if let person {
-                    if person.blocked {
-                        Main(label: "Unblock \(person.name)") { act { try await $0.block(id, on: false) } change: { $0.blocked = false } }.disabled(working).padding(.bottom, 10)
-                    } else {
-                        HStack(spacing: 12) {
-                            if person.canWrite { Main(label: "Message", action: message).transition(.opacity) }
-                            FillButton(label: person.following ? "Following" : person.followsMe ? "Follow back" : "Follow", on: !person.following, ink: .panelInk, paper: .panel, size: 21, height: 58, wide: true, selected: person.following) {
-                                let on = !person.following
-                                act { try await $0.follow(id, on: on) } change: { $0.following = on; $0.followers = ($0.followers ?? 0) + (on ? 1 : -1) }
+                    Button("Report") { floor.open(.report(Reported(.person, id, by: id, name: person.name))) }
+                    Button("Block", role: .destructive) { asking = true }
+                }
+            }
+            ScrollView {
+                VStack(spacing: 12) {
+                    if gone { Words([.app("There’s"), .mine("nobody here"), .app("any more.")], size: 40).padding(.leading, 24).padding(.trailing, 20) }
+                    if let person {
+                        Block {
+                            Face(name: person.name, photo: person.photo, bio: person.bio, markets: person.markets)
+                            Hair()
+                            if person.blocked { blocked(person) } else {
+                                Kept(person: person)
+                                if !mine { Hair(); reaching(person) }
                             }
                         }
-                        .padding(.bottom, 10)
-                        if !person.canWrite { Text(closed(person)).font(.pitLabel(15)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 10).transition(.turn) }
+                        if person.blocked { ForEach(floor.groups(with: id)) { group(in: $0) } } else if let refs {
+                            Shared(refs: refs)
+                        }
                     }
-                    Rule(faint: true)
                 }
+                .padding(.top, 12).padding(.bottom, 20)
+                .modifier(Settles())
             }
+            .modifier(Grounded())
+            FloorTray(snug: true) {}
         }
-        .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) { await load() } }
-        .confirmationDialog(person?.name ?? "", isPresented: $asking, titleVisibility: .visible) {
+        .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() } }
+        .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
             if let person {
-                Button("Report \(person.name)") { floor.open(.report(Reported(.person, id, by: id, name: person.name))) }
                 Button("Block \(person.name)", role: .destructive) {
                     act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); Task { await floor.load(.chats) } }
                 }
@@ -64,27 +57,48 @@ struct PersonPage: View {
         } message: { Text("After a block, neither of you sees what the other writes. They aren’t told. You both stay in the groups you share until one of you leaves.") }
     }
 
+    /// Follow and Message, always both, so it is clear that one leads to the other.
+    @ViewBuilder private func reaching(_ person: FloorPerson) -> some View {
+        HStack(spacing: 0) {
+            FillButton(label: person.following ? "Following" : person.followsMe ? "Follow back" : "Follow", on: !person.following, paper: .card, size: 17, height: 56, wide: true, selected: person.following, edge: false) {
+                let on = !person.following
+                act { try await $0.follow(id, on: on) } change: { $0.following = on; $0.followers = ($0.followers ?? 0) + (on ? 1 : -1) }
+            }
+            Color.line.frame(width: 1, height: 48).accessibilityHidden(true)
+            FillButton(label: "Message", on: person.canWrite, paper: .card, size: 17, height: 56, wide: true, selected: false, edge: false, action: message)
+                .disabled(!person.canWrite).opacity(person.canWrite ? 1 : 0.45)
+                .accessibilityHint(person.canWrite ? "" : closed(person))
+        }
+        .padding(1)
+        if !person.canWrite {
+            Hair()
+            Text(closed(person)).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14).padding(.vertical, 10)
+        }
+    }
+
+    @ViewBuilder private func blocked(_ person: FloorPerson) -> some View {
+        Text("\(person.name) is blocked. We don’t see each other.").font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(horizontal: false, vertical: true).padding(14)
+        Hair()
+        FillButton(label: "Unblock \(person.name)", on: false, paper: .card, size: 17, height: 56, wide: true, edge: false) { act { try await $0.block(id, on: false) } change: { $0.blocked = false } }
+            .disabled(working).padding(1)
+    }
+
     /// A block doesn't end a group, and they could still be on a call in it.
     private func group(in chat: FloorChat) -> some View {
-        HStack(spacing: 12) {
-            Words([.app("We’re both still in"), .mine(chat.name.ended)], size: 25)
-            Spacer(minLength: 0)
-            FillButton(label: chat.mine ? "Take them out" : "Leave it", on: false) { Task { _ = await pit.floor.part(chat, from: id) } }
+        Block {
+            HStack(spacing: 12) {
+                (Text("We’re both still in ") + Text(chat.name.ended).font(.pitButton(18))).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                FillButton(label: chat.mine ? "Take them out" : "Leave it", on: false, paper: .card) { Task { _ = await pit.floor.part(chat, from: id) } }
+            }
+            .padding(14)
         }
-        .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 14)
-        .overlay(alignment: .top) { Hair() }
     }
 
-    /// Why there is no Message button, and what would bring it.
+    /// Why Message can't be used, and what would change that.
     private func closed(_ person: FloorPerson) -> String {
-        if person.following { return "\(person.name) doesn’t follow me back yet. We can write to each other once they do." }
-        return person.followsMe ? "If I follow back, we can write to each other." : "We can write to each other once we both follow each other."
-    }
-
-    private func headline(_ person: FloorPerson) -> [Phrase] {
-        if person.blocked { return [.mine(person.name), .app("is blocked. We don’t see each other.")] }
-        guard let judged = person.judged, let planned = person.planned, judged > 0 else { return [.mine(person.name), .app("hasn’t shared a plan to stick to yet.")] }
-        return [.mine(person.name), .app("stuck to the plan on"), .mine("\(planned) of \(judged)"), .app(judged == 1 ? "shared trade." : "shared trades.")]
+        if person.following { return "\(person.name) doesn’t follow me back yet. We can chat once they do." }
+        return person.followsMe ? "\(person.name) follows me. Once I follow back, we can chat." : "We can chat once we both follow each other."
     }
 
     private func load() async {
@@ -93,6 +107,7 @@ struct PersonPage: View {
             async let items = home.feed(of: id, following: false, before: nil)
             let found = try await home.person(id), new = try await items
             pit.floor.keep(new)
+            if let found { pit.floor.met(found) }
             withAnimation(.settle) { person = found; gone = found == nil; refs = new.map(\.ref) }
             if found?.blocked == true { await pit.floor.load(.chats) }
         }
@@ -113,18 +128,80 @@ struct PersonPage: View {
     }
 }
 
-/// What they said about themselves, and the small facts. The same on everyone's page.
-private struct About: View {
-    let person: FloorPerson
-    var mine = false
+/// A face, a name, and what they say about themselves. The top of everyone's page.
+private struct Face: View {
+    let name: String
+    let photo: String?
+    let bio: String
+    let markets: [String]
     var body: some View {
-        if !person.bio.isEmpty { Written(text: person.bio, size: 20) }
-        Text([mine ? "\(person.name)." : nil, person.markets.isEmpty ? nil : "Trades \(person.markets.formatted(.list(type: .and))).", "\((person.followers ?? 0).of("follower")).", person.followsMe ? "Follows me." : nil].compactMap { $0 }.joined(separator: " "))
-            .font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .center, spacing: 12) {
+            Photo(name: name, address: photo, size: 64)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.pitBold(24)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                let about = [bio, markets.isEmpty ? "" : "Trades \(markets.formatted(.list(type: .and)))."].filter { !$0.isEmpty }.joined(separator: " ")
+                if !about.isEmpty { Text(about).font(.pitLabel(16)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14)
     }
 }
 
-/// A name on a line, with what they said about themselves.
+/// How often someone stuck to their plan, with a mark for each of the newest trades. Profit isn't here.
+private struct Kept: View {
+    let person: FloorPerson
+    /// Larger, on my own page.
+    var mine = false
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        let judged = person.judged ?? 0, count = judged > 0 ? "\(person.planned ?? 0) of \(judged)" : mine ? "Nothing shared yet" : "Not shared"
+        if mine {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Stuck to the plan, trades I shared").font(.pitLabel(13)).foregroundStyle(Color.soft)
+                HStack(spacing: 12) {
+                    Text(count).font(.pitBold(judged > 0 ? 38 : 24)).tracking(judged > 0 ? -1.5 : -0.5).lineLimit(1).minimumScaleFactor(0.5)
+                    Spacer(minLength: 0)
+                    if let marks = person.marks { PlanMarks(marks: marks, tall: 30) }
+                }
+            }
+            .padding(.horizontal, 14).padding(.top, 11).padding(.bottom, 13)
+            .accessibilityElement(children: .combine)
+            Hair()
+            FactsRow([Fact(name: "Followers", value: "\(person.followers ?? 0)"), Fact(name: "Following", value: "\(person.follows ?? 0)")])
+        } else {
+            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Stuck to the plan").font(.pitLabel(13)).foregroundStyle(Color.soft)
+                    HStack(spacing: 10) {
+                        Text(count).font(.pitButton(20)).tracking(-0.3).lineLimit(1).fixedSize()
+                        if let marks = person.marks { PlanMarks(marks: String(marks.suffix(13)), tall: 18) }
+                    }
+                }
+                .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                if type.isAccessibilitySize { Hair() } else { Color.line.frame(width: 1).accessibilityHidden(true) }
+                FactsRow([Fact(name: "Followers", value: "\(person.followers ?? 0)")]).frame(maxWidth: type.isAccessibilitySize ? .infinity : 112)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// What someone shared, newest first.
+private struct Shared: View {
+    let refs: [FloorItem.Ref]
+    @Environment(Pit.self) private var pit
+    var body: some View {
+        BlockTitle(title: refs.isEmpty ? "No posts yet" : "Posts")
+        LazyVStack(spacing: 12) { ForEach(refs, id: \.self) { ref in if let item = pit.floor.items[ref] { FloorRow(item: item) } } }
+    }
+}
+
+/// A name in a block, with what they said about themselves.
 struct PersonRow<Side: View>: View {
     let person: FloorPerson
     let action: () -> Void
@@ -134,82 +211,129 @@ struct PersonRow<Side: View>: View {
             Button(action: action) {
                 HStack(spacing: 12) {
                     Photo(name: person.name, address: person.photo, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(person.name).font(.pitBold(22)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.6)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(person.name).font(.pitButton(18)).lineLimit(1).minimumScaleFactor(0.6)
                         if !person.bio.isEmpty || person.followsMe { Text(person.bio.isEmpty ? "Follows me" : person.bio).font(.pitLabel(15)).foregroundStyle(Color.soft).lineLimit(1) }
                     }
                     Spacer(minLength: 0)
                 }
-                .frame(minHeight: 68).contentShape(Rectangle())
+                .frame(minHeight: 70).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())
             side
         }
-        .padding(.leading, 24).padding(.trailing, 20)
-        .overlay(alignment: .top) { Hair() }
+        .padding(.horizontal, 14)
+    }
+}
+
+/// People in one block, with a thin line between them.
+struct PeopleBlock<Side: View>: View {
+    let people: [FloorPerson]
+    @ViewBuilder let side: (FloorPerson) -> Side
+    @Environment(Pit.self) private var pit
+    var body: some View {
+        Block {
+            ForEach(people) { person in
+                if person.id != people.first?.id { Hair() }
+                PersonRow(person: person) { pit.floor.open(.person(person.id)) } side: { side(person) }
+            }
+        }
     }
 }
 
 struct PeoplePage: View {
     @Environment(Pit.self) private var pit
-    @Environment(\.leave) private var leave
     @State private var search = ""
     @State private var people: [FloorPerson]?
+    /// Who is under which title. Following someone doesn't move them until the page is opened again.
+    private struct Kin: Identifiable { let id: String; let people: Set<UUID> }
+    @State private var groups: [Kin] = []
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(left: "Find someone") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
+            BackBar(to: pit.floor.under(pit.floor.path.last { $0.page == .people }), back: leave) {}.modifier(Settles(by: 0))
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).accessibilityHidden(true)
+                TextField("", text: $search, prompt: Text("Find someone by name").foregroundStyle(Color.soft))
+                    .font(.custom(PitFont.regular, size: 19, relativeTo: .body)).tint(.mark).submitLabel(.search)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("Their name")
+                    .onChange(of: search) { _, new in if new.count > 40 { search = String(new.prefix(40)) } }
+            }
+            .padding(.horizontal, 14).frame(minHeight: 52)
+            .background(Color.card).overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1.5).allowsHitTesting(false) }
+            .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 14)
+            .modifier(Settles(by: 0))
+            Hair().modifier(Settles(by: 0))
             ScrollView {
-                LazyVStack(spacing: 0) {
-                    if let people, people.isEmpty {
-                        Words([.app("Nobody is called"), .mine(search.trimmed + ".")], size: 50).padding(.leading, 24).padding(.trailing, 20)
-                    }
-                    ForEach(people ?? []) { person in
-                        PersonRow(person: person) { pit.floor.open(.person(person.id)) } side: {
-                            FillButton(label: person.following ? "Following" : "Follow", on: person.following) { pit.floor.follow(person, in: $people) }
+                VStack(spacing: 12) {
+                    if let people {
+                        if people.isEmpty {
+                            Words(search.trimmed.isEmpty ? [.mine("Nobody else"), .app("is here yet.")] : [.app("Nobody is called"), .mine(search.trimmed + ".")], size: 30).padding(.leading, 24).padding(.trailing, 20)
+                        }
+                        ForEach(groups) { group in
+                            BlockTitle(title: group.id)
+                            PeopleBlock(people: people.filter { group.people.contains($0.id) }) { person in
+                                FillButton(label: person.following ? "Following" : "Follow", on: person.following, paper: .card, size: 16) { pit.floor.follow(person, in: $people) }
+                            }
                         }
                     }
                 }
+                .padding(.top, 12).padding(.bottom, 20)
                 .modifier(Settles())
             }
+            .modifier(Grounded())
             .scrollDismissesKeyboard(.immediately)
-            FloorTray {
-                Typing(label: "Their name", text: $search, limit: 40, focus: false).textInputAutocapitalization(.never).autocorrectionDisabled().padding(.bottom, 14)
-            }
+            FloorTray(snug: true) {}
         }
         .task(id: [search, "\(pit.floor.path.last?.page == .people)"]) {
             // Waits for a pause in the typing.
             if people != nil { try? await Task.sleep(for: .milliseconds(250)) }
             guard !Task.isCancelled, pit.floor.path.last?.page == .people, let home = pit.floor.home else { return }
-            await pit.floor.attempt { let found = try await home.people(search.trimmed, .all); withAnimation(.settle) { people = found } }
+            await pit.floor.attempt {
+                let found = try await home.people(search.trimmed, .all)
+                withAnimation(.settle) { people = found; groups = sorted(found) }
+            }
         }
     }
+    @Environment(\.leave) private var leave
 
+    private func sorted(_ found: [FloorPerson]) -> [Kin] {
+        guard search.trimmed.isEmpty else { return found.isEmpty ? [] : [Kin(id: "Found", people: Set(found.map(\.id)))] }
+        let mine = Set(pit.floor.me?.markets ?? []), new = found.filter { !$0.following }
+        let alike = new.filter { !mine.isDisjoint(with: $0.markets) }, others = new.filter { mine.isDisjoint(with: $0.markets) }
+        let all: [(String, [FloorPerson])] = [("Trades what I trade", alike), (alike.isEmpty ? "People I don’t follow yet" : "Everyone else", others), ("People I follow", found.filter(\.following))]
+        return all.filter { !$0.1.isEmpty }.map { Kin(id: $0.0, people: Set($0.1.map(\.id))) }
+    }
 }
 
 struct BlockedPage: View {
     @Environment(Pit.self) private var pit
-    @Environment(\.leave) private var leave
     @State private var people: [FloorPerson]?
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(left: "People I blocked") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
+            FloorBar()
             ScrollView {
-                VStack(spacing: 0) {
-                    if people?.isEmpty == true { Words([.app("I haven’t blocked"), .mine("anyone.")], size: 60).padding(.leading, 24).padding(.trailing, 20) }
-                    ForEach(people ?? []) { person in
-                        PersonRow(person: person) { pit.floor.open(.person(person.id)) } side: {
-                            FillButton(label: "Unblock", on: false) {
-                                guard let home = pit.floor.home else { return }
-                                Task { if await pit.floor.attempt({ try await home.block(person.id, on: false) }) { withAnimation(.settle) { people?.removeAll { $0.id == person.id } } } }
+                VStack(spacing: 12) {
+                    if let people {
+                        BlockTitle(title: "People I blocked")
+                        if people.isEmpty {
+                            Block { Text("I haven’t blocked anyone.").font(.custom(PitFont.regular, size: 18, relativeTo: .body)).padding(14) }
+                        } else {
+                            PeopleBlock(people: people) { person in
+                                FillButton(label: "Unblock", on: false, paper: .card, size: 16) {
+                                    guard let home = pit.floor.home else { return }
+                                    Task { if await pit.floor.attempt({ try await home.block(person.id, on: false) }) { withAnimation(.settle) { self.people?.removeAll { $0.id == person.id } } } }
+                                }
                             }
                         }
                     }
                 }
+                .padding(.top, 12).padding(.bottom, 20)
                 .modifier(Settles())
             }
-            FloorTray {}
+            .modifier(Grounded())
+            FloorTray(snug: true) {}
         }
         .task(id: pit.floor.path.last?.page) {
             guard pit.floor.path.last?.page == .blocked, let home = pit.floor.home else { return }
@@ -218,7 +342,7 @@ struct BlockedPage: View {
     }
 }
 
-/// The trader's own page: what everyone else sees, and behind one word, the sentence they can change.
+/// The trader's own page: how often they stuck to the plan, and behind Edit, the sentence others read.
 struct MePage: View {
     private enum Part { case name, markets, bio }
     /// The website's list.
@@ -240,12 +364,8 @@ struct MePage: View {
         let floor = pit.floor
         if let me = floor.me {
             VStack(spacing: 0) {
-                HStack {
-                    Text("My page")
-                    Spacer()
-                    Button("Done") { if editing { turn { editing = false; part = nil } } else { leave() } }.buttonStyle(Reach(.trailing))
-                }
-                .font(.pitLabel(15)).foregroundStyle(Color.soft).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
+                BackBar(to: editing ? "My page" : floor.under(stop), back: { if editing { turn { editing = false; part = nil } } else { leave() } }) {}.modifier(Settles(by: 0))
+                Hair().modifier(Settles(by: 0))
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         if editing {
@@ -253,15 +373,16 @@ struct MePage: View {
                                 Photo(name: me.name, address: me.photo, size: 88)
                                 Words(sentence(me), size: 40)
                             }
-                            .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20).transition(.turn)
+                            .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 20).transition(.turn)
                         } else {
                             page(me).transition(.turn)
                         }
                     }
                 }
                 .modifier(Settles())
-                FloorTray(tabs: part == nil) {
-                    VStack(alignment: .leading, spacing: 0) { answers(me) }.id(step).transition(.turn)
+                .background { Color.ground.opacity(editing ? 0 : 1).modifier(Settles(by: 0)) }
+                FloorTray(tabs: part == nil, snug: !editing) {
+                    if editing { VStack(alignment: .leading, spacing: 0) { answers(me) }.id(step).transition(.turn) }
                 }
             }
             .task(id: floor.path.last?.id) { if floor.path.last?.id == stop?.id { await load(me) } }
@@ -278,25 +399,26 @@ struct MePage: View {
     private func turn(_ change: () -> Void) { withAnimation(.settle, change) }
     private var step: Int { !editing ? 0 : part == nil ? 1 : part == .name ? 2 : part == .markets ? 3 : 4 }
 
-    /// The way others see it, in my words.
     private func page(_ me: FloorMe) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 16) {
-                Photo(name: me.name, address: me.photo, size: 88)
-                if let person {
-                    Words(headline(person), size: 40)
-                    About(person: FloorPerson(id: me.id, name: me.name, bio: me.bio, markets: me.markets, followers: person.followers), mine: true)
-                    if refs?.isEmpty == true { FillButton(label: "Share one from my log", on: false) { pit.floor.path = []; pit.show(.log) } }
+        VStack(spacing: 12) {
+            Block {
+                Face(name: me.name, photo: me.photo, bio: me.bio, markets: me.markets)
+                if let person { Hair(); Kept(person: person, mine: true) }
+                Hair()
+                HStack(spacing: 0) {
+                    FillButton(label: "Edit my page", on: false, paper: .card, size: 16, height: 54, wide: true, edge: false) { turn { editing = true } }
+                    Color.line.frame(width: 1, height: 46).accessibilityHidden(true)
+                    FillButton(label: "See it as others do", on: false, paper: .card, size: 16, height: 54, wide: true, edge: false) { pit.floor.open(.seen) }
                 }
+                .padding(1)
             }
-            .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
-            LazyVStack(spacing: 12) { ForEach(refs ?? [], id: \.self) { ref in if let item = pit.floor.items[ref] { FloorRow(item: item) } } }.padding(.vertical, refs?.isEmpty == false ? 12 : 0).background(Color.ground)
+            Block { BlockRow(name: "People I blocked") { pit.floor.open(.blocked) } }
+            if let refs {
+                Shared(refs: refs)
+                if refs.isEmpty { FillButton(label: "Share one from my log", on: true, height: 56, wide: true, selected: false) { pit.floor.path = []; pit.show(.log) }.padding(.horizontal, 12) }
+            }
         }
-    }
-
-    private func headline(_ person: FloorPerson) -> [Phrase] {
-        guard let judged = person.judged, let planned = person.planned, judged > 0 else { return [.app("I haven’t shared"), .mine("a trade"), .app("yet.")] }
-        return [.app("I stuck to the plan on"), .mine("\(planned) of \(judged)"), .app(judged == 1 ? "shared trade." : "shared trades.")]
+        .padding(.top, 12).padding(.bottom, 20)
     }
 
     private func load(_ me: FloorMe) async {
@@ -311,13 +433,6 @@ struct MePage: View {
 
     @ViewBuilder private func answers(_ me: FloorMe) -> some View {
         switch part {
-        case nil where !editing:
-            HStack {
-                Plain(label: "Edit") { turn { editing = true } }
-                Spacer()
-                Plain(label: "People I blocked") { pit.floor.open(.blocked) }
-            }
-            Rule(faint: true)
         case nil:
             Answer(label: "My name", size: 34, height: 54) { text = me.name; turn { part = .name } }
             Answer(label: "What I trade", size: 34, height: 54) { chosen = Set(me.markets); turn { part = .markets } }

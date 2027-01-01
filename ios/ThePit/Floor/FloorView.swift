@@ -47,6 +47,7 @@ struct FloorView: View {
         case .people: PeoplePage()
         case .blocked: BlockedPage()
         case .me: MePage()
+        case .seen: if let me = pit.floor.me { PersonPage(id: me.id) }
         case .chat(let id): ChatView(id: id)
         case .newChat: NewChatPage()
         case .write: WritePage()
@@ -318,12 +319,9 @@ private struct NobodyYet: View {
                     if people.contains(where: \.following) { FillButton(label: "See what they’ve said", on: false) { Task { await look() } }.transition(.opacity) }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10).padding(.bottom, 20)
-                ForEach(people) { person in
-                    PersonRow(person: person) { floor.open(.person(person.id)) } side: {
-                        FillButton(label: person.following ? "Following" : "Follow", on: person.following) { withAnimation(.settle) { floor.follow(person, in: $people) } }
-                    }
+                PeopleBlock(people: people) { person in
+                    FillButton(label: person.following ? "Following" : "Follow", on: person.following, paper: .card, size: 16) { withAnimation(.settle) { floor.follow(person, in: $people) } }
                 }
-                Hair()
             }
         }
         .task {

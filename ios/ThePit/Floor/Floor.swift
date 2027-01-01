@@ -3,6 +3,8 @@ import SwiftUI
 enum FloorPage: Hashable {
     case item(FloorItem.Ref), callOut(trade: UUID, name: String)
     case person(UUID), people, blocked, me
+    /// My own page, the way other people see it.
+    case seen
     case chat(UUID), newChat
     case write, share(UUID), report(Reported)
 }
@@ -25,10 +27,10 @@ final class Floor {
         let page: FloorPage
         /// What was tapped, and where on the screen it was, so the page can start from there.
         var lifted: AnyHashable?
-        var from: CGFloat?
+        var from: CGPoint?
         /// Where the panel began on the page before.
         var panel: CGFloat?
-        init(_ page: FloorPage, lifted: AnyHashable? = nil, from: CGFloat? = nil, panel: CGFloat? = nil) {
+        init(_ page: FloorPage, lifted: AnyHashable? = nil, from: CGPoint? = nil, panel: CGFloat? = nil) {
             self.page = page; self.lifted = lifted; self.from = from; self.panel = panel
         }
     }
@@ -60,7 +62,7 @@ final class Floor {
 
     // MARK: Getting around
 
-    func open(_ page: FloorPage, lifting: AnyHashable? = nil, from: CGFloat? = nil) {
+    func open(_ page: FloorPage, lifting: AnyHashable? = nil, from: CGPoint? = nil) {
         // This trader's own page is always the one they can change.
         let next: FloorPage = page == me.map { FloorPage.person($0.id) } ? .me : page
         guard path.last?.page != next else { return }
@@ -68,6 +70,27 @@ final class Floor {
     }
 
     func isLifted(_ key: AnyHashable) -> Bool { path.contains { $0.lifted == key } }
+
+    /// What the page under this one is called, for the way back to it.
+    func under(_ stop: Stop?) -> String {
+        let here = path.firstIndex { $0.id == stop?.id } ?? path.count
+        guard here > 0 else { return base }
+        switch path[here - 1].page {
+        case .item(let ref): return ref.kind == .trade ? "Trade" : "Post"
+        case .person(let id): return names[id] ?? "Their page"
+        case .people: return "Find someone"
+        case .blocked: return "People I blocked"
+        case .me, .seen: return "My page"
+        case .chat(let id): return chats?.first { $0.id == id }?.name ?? "Chat"
+        case .callOut, .newChat, .write, .share, .report: return base
+        }
+    }
+    private var base: String { onChats || scope == .chats ? "Chats" : "Floor" }
+    /// The chats are in front, in a tab of their own.
+    var onChats = false
+    /// People whose pages were opened.
+    private(set) var names: [UUID: String] = [:]
+    func met(_ person: FloorPerson) { names[person.id] = person.name }
 
     // MARK: Loading
 
