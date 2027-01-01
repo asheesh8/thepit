@@ -43,6 +43,7 @@ import Rooms from './pages/Rooms'
 import LiveRoom from './pages/LiveRoom'
 import AccountSettings from './pages/AccountSettings'
 import Vault from './pages/Vault'
+import CommunityNeeds from './pages/CommunityNeeds'
 import Navbar from './components/Navbar'
 import DailyCheckInGate from './components/DailyCheckInGate'
 import GuestFeed from './pages/GuestFeed'
@@ -77,6 +78,7 @@ function TransitionRoutes({ session }) {
         <Route path="/settings" element={<AccountSettings session={session} />} />
         <Route path="/vault" element={<Vault session={session} />} />
         <Route path="/notifications" element={<Notifications session={session} />} />
+        <Route path="/community-needs" element={<CommunityNeeds session={session} />} />
         <Route path="/profile/:username" element={<Profile session={session} />} />
         <Route path="*" element={<Navigate to="/feed" />} />
       </Routes>

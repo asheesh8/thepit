@@ -55,6 +55,7 @@ export default function Navbar({ session }) {
     { path: '/backtesting', label: 'BACKTEST' },
     { path: '/vault', label: 'VAULT' },
     { path: '/connections', label: 'CONNECTIONS' },
+    { path: '/community-needs', label: 'COMMUNITY NEEDS' },
     { path: '/settings', label: 'SETTINGS' },
   ]
 

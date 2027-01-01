@@ -22,6 +22,7 @@ The Pit is a full-stack web app (PWA + iOS via Capacitor) where traders can:
 - **Build a Strategy Library** — write out your full playbook, make it public, let others clone it
 - **Daily check-in gate** — every session starts with a quick honesty check before you see the floor
 - **Pit Boss** — AI roast of your trade reflection, powered by Claude (Anthropic)
+- **Community Needs** — members ask for features, upvote them, and see what's planned, building, or shipped
 - **The Floor** — public feed of trades, posts, and backtest reflections from everyone
 
 ---
@@ -81,9 +82,14 @@ cp .env.example .env.local
 
 **Existing project entry-form patch** — if trade logging errors on `chart_url`, `risk_amount`, or `tags`, run `docs/supabase/entry-form-hardening.sql` once.
 
+**Existing project, Community Needs** — run `docs/supabase/community-needs.sql` once, with your username in the last statement so you can set request statuses.
+
 **If you need to wipe first**, run this in the SQL Editor before the schema:
 
 ```sql
+drop table if exists public.feature_request_votes cascade;
+drop table if exists public.feature_requests cascade;
+drop table if exists public.app_admins cascade;
 drop table if exists public.payouts cascade;
 drop table if exists public.prop_accounts cascade;
 drop table if exists public.live_room_presence cascade;
@@ -215,3 +221,6 @@ Every table is in `docs/supabase/schema.sql`. Here's what exists:
 | `live_room_presence`     | WebRTC presence for open floor rooms        |
 | `prop_accounts`          | Prop firm account tracking (Vault)          |
 | `payouts`                | Payout and fee history (Vault)              |
+| `feature_requests`       | Feature requests on Community Needs         |
+| `feature_request_votes`  | Upvotes on feature requests                 |
+| `app_admins`             | Who can set request statuses                |
