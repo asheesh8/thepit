@@ -75,10 +75,12 @@ final class LedgerFileTests: XCTestCase {
     private func makePit(_ defaults: UserDefaults) -> Pit {
         let store = Store(defaults: defaults)
         let ledger = Ledger(file: file)
+        let playbook = Playbook(file: folder.appending(path: "playbook.json"))
         let signedOut = Secrets(read: { nil }, save: { _ in true })
         let account = folder.appending(path: "account.json")
         let sync = Sync(server: nil, file: account, secrets: signedOut, store: store, ledger: ledger)
-        return Pit(store: store, ledger: ledger, sync: sync, floor: Floor(home: nil, defaults: defaults), defaults: defaults)
+        let floor = Floor(home: nil, defaults: defaults)
+        return Pit(store: store, ledger: ledger, sync: sync, playbook: playbook, floor: floor, defaults: defaults)
     }
 
     private func saveOneTrade() -> Trade {

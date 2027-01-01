@@ -29,7 +29,7 @@ struct NoticesView: View {
         let notices = book.notices ?? [], new = book.new(since: since)
         Screen {
             VStack(spacing: 0) {
-                BackBar(to: pit.tab.rawValue, back: { pit.page = .tabs }) {
+                BackBar(to: pit.under, back: { pit.page = .tabs }) {
                     Button("What can interrupt me") { pit.page = .alerts(fromNotices: true) }.buttonStyle(Reach(.trailing))
                 }
                 TitleBar(title: "Notices") { EmptyView() }

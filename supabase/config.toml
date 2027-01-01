@@ -1,6 +1,9 @@
-# Both functions check the caller themselves, so the gateway check stays off.
+# These functions check the caller themselves, so the gateway check stays off.
 # (Publishable keys are not JWTs, and sign-in runs before there is a session.)
 [functions.sign-in]
+verify_jwt = false
+
+[functions.delete-account]
 verify_jwt = false
 
 [functions.pit-boss]

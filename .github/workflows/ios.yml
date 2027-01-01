@@ -21,18 +21,26 @@ jobs:
       fail-fast: false
       matrix:
         # Each phone runs in three parts at once. A test class that isn't named here still runs, in the first part.
-        # [floor only] or [calls only] in a commit message runs just those tests on one iPhone, for a quick look.
+        # [accounts], [playbook], [floor only] or [calls only] in a commit message runs only those screens on one iPhone, to leave GitHub's few Macs free.
         include: >-
-          ${{ fromJSON(contains(github.event.head_commit.message, '[calls only]') && '[{"on": "macos-15", "name": "iphone-17-calls", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/CallMediaTests -only-testing:ThePitTests/ScreenPipeTests -only-testing:ThePitTests/LaunchTests -only-testing:ThePitTests/LedgerFileTests -only-testing:ThePitUITests/CallScreenTests", "browser": true}]' || contains(github.event.head_commit.message, '[floor only]') && '[{"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
-          {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
-          {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-          {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"},
-          {"name": "iphone-se-a", "type": "iPhone SE (3rd generation)", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
-          {"name": "iphone-se-b", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-          {"name": "iphone-se-c", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/FloorTests"},
-          {"name": "iphone-pro-max-a", "type": "iPhone 17 Pro Max", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
-          {"name": "iphone-pro-max-b", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-          {"name": "iphone-pro-max-c", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/FloorTests"}
+          ${{ fromJSON(contains(github.event.head_commit.message, '[calls only]') && '[
+            {"on": "macos-15", "name": "iphone-17-calls", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/CallMediaTests -only-testing:ThePitTests/ScreenPipeTests -only-testing:ThePitTests/LaunchTests -only-testing:ThePitTests/LedgerFileTests -only-testing:ThePitUITests/CallScreenTests", "browser": true}
+          ]' || contains(github.event.head_commit.message, '[floor only]') && '[
+            {"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}
+          ]' || contains(github.event.head_commit.message, '[accounts]') && '[
+            {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount -only-testing:ThePitUITests/ScreensTests/testTheEmptyLogOffersWebsiteTrades"}
+          ]' || contains(github.event.head_commit.message, '[playbook]') && '[
+            {"on": "macos-15", "name": "iphone-se-playbook", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/PlaybookFlowTests -only-testing:ThePitTests"}
+          ]' || '[
+            {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+            {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
+            {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"},
+            {"name": "iphone-se-a", "type": "iPhone SE (3rd generation)", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+            {"name": "iphone-se-b", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests"},
+            {"name": "iphone-se-c", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/FloorTests"},
+            {"name": "iphone-pro-max-a", "type": "iPhone 17 Pro Max", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+            {"name": "iphone-pro-max-b", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/ScreensTests"},
+            {"name": "iphone-pro-max-c", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/FloorTests"}
           ]') }}
     defaults:
       run:
@@ -99,7 +107,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
-    if: ${{ !contains(github.event.head_commit.message, ' only]') }}
+    if: ${{ !contains(github.event.head_commit.message, ' only]') && !contains(github.event.head_commit.message, '[accounts]') && !contains(github.event.head_commit.message, '[playbook]') }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -146,7 +154,7 @@ jobs:
 
   # Installs the version already on a real iPhone, writes a day in it, installs this one over the top, and looks for that day.
   upgrade:
-    if: ${{ !contains(github.event.head_commit.message, ' only]') || contains(github.event.head_commit.message, '[upgrade') }}
+    if: ${{ (!contains(github.event.head_commit.message, ' only]') && !contains(github.event.head_commit.message, '[accounts]') && !contains(github.event.head_commit.message, '[playbook]')) || contains(github.event.head_commit.message, '[upgrade') }}
     runs-on: macos-26
     timeout-minutes: 30
     env:

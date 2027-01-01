@@ -120,7 +120,7 @@ struct SharePage: View {
         missing = item == nil
     }
 
-    private func cancel() { pit.floor.path = []; pit.show(.log); pit.page = .trade(id) }
+    private func cancel() { pit.floor.path = []; pit.show(.trades); pit.page = .trade(id) }
 
     private func share(_ on: Bool) {
         guard let home = pit.floor.home, !working else { return }
@@ -197,7 +197,7 @@ struct ReportPage: View {
             if await pit.floor.attempt({ try await home.block(what.by, on: true) }) {
                 pit.floor.drop(person: what.by)
                 pit.calls.shut(out: what.by)
-                await pit.floor.load(.chats)
+                await pit.floor.loadChats()
                 done()
                 if !pit.floor.groups(with: what.by).isEmpty { pit.floor.open(.person(what.by)) }
             }

@@ -81,7 +81,7 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
   const plain = start('call-routes', 9203, {})
   for (const port of [9201, 9202, 9203]) for (let i = 0; i < 300; i++) { try { await (await fetch(`http://localhost:${port}`)).body?.cancel(); break } catch { await new Promise((r) => setTimeout(r, 100)) } }
 
-  const sql = postgres({ host: Deno.env.get('DB_HOST') ?? '127.0.0.1', port: 54322, user: 'postgres', password: 'local', database: 'postgres' })
+  const sql = postgres({ host: Deno.env.get('DB_HOST') ?? '127.0.0.1', port: 54323, user: 'postgres', password: 'local', database: 'postgres' })
   try {
     await sql`delete from vault.secrets where name in ('notify_url', 'notify_secret')`
     await sql`select vault.create_secret('http://host.docker.internal:9201', 'notify_url')`

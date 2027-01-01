@@ -76,14 +76,15 @@ struct Lead: ViewModifier {
     @Environment(\.here) private var here
     @Environment(\.stop) private var stop
     @Environment(\.accessibilityReduceMotion) private var still
-    @State private var top: CGFloat?
+    @State private var place: CGPoint?
 
     func body(content: Content) -> some View {
         let from = still ? nil : stop?.from
+        let way = from.flatMap { from in place.map { CGSize(width: from.x - $0.x, height: from.y - $0.y) } }
         content
-            .offset(y: here ? 0 : from.flatMap { from in top.map { from - $0 } } ?? 0)
-            .opacity(here || from != nil && top != nil ? 1 : 0)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
+            .offset(here ? .zero : way ?? .zero)
+            .opacity(here || way != nil ? 1 : 0)
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place = $0 }
     }
 }
 
@@ -95,28 +96,42 @@ struct Settles: ViewModifier {
     func body(content: Content) -> some View { content.offset(y: here || still ? 0 : by).modifier(Comes(here: here)) }
 }
 
-/// The line above an open page: a small thing to do about it on the left, and the way back on the right.
-struct FloorTop: View {
-    var aside: String?
-    var action: () -> Void = {}
+/// The top of an open page: the way back, named, and what can be done about the page under three squares.
+struct FloorBar<Choices: View>: View {
+    /// Nothing can be done until the page is here.
+    var more = true
+    @ViewBuilder var choices: Choices
+    @Environment(Pit.self) private var pit
+    @Environment(\.stop) private var stop
     @Environment(\.leave) private var leave
+
     var body: some View {
-        HStack {
-            if let aside { Button(aside, action: action).buttonStyle(Reach()) }
-            Spacer()
-            Button("Done", action: leave).buttonStyle(Reach(.trailing))
+        VStack(spacing: 0) {
+            BackBar(to: pit.floor.under(stop), back: leave) { if more { MoreMenu { choices } } }
+            Hair()
         }
-        .font(.pitLabel(15)).foregroundStyle(Color.soft).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
+        .modifier(Settles(by: 0))
     }
 }
 
-/// The red panel on the Floor. It grows or shrinks from where it was on the page before, and a thin white line keeps
-/// it apart from a red trade that scrolls up against it.
+extension FloorBar where Choices == EmptyView { init() { self.init(more: false) { EmptyView() } } }
+
+/// The ground an open page's blocks stand on.
+struct Grounded: ViewModifier { func body(content: Content) -> some View { content.background { Color.ground.modifier(Settles(by: 0)) } } }
+
+/// The space above whatever the panel holds.
+enum TrayRoom {
+    static let standard: CGFloat = 16
+    /// For a page with no button of its own. More would leave an unpainted strip above the tabs.
+    static let tabsAlone: CGFloat = 2
+}
+
+/// The panel on the Floor. It grows or shrinks from where it was on the page before.
 struct FloorTray<Content: View>: View {
     var tabs = true
     /// Only as tall as the tabs, with what it holds left standing where it was.
     var snug = false
-    var room: CGFloat = 16
+    var room = TrayRoom.standard
     @ViewBuilder var content: Content
     @Environment(Pit.self) private var pit
     @Environment(\.here) private var here

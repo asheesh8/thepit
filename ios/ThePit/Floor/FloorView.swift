@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The Floor: the feed and the chats, with pages that open on top so the trader's place in the feed is kept.
 struct FloorView: View {
+    /// Opens on the chats, for a tab of their own.
+    var chats = false
     @Environment(Pit.self) private var pit
     @State private var signingIn = false
 
@@ -9,7 +11,7 @@ struct FloorView: View {
         let floor = pit.floor
         Group {
             if floor.home?.isOpen != true {
-                if signingIn { SignInView { signingIn = false } } else { Door { signingIn = true } }
+                if signingIn { SignInView(to: chats ? "Chats" : "Floor") { signingIn = false } } else { Door { signingIn = true } }
             } else if let me = floor.me {
                 if me.signed < Floor.rules { RulesPage() } else { pages }
             } else {
@@ -18,12 +20,13 @@ struct FloorView: View {
         }
         .overlay(alignment: .top) { Trouble() }
         .task(id: floor.home?.isOpen) { await floor.enter() }
+        .onAppear { floor.isShowingChats = chats }
     }
 
     private var pages: some View {
         let path = pit.floor.path
         return ZStack {
-            GeometryReader { screen in FeedPage().fitted(to: screen.size) }.accessibilityHidden(!path.isEmpty).allowsHitTesting(path.isEmpty)
+            GeometryReader { screen in Group { if chats { ChatsPage() } else { FeedPage() } }.fitted(to: screen.size) }.accessibilityHidden(!path.isEmpty).allowsHitTesting(path.isEmpty)
             ForEach(path) { stop in
                 let top = stop.id == path.last?.id
                 Arriving(stop: stop) {
@@ -45,6 +48,7 @@ struct FloorView: View {
         case .people: PeoplePage()
         case .blocked: BlockedPage()
         case .me: MePage()
+        case .seen: if let me = pit.floor.me { PersonPage(id: me.id) }
         case .chat(let id): ChatView(id: id)
         case .newChat: NewChatPage()
         case .notes(let id): SharedNotesPage(id: id)
@@ -144,27 +148,22 @@ private struct FeedPage: View {
     @State private var folded = false
 
     var body: some View {
-        let floor = pit.floor, chats = floor.scope == .chats
+        let floor = pit.floor
         VStack(spacing: 0) {
             TitleBar(title: "Floor", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
                 Button { floor.open(.people) } label: { Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(Pressed()).accessibilityLabel("Find someone")
-                Button { floor.open(.me) } label: { Photo(name: floor.me?.name ?? "", address: floor.me?.photo, size: 36).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle()) }
-                    .buttonStyle(Pressed()).accessibilityLabel("My page")
+                NoticesBell()
+                MyPhoto()
             }
             scopes
             Hair()
             // The feed goes on behind the panel and never changes its own size, so no post moves when the panel does.
             ZStack(alignment: .bottom) {
-                ZStack {
-                    switch floor.scope {
-                    case .chats: ChatList()
-                    case let scope: Feed(scope: scope, folded: $folded).id(scope)
-                    }
-                }
-                .frame(maxHeight: .infinity)
+                Feed(scope: floor.scope, folded: $folded).id(floor.scope)
+                    .frame(maxHeight: .infinity)
                 FloorTray(snug: folded, room: 6) {
-                    FoldingAction(label: chats ? "New chat" : "Say something", folded: folded) { floor.open(chats ? .newChat : .write) }
+                    FoldingAction(label: "Say something", folded: folded) { floor.open(.write) }
                     Color.panelLine.frame(height: 1).opacity(folded ? 0 : 1)
                 }
             }
@@ -181,9 +180,6 @@ private struct FeedPage: View {
                 Button { withAnimation(.settle) { floor.scope = scope } } label: {
                     Text(scope.rawValue).font(here ? .pitBold(21) : .custom(PitFont.regular, fixedSize: 21)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7)
                         .overlay(alignment: .bottom) { if here { Color.mark.frame(height: 3).offset(y: 3).matchedGeometryEffect(id: "line", in: line) } }
-                        .overlay(alignment: .topTrailing) {
-                            if scope == .chats, !here, floor.chats?.contains(where: floor.isNew) == true { Color.mark.frame(width: 8, height: 8).offset(x: 10, y: 3).accessibilityHidden(true) }
-                        }
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .foregroundStyle(here ? Color.ink : Color.soft)
@@ -193,6 +189,40 @@ private struct FeedPage: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24).padding(.bottom, 4)
+    }
+}
+
+/// The chats as a page of their own.
+private struct ChatsPage: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        let floor = pit.floor
+        VStack(spacing: 0) {
+            TitleBar(title: "Chats", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
+                NoticesBell()
+                MyPhoto()
+            }
+            Hair()
+            ZStack(alignment: .bottom) {
+                ChatList().frame(maxHeight: .infinity)
+                FloorTray(room: 6) {
+                    FoldingAction(label: "New chat", folded: false) { floor.open(.newChat) }
+                    Color.panelLine.frame(height: 1)
+                }
+            }
+        }
+        .task { await floor.loadChats() }
+    }
+}
+
+/// Opens my page.
+private struct MyPhoto: View {
+    @Environment(Pit.self) private var pit
+    var body: some View {
+        let me = pit.floor.me
+        Button { pit.floor.open(.me) } label: { Photo(name: me?.name ?? "", address: me?.photo, size: 36).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle()) }
+            .buttonStyle(Pressed()).accessibilityLabel("My page")
     }
 }
 
@@ -287,12 +317,9 @@ private struct NobodyYet: View {
                     if people.contains(where: \.following) { FillButton(label: "See what they’ve said", on: false) { Task { await look() } }.transition(.opacity) }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10).padding(.bottom, 20)
-                ForEach(people) { person in
-                    PersonRow(person: person) { floor.open(.person(person.id)) } side: {
-                        FillButton(label: person.following ? "Following" : "Follow", on: person.following) { withAnimation(.settle) { floor.follow(person, in: $people) } }
-                    }
+                PeopleBlock(people: people) { person in
+                    FillButton(label: person.following ? "Following" : "Follow", on: person.following, paper: .card, size: 16) { withAnimation(.settle) { floor.follow(person, in: $people) } }
                 }
-                Hair()
             }
         }
         .task {

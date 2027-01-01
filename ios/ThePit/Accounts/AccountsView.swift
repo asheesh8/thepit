@@ -7,7 +7,7 @@ struct AccountsView: View {
     var body: some View {
         let accounts = pit.ledger.book.accounts
         Screen {
-            TopBar(left: "Accounts") {
+            TabTitle(title: "Accounts") {
                 Button("Fees and payouts") { pit.page = .money }.buttonStyle(Reach(.trailing))
             }
         } content: {

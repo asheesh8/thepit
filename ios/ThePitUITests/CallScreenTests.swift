@@ -25,9 +25,20 @@ final class CallScreenTests: XCTestCase {
         button.tap()
     }
 
+    /// The keyboard may still be moving after the field before, and a tap can get lost.
+    private func fill(_ field: XCUIElement, _ text: String) {
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        for _ in 0..<4 {
+            field.tap()
+            Thread.sleep(forTimeInterval: 0.7)
+            if field.value(forKey: "hasKeyboardFocus") as? Bool == true { break }
+        }
+        field.typeText(text)
+    }
+
     func testCallingFromAChat() {
         launch()
-        tap("tab Floor"); tap("Chats")
+        tap("tab Chats")
         let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'marcus'")).firstMatch
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
         XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8)); shot("01c-chat")
@@ -45,7 +56,7 @@ final class CallScreenTests: XCTestCase {
 
     func testNobodyAnswers() {
         launch("-silent")
-        tap("tab Floor"); tap("Chats")
+        tap("tab Chats")
         let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'marcus'")).firstMatch
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
         tap("Call marcus"); says("answer.", within: 12); shot("11c-no-answer")
@@ -61,7 +72,7 @@ final class CallScreenTests: XCTestCase {
 
     func testAGroup() {
         launch()
-        tap("tab Floor"); tap("Chats")
+        tap("tab Chats")
         let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'NY open crew'")).firstMatch
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
         tap("Notes we share"); 
@@ -86,14 +97,15 @@ final class CallScreenTests: XCTestCase {
 
     func testNotices() {
         launch("-server")
-        tap("tab Review"); tap("Settings"); tap("What can interrupt me"); says("Close the day"); shot("01n-interrupt")
-        tap("Back to Settings"); tap("ThePit account, off"); tap("Sign in")
-        let email = app.textFields["Email"], password = app.secureTextFields["Password"]
-        XCTAssertTrue(email.waitForExistence(timeout: 15)); email.typeText("trader@example.com")
-        // The keyboard is still moving after the email, and a tap can get lost.
-        for _ in 0..<4 { password.tap(); Thread.sleep(forTimeInterval: 0.7); if password.value(forKey: "hasKeyboardFocus") as? Bool == true { break } }
-        password.typeText("correct"); tap("Sign in"); says("Signed in as")
-        tap("Done"); tap("Notices"); says("You waited for the sweep"); shot("02n-notices")
+        tap("Settings"); tap("What can interrupt me"); says("Close the day"); shot("01n-interrupt")
+        tap("Back to Settings")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'ThePit account'")).firstMatch.tap()
+        fill(app.textFields["Email or username"], "asia_high")
+        fill(app.secureTextFields["Password"], "correct")
+        tap("Sign in"); says("Signed in as")
+        tap("Back to Settings"); tap("Back to Today"); shot("04n-bell")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Notices'")).firstMatch.tap()
+        says("You waited for the sweep"); shot("02n-notices")
         tap("What can interrupt me"); says("Direct messages"); shot("03n-interrupt")
         tap("Calls"); XCTAssertEqual(app.buttons["Calls"].firstMatch.value as? String, "off")
         tap("Back to Notices"); says("You waited for the sweep")
