@@ -307,7 +307,7 @@ struct Photo: View {
     var ink = Color.pit, paper = Color.white
 
     var body: some View {
-        if let address, address.hasPrefix("https://"), let url = URL(string: address) {
+        if let url = Pictures.url(address) {
             ZStack {
                 paper
                 AsyncImage(url: url) { image in

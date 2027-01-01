@@ -7,24 +7,16 @@ cd "$(dirname "$0")"
 [ -n "${KEEP:-}" ] || trap 'docker compose down -v >/dev/null 2>&1' EXIT
 docker compose up -d --wait db >/dev/null 2>&1
 sql() { docker compose exec -T -e PGPASSWORD=local -e PGOPTIONS="-c client_min_messages=warning" db psql -qX -v ON_ERROR_STOP=1 -h localhost "$@"; }
-sql -U supabase_admin -d postgres -c "alter role authenticator password 'local'; alter role supabase_auth_admin password 'local'; create schema if not exists _realtime; alter schema _realtime owner to supabase_admin"
+sql -U supabase_admin -d postgres -c "alter role authenticator password 'local'; alter role supabase_auth_admin password 'local'; alter role supabase_storage_admin password 'local'; create schema if not exists _realtime; alter schema _realtime owner to supabase_admin"
 docker compose up -d >/dev/null 2>&1
 for _ in $(seq 60); do curl -sf localhost:54321/auth/v1/health >/dev/null && break; sleep 1; done
+for _ in $(seq 60); do curl -sf localhost:54321/storage/v1/status >/dev/null && break; sleep 1; done
 # Realtime makes its own tables when it first starts, and the access rules are about those.
 for _ in $(seq 90); do
   curl -s -m 5 localhost:54321/realtime/v1/api/tenants/realtime-dev/health >/dev/null || true
   [ "$(sql -U postgres -tAc "select to_regclass('realtime.messages') is not null")" = t ] && break
   sleep 1
 done
-# File storage isn't part of these tests. This is only enough of it for the access rules to load.
-sql -U supabase_admin -d postgres <<'SQL'
-create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
-create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-alter table storage.objects enable row level security;
-alter table storage.buckets owner to postgres; alter table storage.objects owner to postgres;
-grant all on schema storage to postgres;
-SQL
 sql -U postgres < "${SCHEMA:-../../docs/supabase/schema.sql}"
 # Twice, because it says it can be run again.
 for _ in 1 2; do cat ../../docs/supabase/{iphone-journal,live-channel-access,floor,app-notifications}.sql | sql -U postgres; done
@@ -42,4 +34,6 @@ sed -i '1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#en
   echo 'extension URL { static var applicationSupportDirectory: URL { temporaryDirectory } }'
   echo 'extension Bundle { var appName: String { "ThePit" } }'; } > Sources/Shim.swift
 
-docker run --rm --network host -v "$PWD":/work -w /work swift:6.2-noble swift test "$@"
+# The newer schema also has rules for pictures and for how fast anyone can post.
+newer=$(grep -q take_quota "${SCHEMA:-../../docs/supabase/schema.sql}" && echo yes || true)
+docker run --rm --network host -e NEWER="$newer" -v "$PWD":/work -w /work swift:6.2-noble swift test "$@"
