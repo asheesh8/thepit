@@ -176,6 +176,16 @@ final class Ledger {
 
     // MARK: Changes
 
+    /// I chose to stop. A trade after this is told apart by the count.
+    func stopForToday(_ day: TradingDay) {
+        let count = trades(on: day).count
+        change { book in
+            book.hold = nil
+            book.doneDay = day
+            book.doneCount = count
+        }
+    }
+
     func account(named name: String) -> PropAccount? { book.accounts.first { $0.name == name } }
     func account(_ id: UUID?) -> PropAccount? { book.accounts.first { $0.id == id } }
 
@@ -194,7 +204,22 @@ final class Ledger {
         if let hold = book.hold, hold.day == trade.day, hold.signed, hold.promise == .stopForDay { return }
         // They signed that two losses end the day. Wanting the money back after one only brings the walk.
         let kept = reason == .moneyBack && promise == .stopForDay ? .walkAway : promise ?? .walkAway
-        change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(15 * 60)) }
+        change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(Double(CheckIn.walkMinutes) * 60)) }
+    }
+
+    func write(note: String, on trade: UUID) {
+        edit(trade) { $0.note = note.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    func write(details: TradeDetails, on trade: UUID) {
+        edit(trade) { $0.details = details.isEmpty ? nil : details }
+    }
+
+    private func edit(_ trade: UUID, _ edit: (inout Trade) -> Void) {
+        change { book in
+            guard let index = book.trades.firstIndex(where: { $0.id == trade }) else { return }
+            edit(&book.trades[index])
+        }
     }
 
     /// Takes a trade back out, and out of its account unless the balance was typed since.

@@ -23,11 +23,10 @@ struct SettingsView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: pit.under) { pit.page = .tabs } trailing: { EmptyView() }
+            OpenedTop(title: "Settings", to: pit.under) { pit.page = .tabs }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Settings").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
                     Block {
                         BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
                         Hair()
@@ -131,7 +130,7 @@ struct LearnView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Learn to journal") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
+            TopBar(left: "Learn to journal") { Button("Done") { pit.page = pit.beforeLearn }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

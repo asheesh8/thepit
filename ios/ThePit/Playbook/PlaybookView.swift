@@ -4,8 +4,8 @@ import SwiftUI
 enum PlaybookPage: Equatable {
     case write
     case strategy(UUID), line(UUID, Strategy.Line), rename(UUID), lines(UUID), picture(UUID)
-    /// Its real trades, and what its tests showed.
-    case trades(UUID), taught(UUID)
+    /// Its other lines, then its trades and tests, then what the tests taught.
+    case rest(UUID), record(UUID), taught(UUID)
     case testing(UUID), test(UUID)
     case writeUp(UUID)
     /// Which strategy a trade belongs to.
@@ -18,7 +18,8 @@ struct PlaybookView: View {
 
     var body: some View {
         switch page {
-        case .trades(let id): TradesOfIt(id: id)
+        case .rest(let id): RestOfStrategyPage(id: id)
+        case .record(let id): RecordPage(id: id)
         case .taught(let id): TaughtPage(id: id)
         case .write: WriteStrategy()
         case .strategy(let id): StrategyPage(id: id)
@@ -162,74 +163,6 @@ struct Typing: View {
     }
 }
 
-// MARK: The list
-
-struct WriteAStrategy: View {
-    @Environment(Pit.self) private var pit
-    var body: some View { BottomAction(label: "Write a strategy") { pit.open(.write) }; Rule(faint: true) }
-}
-
-/// Every strategy with its counts, the last one used first. It has no top or bottom of its own.
-struct StrategyList: View {
-    @Environment(Pit.self) private var pit
-
-    var body: some View {
-        let strategies = pit.playbook.picks(pit.store.signed).compactMap { pit.playbook.strategy($0.id) }
-        PlaybookGround {
-            PlaybookTrouble()
-            if strategies.isEmpty {
-                PlaybookWords(title: "No strategies yet", text: "Write down what you wait for, where you get in and where you’re wrong. Then it’s there to pick when you check in.")
-            }
-            ForEach(strategies) { block($0) }
-            if pit.sync.isOn { Block { BlockRow(name: "See what others trade") { pit.open(.others) } } }
-        }
-    }
-
-    private func block(_ strategy: Strategy) -> some View {
-        let trades = Score(pit.ledger.book.trades.filter { $0.strategy == strategy.id }), tests = pit.playbook.tests(of: strategy.id).count
-        let counts = trades.all + tests == 0 ? "not traded or tested yet" : [trades.all > 0 ? trades.all.of("trade") : nil, tests > 0 ? tests.of("test") : nil].compactMap { $0 }.joined(separator: ", ")
-        return Button { pit.open(.strategy(strategy.id)) } label: {
-            Block {
-                HStack(spacing: 10) {
-                    Text(strategy.name).font(.pitButton(20)).tracking(-0.3).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold))
-                }
-                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 52)
-                Hair()
-                FactsRow(Fact.counts(trades, tests: tests))
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressed())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(strategy.name), \(counts)")
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
-private extension Fact {
-    static func counts(_ trades: Score, tests: Int) -> [Fact] {
-        let traded = trades.all > 0
-        return [Fact(name: "Real trades", value: traded ? "\(trades.all)" : "Not yet"),
-                Fact(name: "Made money", value: traded ? trades.won.of("time") : "–"),
-                Fact(name: "Tests", value: tests > 0 ? "\(tests)" : "Not yet")]
-    }
-}
-
-/// The phone couldn't write the last change down.
-private struct PlaybookTrouble: View {
-    @Environment(Pit.self) private var pit
-    var body: some View {
-        if pit.playbook.saveFailed {
-            Button { pit.playbook.save() } label: {
-                Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
-                    .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12).contentShape(Rectangle())
-            }
-            .foregroundStyle(Color.panelInk).background(Color.panel)
-        }
-    }
-}
-
 // MARK: Writing
 
 /// A name, then six short lines. Every line can be skipped.
@@ -298,18 +231,27 @@ private struct EditWords: View {
 
     var body: some View {
         let strategy = pit.playbook.strategy(id)
-        Asking(left: strategy?.name ?? "", cancel: { pit.open(.strategy(id)) }, phrases: [.app(line?.start ?? "I call it"), .blank], largest: 76) {
+        Asking(left: strategy?.name ?? "", cancel: goBack, phrases: [.app(line?.start ?? "I call it"), .blank], largest: 76) {
             Tray(question: line?.question ?? "Days I already signed keep the old name.") {
                 Typing(label: line == nil ? "Name" : "In my words", text: Binding { text ?? "" } set: { text = $0 }, ideas: line?.ideas ?? [])
                 Main(label: typed.isEmpty && line != nil ? "Take the line out" : "Keep it", carries: false) {
                     pit.playbook.edit(id) { if let line { $0.write(typed, line) } else { $0.name = typed } }
-                    pit.open(.strategy(id))
+                    goBack()
                 }
                 .disabled(typed.isEmpty && (line == nil || strategy?.words[line!] == nil))
                 .padding(.vertical, 12)
             }
         }
         .onAppear { if text == nil { text = (line.map { strategy?.words[$0] } ?? strategy?.name) ?? "" } }
+    }
+
+    /// To the page the line stands on.
+    private func goBack() {
+        if let line, !Strategy.Line.inTheMoment.contains(line) {
+            pit.open(.rest(id))
+        } else {
+            pit.open(.strategy(id))
+        }
     }
 }
 
@@ -320,7 +262,7 @@ private struct MoreLines: View {
 
     var body: some View {
         let strategy = pit.playbook.strategy(id)
-        Asking(left: strategy?.name ?? "", cancel: { pit.open(.strategy(id)) }, phrases: [.mine((strategy?.name ?? "").ended), .blank], largest: 76) {
+        Asking(left: strategy?.name ?? "", cancel: { pit.open(.rest(id)) }, phrases: [.mine((strategy?.name ?? "").ended), .blank], largest: 76) {
             Tray(question: "Which line do I want to add?") {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -333,98 +275,6 @@ private struct MoreLines: View {
                 .frame(maxHeight: 420).fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-}
-
-// MARK: One strategy
-
-private struct StrategyPage: View {
-    let id: UUID
-    @Environment(Pit.self) private var pit
-    @State private var removing = false
-    @State private var sharing = false
-
-    var body: some View {
-        if let strategy = pit.playbook.strategy(id) {
-            let trades = pit.ledger.book.trades.filter { $0.strategy == id }, tests = pit.playbook.tests(of: id)
-            let real = Score(trades), tested = Score(tests), taught = pit.playbook.writeUps(of: id).count
-            Screen {
-                BackBar(to: "Strategies", back: { pit.show(.strategies) }) {
-                    MoreMenu {
-                        Button("Make a picture") { pit.open(.picture(id)) }
-                        Button("Rename") { pit.open(.rename(id)) }
-                        Button("Remove", role: .destructive) { removing = true }
-                    }
-                }
-                PlaybookTitle(name: strategy.name, note: strategy.shared ? "Shared with other traders" : "Only I see this")
-            } content: {
-                PlaybookGround {
-                    PlaybookTrouble()
-                    Block {
-                        FactsRow(Fact.counts(real, tests: tested.all) + [Fact(name: "Tests net", value: tested.all == 0 ? "–" : tested.sum)])
-                    }
-                    if 1..<Score.enough ~= max(real.all, tested.all) { PlaybookNote(text: "Under \(Score.enough), luck does most of the talking.") }
-                    Block {
-                        ForEach(strategy.written, id: \.self) { line in
-                            BlockRow(name: line.start, value: strategy.words[line] ?? "", style: .over) { pit.open(.line(id, line)) }
-                            if line != strategy.written.last || strategy.written.count < Strategy.Line.allCases.count { Hair() }
-                        }
-                        if strategy.written.count < Strategy.Line.allCases.count { BlockRow(name: "Add a line") { pit.open(.lines(id)) } }
-                    }
-                    if real.all + taught > 0 {
-                        Block {
-                            if real.all > 0 { BlockRow(name: "My trades of it", value: "\(real.all)") { pit.open(.trades(id)) } }
-                            if real.all > 0, taught > 0 { Hair() }
-                            if taught > 0 { BlockRow(name: "What the tests taught me", value: "\(taught)") { pit.open(.taught(id)) } }
-                        }
-                    }
-                }
-            } panel: {
-                HStack(spacing: 10) {
-                    PanelButton(label: "Test it") { pit.open(.testing(id)) }
-                    if pit.sync.isOn || strategy.shared {
-                        PanelButton(label: strategy.shared ? "Stop sharing" : "Share it", filled: false) {
-                            if strategy.shared { pit.playbook.edit(id) { $0.shared = false } } else { sharing = true }
-                        }
-                    }
-                }
-                .padding(.bottom, 4)
-            }
-            .confirmationDialog("Remove \(strategy.name)?", isPresented: $removing, titleVisibility: .visible) {
-                Button("Remove it", role: .destructive) { pit.playbook.remove(strategy: id); pit.show(.strategies) }
-            } message: { Text("Its tests and write-ups go too. Real trades stay in my log.") }
-            .confirmationDialog("Share \(strategy.name)?", isPresented: $sharing, titleVisibility: .visible) {
-                Button("Share these lines") { pit.playbook.edit(id) { $0.shared = true } }
-            } message: { Text("Anyone on \(Bundle.main.appName) can read these lines and copy them. My trades, tests and counts stay private.") }
-        } else {
-            Color.paper.onAppear { pit.show(.strategies) }
-        }
-    }
-}
-
-/// Every real trade of one strategy, newest first.
-private struct TradesOfIt: View {
-    let id: UUID
-    @Environment(Pit.self) private var pit
-
-    var body: some View {
-        let trades = Array(pit.ledger.book.trades.filter { $0.strategy == id }.sorted { $0.at > $1.at })
-        Screen {
-            BackBar(to: pit.playbook.strategy(id)?.name ?? "Strategy", back: { pit.open(.strategy(id)) }) {}
-            PlaybookTitle(name: "My trades of it")
-        } content: {
-            PlaybookGround {
-                if trades.isEmpty { PlaybookWords(title: "None yet", text: "A trade in the plan lands here by itself on days I wait for this one.") } else { Block {
-                    LazyVStack(spacing: 0) {
-                        ForEach(trades) { trade in
-                            BlockRow(name: trade.result.signedDollars, value: "\(trade.side.rawValue.capitalized) \(trade.market), \(trade.day.short)") { pit.page = .trade(trade.id) }
-                                .modifier(Marked(on: !trade.inPlan))
-                            if trade.id != trades.last?.id { Hair() }
-                        }
-                    }
-                } }
-            }
-        } panel: {}
     }
 }
 
@@ -488,33 +338,12 @@ struct SetupTray: View {
     }
 }
 
-/// On a trade's page: which strategy it was, and a way to change that.
-struct StrategyOfTrade: View {
-    let trade: Trade
-    @Environment(Pit.self) private var pit
-
-    var body: some View {
-        let strategy = pit.playbook.strategy(trade.strategy)
-        if !pit.playbook.book.strategies.isEmpty {
-            Button { pit.open(.link(trade.id)) } label: {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(strategy.map { "Setup: \($0.name)" } ?? "Not one of my strategies").multilineTextAlignment(.leading)
-                    Spacer()
-                    Text("Change").underline()
-                }
-                .font(.pitLabel(16)).frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(Pressed())
-        }
-    }
-}
-
 private struct LinkPage: View {
     let id: UUID
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        Asking(left: "", cancel: { pit.page = .trade(id) }, phrases: [.app("This trade was"), .blank], largest: 84) {
+        Asking(left: "", cancel: { pit.page = .moreOfTrade(id) }, phrases: [.app("This trade was"), .blank], largest: 84) {
             Tray(question: "Which of my strategies was it?") {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -534,6 +363,6 @@ private struct LinkPage: View {
         pit.ledger.change { book in
             if let i = book.trades.firstIndex(where: { $0.id == id }) { book.trades[i].strategy = strategy }
         }
-        pit.page = .trade(id)
+        pit.page = .moreOfTrade(id)
     }
 }

@@ -88,7 +88,7 @@ final class FloorTests: XCTestCase {
 
     func testSharingATrade() {
         launch()
-        tap("tab Journal"); tap("Trades"); open("$75"); tap("Share on the Floor")
+        tap("tab Journal"); tap("Trades"); open("$75"); tap("Share it")
         says("Everyone on the Floor will see this"); shot("81f-share"); tap("Share it")
         says("No replies yet"); says("I lost $75"); shot("81g-shared")
         more("Stop sharing"); tap("Stop sharing")

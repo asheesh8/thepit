@@ -170,6 +170,8 @@ extension Playbook: Companion {
 
     /// Runs after every write anywhere in the app, so it only asks the server when something here changed, or after a while.
     @MainActor func sync(_ trader: Trader) async throws {
+        // An empty book would look like everything was deleted.
+        guard !isLocked else { return }
         for _ in 0..<5 {
             let stale = asked.map { Date.now.timeIntervalSince($0) > 120 } ?? true
             guard stale || waiting(trader.id) else { return }

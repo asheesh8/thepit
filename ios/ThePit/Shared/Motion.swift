@@ -41,6 +41,8 @@ final class Motion {
         let frame: CGRect
         /// The words stand on the panel itself, so they leave a gap there. A filled button stays filled.
         let bare: Bool
+        /// What the words stand on.
+        var behind = Motion.panelColor
     }
 
     /// Stretches every movement, so it can be looked at in slow motion.
@@ -427,7 +429,7 @@ final class Stage: UIView {
                 if let picked, picked.bare {
                     // The picked words leave a gap as soon as they set off.
                     let gap = UIView(frame: picked.frame.insetBy(dx: -3, dy: -1).offsetBy(dx: 0, dy: -panel.frame.minY))
-                    gap.backgroundColor = UIColor(Motion.panelColor)
+                    gap.backgroundColor = UIColor(picked.behind)
                     gap.isHidden = true
                     panel.addSubview(gap)
                     self.gap = gap
@@ -736,13 +738,14 @@ struct Lifts: ViewModifier {
     let id: UUID
     let text: String
     var bare = true
+    var behind = Motion.panelColor
     @Environment(Motion.self) private var motion: Motion?
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { motion?.labels[id] = .init(text: text, frame: $0, bare: bare) }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { motion?.labels[id] = .init(text: text, frame: $0, bare: bare, behind: behind) }
             .onChange(of: text) { _, new in
-                if let old = motion?.labels[id] { motion?.labels[id] = .init(text: new, frame: old.frame, bare: bare) }
+                if let old = motion?.labels[id] { motion?.labels[id] = .init(text: new, frame: old.frame, bare: bare, behind: behind) }
             }
             .onDisappear { motion?.labels[id] = nil }
     }
@@ -791,12 +794,13 @@ struct Tally: View {
 struct Flying<Words: View>: View {
     let text: String
     var across = true
+    var behind = Motion.panelColor
     let action: () -> Void
     @ViewBuilder var words: (Lifts) -> Words
     @Environment(Motion.self) private var motion: Motion?
     @State private var id = UUID()
 
     var body: some View {
-        Button { motion?.lift(id, across: across); action() } label: { words(Lifts(id: id, text: text)) }.buttonStyle(Pressed())
+        Button { motion?.lift(id, across: across); action() } label: { words(Lifts(id: id, text: text, behind: behind)) }.buttonStyle(Pressed())
     }
 }
