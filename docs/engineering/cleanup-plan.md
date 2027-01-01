@@ -31,7 +31,7 @@ If two phones each have an account called "Apex", sync renames one to "Apex #2".
 
 The rename in the accounts screen gets this right. There are two copies of one rule, and one forgot something.
 
-Fix: one `renameAccount` in `Ledger`, used by both. Android has the same code, which was read but not run. Sync is switched off today, so nobody has been hit by this.
+Fix: one `renameAccount` in `Ledger`, used by both. Android is fixed in `1f0422c`. Its tests found a second effect: the room taken for the day also stayed on the old name, so opening the check-in again gave the day's losses back. The iPhone needs a test for that too. Sync is switched off today, so nobody has been hit by this.
 
 ## What is hard to read or in the wrong place, worst first
 
