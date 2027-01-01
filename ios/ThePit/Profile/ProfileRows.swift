@@ -36,15 +36,13 @@ struct WhyAndBadgesRows: View {
 
 // MARK: Getting back
 
-/// Why I trade and Badges open from my page on the Floor, and from My account and data while nobody is
-/// signed in. They go back to where they were opened.
+/// Why I trade and Badges go back to where they were opened.
 extension Pit {
-    /// On the Floor and in Chats these two are only on my page. My account and data doesn't have them there.
-    private var cameFromMyPage: Bool { tab == .floor || tab == .chats }
-
-    var profileWayBackName: String { cameFromMyPage ? "My page" : "My account and data" }
+    var profileWayBackName: String {
+        beforeProfilePage == .accountAndData ? "My account and data" : "My page"
+    }
 
     func leaveProfilePage() {
-        page = cameFromMyPage ? .tabs : .accountAndData
+        page = beforeProfilePage
     }
 }

@@ -48,9 +48,9 @@ final class Pit {
     @ObservationIgnored let motion = Motion()
     /// What Today last said they can still lose, so the next number can count from it.
     @ObservationIgnored var shown: Int?
-    var tab = Tab.today
+    var tab = Tab.today { didSet { floor.tabName = tabName } }
     /// What Journal is open at. It stays there while other tabs are looked at.
-    var journal = JournalPart.trades
+    var journal = JournalPart.trades { didSet { floor.tabName = tabName } }
     var page = Page.tabs {
         willSet {
             guard newValue != page else { return }
@@ -70,6 +70,8 @@ final class Pit {
     private(set) var beforeTrade = Page.tabs
     /// Learn to journal opens from Settings and from an empty Days.
     private(set) var beforeLearn = Page.settings
+    /// Why I trade and Badges open from my page, and from My account and data while nobody is signed in.
+    private(set) var beforeProfilePage = Page.tabs
     var day = TradingDay()
     /// Which trades the Journal shows.
     var tradeFilter = TradeFilter()
@@ -101,6 +103,7 @@ final class Pit {
         notices = NoticeBook(sync: sync, defaults: defaults)
         // Here and not on a screen: a phone woken by a call shows none.
         calls.startListening(alerts: alerts, isSignedIn: sync.isOn)
+        floor.tabName = tabName
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -118,7 +121,7 @@ final class Pit {
     /// The day may have changed while the app was asleep.
     func refresh() {
         let now = TradingDay()
-        if now != day { day = now; page = .tabs; tab = .today }
+        if now != day { day = now; show(.today) }
         ledger.open(day)
         boss.openIfLocked()
     }
@@ -147,12 +150,18 @@ final class Pit {
     @MainActor var tabs: [Tab] { Tab.allCases.filter { ($0 != .floor && $0 != .chats) || floor.home != nil } }
     /// What the page under an opened one is called, for its way back.
     @MainActor var under: String {
-        switch tab {
-        case .journal: journal.rawValue
-        // Settings can open from my page there, and goes back to it.
-        case .floor, .chats: floor.path.isEmpty ? tab.rawValue : floor.under(nil)
-        case .today, .accounts: tab.rawValue
-        }
+        // Settings can open from my page, and goes back to it.
+        floor.path.isEmpty ? tabName : floor.under(nil)
+    }
+
+    private var tabName: String { tab == .journal ? journal.rawValue : tab.rawValue }
+
+    /// My own page, over the tab I'm on.
+    func openMyPage() {
+        page = .tabs
+        // Only the Floor and Chats say where their panel is, so over another tab nothing should slide from there.
+        if tab != .floor && tab != .chats { floor.panel = 0 }
+        floor.open(.me)
     }
 
     /// What a page is called on the way back to it.
@@ -171,6 +180,7 @@ final class Pit {
         case (.day, .tabs), (.day, .thisWeek): beforeDay = page
         case (.trade, .tabs), (.trade, .dayTrades), (.trade, .playbook): beforeTrade = page
         case (.learn, _): beforeLearn = page
+        case (.whyITrade, _), (.badges, _): beforeProfilePage = page
         default: break
         }
     }
@@ -178,6 +188,8 @@ final class Pit {
     func show(_ tab: Tab) {
         self.tab = tab
         page = .tabs
+        // The tabs share one path of opened pages, so each starts at its own first page.
+        floor.path = []
         earlier = nil
         earlierMonth = nil
     }
@@ -228,17 +240,19 @@ struct RootView: View {
         Group {
             switch pit.page {
             case .tabs:
-                switch pit.tab {
-                case .today: TodayView()
-                case .journal:
-                    switch pit.journal {
-                    case .trades: TradeListView()
-                    case .days: DaysView()
-                    case .strategies: StrategiesView()
+                TabUnderFloorPages {
+                    switch pit.tab {
+                    case .today: TodayView()
+                    case .journal:
+                        switch pit.journal {
+                        case .trades: TradeListView()
+                        case .days: DaysView()
+                        case .strategies: StrategiesView()
+                        }
+                    case .accounts: AccountsView()
+                    case .floor: FloorView()
+                    case .chats: FloorView(chats: true)
                     }
-                case .accounts: AccountsView()
-                case .floor: FloorView()
-                case .chats: FloorView(chats: true)
                 }
             case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, strategies: pit.playbook.picks(pit.store.signed), leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
@@ -347,7 +361,7 @@ struct TabWords: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(pit.tabs, id: \.self) { tab in
-                Button { open(tab) } label: { label(of: tab) }
+                Button { pit.show(tab) } label: { label(of: tab) }
                     .buttonStyle(Pressed())
                     .accessibilityAddTraits(pit.tab == tab ? .isSelected : [])
                     .accessibilityIdentifier("tab \(tab.rawValue)")
@@ -384,11 +398,6 @@ struct TabWords: View {
         .contentShape(Rectangle())
     }
 
-    /// Floor and Chats share one path, so each starts at its own first page.
-    private func open(_ tab: Tab) {
-        if tab == .floor || tab == .chats { pit.floor.path = [] }
-        pit.show(tab)
-    }
 }
 
 /// The top of a tab: its name, and the way to my own page from anywhere.

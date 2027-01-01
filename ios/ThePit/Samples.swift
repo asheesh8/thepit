@@ -52,6 +52,7 @@ enum Samples {
             defaults: defaults
         )
         if arguments.contains("-calls") { pretendCalls(pit, arguments) }
+        if arguments.contains("-my-page") { pit.openMyPage() }
         return pit
     }
 
