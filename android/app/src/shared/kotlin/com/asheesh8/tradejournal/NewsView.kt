@@ -31,7 +31,7 @@ fun NewsView() {
         Ground {
             Block {
                 Box(Modifier.fillMaxWidth().padding(vertical = 18.dp), Alignment.Center) {
-                    SessionDial(day, now, today.map { it.at })
+                    SessionDial(day, now, today.filter { it.kind.isBig }.map { it.at })
                 }
             }
             Block {

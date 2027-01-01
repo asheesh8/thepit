@@ -93,7 +93,7 @@ abstract class ScreenFlows {
         tab("Journal"); part("Trades"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
         says("traded again"); shot("67-after-the-close")
         tab("Journal"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
-        says("I said I’d stop at"); shot("68-past-the-stop")
+        says("I was down \$370"); shot("68-past-the-stop")
         tap("Close the day"); tap("did it"); tap("kept my limits"); says("but went past my loss"); shot("69-log-disagrees")
         tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("Friday is closed."); tab("Journal"); part("Days"); tapStarting("This week"); says("3 of 5 days")
     }

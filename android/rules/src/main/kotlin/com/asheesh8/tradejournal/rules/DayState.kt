@@ -11,10 +11,7 @@ enum class Why {
     /** They signed that they wouldn't trade, and did. */
     noTrade,
     /** They closed the day, and then traded. */
-    reopened;
-
-    /** Stopping because they felt like it isn't an alarm. */
-    val isLimit get() = this != chose
+    reopened
 }
 
 /** What today allows, worked out from the signed check-in, the trades and the account. */

@@ -164,7 +164,8 @@ fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier
         say(width - 4, c + 4, hour(from.plusSeconds(21600), time), 11f / grow, at = 1f); say(4f, c + 4, hour(from.plusSeconds(64800), time), 11f / grow, at = 0f)
         for (session in Session.entries) session.hours(day)?.let { open -> arc(c, (if (session == Session.newYork) 103f else 117f) * k, turn(open.opens) * 360 - 90, (turn(open.closes) - turn(open.opens)) * 360, if (now >= open.closes) look.panelLine else look.ink, 10f) }
         for (release in releases) dot(x(87f, turn(release)), y(87f, turn(release)), 3f)
-        if (turn(now) in 0f..1f) ray(turn(now), 146f, 78f, look.mark, 2.5f)
+        // The hand stops outside the dots, so one that is due now still reads as its own mark.
+        if (turn(now) in 0f..1f) ray(turn(now), 146f, 95f, look.mark, 2.5f)
         say(c, c + if (under) 14 else 4, shown.substringBefore(' '), 46f / grow, look.ink, Bold)
         if (!under) say(c, c + 26, left, 14f / grow)
     } }
