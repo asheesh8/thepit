@@ -174,7 +174,7 @@ struct PeoplePage: View {
             }
             .scrollDismissesKeyboard(.immediately)
             FloorTray {
-                Typing(label: "Their name", text: $search, limit: 40, focus: false).textInputAutocapitalization(.never).autocorrectionDisabled().padding(.bottom, 14)
+                FloorTyping(label: "Their name", text: $search, limit: 40, focus: false).textInputAutocapitalization(.never).autocorrectionDisabled().padding(.bottom, 14)
             }
         }
         .task(id: [search, "\(pit.floor.path.last?.page == .people)"]) {
@@ -328,7 +328,7 @@ struct MePage: View {
             .disabled(working)
             Rule(faint: true)
         case .name:
-            Typing(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()
+            FloorTyping(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()
             Text("Small letters, numbers and _. It changes on the website too.").font(.pitLabel(15)).padding(.top, 8)
             ending(ready: clean.count >= 3) { $0.name = clean }
         case .markets:
@@ -346,7 +346,7 @@ struct MePage: View {
             }
             ending(ready: true) { $0.markets = Self.markets.filter(chosen.contains) }
         case .bio:
-            Typing(label: "How I trade, in a line or two", text: $text, limit: 160)
+            FloorTyping(label: "How I trade, in a line or two", text: $text, limit: 160)
             ending(ready: true) { $0.bio = text.trimmed }
         }
     }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Typing on the panel, as many lines as it takes.
-struct Typing: View {
+struct FloorTyping: View {
     let label: String
     @Binding var text: String
     var limit = 500
@@ -74,7 +74,7 @@ struct ItemPage: View {
             }
             FloorTray(tabs: !writing) {
                 if writing {
-                    Typing(label: under == nil ? "What do you want to say?" : "Answer \(under!.name)", text: $text)
+                    FloorTyping(label: under == nil ? "What do you want to say?" : "Answer \(under!.name)", text: $text)
                     HStack(spacing: 20) {
                         Plain(label: "Cancel") { writing = false; text = "" }
                         Main(label: "Reply", action: send).disabled(working || text.trimmed.isEmpty)
@@ -167,7 +167,7 @@ struct CallOutPage: View {
         Asking(left: "", back: what == nil ? nil : { what = nil }, cancel: leave, phrases: phrases, largest: what == nil ? 76 : 60) {
             if let what {
                 Tray(question: "Say why, if you want to.") {
-                    Typing(label: "Because", text: $because, limit: 300)
+                    FloorTyping(label: "Because", text: $because, limit: 300)
                     Main(label: because.trimmed.isEmpty ? "Leave it at that" : "Say it") { send(what) }.disabled(working).padding(.vertical, 12)
                 }
             } else {

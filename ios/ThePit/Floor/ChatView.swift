@@ -145,7 +145,7 @@ struct ChatView: View {
                     Text("We can’t write to each other unless we both follow each other.").font(.pitButton(20)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
                 } else {
                     HStack(alignment: .bottom, spacing: 14) {
-                        Typing(label: chat.map { "Message \($0.name)" } ?? "Message", text: $text, limit: 2000, focus: false)
+                        FloorTyping(label: chat.map { "Message \($0.name)" } ?? "Message", text: $text, limit: 2000, focus: false)
                         Button("Send", action: send).font(.pitButton(21)).buttonStyle(Reach(.trailing)).disabled(text.trimmed.isEmpty).opacity(text.trimmed.isEmpty ? 0.6 : 1)
                     }
                     .padding(.bottom, 14)
@@ -277,7 +277,7 @@ struct NewChatPage: View {
         Asking(left: "New chat", back: naming ? { naming = false } : nil, cancel: leave, phrases: phrases, largest: 72) {
             if naming {
                 Tray(question: "What’s the group called?") {
-                    Typing(label: "The group’s name", text: $title, limit: 40)
+                    FloorTyping(label: "The group’s name", text: $title, limit: 40)
                     Main(label: "Open the group", action: start).disabled(title.trimmed.isEmpty || working).padding(.vertical, 12)
                 }
             } else {
