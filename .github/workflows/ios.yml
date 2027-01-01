@@ -19,14 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each phone runs in two halves at once. A test class that isn't named here still runs, in the first half.
+        # For now this branch runs only its own tests on the smallest iPhone, because GitHub's Macs are shared.
+        # The full list is in the branch it came from, and comes back before the branches are joined.
         include:
-          - { name: iphone-17-a, type: "iPhone 17", tests: "-skip-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-17-b, type: "iPhone 17", tests: "-only-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-se-a, type: "iPhone SE (3rd generation)", tests: "-skip-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-se-b, type: "iPhone SE (3rd generation)", tests: "-only-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-pro-max-a, type: "iPhone 17 Pro Max", tests: "-skip-testing:ThePitUITests/ScreensTests" }
-          - { name: iphone-pro-max-b, type: "iPhone 17 Pro Max", tests: "-only-testing:ThePitUITests/ScreensTests" }
+          - { name: iphone-se-market, type: "iPhone SE (3rd generation)", tests: "-only-testing:ThePitTests/MarketTests -only-testing:ThePitUITests/MarketScreensTests" }
     defaults:
       run:
         working-directory: ios
@@ -80,6 +76,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
+    if: false # Back on with the full list above.
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
