@@ -29,6 +29,7 @@ import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.HabitAnswer
 import com.asheesh8.tradejournal.rules.Level
 import com.asheesh8.tradejournal.rules.Mood
+import com.asheesh8.tradejournal.rules.Own
 import com.asheesh8.tradejournal.rules.Promise
 import com.asheesh8.tradejournal.rules.Push
 import com.asheesh8.tradejournal.rules.Setup
@@ -157,9 +158,13 @@ fun CheckInView(note: String?) {
                 Step.habit -> Tray(checkIn.habit!!.question) { for (option in HabitAnswer.entries) Answer(option.label, 38, 66) { answer { it.copy(habitAnswer = option) } } }
                 Step.room -> RoomTray(pit.store.accounts) { account -> answer { it.answer(account) } }
                 Step.stop -> StopTray(checkIn.account?.room ?: 0, checkIn.stop ?: previous?.stop, last(previous?.stop != null, "filled in")) { stop -> answer { it.copy(stop = stop) } }
-                Step.setup -> Tray("What setup are you waiting for?" + last(previous?.setup != null, "first")) {
-                    for (option in Setup.entries.startingWith(previous?.setup)) Answer(option.label, 28, 48) { answer { it.answer(option) } }
-                }
+                Step.setup -> SetupTray(
+                    strategies = pit.playbook.listByLastUse(pit.store.signed).map { Own(it.id, it.name) },
+                    previous = previous,
+                    note = { last(it, "first") },
+                    chooseOwn = { own -> answer { it.answer(own) } },
+                    chooseSetup = { setup -> answer { it.answer(setup) } },
+                )
                 Step.level -> Tray("Which level?") {
                     Level.entries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth()) { pair.forEachIndexed { i, option -> Answer(option.label, 27, 56, Modifier.weight(if (i == 0) 1.15f else 1f)) { answer { it.copy(level = option) } } } }
@@ -175,7 +180,7 @@ fun CheckInView(note: String?) {
     }
 }
 
-private fun <T> List<T>.startingWith(first: T?) = if (first == null || first !in this) this else listOf(first) + filter { it != first }
+fun <T> List<T>.startingWith(first: T?) = if (first == null || first !in this) this else listOf(first) + filter { it != first }
 
 /** A setting that is already filled in, and a way to change it. */
 @Composable

@@ -129,6 +129,26 @@ private fun Here(pit: Pit) {
         is Page.MonthNumbers -> MonthNumbersView(page.day)
         Page.ShowOnly -> ShowOnlyView()
         is Page.TradeDetails -> key(page) { TradeDetailsView(page.id) }
+        is Page.TradePrices -> TradePricesView(page.id)
+        is Page.AccountOfTrade -> AccountOfTradeView(page.id)
+        Page.TradesWithoutAccount -> TradesWithoutAccountView()
+        is Page.LinkTrade -> LinkTradeView(page.id)
+        Page.WriteStrategy -> WriteStrategyView()
+        is Page.OneStrategy -> key(page) { StrategyView(page.id) }
+        is Page.RestOfStrategy -> RestOfStrategyView(page.id)
+        is Page.RenameStrategy -> EditStrategyView(page.id, line = null)
+        is Page.EditLine -> key(page) { EditStrategyView(page.id, page.line) }
+        is Page.AddLine -> AddLineView(page.id)
+        is Page.StrategyPicture -> StrategyPictureView(page.id)
+        is Page.StrategyRecord -> key(page) { StrategyRecordView(page.id) }
+        is Page.Testing -> TestingView(page.id)
+        is Page.OneTest -> key(page) { OneTestView(page.id) }
+        is Page.WriteUpTests -> WriteUpTestsView(page.id)
+        is Page.Taught -> TaughtView(page.id)
+        Page.SharedStrategies -> SharedStrategiesView()
+        is Page.PersonStrategies -> PersonStrategiesView(page.id, page.name)
+        is Page.SharedStrategy -> SharedStrategyView(page.id)
+        is Page.ReportStrategy -> ReportStrategyView(page)
         is Page.LimitMoves -> LimitMovesView(page.id)
         Page.FeesAndPayouts -> MoneyView()
         Page.News -> NewsView()
@@ -241,8 +261,8 @@ fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Uni
     val pit = LocalPit.current
     Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         top()
-        if (pit.ledger.saveFailed || pit.store.saveFailed) On(LocalLook.current.onPanel) {
-            Tap({ pit.ledger.save(); pit.store.save() }, Modifier.fillMaxWidth().background(LocalSurface.current.back).marked(true).page().padding(vertical = 12.dp)) {
+        if (pit.ledger.saveFailed || pit.store.saveFailed || pit.playbook.saveFailed) On(LocalLook.current.onPanel) {
+            Tap({ pit.ledger.save(); pit.store.save(); pit.playbook.save() }, Modifier.fillMaxWidth().background(LocalSurface.current.back).marked(true).page().padding(vertical = 12.dp)) {
                 Label("This phone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.", 16)
             }
         }

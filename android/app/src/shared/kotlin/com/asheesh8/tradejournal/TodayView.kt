@@ -154,7 +154,7 @@ private fun ClosedDay() {
             }
         },
     ) {
-        Words(listOf(mine(pit.day.name), app("is closed.")), 68)
+        Words(listOf(app("The day is"), mine("closed.")), 68)
         Words(howItWent, 24, Modifier.padding(top = 12.dp))
     }
 }

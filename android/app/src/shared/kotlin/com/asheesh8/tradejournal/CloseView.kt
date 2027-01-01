@@ -86,7 +86,7 @@ fun CloseView(day: TradingDay) {
             if (account != null) {
                 val typed = at.digits.toIntOrNull()
                 if (at.turn == Turn.balance) return words + app("${account.name} closed at") + if (at.fixing && typed != null) mine(typed.balance) else blank
-                at.balance?.let { words = words + app("${account.name} closed at") + mine("${it.balance}.") }
+                // It was confirmed on that page, so the last reading leaves it out.
             }
         } else {
             words = words + listOf(app("I"), mine("didn’t trade,"), app("and that counts."))

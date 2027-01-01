@@ -20,6 +20,10 @@ interface Platform {
     fun open(link: String)
     /** Lets the trader choose where to keep a copy of everything. */
     fun saveCopy(text: String)
+    /** Lets the trader choose where to keep a picture the app made. */
+    fun savePicture(picture: ImageBitmap, name: String)
+    /** Hands a picture the app made to another app, to send or to print. */
+    fun sendPicture(picture: ImageBitmap, name: String)
     /** Lets the trader choose a picture, then hands back a JPEG no longer than [side] on any side, or null if it couldn't be read. */
     fun pickPicture(side: Int, picked: (ByteArray?) -> Unit)
     fun picture(file: File): ImageBitmap?

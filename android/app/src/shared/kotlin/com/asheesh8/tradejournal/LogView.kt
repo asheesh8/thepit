@@ -91,8 +91,11 @@ fun LogView(kind: Kind?) {
     fun set(next: Logged) { feel.performHapticFeedback(HapticFeedbackType.TextHandleMove); at = next }
     fun save(want: Want?) {
         val result = when (at.kind) { Kind.lost -> -at.amount; Kind.made -> at.amount; else -> 0 }
+        // Waiting for a strategy and trading the plan is a trade of that strategy.
+        val own = pit.checkIn.own?.takeIf { at.inPlan == true && pit.checkIn.signedAt != null }
+        val strategy = pit.playbook.findStrategy(own?.id)?.id
         pit.ledger.add(
-            Trade(day = pit.day, result = result, side = at.side, market = at.market ?: "", account = at.account, inPlan = at.inPlan ?: true, tag = at.tag, handled = at.handled, want = want),
+            Trade(day = pit.day, result = result, side = at.side, market = at.market ?: "", account = at.account, inPlan = at.inPlan ?: true, tag = at.tag, handled = at.handled, want = want, strategy = strategy),
             if (pit.checkIn.signedAt == null) null else pit.checkIn.promise,
         )
         pit.show(Tab.today)
@@ -165,7 +168,7 @@ private fun usualMarkets(pit: Pit): List<String> {
 
 /** One of two side by side, in large letters. */
 @Composable
-private fun MarketAnswer(market: String, modifier: Modifier, choose: () -> Unit) {
+fun MarketAnswer(market: String, modifier: Modifier, choose: () -> Unit) {
     val line = LocalSurface.current.line
     val height = (62 * LocalScale.current).dp.coerceAtLeast(48.dp)
     Tap(choose, modifier.fillMaxWidth().heightIn(min = height).underlined(line), says = market) {

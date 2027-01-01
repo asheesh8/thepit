@@ -20,7 +20,10 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.Habit
 import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.rules.Strategy
 import com.asheesh8.tradejournal.rules.Sync
+import com.asheesh8.tradejournal.rules.TestTrade
+import com.asheesh8.tradejournal.rules.WriteUp
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
 import kotlinx.serialization.Serializable
@@ -112,7 +115,20 @@ fun LearnView() {
     }
 }
 
-@Serializable private data class Copy(val checkIns: List<CheckIn>, val book: Ledger.Book)
+@Serializable private data class Copy(
+    val checkIns: List<CheckIn>,
+    val book: Ledger.Book,
+    val strategies: List<Strategy>,
+    val tests: List<TestTrade>,
+    val writeUps: List<WriteUp>,
+)
+
+private fun writeCopy(pit: Pit): String {
+    val playbook = pit.playbook.book
+    val copy = Copy(pit.store.signed, pit.ledger.book, playbook.strategies, playbook.tests, playbook.writeUps)
+    return readable.encodeToString(Copy.serializer(), copy)
+}
+
 private val readable = Json { prettyPrint = true; encodeDefaults = true; explicitNulls = false }
 
 /** Where the answers live, and how to take them or delete them. */
@@ -133,13 +149,13 @@ fun AboutView() {
         }
         // The account goes first. If it can't be reached, this phone keeps everything too.
         val erase = { if (!sync.busy || !sync.isOn) pit.work { if (sync.erase()) pit.erase() else { failed = true; erasing = false } } }
-        HoldPage(listOf(app("Delete"), mine("every check-in, trade, account and note"), app(where)), 50f, "Hold to delete", "Hold to delete", "Can’t hold? Tap here instead", erase) {
+        HoldPage(listOf(app("Delete"), mine("every check-in, trade, account, strategy and note"), app(where)), 50f, "Hold to delete", "Hold to delete", "Can’t hold? Tap here instead", erase) {
             TopBar("My data") { Small("Cancel") { erasing = false } }
         }
         return
     }
     Page("My data", {
-        Button("Save a copy") { platform.saveCopy(readable.encodeToString(Copy.serializer(), Copy(pit.store.signed, pit.ledger.book))) }
+        Button("Save a copy") { platform.saveCopy(writeCopy(pit)) }
         Linked("Delete everything", Modifier.fillMaxWidth()) { erasing = true }
     }) {
         if (failed) Block(marked = true) { Said("Couldn’t reach $name, so nothing was deleted.") }

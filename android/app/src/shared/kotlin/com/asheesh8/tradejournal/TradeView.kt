@@ -19,7 +19,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Instrument
 import com.asheesh8.tradejournal.rules.Trade
+import com.asheesh8.tradejournal.rules.multiple
 import com.asheesh8.tradejournal.rules.signedDollars
+import com.asheesh8.tradejournal.rules.signedR
 
 /** One trade: what it made, and whether it was in the plan. */
 @Composable
@@ -156,20 +158,38 @@ fun TradeDetailsView(id: String) {
                     Said("That picture couldn’t be saved. Try another one.")
                 }
             }
-            val account = pit.ledger.account(trade.account)
+            Block {
+                if (pit.playbook.book.strategies.isNotEmpty()) StrategyOfTrade(trade)
+                val isFirst = pit.playbook.book.strategies.isEmpty()
+                Detail("Entry, exit and risk", trade.pricesSaid, first = isFirst) { pit.open(Page.TradePrices(id)) }
+            }
+            val hasAccounts = pit.ledger.book.accounts.isNotEmpty()
             val answers =
                 listOfNotNull(
                     trade.handled?.let { "Once in, I" to it.label },
                     trade.want?.let { "Then I wanted" to it.label },
                 )
-            if (account != null || answers.isNotEmpty())
+            if (hasAccounts || answers.isNotEmpty())
                 Block {
-                    if (account != null)
-                        Detail("Account", account.name, first = true) { pit.open(Page.OneAccount(account.id)) }
+                    if (hasAccounts) {
+                        val account = pit.ledger.account(trade.account)?.name ?: "None"
+                        Detail("Account", account, first = true) { pit.open(Page.AccountOfTrade(id)) }
+                    }
                     answers.forEachIndexed { i, (name, answer) ->
-                        Detail(name, answer, first = i == 0 && account == null, open = null)
+                        Detail(name, answer, first = i == 0 && !hasAccounts, open = null)
                     }
                 }
         }
     }
 }
+
+@Composable
+private fun StrategyOfTrade(trade: Trade) {
+    val pit = LocalPit.current
+    val strategy = pit.playbook.findStrategy(trade.strategy)
+    Detail("Strategy", strategy?.name ?: "None of mine", first = true) { pit.open(Page.LinkTrade(trade.id)) }
+}
+
+/** "in at 21,450.25, −1R", or whichever half there is. */
+private val Trade.pricesSaid: String
+    get() = listOfNotNull(details?.prices, multiple?.signedR).joinToString(", ").ifEmpty { "Add" }

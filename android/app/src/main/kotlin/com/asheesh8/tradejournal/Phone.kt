@@ -3,6 +3,7 @@ package com.asheesh8.tradejournal
 import android.app.ActivityManager
 import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -24,9 +25,11 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -71,6 +74,62 @@ class Phone(private val activity: ComponentActivity) : Platform {
         copy = text
         try { copyTo.launch("$appName.json") } catch (_: ActivityNotFoundException) { tell("This phone has nowhere to save files.") }
     }
+
+    private var pictureToSave: Bitmap? = null
+    private val savePictureTo = activity.registerForActivityResult(CreateDocument("image/png")) { place ->
+        val picture = pictureToSave
+        pictureToSave = null
+        if (place == null) return@registerForActivityResult
+        activity.lifecycleScope.launch {
+            val isSaved = picture != null && withContext(Dispatchers.IO) { writePicture(picture, place) }
+            tell(if (isSaved) "Picture saved." else "That picture didn’t save. Try again.")
+        }
+    }
+
+    override fun savePicture(picture: ImageBitmap, name: String) {
+        pictureToSave = picture.asAndroidBitmap()
+        try {
+            savePictureTo.launch(name)
+        } catch (_: ActivityNotFoundException) {
+            tell("This phone has nowhere to save files.")
+        }
+    }
+
+    private fun writePicture(picture: Bitmap, place: Uri): Boolean =
+        try {
+            val out = activity.contentResolver.openOutputStream(place, "wt")
+            out?.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+
+    override fun sendPicture(picture: ImageBitmap, name: String) {
+        activity.lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) { keepForSending(picture.asAndroidBitmap(), name) }
+            if (file == null) return@launch tell("That picture couldn’t be made. Try again.")
+            val link = FileProvider.getUriForFile(activity, "${activity.packageName}.pictures", file)
+            val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, link)
+            // The chooser shows the picture itself only when it is given this way too.
+            send.clipData = ClipData.newRawUri(name, link)
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            activity.startActivity(Intent.createChooser(send, null))
+        }
+    }
+
+    /** One picture at a time, in the folder that Android may empty. */
+    private fun keepForSending(picture: Bitmap, name: String): File? =
+        try {
+            val folder = File(activity.cacheDir, "sent")
+            folder.deleteRecursively()
+            folder.mkdirs()
+            val file = File(folder, name)
+            val isWritten = file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            file.takeIf { isWritten }
+        } catch (_: IOException) {
+            null
+        }
 
     private var picked: ((ByteArray?) -> Unit)? = null
     private var side = CHART

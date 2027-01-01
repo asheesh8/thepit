@@ -81,7 +81,7 @@ private fun TradeList(sift: Sift) {
 @Composable
 private fun NothingLogged() = Ground {
     Block {
-        Ink(LocalSurface.current.soft) { TradeLine("MNQ", "Short MNQ", "In my plan", "−$50", off = false, says = null) }
+        Ink(LocalSurface.current.soft) { TradeLine("MNQ", "Short MNQ", "", "−$50", off = false, says = null) }
         Hair()
         val words =
             listOf(mine("Nothing logged yet."), app("Each trade gets a row like this one. It takes about ten seconds."))
@@ -151,10 +151,11 @@ fun nameInList(day: TradingDay, today: TradingDay): String {
 }
 
 @Composable
-fun TradeRow(trade: Trade) {
+fun TradeRow(trade: Trade, showsDay: Boolean = false) {
     val pit = LocalPit.current
     val why = trade.tag?.reason?.replaceFirstChar(Char::uppercase) ?: "Not in my plan"
-    val about = if (trade.inPlan) "In my plan" else why
+    // Only a trade that broke the plan says so. The page of one trade, and a screen reader, always say which.
+    val about = listOfNotNull(why.takeIf { !trade.inPlan }, trade.day.short.takeIf { showsDay }).joinToString(", ")
     val says = trade.sentence.spoken
     TradeLine(trade.market, trade.what, about, trade.result.signedDollars, off = !trade.inPlan, says = says) {
         pit.open(Page.OneTrade(trade.id))

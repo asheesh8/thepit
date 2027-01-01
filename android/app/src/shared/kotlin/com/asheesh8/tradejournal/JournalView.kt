@@ -24,15 +24,20 @@ import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.said
 
-/** What happened: every trade, and every day. */
+/** What happened: every trade and every day, and the setups they come from. */
 @Composable
-fun JournalView() = if (LocalPit.current.days) DaysView() else TradesView()
+fun JournalView() =
+    when (LocalPit.current.part) {
+        JournalPart.Trades -> TradesView()
+        JournalPart.Days -> DaysView()
+        JournalPart.Strategies -> StrategyList()
+    }
 
 @Composable
 fun JournalParts() {
     val pit = LocalPit.current
-    Segments(listOf("Trades", "Days"), if (pit.days) 1 else 0) {
-        pit.days = it == 1
+    Segments(JournalPart.entries.map { it.title }, pit.part.ordinal) {
+        pit.part = JournalPart.entries[it]
         pit.earlier = null
     }
 }

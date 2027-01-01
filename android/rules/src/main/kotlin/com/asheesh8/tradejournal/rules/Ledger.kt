@@ -24,6 +24,8 @@ class Ledger(private val file: File?) {
         val reopened: Closing? = null,
         /** The last account and room the check-in handed over. */
         val taken: Taken? = null,
+        /** The last account taken off the list, kept for the rest of its trading day in case it was a mistake. */
+        val removedAccount: PropAccount? = null,
     ) {
         fun account(id: String?, edit: (PropAccount) -> PropAccount) = copy(accounts = accounts.map { if (it.id == id) edit(it) else it })
     }
@@ -83,7 +85,7 @@ class Ledger(private val file: File?) {
 
     /** Move every account on to today's trading day. */
     fun open(day: TradingDay = TradingDay.at()) = change { book ->
-        book.copy(accounts = book.accounts.map { it.roll(day) }, hold = book.hold?.takeIf { it.day == day })
+        book.copy(accounts = book.accounts.map { it.roll(day) }, hold = book.hold?.takeIf { it.day == day }, removedAccount = book.removedAccount?.takeIf { it.day >= day })
     }
 
     fun trades(day: TradingDay) = book.trades.filter { it.day == day }
@@ -127,7 +129,22 @@ class Ledger(private val file: File?) {
     }
 
     /** Its trades stay in the journal. */
-    fun removeAccount(id: String) = change { book -> book.copy(accounts = book.accounts.filter { it.id != id }) }
+    fun removeAccount(id: String) = change { book ->
+        book.copy(
+            accounts = book.accounts.filter { it.id != id },
+            removedAccount = book.accounts.firstOrNull { it.id == id } ?: book.removedAccount,
+        )
+    }
+
+    /** The account that can still be brought back. Null once another one has its name. */
+    val returnableAccount: PropAccount?
+        get() = book.removedAccount?.takeIf { accountNamed(it.name) == null }
+
+    /** Puts it back as it was. Its trades still know it, because it keeps its id. */
+    fun bringBackAccount() {
+        val account = returnableAccount ?: return
+        change { it.copy(accounts = it.accounts + account, removedAccount = null) }
+    }
 
     fun add(trade: Trade, promise: Promise?, now: Instant = Clock.now) {
         open(trade.day)
@@ -164,11 +181,7 @@ class Ledger(private val file: File?) {
         change { book ->
             val trades = book.trades.filter { it.id != trade.id }
             val left = trades.filter { it.day == trade.day }
-            var next = book.copy(trades = trades).account(trade.account) { account ->
-                if (account.typedAt >= trade.at) return@account account
-                val own = trades.filter { it.account == trade.account && it.at > account.typedAt }
-                account.undo(trade.result, own.low - own.net)
-            }
+            var next = book.copy(trades = trades).takeBack(trade)
             // The reason for the walk may have been the mistake.
             val hold = next.hold
             if (hold != null && hold.day == trade.day) {

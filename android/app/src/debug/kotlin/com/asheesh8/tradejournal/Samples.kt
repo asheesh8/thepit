@@ -3,6 +3,11 @@ package com.asheesh8.tradejournal
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.getValue
+import com.asheesh8.tradejournal.rules.WriteUp
+import com.asheesh8.tradejournal.rules.TestTrade
+import com.asheesh8.tradejournal.rules.StrategyLine
+import com.asheesh8.tradejournal.rules.Strategy
+import com.asheesh8.tradejournal.rules.Playbook
 import com.asheesh8.tradejournal.rules.*
 import java.io.File
 import java.time.Duration
@@ -31,9 +36,11 @@ object Samples {
         if ("-demo" in arguments) demo(store, ledger, day)
         if ("-signed" in arguments) store.sign(checkIn(day, Clock.now.minusSeconds(3600)))
         if ("-demo" in arguments) store.today(day).account?.let { ledger.take(it) }
+        val playbook = Playbook(File(folder, "playbook.json"))
+        if ("-strategies" in arguments) fillPlaybook(playbook, ledger, day)
         val scope = MainScope()
         val secrets = object : Secrets { override fun read(): Server.Session? = null; override fun save(session: Server.Session?) = true }
-        return Pit(store, ledger, Sync(if ("-server" in arguments) pretend else null, File(folder, "account.json"), secrets, store, ledger, scope),
+        return Pit(store, ledger, Sync(if ("-server" in arguments) pretend else null, File(folder, "account.json"), secrets, store, ledger, scope), playbook,
             Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments) else null, File(folder, "floor.json")), scope)
     }
 
@@ -47,6 +54,7 @@ object Samples {
         val session = """{"access_token":"a","refresh_token":"b","expires_in":3600,"user":{"id":"u","email":"${word("email") ?: "trader@example.com"}"}}"""
         fun trade(n: Int, symbol: String, side: String, pnl: Int?, text: String, hoursAgo: Long) =
             """{"id":"00000000-0000-0000-0000-00000000000$n","symbol":"$symbol","direction":"$side","pnl":$pnl,"reflection":"$text","created_at":"${Clock.now.minusSeconds(hoursAgo * 3600)}"}"""
+        if ("trade_context=eq.backtest" in request.address) return@Server Server.Answer(200, "[]")
         val reply = when (request.address.substringBefore("?").substringAfterLast("/")) {
             "token" -> session.takeIf { "refresh_token" in request.address || word("password") == "correct" }
             "sign-in" -> if (word("password") == "correct") session else return@Server Server.Answer(400, """{"error":"Wrong username or password. You can also sign in with your email."}""")
@@ -54,12 +62,20 @@ object Samples {
             "profiles" -> if ("eq.taken" in request.address) """[{"id":"x"}]""" else "[]"
             "entries" -> "[${trade(1, "NQ", "long", -400, "Practice account. Entered before London high was swept.", 1)},${trade(2, "ES", "short", null, "", 25)}]"
             "pinned_rules" -> """[{"id":"1","body":"No trades in the first five minutes."},{"id":"2","body":"Two losses and I’m done."}]"""
-            "prop_accounts" -> "[]"
+            "prop_accounts", "backtest_reflections" -> "[]"
+            // One other trader has shared one strategy.
+            "strategies" -> if ("is_public=is.true" in request.address) silverBullet else "[]"
             "sync_journal" -> body.getValue("changes").jsonArray.mapIndexed { i, change -> JsonObject(change.jsonObject + ("rev" to JsonPrimitive(i + 1))) }.let { """{"rev":${it.size},"items":${JsonArray(it)}}""" }
             else -> "{}"
         }
         Server.Answer(if (reply == null) 400 else 200, reply.orEmpty())
     }
+
+    private val silverBullet =
+        """[{"id":"6b1f0c1e-3c53-4c53-9a53-0f4c1f9d7a11","user_id":"someone","name":"Silver bullet","is_public":true,""" +
+            """"profiles":{"username":"nightdesk"},"setup_conditions":"a fair value gap between 10 and 11",""" +
+            """"entry_rules":"price comes back to the gap","stop_rules":"behind the gap",""" +
+            """"take_profit_rules":"twice my risk"}]"""
 
     private fun checkIn(day: TradingDay, at: Instant? = null, sleep: Sleep = Sleep.sixToSeven, push: Push = Push.nothing, habit: HabitAnswer? = null) = CheckIn(
         day, habit = if (habit == null) null else Habit.gym, habitAnswer = habit, sleep = sleep, mood = Mood.calm, push = push, argument = Argument.no, keptGoing = true, body = Body.fine,
@@ -105,4 +121,62 @@ object Samples {
             )
         }
     }
+
+    /** Two strategies, a run of tests, a write-up, and a few real trades of the first one. */
+    private fun fillPlaybook(playbook: Playbook, ledger: Ledger, today: TradingDay) {
+        val before = today.previous.middle
+        val sweep = Strategy(name = "London sweep", words = sweepWords, at = before)
+        val gap = Strategy(name = "4-hour gap fade", words = gapWords, at = today.previous.previous.middle)
+        val results = listOf(1, -1, 2, -1, -1, 3, 2, -1, 0, 1, -1, 2, -1, 2)
+        val tests =
+            results.mapIndexed { i, result ->
+                TestTrade(
+                    strategy = sweep.id,
+                    at = before.plusSeconds(i * 60L),
+                    side = if (i % 3 == 0) Side.short else Side.long,
+                    market = "MNQ",
+                    result = result * 100.0,
+                    risk = 100.0,
+                    note = if (i == 5) "waited for the second sweep" else "",
+                )
+            }
+        val writeUp =
+            WriteUp(
+                strategy = sweep.id,
+                title = "${tests.size} tests, ${today.previous.short}",
+                body = "it works best in the first hour",
+                tests = tests.size,
+                lesson = "wait for the close",
+                next = "test 20 more before I trade it",
+                at = before.plusSeconds(3600),
+            )
+        val desks = mapOf(sweep.id to Playbook.Desk("MNQ", risk = 100))
+        playbook.keep { Playbook.Book(listOf(sweep, gap), tests, listOf(writeUp), desks) }
+        ledger.change { book ->
+            val trades =
+                book.trades.mapIndexed { i, trade ->
+                    if (trade.inPlan && i % 5 == 0) trade.copy(strategy = sweep.id) else trade
+                }
+            book.copy(trades = trades)
+        }
+    }
+
+    private val sweepWords =
+        mapOf(
+            StrategyLine.Setup to "a sweep of London low",
+            StrategyLine.Entry to "the 5-minute closes back inside",
+            StrategyLine.Stop to "past the sweep",
+            StrategyLine.Target to "the other side of the range",
+            StrategyLine.Risk to "$100, two tries a day",
+            StrategyLine.Mistakes to "getting in before the sweep",
+            StrategyLine.Mantra to "no sweep, no trade",
+        )
+
+    /** The way people write on the website. */
+    private val gapWords =
+        mapOf(
+            StrategyLine.Market to "NQ, ES",
+            StrategyLine.Setup to "Price trades into an open 4-hour gap.\nAsia range is small.",
+            StrategyLine.Entry to "First 5-minute close back out of the gap",
+        )
 }

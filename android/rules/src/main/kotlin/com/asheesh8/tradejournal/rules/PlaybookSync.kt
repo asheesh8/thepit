@@ -210,9 +210,17 @@ private suspend fun deleteRows(trader: Trader, table: Table, ids: List<String>, 
 data class SharedStrategy(val strategy: Strategy, val trader: String, val owner: String)
 
 /** The newest shared ones, or the one with this [id]. */
-suspend fun findSharedStrategies(trader: Trader, id: String? = null): List<SharedStrategy> {
-    val which =
-        if (id != null) "&id=eq.${id.lowercase()}" else "&user_id=neq.${trader.id}&order=created_at.desc&limit=50"
+suspend fun findSharedStrategies(trader: Trader, id: String? = null): List<SharedStrategy> =
+    readShared(
+        trader,
+        if (id != null) "&id=eq.${id.lowercase()}" else "&user_id=neq.${trader.id}&order=created_at.desc&limit=50",
+    )
+
+/** What one trader chose to share, newest first. */
+suspend fun findStrategiesSharedBy(trader: Trader, owner: String): List<SharedStrategy> =
+    readShared(trader, "&user_id=eq.${owner.lowercase()}&order=created_at.desc&limit=50")
+
+private suspend fun readShared(trader: Trader, which: String): List<SharedStrategy> {
     val columns = (listOf("id", "user_id", "created_at") + Table.Strategies.columns).joinToString(",")
     val reply = trader.ask("rest/v1/strategies?select=$columns,profiles(username)&is_public=is.true$which")
     return readRows(reply).mapNotNull { row ->

@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.LiveFloor
+import com.asheesh8.tradejournal.rules.Playbook
 import com.asheesh8.tradejournal.rules.Store
 import com.asheesh8.tradejournal.rules.Sync
 import java.io.File
@@ -34,7 +35,8 @@ class PitApp : Application() {
         val ledger = Ledger(File(filesDir, "ledger.json"))
         val scope = MainScope()
         val sync = Sync(Home.server, File(filesDir, "account.json"), PhoneSecrets(this), store, ledger, scope, packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
-        return Pit(store, ledger, sync, Floor(if (Home.server == null) pretend(ledger) else LiveFloor(sync), File(filesDir, "floor.json")), scope)
+        val playbook = Playbook(File(filesDir, "playbook.json"))
+        return Pit(store, ledger, sync, playbook, Floor(if (Home.server == null) pretend(ledger) else LiveFloor(sync), File(filesDir, "floor.json")), scope)
     }
 }
 

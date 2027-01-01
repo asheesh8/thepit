@@ -384,9 +384,14 @@ class Sync(
     }
 
     /** What other traders share. Null when it couldn't be reached. */
-    suspend fun findSharedStrategies(id: String? = null): List<SharedStrategy>? =
+    suspend fun findSharedStrategies(id: String? = null) = readShared { findSharedStrategies(it, id) }
+
+    /** What one trader shares. Null when it couldn't be reached. */
+    suspend fun findStrategiesSharedBy(owner: String) = readShared { findStrategiesSharedBy(it, owner) }
+
+    private suspend fun readShared(read: suspend (Trader) -> List<SharedStrategy>): List<SharedStrategy>? =
         try {
-            if (isOn) findSharedStrategies(trader(), id) else null
+            if (isOn) read(trader()) else null
         } catch (_: Server.Failure) {
             null
         } catch (_: Stopped) {

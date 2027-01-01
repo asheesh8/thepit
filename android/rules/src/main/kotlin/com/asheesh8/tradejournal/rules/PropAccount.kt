@@ -93,6 +93,13 @@ data class PropAccount(
         return if (next.atLimit) next.copy(reached = true) else next
     }
 
+    /** A trade given to this account after the fact. Yesterday's win was in yesterday's close, so the limit rose too. */
+    fun traded(result: Int, tradingDay: TradingDay): PropAccount {
+        val next = traded(result)
+        val wasInAnEarlierClose = tradingDay < day && rule == LimitRule.highestClose
+        return if (wasInAnEarlierClose) next.copy(mark = maxOf(next.mark, next.balance)) else next
+    }
+
     /** A trade that was logged by mistake. [dip] is how far below today's balance the other trades went, as zero or less. */
     fun undo(result: Int, dip: Int): PropAccount {
         val next = copy(reached = null).traded(-result)

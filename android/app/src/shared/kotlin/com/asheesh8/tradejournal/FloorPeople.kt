@@ -136,6 +136,7 @@ fun PersonPage(id: String) {
                     }
                 }
             }
+            if (person != null && !person.blocked) item { StrategiesOfPerson(id, person.name) }
             if (person?.blocked == true) {
                 // A block doesn't end a group, and they could still be on a call in it.
                 items(floor.groups(id), { it.id }) { chat ->

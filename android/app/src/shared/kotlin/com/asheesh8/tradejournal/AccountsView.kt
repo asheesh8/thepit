@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.LimitRule
 import com.asheesh8.tradejournal.rules.PropAccount
 import com.asheesh8.tradejournal.rules.TradingDay
@@ -27,6 +28,8 @@ import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.tradesWithoutTheirAccount
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
@@ -40,6 +43,22 @@ fun AccountsView() {
             if (accounts.isEmpty()) NoAccounts()
             for (account in accounts) AccountBlock(account)
             Block { Detail("Fees and payouts", first = true, symbol = Symbol.Receipt) { pit.open(Page.FeesAndPayouts) } }
+            if (accounts.isNotEmpty()) TradesLeftBehind()
+            val removed = pit.ledger.returnableAccount
+            if (removed != null) Plain("Bring back ${removed.name}", onClick = pit.ledger::bringBackAccount)
+        }
+    }
+}
+
+/** Trades whose account was removed. Gone once they have another, or the trader said they have none. */
+@Composable
+private fun TradesLeftBehind() {
+    val pit = LocalPit.current
+    val count = pit.ledger.book.tradesWithoutTheirAccount.size
+    if (count == 0) return
+    Block {
+        Detail("${count.of("trade")} from a removed account", "Move", first = true) {
+            pit.open(Page.TradesWithoutAccount)
         }
     }
 }
@@ -161,8 +180,9 @@ fun AccountView(id: String) {
         panel = {
             when {
                 removing ->
-                    Sure("Remove ${account.name}?", "Its trades stay in the journal.", { removing = false }) {
+                    Sure("Remove ${account.name}?", sayWhatStays(pit.ledger.tradesOf(id)), { removing = false }) {
                         pit.ledger.removeAccount(id)
+                        if (pit.sift.account == id) pit.sift = pit.sift.copy(account = null)
                         pit.back()
                     }
                 choosing ->
@@ -170,7 +190,7 @@ fun AccountView(id: String) {
                         "See its trades" to
                             {
                                 pit.sift = Sift(account = id)
-                                pit.days = false
+                                pit.part = JournalPart.Trades
                                 pit.show(Tab.journal)
                             },
                         "Change its name" to { pit.open(Page.Rules(id)) },
@@ -201,6 +221,15 @@ fun AccountView(id: String) {
         }
     }
 }
+
+private fun Ledger.tradesOf(account: String) = book.trades.count { it.account == account }
+
+private fun sayWhatStays(trades: Int) =
+    when (trades) {
+        0 -> "It has no trades."
+        1 -> "Its trade stays in the journal. You can move it to another account."
+        else -> "Its $trades trades stay in the journal. You can move them to another account."
+    }
 
 @Composable
 private fun WhatIsLeft(account: PropAccount) {

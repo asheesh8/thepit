@@ -8,9 +8,12 @@ import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.DayState
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.MoneyKind
+import com.asheesh8.tradejournal.rules.Playbook
+import com.asheesh8.tradejournal.rules.PlaybookSync
 import com.asheesh8.tradejournal.rules.Server
 import com.asheesh8.tradejournal.rules.Session
 import com.asheesh8.tradejournal.rules.Store
+import com.asheesh8.tradejournal.rules.StrategyLine
 import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradingDay
@@ -31,6 +34,13 @@ enum class Tab(val title: String, val symbol: Symbol, /** Needs ThePit's server.
     accounts("Accounts", Symbol.Wallet),
     floor("Floor", Symbol.People, shared = true),
     chats("Chats", Symbol.Chats, shared = true),
+}
+
+/** The parts of Journal, in order. */
+enum class JournalPart(val title: String) {
+    Trades("Trades"),
+    Days("Days"),
+    Strategies("Strategies"),
 }
 
 enum class Kind(val label: String) { lost("lost money"), made("made money"), even("broke even") }
@@ -68,6 +78,35 @@ sealed interface Page {
     /** Choosing which trades Journal shows. */
     @Serializable data object ShowOnly : Page
     @Serializable data class TradeDetails(val id: String) : Page
+    /** Prices and risk, added to a trade afterwards. */
+    @Serializable data class TradePrices(val id: String) : Page
+    /** Choosing the account of one trade. */
+    @Serializable data class AccountOfTrade(val id: String) : Page
+    /** Choosing an account for every trade whose own was removed. */
+    @Serializable data object TradesWithoutAccount : Page
+    /** Which strategy a trade was of. */
+    @Serializable data class LinkTrade(val id: String) : Page
+    @Serializable data object WriteStrategy : Page
+    @Serializable data class OneStrategy(val id: String) : Page
+    /** The lines that aren't needed in the moment. */
+    @Serializable data class RestOfStrategy(val id: String) : Page
+    @Serializable data class RenameStrategy(val id: String) : Page
+    @Serializable data class EditLine(val id: String, val line: StrategyLine) : Page
+    /** Choosing which line to add. */
+    @Serializable data class AddLine(val id: String) : Page
+    @Serializable data class StrategyPicture(val id: String) : Page
+    /** A strategy's trades and tests. */
+    @Serializable data class StrategyRecord(val id: String) : Page
+    @Serializable data class Testing(val id: String) : Page
+    @Serializable data class OneTest(val id: String) : Page
+    @Serializable data class WriteUpTests(val id: String) : Page
+    /** What a strategy's tests taught. */
+    @Serializable data class Taught(val id: String) : Page
+    @Serializable data object SharedStrategies : Page
+    /** What one person on the Floor shares. */
+    @Serializable data class PersonStrategies(val id: String, val name: String) : Page
+    @Serializable data class SharedStrategy(val id: String) : Page
+    @Serializable data class ReportStrategy(val id: String, val by: String, val name: String) : Page
     @Serializable data class LimitMoves(val id: String) : Page
     @Serializable data object FeesAndPayouts : Page
     @Serializable data object News : Page
@@ -96,18 +135,19 @@ object Home {
 }
 
 /** Where the trader is, and what the app knows. One per app. */
-class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, val floor: Floor, private val scope: CoroutineScope) {
+class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val scope: CoroutineScope) {
     /** Goes up with every change to what is kept, so the screens draw again. */
     private var changes by mutableStateOf(0)
     val store: Store get() { changes; return kept }
     val ledger: Ledger get() { changes; return books }
     val sync: Sync get() { changes; return account }
+    val playbook: Playbook get() { changes; return plays }
     /** For what takes a moment. It finishes even if the trader leaves the page. */
     fun work(job: suspend () -> Unit) { scope.launch { job() } }
 
     var tab by mutableStateOf(Tab.today)
-    /** Which part of Journal is open: trades or days. */
-    var days by mutableStateOf(false)
+    /** Which part of Journal is open. */
+    var part by mutableStateOf(JournalPart.Trades)
     private var now by mutableStateOf<Page>(Page.Tabs)
     /** The tab under a finger that has stayed on it, which is then shown large. */
     var heldTab by mutableStateOf<Tab?>(null)
@@ -120,7 +160,7 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     fun open(page: Page) { under = under + now; now = page }
     fun back() { now = under.lastOrNull() ?: Page.Tabs; under = under.dropLast(1) }
     /** What the page behind this one is called. */
-    val behind: String get() = when (val page = under.lastOrNull() ?: Page.Tabs) {
+    val behind: String get() = if (under.size <= 1 && now is Page.PersonStrategies) (now as Page.PersonStrategies).name else when (val page = under.lastOrNull() ?: Page.Tabs) {
         is Page.Day -> page.day.name
         is Page.DayTrades -> "${ledger.trades(page.day).size.of("trade")}"
         is Page.Signed -> "My plan"
@@ -133,6 +173,13 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         is Page.TheWeek -> "The week"
         Page.Me -> "My page"
         Page.Settings -> "Settings"
+        is Page.OneStrategy -> playbook.findStrategy(page.id)?.name ?: "Strategy"
+        is Page.RestOfStrategy -> "The rest of it"
+        is Page.StrategyRecord -> "Trades and tests"
+        Page.SharedStrategies -> "Shared by others"
+        is Page.PersonStrategies -> "Strategies"
+        is Page.TradeDetails -> "More"
+        Page.Tabs -> if (tab == Tab.journal && part == JournalPart.Strategies) part.title else tab.title
         else -> tab.title
     }
     /** Which trades Journal shows. */
@@ -148,6 +195,9 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         kept.changed = { changes++; if (signed !== kept.signed) { signed = kept.signed; account.soon() } }
         books.changed = { changes++; if (book !== books.book) { book = books.book; account.soon() } }
         account.changed = { changes++ }
+        plays.changed = { changes++ }
+        plays.written = { account.soon() }
+        account.parts = listOf(PlaybookSync(plays))
         refresh()
         if (state.page is DayState.Page.NotCheckedIn) openCheckIn()
     }
@@ -185,15 +235,15 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     val unclosed: TradingDay?
         get() = listOf(day.previous, day).lastOrNull { ledger.closing(it) == null && (checkIn(it) != null || ledger.trades(it).isNotEmpty()) }
 
-    fun erase() { ledger.erase(); store.erase(); floor.erase(); show(Tab.today) }
+    fun erase() { ledger.erase(); store.erase(); playbook.erase(); floor.erase(); show(Tab.today) }
 
     // Android may close an app in the background. This brings the trader back to the page they were on.
 
-    @Serializable private data class Place(val tab: Tab, val page: Page, val day: TradingDay, val earlier: TradingDay?, val days: Boolean = false, val under: List<Page> = emptyList(), val sift: Sift = Sift())
-    val place: String get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier, days, under, sift))
+    @Serializable private data class Place(val tab: Tab, val page: Page, val day: TradingDay, val earlier: TradingDay?, val part: JournalPart = JournalPart.Trades, val under: List<Page> = emptyList(), val sift: Sift = Sift())
+    val place: String get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier, part, under, sift))
     fun restore(place: String) {
         val was = try { json.decodeFromString(Place.serializer(), place) } catch (_: IllegalArgumentException) { return }
-        if (was.day == day) { tab = was.tab; page = was.page; earlier = was.earlier; days = was.days; under = was.under; sift = was.sift }
+        if (was.day == day) { tab = was.tab; page = was.page; earlier = was.earlier; part = was.part; under = was.under; sift = was.sift }
     }
 
 }

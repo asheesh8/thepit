@@ -42,7 +42,7 @@ abstract class ScreenFlows {
         offers("Yes, $50,050"); shot("54-close-balance"); tap("Yes, $50,050")
         offers("Nothing to add"); shot("55-close-note"); write("wait for the sweep", into = "Next time")
         tap("That’s it"); offers("Cancel"); shot("56-close-sign"); hold()
-        says("Friday is closed."); shot("57-closed")
+        says("The day is closed."); shot("57-closed")
         tab("Journal"); part("Days"); says("1 of 1 day"); shot("58-days")
         tapStarting("This week"); offers("Finish the week"); shot("58a-week")
         tapStarting("Wednesday"); says("What I said"); shot("58b-day"); tapStarting("How I closed it"); shot("58b2-close"); goBack(); tap("My check-in"); says("Signed"); goBack(); goBack()
@@ -124,10 +124,10 @@ abstract class ScreenFlows {
         tap("Back to my plan"); says("$110"); shot("34-day-back")
         tab("Journal"); part("Days"); tap("Close Friday"); tap("kept my limits"); tap("hard")
         write("wait for the sweep", into = "Next time"); tap("That’s it"); offers("Cancel"); shot("35-day-sign"); hold()
-        tab("Today"); says("Friday is closed."); tab("Journal"); says("1 of 1 day"); shot("36-day-review")
+        tab("Today"); says("The day is closed."); tab("Journal"); says("1 of 1 day"); shot("36-day-review")
         open("Jan 1, Kept"); says("What I did"); shot("37-day-read-back"); quit()
         // Nothing is lost when the app is opened again.
-        launch("-keep", at = "2027-01-01T16:00:00Z"); says("Friday is closed.")
+        launch("-keep", at = "2027-01-01T16:00:00Z"); says("The day is closed.")
     }
 
     /** The ways a bad day tries to get around the app. */
@@ -136,13 +136,13 @@ abstract class ScreenFlows {
         lose("250", want = "my next setup"); says("$50")
         tab("Accounts"); says("$450"); shot("66-still-lost")
         tab("Journal"); part("Days"); tap("Close Friday"); tap("did it"); tap("kept my limits"); tap("hard"); tap("Yes, $49,950")
-        write("stop sooner", into = "Next time"); tap("That’s it"); hold(); tab("Today"); says("Friday is closed.")
+        write("stop sooner", into = "Next time"); tap("That’s it"); hold(); tab("Today"); says("The day is closed.")
         tab("Journal"); part("Trades"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
         says("traded again"); shot("67-after-the-close")
         tab("Journal"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
         says("I was down \$370"); shot("68-past-the-stop")
         tap("Close the day"); tap("did it"); tap("kept my limits"); says("but went past my loss"); shot("69-log-disagrees")
-        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("Friday is closed."); tab("Journal"); part("Days"); tapStarting("This week"); says("3 of 5 days")
+        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("The day is closed."); tab("Journal"); part("Days"); tapStarting("This week"); says("3 of 5 days")
     }
 
     /** An account known only by its room keeps its number until every rule is told. */

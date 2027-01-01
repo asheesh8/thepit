@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -65,6 +66,13 @@ class Ruler(private val measurer: TextMeasurer) {
     fun measure(text: String, bold: Boolean): Float = known.getOrPut((if (bold) "b" else "r") + text) {
         val style = TextStyle(fontFamily = Familjen, fontWeight = if (bold) Bold else Regular, fontSize = 100.sp, letterSpacing = TRACKING.em, textMotion = TextMotion.Animated)
         measurer.measure(text, style, softWrap = false, maxLines = 1, density = Density(1f, 1f)).size.width / 100f
+    }
+
+    /** One word ready to draw, for a picture that isn't on the screen. */
+    fun layOut(word: String, bold: Boolean, size: Float, density: Density): TextLayoutResult {
+        val weight = if (bold) Bold else Regular
+        val style = TextStyle(fontFamily = Familjen, fontWeight = weight, fontSize = size.sp, letterSpacing = TRACKING.em)
+        return measurer.measure(word, style, softWrap = false, maxLines = 1, density = density)
     }
 }
 

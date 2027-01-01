@@ -95,6 +95,8 @@ private fun Sliders() = Sign(24.dp, 24.dp) { ink, line ->
 @Composable
 fun SettingsButton(open: () -> Unit) = Tap(open, says = "Settings", align = Alignment.CenterEnd) { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Sliders(); Short("Settings", 17, weight = Bold) } }
 @Composable
+fun MoreButton(open: () -> Unit, says: String = "More") = Tap(open, says = says, align = Alignment.CenterEnd) { Dots() }
+@Composable
 private fun Dots() = Sign(20.dp, 4.dp) { ink, _ -> for (i in 0..2) drawRect(ink, Offset(i * 8.dp.toPx(), 0f), Size(4.dp.toPx(), 4.dp.toPx())) }
 /** Nobody is signed in, so there is no photo. */
 @Composable
@@ -132,7 +134,7 @@ fun BackBar(to: String, back: () -> Unit, more: (() -> Unit)? = null, end: @Comp
     Row(Modifier.fillMaxWidth().padding(start = LocalMargin.current - 6.dp, end = LocalMargin.current).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { Tap(back, says = "Back to $to", tag = "back") { Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Chevron(back = true); OneLine(to, minOf(17 * LocalDensity.current.fontScale, 23f).dp.fixed, tracking = 0f, smallest = 0f) } } }
         end()
-        if (more != null) Tap(more, says = "More", align = Alignment.CenterEnd) { Dots() }
+        if (more != null) MoreButton(more)
     }
 
 /** The same, for the journal's own pages, which know what is behind them. The phone's own Back goes there too. */
@@ -308,14 +310,33 @@ fun Beside(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier)
 
 /** Answers of the same weight, in boxes side by side. */
 @Composable
-fun Cells(vararg cells: Pair<String, () -> Unit>) = On(LocalLook.current.run { Surface(card, panelInk, soft, panelLine, mark, button, buttonInk) }) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(LocalSurface.current.back).border(1.dp, LocalSurface.current.line)) {
-        cells.forEachIndexed { i, (label, action) ->
-            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(LocalSurface.current.line))
-            Tap(action, Modifier.weight(1f).heightIn(min = 58.dp), align = Alignment.Center) { OneLine(label, 24.dp.fixed, tracking = -0.02f) }
+fun Cells(vararg cells: Pair<String, () -> Unit>) = CellRows(listOf(cells.toList()))
+
+/** The same, in more than one row. */
+@Composable
+fun CellRows(rows: List<List<Pair<String, () -> Unit>>>) {
+    val look = LocalLook.current
+    val surface = Surface(look.card, look.panelInk, look.soft, look.panelLine, look.mark, look.button, look.buttonInk)
+    On(surface) {
+        Column(Modifier.fillMaxWidth().background(surface.back).border(1.dp, surface.line)) {
+            rows.forEachIndexed { i, cells ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(surface.line))
+                CellRow(cells)
+            }
         }
     }
 }
+
+@Composable
+private fun CellRow(cells: List<Pair<String, () -> Unit>>) =
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        cells.forEachIndexed { i, (label, action) ->
+            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(LocalSurface.current.line))
+            Tap(action, Modifier.weight(1f).heightIn(min = 58.dp).padding(horizontal = 6.dp), align = Alignment.Center) {
+                OneLine(label, 24.dp.fixed, tracking = -0.02f)
+            }
+        }
+    }
 
 /** A small thing to do, underlined. */
 @Composable
