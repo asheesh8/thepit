@@ -57,7 +57,10 @@ final class MarketTests: XCTestCase {
         XCTAssertEqual(plain(market("2027-01-13T13:30:00Z").line), "CPI came out at 8:30 AM.")
         XCTAssertNil(market("2027-01-13T13:45:00Z").urgent)
         XCTAssertEqual(plain(market("2027-01-13T13:45:00Z").line), "New York opens in 45 minutes.")
-        XCTAssertEqual(plain(market("2027-01-27T19:05:00Z").urgent), "The Fed’s news conference in 25 minutes, at 2:30 PM.")
+        XCTAssertEqual(
+            plain(market("2027-01-27T19:05:00Z").urgent),
+            "The Fed’s news conference in 25 minutes, at 2:30 PM."
+        )
     }
 
     func testTheCheckInOnlySpeaksUpOnABigDay() {
@@ -68,7 +71,10 @@ final class MarketTests: XCTestCase {
     }
 
     func testTimesAreOnTheTradersClock() {
-        XCTAssertEqual(plain(market("2027-01-13T13:05:00Z", "America/Los_Angeles").urgent), "CPI in 25 minutes, at 5:30 AM.")
+        XCTAssertEqual(
+            plain(market("2027-01-13T13:05:00Z", "America/Los_Angeles").urgent),
+            "CPI in 25 minutes, at 5:30 AM."
+        )
     }
 
     func testReleaseDates() {
@@ -112,7 +118,10 @@ final class MarketTests: XCTestCase {
         XCTAssertEqual(facts("2027-01-15T15:07:00Z"), ["Closed", "to 11:30 AM", "to 4:00 PM"])
         XCTAssertEqual(facts("2027-01-12T07:20:00Z"), ["Closed", "from 3:00 AM", "from 9:30 AM"])
         XCTAssertEqual(facts("2027-01-18T15:07:00Z"), ["Closed", "to 11:30 AM", "Closed"], "Martin Luther King Jr. Day")
-        XCTAssertEqual(facts("2027-11-26T15:07:00Z"), ["Closed", "to 11:30 AM", "to 1:00 PM"], "The day after Thanksgiving")
+        XCTAssertEqual(
+            facts("2027-11-26T15:07:00Z"), ["Closed", "to 11:30 AM", "to 1:00 PM"],
+            "The day after Thanksgiving"
+        )
         XCTAssertEqual(market("2027-01-15T15:07:00Z").day.nameAndDate, "Friday, January 15")
         XCTAssertEqual(market("2027-01-15T15:07:00Z").clock.shortDate(date("2027-01-27T19:00:00Z")), "Jan 27")
     }
