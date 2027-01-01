@@ -25,7 +25,7 @@ struct BadgesPage: View {
                         ForEach(rest) { ProgressBlock(badge: $0) }
                     } else {
                         if let next { ProgressBlock(badge: next, title: "Next one") }
-                        EarnedBadges(badges: newestFirst(badges))
+                        EarnedBadges(badges: badges.highestEarned)
                         if !rest.isEmpty { restRow(rest.count) }
                     }
                 }
@@ -40,13 +40,6 @@ struct BadgesPage: View {
     private func restRow(_ count: Int) -> some View {
         Block {
             BlockRow(name: "\(count) more to earn") { isShowingTheRest = true }
-        }
-    }
-
-    private func newestFirst(_ badges: [Badge]) -> [Badge] {
-        badges.filter(\.isEarned).sorted { first, second in
-            guard let firstDay = first.earnedOn, let secondDay = second.earnedOn else { return false }
-            return firstDay > secondDay
         }
     }
 }

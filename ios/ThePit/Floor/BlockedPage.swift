@@ -9,7 +9,8 @@ struct BlockedPage: View {
 
     var body: some View {
         Screen {
-            OpenedTop(title: "People I blocked", to: "My account and data") { pit.page = .accountAndData }
+            BackBar(to: "My account and data") { pit.page = .accountAndData } trailing: { EmptyView() }
+            PageTitle(text: "People I blocked")
         } content: {
             ScrollView {
                 VStack(spacing: 12) {

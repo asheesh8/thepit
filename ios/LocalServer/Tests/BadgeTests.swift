@@ -36,6 +36,13 @@ struct BadgeTests {
         #expect(Badge.all(in: book).next?.kind == .keptLimits5InARow)
     }
 
+    @Test func onlyTheHighestOfEachIsShown() {
+        var book = Ledger.Book()
+        book.closings = tradingDays(20).map { closing($0) }
+        let shown = Set(Badge.all(in: book).highestEarned.map(\.kind))
+        #expect(shown == [.closed20, .keptLimits20InARow], "Not 1 day closed, and not 5 in a row")
+    }
+
     @Test func aBadDayStartsTheRunAgain() throws {
         let days = tradingDays(9)
         var book = Ledger.Book()

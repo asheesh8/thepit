@@ -50,7 +50,7 @@ struct SettingsView: View {
                         BlockRow(name: "Learn to journal", symbol: .learn) { pit.page = .learn }
                         if pit.floor.home != nil {
                             Hair()
-                            BlockRow(name: "Ask for a feature", symbol: .idea) { pit.openCommunityNeeds() }
+                            BlockRow(name: "Community Needs", symbol: .idea) { pit.openCommunityNeeds() }
                         }
                     }
                     if pit.sync.isOn {
