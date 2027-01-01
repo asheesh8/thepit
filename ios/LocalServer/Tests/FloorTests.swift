@@ -235,6 +235,18 @@ import Testing
         #expect(try await URLSession.shared.data(from: #require(post.chart)).0 == jpeg)
     }
 
+    @Test(.enabled(if: newer)) func unfollowingEndsWriting() async throws {
+        let (a, b) = (try await Person("dot"), try await Person("eli"))
+        try await friends(a, b)
+        let chat = try await a.floor.chat(with: b.id)
+        #expect(try await b.floor.chat(with: a.id) == chat)
+        _ = try await a.floor.send("Morning", to: chat)
+        try await b.floor.follow(a.id, on: false)
+        await refused { _ = try await a.floor.send("Still there?", to: chat) }
+        #expect(try await a.floor.messages(in: chat, since: nil).map(\.body) == ["Morning"])
+        #expect(try await a.floor.person(b.id)?.canWrite == false)
+    }
+
     @Test func onlyOurOwnPicturesLoad() {
         Pictures.server = URL(string: "https://pit.example")
         defer { Pictures.server = Phone().sync.server?.address }

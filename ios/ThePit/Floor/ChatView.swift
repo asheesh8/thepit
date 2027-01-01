@@ -83,6 +83,8 @@ struct ChatView: View {
     @State private var lines: [Line]?
     @State private var text = ""
     @State private var open: UUID?
+    /// One of us stopped following the other. What was said can still be read.
+    @State private var closed = false
 
     /// A message keeps its own key from the moment it is sent, so it doesn't jump when the server has it.
     private struct Line: Identifiable, Equatable {
@@ -134,12 +136,20 @@ struct ChatView: View {
                 .onChange(of: lines?.last?.id) { old, _ in if old != nil { withAnimation(.settle) { scroll.scrollTo("end", anchor: .bottom) } } }
             }
             FloorTray(tabs: false) {
-                HStack(alignment: .bottom, spacing: 14) {
-                    Typing(label: chat.map { "Message \($0.name)" } ?? "Message", text: $text, limit: 2000, focus: false)
-                    Button("Send", action: send).font(.pitButton(21)).frame(minWidth: 52, minHeight: 50).disabled(text.trimmed.isEmpty).opacity(text.trimmed.isEmpty ? 0.6 : 1)
+                if closed {
+                    Text("We can’t write to each other unless we both follow each other.").font(.pitButton(20)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
+                } else {
+                    HStack(alignment: .bottom, spacing: 14) {
+                        Typing(label: chat.map { "Message \($0.name)" } ?? "Message", text: $text, limit: 2000, focus: false)
+                        Button("Send", action: send).font(.pitButton(21)).frame(minWidth: 52, minHeight: 50).disabled(text.trimmed.isEmpty).opacity(text.trimmed.isEmpty ? 0.6 : 1)
+                    }
+                    .padding(.bottom, 14)
                 }
-                .padding(.bottom, 14)
             }
+        }
+        .task(id: chat?.id) {
+            guard let chat, !chat.group, let other = chat.people.first else { return }
+            if let person = try? await floor.home?.person(other.id) { closed = !person.canWrite }
         }
         .task {
             if floor.chats?.contains(where: { $0.id == id }) != true { await floor.load(.chats) }
@@ -248,7 +258,9 @@ struct ChatView: View {
         guard let home = pit.floor.home else { return }
         Task {
             var sent: FloorMessage?
-            await pit.floor.attempt { sent = try await home.send(line.message.body, to: id) }
+            await pit.floor.attempt {
+                do { sent = try await home.send(line.message.body, to: id) } catch Server.Failure.refused where pit.floor.chats?.first(where: { $0.id == id })?.group == false { closed = true }
+            }
             guard let i = lines?.firstIndex(where: { $0.id == line.id }) else { return }
             if let sent {
                 lines![i].state = .sent
