@@ -31,9 +31,7 @@ struct BossHelp: View {
                         Text(when).font(.pitLabel(15)).foregroundStyle(Color.soft)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .accessibilityHidden(true)
+                    SymbolPicture(symbol: .call, size: 20, grows: true)
                 }
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
