@@ -25,7 +25,7 @@ struct TodayView: View {
 
     private func morning(_ started: Bool) -> some View {
         Screen {
-            TabTitle(title: "Today", note: pit.day.shortName) {}
+            TabTitle(title: pit.day.name) {}
         } content: {
             page {
                 Words(started ? [.app("I haven’t"), .mine("finished"), .app("checking in.")] : [.app("I haven’t"), .mine("checked in"), .app("yet.")], size: 80)
@@ -47,7 +47,7 @@ struct TodayView: View {
 
     private var resting: some View {
         Screen {
-            TabTitle(title: "Today", note: pit.day.shortName) { signed }
+            TabTitle(title: pit.day.name) { signed }
         } content: {
             page {
                 Words([.app("I’m"), .mine("not trading"), .app("today.")], size: 80)
@@ -65,7 +65,7 @@ struct TodayView: View {
         var words: [Phrase] = [.app("I didn’t trade, and I"), .mine("kept my limits.")]
         if let closing, closing.traded { words = [.app(trades.isEmpty ? "I traded and" : "I traded \(trades.count.times) and")] + closing.result + trades.outsidePlan }
         return Screen {
-            TabTitle(title: "Today", note: pit.day.shortName) { signed }
+            TabTitle(title: pit.day.name) { signed }
         } content: {
             page {
                 Words([.mine(pit.day.name), .app("is closed.")], size: 80)
@@ -115,7 +115,7 @@ struct StopPage<Content: View, Panel: View>: View {
 
     var body: some View {
         Screen {
-            TabTitle(title: "Today", note: pit.day.shortName) {
+            TabTitle(title: pit.day.name) {
                 if let at = pit.checkIn.signedAt { Text("Signed \(at.formatted(date: .omitted, time: .shortened))") }
             }
         } content: {
@@ -138,7 +138,7 @@ struct StoppedView: View {
             StopPage { content } panel: { panel }
         } else {
             Screen {
-                TabTitle(title: "Today", note: pit.day.shortName) {}
+                TabTitle(title: pit.day.name) {}
             } content: {
                 ScrollView { VStack(alignment: .leading, spacing: 22) { content }.padding(.leading, 24).padding(.trailing, 20) }.scrollBounceBehavior(.basedOnSize)
             } panel: { panel }
