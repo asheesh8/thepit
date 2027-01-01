@@ -57,8 +57,10 @@ struct TradeExtrasView: View {
             }
             .buttonStyle(Pressed())
             Hair()
-            if let account = pit.ledger.account(trade.account) {
-                BlockRow(name: "Account", value: account.name) { pit.page = .account(account.id) }
+            if !pit.ledger.book.accounts.isEmpty {
+                BlockRow(name: "Account", value: pit.ledger.account(trade.account)?.name ?? "None") {
+                    pit.page = .accountOfTrade(id)
+                }
                 Hair()
             }
             strategyRow(trade)

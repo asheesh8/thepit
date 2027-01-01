@@ -15,6 +15,8 @@ enum Page: Equatable {
     case monthInNumbers(TradingDay), thisWeek, week(TradingDay)
     /// One day, and the pages that open from it.
     case day(TradingDay), dayTrades(TradingDay), signed(TradingDay), closed(TradingDay)
+    /// Choosing the account of one trade, or of every trade whose account was removed.
+    case accountOfTrade(UUID), tradesWithoutAccount
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case playbook(PlaybookPage)
@@ -202,6 +204,14 @@ struct RootView: View {
             case .dayTrades(let day): DayTradesView(day: day)
             case .signed(let day): DayCheckInView(day: day)
             case .closed(let day): ClosedView(day: day)
+            case .accountOfTrade(let id):
+                TradeAccountView(
+                    trades: pit.ledger.book.trades.filter { $0.id == id },
+                    back: "More",
+                    way: .moreOfTrade(id)
+                )
+            case .tradesWithoutAccount:
+                TradeAccountView(trades: pit.ledger.book.tradesWithoutTheirAccount, back: "Accounts", way: .tabs)
             case .account(let id): AccountView(id: id)
             case .addAccount: AddAccountView()
             case .balance(let id): BalanceView(id: id)
