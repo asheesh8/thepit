@@ -41,7 +41,9 @@ final class MarketScreensTests: XCTestCase {
         says("CPI in 25 minutes"); shot("81m-today-cpi"); says("told myself")
         XCTAssertGreaterThanOrEqual(app.buttons["market"].frame.height, 44)
         tap("market"); says("How fast prices are rising for shoppers."); says("Open now."); shot("82m-news")
-        tap("Done"); XCTAssertTrue(app.buttons["Lost"].waitForExistence(timeout: 5))
+        // The corner of the button, above and beside the word.
+        app.buttons["Done"].coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
+        XCTAssertTrue(app.buttons["Lost"].waitForExistence(timeout: 5))
     }
 
     /// Tuesday, January 12: nothing on the lists. London opens at 3:00 AM in New York.

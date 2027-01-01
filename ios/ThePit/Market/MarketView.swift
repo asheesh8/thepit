@@ -43,7 +43,13 @@ struct MarketView: View {
         TimelineView(.periodic(from: .now, by: 20)) { _ in
             let market = Market(day: pit.day, now: Clock.now), today = Releases.on(pit.day)
             Screen {
-                TopBar(left: pit.day.name) { Button("Done") { pit.page = .tabs }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: pit.day.name) {
+                    // The frame is inside the button, so all of it can be tapped and not only the word.
+                    Button { pit.page = .tabs } label: {
+                        Text("Done").frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
+                    }
+                    .buttonStyle(Pressed())
+                }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
