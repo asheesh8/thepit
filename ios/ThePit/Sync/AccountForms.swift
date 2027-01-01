@@ -298,7 +298,7 @@ struct WhatIsSent: View {
     private var parts: [(name: String, says: String)] {
         let app = Bundle.main.appName
         return [("My trades", "They go to my journal on the website, where only I see them until I share one."),
-                ("My accounts, days and notes", "They go too, so a new iPhone gets everything back. Nobody sees them on the website."),
+                ("My accounts, days, notes, strategies and tests", "They go too, so a new iPhone gets everything back. Nobody sees them on the website."),
                 ("My check-ins", "Not sent unless I turn it on. They say how I slept, how I felt, and whether I was drinking, high or sick."),
                 ("My chart pictures", "Not sent. If I lose this iPhone, only its own backup can bring them back."),
                 ("Who can see it", "Other traders can’t. The people who run \(app)’s server could.")]

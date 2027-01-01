@@ -117,11 +117,11 @@ struct Server {
         _ = try await ask("rest/v1/journal_items?kind=eq.\(kind.rawValue)", method: "DELETE", body: nil, session)
     }
 
-    func ask(_ path: String, method: String = "POST", body: Data?, prefer: String? = nil, _ session: Session?) async throws -> Data {
+    func ask(_ path: String, method: String = "POST", body: Data?, type: String = "application/json", prefer: String? = nil, _ session: Session?) async throws -> Data {
         var request = URLRequest(url: URL(string: path, relativeTo: address.appending(path: "/"))!.absoluteURL, timeoutInterval: 30)
         request.httpMethod = method
         request.httpBody = body
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(type, forHTTPHeaderField: "Content-Type")
         request.setValue(key, forHTTPHeaderField: "apikey")
         if let prefer { request.setValue(prefer, forHTTPHeaderField: "Prefer") }
         if let session { request.setValue("Bearer \(session.access)", forHTTPHeaderField: "Authorization") }
@@ -136,6 +136,8 @@ struct Server {
         // Supabase answers a wrong password and an ended sign-in with 400.
         case 400 where path.hasPrefix("auth/v1/token"), 401, 403: throw Failure.refused
         case 429 where problem?.error_code != nil: throw Failure.broken(429, problem!.error_code!)
+        // The website's limits on how fast anyone can post.
+        case 400 where String(decoding: data, as: UTF8.self).contains("too fast"): throw Failure.broken(429)
         case 408, 429, 500...: throw Failure.unreachable
         default: throw Failure.broken(status, problem?.error_code ?? "")
         }

@@ -23,7 +23,7 @@ struct SettingsView: View {
 
     var body: some View {
         Screen {
-            OpenedTop(title: "Settings", to: "Review") { pit.show(.review) }
+            OpenedTop(title: "Settings", to: pit.under) { pit.page = .tabs }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {

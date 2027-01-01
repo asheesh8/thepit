@@ -50,7 +50,7 @@ struct WebsiteTradeView: View {
     var body: some View {
         if let entry = pit.sync.website.trades(besides: pit.ledger.book.trades).first(where: { $0.id == id }) {
             Screen {
-                BackBar(to: "Log") { pit.page = .tabs } trailing: {
+                BackBar(to: pit.under) { pit.page = .tabs } trailing: {
                     Text("\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(15)).foregroundStyle(Color.soft)
                 }
             } content: {
