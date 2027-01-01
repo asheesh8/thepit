@@ -168,3 +168,7 @@ jobs:
           }
           go ../old/ios testWrite
           go ios testRead
+          # Once more from an empty phone, with a whole day that was closed.
+          xcrun simctl uninstall "$id" com.asheesh8.tradejournal
+          go ../old/ios testWriteAClosedDay
+          go ios testReadAClosedDay
