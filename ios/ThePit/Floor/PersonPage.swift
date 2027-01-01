@@ -146,14 +146,16 @@ struct Face: View {
             Photo(name: name, address: photo, size: 64)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
-                    .font(.pitBold(24)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+                    // A long name goes on to a second line. With a scale factor, a name that was already there while
+                    // the page came in stayed at its smallest size.
+                    .font(.pitBold(24)).tracking(-0.5).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Text(about)
                     .font(.pitLabel(16)).foregroundStyle(Color.soft)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading)
-            // Takes all the width there is. Beside a Spacer a long name got half of it, and shrank.
             .frame(maxWidth: .infinity, alignment: .leading)
             if opens {
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
