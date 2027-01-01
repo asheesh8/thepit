@@ -25,13 +25,26 @@ final class Playbook {
     private(set) var saveFailed = false
     /// Called after the trader changes something, so it can be sent.
     @ObservationIgnored var changed: () -> Void = {}
+    /// The file is there but couldn't be opened. Nothing is changed, saved or sent then, so it can't be written over.
+    private(set) var isLocked = false
     @ObservationIgnored private let file: URL?
     @ObservationIgnored var asked: Date?
 
     init(file: URL? = Playbook.home) {
         self.file = file
         book = Book()
-        guard let file, let data = try? Data(contentsOf: file) else { return }
+        guard let file else { return }
+        switch SavedFile.read(file) {
+        case .missing:
+            break // First launch. An empty book is right.
+        case .locked:
+            isLocked = true
+        case .found(let data):
+            read(data, from: file)
+        }
+    }
+
+    private func read(_ data: Data, from file: URL) {
         if let read = try? JSONDecoder().decode(Book.self, from: data) {
             book = read
         } else {
@@ -53,12 +66,16 @@ final class Playbook {
         var next = book
         edit(&next)
         guard next != book else { return }
+        guard !isLocked else {
+            saveFailed = true
+            return
+        }
         book = next
         save()
     }
 
     func save() {
-        guard let file else { return }
+        guard let file, !isLocked else { return }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(book).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -70,6 +87,7 @@ final class Playbook {
 
     func erase() {
         book = Book()
+        isLocked = false
         saveFailed = false
         asked = nil
         guard let file else { return }
