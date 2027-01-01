@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.Website
@@ -82,7 +81,7 @@ private fun TradeList(sift: Sift) {
 @Composable
 private fun NothingLogged() = Ground {
     Block {
-        Ink(LocalSurface.current.soft) { TradeLine("−$50", "Short MNQ", "", off = false, says = null) }
+        Ink(LocalSurface.current.soft) { TradeLine("MNQ", "Short MNQ", "In my plan", "−$50", off = false, says = null) }
         Hair()
         val words =
             listOf(mine("Nothing logged yet."), app("Each trade gets a row like this one. It takes about ten seconds."))
@@ -154,8 +153,10 @@ fun nameInList(day: TradingDay, today: TradingDay): String {
 @Composable
 fun TradeRow(trade: Trade) {
     val pit = LocalPit.current
-    val why = if (trade.inPlan) "" else trade.tag?.reason ?: "not in my plan"
-    TradeLine(trade.result.signedDollars, trade.what, why, off = !trade.inPlan, says = trade.sentence.spoken) {
+    val why = trade.tag?.reason?.replaceFirstChar(Char::uppercase) ?: "Not in my plan"
+    val about = if (trade.inPlan) "In my plan" else why
+    val says = trade.sentence.spoken
+    TradeLine(trade.market, trade.what, about, trade.result.signedDollars, off = !trade.inPlan, says = says) {
         pit.open(Page.OneTrade(trade.id))
     }
 }
@@ -168,53 +169,49 @@ val Trade.what
 private fun WebsiteRow(entry: Website.Entry) {
     val pit = LocalPit.current
     val says = "${entry.amount}. ${entry.what} From the website."
-    TradeLine(entry.amount, entry.what.unended, "On the website", off = false, says = says) {
+    TradeLine(entry.symbol, entry.what.unended, "On the website", entry.amount, off = false, says = says) {
         pit.open(Page.WebsiteTrade(entry.id))
     }
 }
 
-/** The result, the trade, and at the right a word or two about it. */
+/** One trade in a list: its market, which way with a word or two under it, and the result at the right. */
 @Composable
 private fun TradeLine(
-    result: String,
+    market: String,
     what: String,
     about: String,
+    result: String,
     off: Boolean,
     says: String?,
     open: (() -> Unit)? = null,
 ) {
-    val surface = LocalSurface.current
-    val aboutIt = @Composable { Ink(if (off) surface.mark else surface.soft) { Short(about, 17) } }
-    val amount =
-        @Composable {
-            OneLine(
-                result,
-                if (stacked) 24.sp else 20.sp,
-                weight = if (open == null) Medium else Bold,
-                tracking = -0.02f,
-            )
-        }
     val face: @Composable BoxScope.() -> Unit = {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 14.dp, end = 12.dp),
-            Arrangement.spacedBy(10.dp),
-            Alignment.CenterVertically,
-        ) {
-            if (stacked)
-                Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                    amount()
-                    Short(what, 18)
-                    if (about.isNotEmpty()) aboutIt()
-                }
-            else {
-                Box(Modifier.weight(0.85f)) { amount() }
-                Box(Modifier.weight(1.15f)) { Short(what, 18, weight = Regular) }
-                Box(Modifier.weight(1.1f), Alignment.CenterEnd) { aboutIt() }
-            }
-            if (open != null) Chevron()
-        }
+        TradeFace(market, what, about, result, off, Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
     }
-    val wide = Modifier.fillMaxWidth()
+    val wide = Modifier.fillMaxWidth().heightIn(min = 58.dp)
     if (open != null) Tap(open, wide, says = says, content = face)
-    else Box(wide.semantics(mergeDescendants = true) {}, content = face)
+    else Box(wide.semantics(mergeDescendants = true) {}, Alignment.CenterStart, content = face)
+}
+
+/** What a trade looks like wherever it is listed: in the journal and on the Floor. */
+@Composable
+fun TradeFace(
+    market: String,
+    what: String,
+    about: String,
+    result: String,
+    off: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val surface = LocalSurface.current
+    val side = if (stacked) Alignment.Top else Alignment.CenterVertically
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), side) {
+        MarketTile(market, Modifier.padding(top = if (stacked) 4.dp else 0.dp))
+        Column(Modifier.weight(1f)) {
+            Short(what, 18, weight = Bold)
+            if (about.isNotEmpty()) Ink(if (off) surface.mark else surface.soft) { Label(about, 15) }
+            if (stacked) Short(result, 20, weight = Bold)
+        }
+        if (!stacked) Short(result, 19, weight = Bold)
+    }
 }

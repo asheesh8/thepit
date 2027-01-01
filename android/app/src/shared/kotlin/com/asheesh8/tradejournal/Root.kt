@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,10 +34,6 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -156,25 +150,33 @@ fun Choices(vararg buttons: Pair<String, () -> Unit>) = Row(Modifier.fillMaxWidt
     }
 }
 
-/** The tabs, as words at the bottom of the panel. */
+/** The tabs, at the bottom of the panel: a symbol with its word under it. The open one is filled. */
 @Composable
-fun TabWords() {
+fun TabBar() {
     val pit = LocalPit.current
     val floor = pit.floor
     // Two of them need a server, so without one they aren't offered.
     val tabs = Tab.entries.filter { !it.shared || floor.home != null }
-    // All five fit beside each other on the smallest phones too.
-    val letters = if (tabs.size > 3 && LocalWidth.current < 300.dp) 14.5.dp else 18.dp
-    Ends {
+    Row(Modifier.fillMaxWidth()) {
         for (tab in tabs) {
-            val here = pit.tab == tab
-            val new = tab == Tab.chats && !here && floor.waiting
-            Tap({ pit.show(tab) }, says = if (new) "${tab.title}, something new" else tab.title, tag = "tab ${tab.title}", chosen = here, align = when (tab) { tabs.first() -> Alignment.CenterStart; tabs.last() -> Alignment.CenterEnd; else -> Alignment.Center }) {
-                val mark = LocalSurface.current.mark
-                Column(Modifier.width(IntrinsicSize.Max).drawBehind { if (new) drawRect(mark, Offset(size.width + 2.dp.toPx(), 0f), Size(7.dp.toPx(), 7.dp.toPx())) }) {
-                    BasicText(tab.title, style = style(letters.fixed, if (here) Bold else Medium), softWrap = false, maxLines = 1)
-                    Box(Modifier.padding(top = 1.dp).fillMaxWidth().height(3.dp).background(if (here) mark else Color.Transparent))
-                }
+            val isOpen = pit.tab == tab
+            val hasNews = tab == Tab.chats && !isOpen && floor.waiting
+            TabButton(tab, isOpen, hasNews, Modifier.weight(1f)) { pit.show(tab) }
+        }
+    }
+}
+
+@Composable
+private fun TabButton(tab: Tab, isOpen: Boolean, hasNews: Boolean, modifier: Modifier, open: () -> Unit) {
+    val look = LocalLook.current
+    // Five words have to fit beside each other, so large text makes them only a little larger.
+    val letters = if (stacked) 14.dp else 12.dp
+    val says = if (hasNews) "${tab.title}, something new" else tab.title
+    Tap(open, modifier, says = says, tag = "tab ${tab.title}", chosen = isOpen, align = Alignment.Center) {
+        Ink(if (isOpen) look.panelInk else look.soft) {
+            Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.newsMark(hasNews, look.panelMark)) { Picture(tab.symbol, 26.dp, isFilled = isOpen) }
+                OneLine(tab.title, letters.fixed, weight = if (isOpen) Bold else Medium, tracking = 0f)
             }
         }
     }
@@ -193,7 +195,7 @@ fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Uni
         }
         Box(Modifier.fillMaxWidth().weight(1f), content = content)
         Hair()
-        Tray(top = above) { panel(); TabWords() }
+        Tray(top = above) { panel(); TabBar() }
     }
 }
 

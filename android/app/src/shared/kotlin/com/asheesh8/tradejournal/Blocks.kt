@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -71,26 +72,19 @@ fun Chevron(back: Boolean = false) = Ink(if (back) LocalInk.current else LocalSu
 fun Plus() = Sign(18.dp, 18.dp) { ink, line -> drawLine(ink, Offset(center.x, 0f), Offset(center.x, size.height), line.width); drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), line.width) }
 @Composable
 fun Check() = Sign(17.dp, 13.dp, line = 2.5.dp) { ink, line -> drawPath(Path().apply { moveTo(1f, size.height * 0.5f); lineTo(size.width * 0.35f, size.height - 2f); lineTo(size.width - 1f, 1f) }, ink, style = line) }
-@Composable
-fun Glass() = Sign(20.dp, 20.dp) { ink, line ->
-    val round = size.width * 0.32f
-    drawCircle(ink, round, Offset(round + line.width / 2, round + line.width / 2), style = line)
-    drawLine(ink, Offset(round * 1.85f, round * 1.85f), Offset(size.width, size.height), line.width)
-}
-/** Three lines, each shorter. The red square means something is being left out. */
+/** The red square means something is being left out. */
 @Composable
 fun FilterButton(isOn: Boolean, open: () -> Unit) {
     val mark = LocalSurface.current.mark
     Tap(open, says = if (isOn) "Show only, a filter is on" else "Show only", align = Alignment.Center) {
-        Sign(20.dp, 14.dp) { ink, line ->
-            for ((i, inset) in listOf(0f, 0.18f, 0.36f).withIndex()) {
-                val y = line.width / 2 + i * (size.height - line.width) / 2
-                drawLine(ink, Offset(size.width * inset, y), Offset(size.width * (1 - inset), y), line.width)
-            }
-            if (isOn) drawRect(mark, Offset(size.width, -9.dp.toPx()), Size(8.dp.toPx(), 8.dp.toPx()))
-        }
+        Box(Modifier.newsMark(isOn, mark)) { Picture(Symbol.Filter) }
     }
 }
+/** A small red square at the top right corner: there is something here that isn't seen yet, or is being left out. */
+fun Modifier.newsMark(isShown: Boolean, mark: Color) = drawBehind {
+    if (isShown) drawRect(mark, Offset(size.width - 1.dp.toPx(), -2.dp.toPx()), Size(7.dp.toPx(), 7.dp.toPx()))
+}
+
 /** There is more to choose from under it. */
 @Composable
 fun Down() = Sign(9.dp, 6.dp, line = 1.6.dp) { ink, line -> drawPath(Path().apply { moveTo(1f, 1f); lineTo(center.x, size.height - 1.5f); lineTo(size.width - 1f, 1f) }, ink, style = line) }
@@ -202,45 +196,45 @@ fun Group(name: String, end: String = "", modifier: Modifier = Modifier) = Ink(L
     }
 }
 
-class Fact(val name: String, val value: String, val share: Float = 1f, val warns: Boolean = false)
-
-/** Facts side by side, each with its small name over it. */
-@Composable
-fun Facts(vararg facts: Fact, line: Boolean = true) {
-    val surface = LocalSurface.current
-    @Composable fun cell(fact: Fact, modifier: Modifier) = Column(modifier.semantics(mergeDescendants = true) {}.padding(start = 14.dp, end = 8.dp, top = 9.dp, bottom = 10.dp)) {
-        Ink(surface.soft) { Short(fact.name, 13) }
-        Ink(if (fact.warns) surface.mark else surface.ink) {
-            // On a small phone the letters go down a little before anything touches the edge.
-            OneLine(fact.value, (if (LocalWidth.current < 330.dp) 18 else 20).sp, tracking = -0.015f, smallest = 0.5f)
-        }
-    }
-    if (line) Hair()
-    if (stacked) facts.forEachIndexed { i, fact -> if (i > 0) Hair(); cell(fact, Modifier.fillMaxWidth()) }
-    else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        facts.forEachIndexed { i, fact -> if (i > 0) Upright(); cell(fact, Modifier.weight(fact.share)) }
-    }
-}
 /** A thin line between two things side by side. */
 @Composable
 fun Upright() = Box(Modifier.width(1.dp).fillMaxHeight().background(LocalLook.current.line))
 
 /** One line of a block: what it is at the left, and what it says at the right. */
 @Composable
-fun Detail(name: String, value: String = "", first: Boolean = false, warns: Boolean = false, open: (() -> Unit)?) {
+fun Detail(
+    name: String,
+    value: String = "",
+    first: Boolean = false,
+    warns: Boolean = false,
+    symbol: Symbol? = null,
+    /** A tile at the left, in place of a symbol. */
+    tile: (@Composable () -> Unit)? = null,
+    open: (() -> Unit)?,
+) {
     if (!first) Hair()
     val surface = LocalSurface.current
     val face: @Composable BoxScope.() -> Unit = {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             @Composable fun worth(modifier: Modifier = Modifier) = Ink(if (warns) surface.mark else surface.soft) { Label(value, 16, modifier, lines = 2) }
+            if (symbol != null) Picture(symbol)
+            tile?.invoke()
             if (stacked) Column(Modifier.weight(1f)) { Label(name, 18, weight = Regular); if (value.isNotEmpty()) worth() }
-            else { Label(name, 18, Modifier.weight(1f), weight = Regular); if (value.isNotEmpty()) Box(Modifier.weight(if (name.length > value.length) 0.7f else 1.2f), Alignment.CenterEnd) { worth() } }
+            else { Label(name, 18, Modifier.weight(1f), weight = Regular); if (value.isNotEmpty()) Box(Modifier.weight(valueShare(name, value)), Alignment.CenterEnd) { worth() } }
             if (open != null) Chevron()
         }
     }
     val tall = Modifier.fillMaxWidth().heightIn(min = 52.dp)
     if (open != null) Tap(open, tall, says = if (value.isEmpty()) name else "$name, $value", content = face) else Box(tall.semantics(mergeDescendants = true) {}, Alignment.CenterStart, content = face)
 }
+
+/** How wide the value is next to its name, which has 1. A short one such as "Off" leaves the name its line. */
+private fun valueShare(name: String, value: String) =
+    when {
+        value.length < 8 -> 0.35f
+        value.length < name.length -> 0.7f
+        else -> 1.2f
+    }
 
 /** One line of a block where the words matter more than their name, which is small above them. */
 @Composable
@@ -286,11 +280,23 @@ fun Go(label: String, done: Boolean = false, onClick: () -> Unit) {
 
 /** A button on the panel. One is filled, and the other, if there is one, is only an outline. */
 @Composable
-fun Button(label: String, modifier: Modifier = Modifier, outlined: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun Button(
+    label: String,
+    modifier: Modifier = Modifier,
+    outlined: Boolean = false,
+    enabled: Boolean = true,
+    symbol: Symbol? = null,
+    onClick: () -> Unit,
+) {
     val surface = LocalSurface.current
     val filled = !outlined && enabled
     Tap(onClick, modifier.fillMaxWidth().heightIn(min = 54.dp).then(if (filled) Modifier.background(surface.button) else Modifier.border(1.5.dp, surface.button)).padding(horizontal = 10.dp), enabled = enabled, align = Alignment.Center) {
-        Ink(if (filled) surface.buttonInk else surface.button) { OneLine(label, 19.sp, tracking = 0f) }
+        Ink(if (filled) surface.buttonInk else surface.button) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (symbol != null) Picture(symbol, 22.dp)
+                OneLine(label, 19.sp, tracking = 0f)
+            }
+        }
     }
 }
 /** Two of them side by side. */

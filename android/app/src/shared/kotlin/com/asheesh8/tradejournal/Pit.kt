@@ -25,7 +25,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
 /** The tabs, in order. This is the only list of them. */
-enum class Tab(val title: String, /** Needs ThePit's server. */ val shared: Boolean = false) { today("Today"), journal("Journal"), accounts("Accounts"), floor("Floor", true), chats("Chats", true) }
+enum class Tab(val title: String, val symbol: Symbol, /** Needs ThePit's server. */ val shared: Boolean = false) {
+    today("Today", Symbol.Home),
+    journal("Journal", Symbol.Book),
+    accounts("Accounts", Symbol.Wallet),
+    floor("Floor", Symbol.People, shared = true),
+    chats("Chats", Symbol.Chats, shared = true),
+}
 
 enum class Kind(val label: String) { lost("lost money"), made("made money"), even("broke even") }
 

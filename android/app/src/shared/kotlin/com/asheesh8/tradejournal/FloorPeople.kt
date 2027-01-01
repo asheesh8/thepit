@@ -124,7 +124,12 @@ fun PersonPage(id: String) {
                                     act({ it.follow(id, on) }) { it.copy(following = on, followers = (it.followers ?: 0) + if (on) 1 else -1) }
                                 }
                                 Upright()
-                                Tap({ pit.work { floor.attempt { floor.home?.chatWith(id)?.let { floor.loadChats(); floor.open(FloorPage.Chat(it)) } } } }, Modifier.weight(1f).alpha(if (person.canWrite) 1f else 0.5f), enabled = person.canWrite, align = Alignment.Center) { Short("Message", 16, weight = Bold) }
+                                Tap({ pit.work { floor.attempt { floor.home?.chatWith(id)?.let { floor.loadChats(); floor.open(FloorPage.Chat(it)) } } } }, Modifier.weight(1f).alpha(if (person.canWrite) 1f else 0.5f), enabled = person.canWrite, align = Alignment.Center) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Picture(Symbol.Reply, 21.dp)
+                                        Short("Message", 16, weight = Bold)
+                                    }
+                                }
                             }
                             if (!person.canWrite) { Hair(); Ink(LocalSurface.current.soft) { Label(closed(person), 15, Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) } }
                         }
@@ -193,7 +198,7 @@ fun PeoplePage() {
             FloorTop()
             On(look.onCard) {
                 Row(Modifier.settles(0.dp).padding(horizontal = blockEdge).padding(bottom = 12.dp).fillMaxWidth().background(look.card).border(1.5.dp, look.ink).padding(start = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Ink(look.soft) { Glass() }
+                    Ink(look.soft) { Picture(Symbol.Find) }
                     Input("Find someone by name", search, Modifier.weight(1f), 40) { search = it }
                 }
             }

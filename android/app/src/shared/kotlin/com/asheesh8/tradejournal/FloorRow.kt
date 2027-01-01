@@ -68,9 +68,8 @@ fun FloorRow(item: FloorItem, opens: Boolean = true, still: Boolean = false, mod
         item.picture?.let { Chart(it, item.name, if (opens) 440.dp else Dp.Infinity) }
         val said = words.isNotEmpty() || item.more != null || next.isNotEmpty()
         if (item.kind == FloorItem.Kind.trade) {
-            val result = item.result?.let { if (it == 0L) "Even" else (if (it < 0) "−" else "+") + abs(it).dollars } ?: "Not said"
-            val plan = item.inPlan?.let { kept -> if (kept) "Yes" else item.fault?.let { "No, $it" } ?: "No" } ?: "Not said"
-            Facts(Fact("Result", result), Fact("Trade", item.what ?: "Not said", 1.25f), Fact("In the plan?", plan, 1.4f, warns = item.inPlan == false))
+            Hair()
+            SharedTrade(item)
             if (said) Hair()
         }
         if (said) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (item.kind == FloorItem.Kind.post && item.picture == null) 0.dp else 12.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
@@ -93,11 +92,54 @@ fun FloorRow(item: FloorItem, opens: Boolean = true, still: Boolean = false, mod
         if (!still) {
             Hair()
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(end = 1.dp, bottom = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-                val replies = if (item.replies == 0) "Reply" else if (item.replies == 1) "1 reply" else "${item.replies} replies"
-                val left = beside ?: if (opens) ({ share -> Tap(open, share, align = Alignment.Center) { Short(replies, 16, Modifier.padding(horizontal = 8.dp), Bold) } }) else null
+                val left = beside ?: if (opens) ({ share -> ReplyButton(item.replies, share, open) }) else null
                 if (left != null) { left(Modifier.weight(1f)); Upright() }
-                FillButton(if (item.props == 0) "Props" else "Props ${item.props}", item.mine, Modifier.weight(1f), size = 16, height = 48.dp, edge = false, wide = true) { pit.work { floor.props(item.ref) } }
+                val given = if (item.mine) ", given" else ""
+                FillButton(
+                    if (item.props == 0) "" else "${item.props}",
+                    item.mine,
+                    Modifier.weight(1f),
+                    size = 16,
+                    height = 48.dp,
+                    edge = false,
+                    wide = true,
+                    symbol = Symbol.ThumbUp,
+                    says = "Props, ${item.props}$given",
+                ) { pit.work { floor.props(item.ref) } }
             }
+        }
+    }
+}
+
+/** The trade in a post: its market, which way, whether it was in the plan, and the result. What wasn't said isn't shown. */
+@Composable
+private fun SharedTrade(item: FloorItem) {
+    val fault = item.fault?.let { ", $it" }.orEmpty()
+    val plan =
+        when (item.inPlan) {
+            true -> "In the plan"
+            false -> "Not in the plan$fault"
+            null -> ""
+        }
+    val sign = if ((item.result ?: 0) < 0) "−" else "+"
+    val result = item.result?.let { if (it == 0L) "Even" else sign + abs(it).dollars }.orEmpty()
+    TradeFace(
+        item.symbol.orEmpty(),
+        item.what ?: "A trade",
+        plan,
+        result,
+        off = item.inPlan == false,
+        Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+    )
+}
+
+@Composable
+private fun ReplyButton(replies: Int, modifier: Modifier, open: () -> Unit) {
+    val says = if (replies == 0) "Reply" else "Reply, ${if (replies == 1) "1 reply" else "$replies replies"}"
+    Tap(open, modifier, says = says, align = Alignment.Center) {
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Picture(Symbol.Reply, 21.dp)
+            if (replies > 0) Short("$replies", 16, weight = Bold)
         }
     }
 }

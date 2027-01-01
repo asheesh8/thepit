@@ -34,7 +34,7 @@ fun OpenDayView(state: DayState) {
         panel = { HowDidItGo() },
         line = {
             when {
-                isOver -> TodayLine("Close the day", "") { pit.page = Page.Close(pit.day) }
+                isOver -> TodayLine(Symbol.PlanDone, "Close the day", "") { pit.page = Page.Close(pit.day) }
                 news != null && newsGoesLast -> NewsSoonLine(news, now)
                 else -> MyPlanLine()
             }

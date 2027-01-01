@@ -19,7 +19,7 @@ abstract class FloorFlows {
         says("You knew it."); shot("105-called")
         tap("Reply"); write("See you at the open.", into = "What do you want to say?"); shot("106-replying"); tap("Reply")
         says("See you at the open."); shot("107-replied")
-        goBack(); says("4 replies"); tap("Props 4"); offers("Props 5")
+        goBack(); offers("Reply, 4 replies"); tap("Props, 4"); offers("Props, 5, given")
         up(); shot("101-chart")
     }
 

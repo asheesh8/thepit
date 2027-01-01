@@ -45,17 +45,17 @@ fun SettingsView() {
     val platform = LocalPlatform.current
     val sync = pit.sync
     Page("Settings") {
-        Block { Detail("Extra check-in question", pit.store.habit?.title ?: "Off", first = true) { pit.open(Page.HabitChoice) } }
+        Block { Detail("Extra check-in question", pit.store.habit?.title ?: "Off", first = true, symbol = Symbol.Dumbbell) { pit.open(Page.HabitChoice) } }
         Block {
             val offered = sync.server != null
-            if (offered) Detail("My ${platform.appName} account", if (sync.isOn) "Signed in" else if (sync.trouble == Sync.Trouble.SignedOut) "Signed out" else "Off", first = true) { pit.open(Page.ThePitAccount) }
-            if (sync.website.rules.isNotEmpty()) Detail("My rules", "${sync.website.rules.size}", first = !offered) { pit.open(Page.Pinned) }
-            Detail("My data", if (sync.isOn) "Here and in my account" else "On this phone", first = !offered && sync.website.rules.isEmpty()) { pit.open(Page.About) }
+            if (offered) Detail("My ${platform.appName} account", if (sync.isOn) "Signed in" else if (sync.trouble == Sync.Trouble.SignedOut) "Signed out" else "Off", first = true, symbol = Symbol.Person) { pit.open(Page.ThePitAccount) }
+            if (sync.website.rules.isNotEmpty()) Detail("My rules", "${sync.website.rules.size}", first = !offered, symbol = Symbol.Book) { pit.open(Page.Pinned) }
+            Detail("My data", if (sync.isOn) "Here and in my account" else "On this phone", first = !offered && sync.website.rules.isEmpty(), symbol = Symbol.Shield) { pit.open(Page.About) }
         }
-        Block { Detail("Learn to journal", first = true) { pit.open(Page.Learn) } }
+        Block { Detail("Learn to journal", first = true, symbol = Symbol.School) { pit.open(Page.Learn) } }
         if (Links.privacy != null || Links.contact != null) Block {
-            Links.privacy?.let { link -> Detail("Privacy", first = true) { platform.open(link) } }
-            Links.contact?.let { link -> Detail("Write to ${platform.appName}", first = Links.privacy == null) { platform.open(link) } }
+            Links.privacy?.let { link -> Detail("Privacy", first = true, symbol = Symbol.Shield) { platform.open(link) } }
+            Links.contact?.let { link -> Detail("Write to ${platform.appName}", first = Links.privacy == null, symbol = Symbol.Reply) { platform.open(link) } }
         }
     }
 }

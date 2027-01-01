@@ -2,6 +2,7 @@ package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.vector.PathParser
 import com.asheesh8.tradejournal.rules.Account
 import com.asheesh8.tradejournal.rules.Journal
 import com.asheesh8.tradejournal.rules.Stop
@@ -11,6 +12,7 @@ import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.said
 import com.asheesh8.tradejournal.rules.wait
 import kotlinx.coroutines.launch
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The trading day after the check-in. Runs on a computer and on Android phones. */
@@ -50,6 +52,39 @@ abstract class ScreenFlows {
         tapStarting("This week"); tap("Finish the week"); offers("took too many trades, 1 day"); shot("60-week")
         tap("took too many trades, 1 day"); write("two trades, then out", into = "The one change")
         shot("61-week-change"); tap("Keep it"); says("One thing I’m changing")
+    }
+
+    /** A mistyped drawing would only show as an empty space, so each one is checked against the square it belongs in. */
+    @Test fun everySymbolFillsItsSquare() {
+        for (symbol in Symbol.entries) {
+            for (drawing in listOf(symbol.outline, symbol.filled)) {
+                val drawn = PathParser().parsePathString(drawing).toPath().getBounds()
+                assertTrue("$symbol is too small", maxOf(drawn.width, drawn.height) > symbol.side * 0.5f)
+                val isInside = drawn.left >= 0 && drawn.right <= symbol.side &&
+                    drawn.top >= symbol.top && drawn.bottom <= symbol.top + symbol.side
+                assertTrue("$symbol leaves its square", isInside)
+            }
+        }
+    }
+
+    @Test fun aMarketOffTheShortList() = on {
+        launch("-demo", "-signed")
+        tap("Lost")
+        type("50")
+        tap("I lost $50")
+        tap("short")
+        tap("Other")
+        offers("Another one")
+        shot("43b-every-market")
+        tap("Micro silver, SIL")
+        tap("in my plan")
+        tap("left it alone")
+        tap("my next setup")
+        says("$250")
+        tab("Journal")
+        open("I lost $50 short")
+        says("Short SIL")
+        says("Micro silver")
     }
 
     @Test fun stopAndMorning() = on {

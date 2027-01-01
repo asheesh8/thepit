@@ -81,8 +81,8 @@ fun SyncView() {
         }
         if (sync.website.trades(besides = pit.ledger.book.trades).isNotEmpty()) Block { Said("Trades I wrote on the website are in my journal too. They don’t count toward my stop.") }
         Block {
-            Detail("Sign out", first = true) { work { sync.signOut(); true } }
-            Detail("Delete my $name account") { way = Way.Delete }
+            Detail("Sign out", first = true, symbol = Symbol.Leave) { work { sync.signOut(); true } }
+            Detail("Delete my $name account", symbol = Symbol.Bin) { way = Way.Delete }
         }
     }
 }

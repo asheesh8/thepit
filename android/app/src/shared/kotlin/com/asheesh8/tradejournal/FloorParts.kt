@@ -180,7 +180,7 @@ fun FloorTray(tabs: Boolean = true, /** Nothing but the tabs. */ snug: Boolean =
             .page().padding(top = above, bottom = 4.dp + bottomSpace()),
     ) {
         Column(Modifier.fillMaxWidth().settles(0.dp).then(if (grows && !still) Modifier.animateContentSize(tween(320, easing = Settle)) else Modifier), content = content)
-        if (tabs) TabWords()
+        if (tabs) TabBar()
     }
 }
 
@@ -197,15 +197,24 @@ fun Typed(text: String, size: Int, modifier: Modifier = Modifier, weight: FontWe
 @Composable
 fun FillButton(
     label: String, on: Boolean, modifier: Modifier = Modifier, size: Int = 17, height: Dp = 44.dp, edge: Boolean = true, paper: Color = LocalSurface.current.back,
-    /** For a box that is filled because it matters most, not because it is on. */ chosen: Boolean = on, enabled: Boolean = true, /** Takes all the room it is given. */ wide: Boolean = false, action: () -> Unit,
+    /** For a box that is filled because it matters most, not because it is on. */ chosen: Boolean = on, enabled: Boolean = true, /** Takes all the room it is given. */ wide: Boolean = false,
+    symbol: Symbol? = null, /** What is read aloud, when the label alone isn't enough. */ says: String = label, action: () -> Unit,
 ) {
     val surface = LocalSurface.current
     val filled by animateFloatAsState(if (on) 1f else 0f, tween(if (LocalPlatform.current.still) 0 else 300))
-    Tap(action, modifier, says = label, chosen = chosen, enabled = enabled, align = Alignment.Center) {
-        @Composable fun face(ink: Color) = Box(Modifier.heightIn(min = height).padding(horizontal = 12.dp), Alignment.Center) { Ink(ink) { Short(label, size, weight = Bold) } }
+    Tap(action, modifier, says = says, chosen = chosen, enabled = enabled, align = Alignment.Center) {
+        @Composable
+        fun face(ink: Color, isFilled: Boolean) = Box(Modifier.heightIn(min = height).padding(horizontal = 12.dp), Alignment.Center) {
+            Ink(ink) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (symbol != null) Picture(symbol, 21.dp, isFilled)
+                    if (label.isNotEmpty()) Short(label, size, weight = Bold)
+                }
+            }
+        }
         Box((if (wide) Modifier.fillMaxWidth() else Modifier).heightIn(min = height).background(paper).then(if (edge) Modifier.border(2.dp, surface.ink) else Modifier), Alignment.Center) {
-            face(surface.ink)
-            Box(Modifier.matchParentSize().drawWithContent { clipRect(top = this.size.height * (1 - filled)) { drawRect(surface.ink); this@drawWithContent.drawContent() } }, Alignment.Center) { face(paper) }
+            face(surface.ink, isFilled = false)
+            Box(Modifier.matchParentSize().drawWithContent { clipRect(top = this.size.height * (1 - filled)) { drawRect(surface.ink); this@drawWithContent.drawContent() } }, Alignment.Center) { face(paper, isFilled = true) }
         }
     }
 }

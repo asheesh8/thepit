@@ -149,7 +149,7 @@ private fun ClosedDay() {
             Gap(4)
         },
         line = {
-            TodayLine("See the day", if (trades.isEmpty()) "" else trades.net.signedDollars) {
+            TodayLine(Symbol.Book, "See the day", if (trades.isEmpty()) "" else trades.net.signedDollars) {
                 pit.open(Page.Day(pit.day))
             }
         },

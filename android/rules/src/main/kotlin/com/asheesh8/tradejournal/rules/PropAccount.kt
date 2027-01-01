@@ -44,6 +44,13 @@ data class PropAccount(
     /** How much further today's typed balance fell than the log explains, as zero or less. */
     val unlogged: Int? = null,
 ) {
+    /** 50 for a 50K account. An account without a starting balance can still say it in its name: "Lucid 25K". */
+    val sizeInThousands: Int?
+        get() {
+            val inName = Regex("(\\d+)\\s?[kK]\\b").find(name)?.groupValues?.get(1)?.toIntOrNull()
+            return if (start >= 1_000) start / 1_000 else inName
+        }
+
     /** The balance that fails the account. */
     val limit: Int? get() = if (rule == LimitRule.unknown) null else minOf(mark - maxLoss, lock ?: Int.MAX_VALUE)
     val isLocked get() = lock != null && rule.follows && mark - maxLoss >= lock

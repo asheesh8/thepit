@@ -26,8 +26,8 @@ fun SignedView(day: TradingDay) {
         Ground {
             Slip("Signed", LocalPlatform.current.time(signedAt), checkIn.promised, checkIn.answers.size, number)
             Block {
-                Detail("How I slept and felt", first = true) { pit.open(Page.Feelings(day)) }
-                if (day == pit.day) Detail("News and sessions") { pit.open(Page.News) }
+                Detail("How I slept and felt", first = true, symbol = Symbol.Moon) { pit.open(Page.Feelings(day)) }
+                if (day == pit.day) Detail("News and sessions", symbol = Symbol.Clock) { pit.open(Page.News) }
             }
         }
     }

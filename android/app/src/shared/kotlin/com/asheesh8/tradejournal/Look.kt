@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.Instrument
 import com.asheesh8.tradejournal.rules.said
 
 /**
@@ -42,7 +43,7 @@ class Look(
     val panel: Color,
     val panelInk: Color,
     val panelLine: Color,
-    /** The line under the tab that is open, and the cursor. */
+    /** The square by a tab with something new, and the cursor. */
     val panelMark: Color,
 
     /** The main button on the panel, and its label. */
@@ -58,6 +59,11 @@ class Look(
 
     /** The one color that means something: the blank being filled in, a limit, signing. */
     val mark: Color,
+
+    /** The small square that says which market a trade was on. These are the only other colors. */
+    val markets: Map<Instrument, Color>,
+    /** A thin edge around that square, which only the night needs. */
+    val tileEdge: Color,
 ) {
     // What words are written on, put together from the names above.
 
@@ -73,6 +79,17 @@ class Look(
             button = Color(0xFF1B1C1E), buttonInk = Color(0xFFF5F5F4), on = Color(0xFF1B1C1E), onInk = Color(0xFFF5F5F4),
             said = Color(0xFF1B1C1E), saidInk = Color(0xFFF5F5F4),
             mark = Color(0xFFC92A37),
+            markets = mapOf(
+                Instrument.Nasdaq to Color(0xFF2D6D7A),
+                Instrument.SAndP to Color(0xFF456697),
+                Instrument.Dow to Color(0xFF6F635C),
+                Instrument.Russell to Color(0xFF745A92),
+                Instrument.Gold to Color(0xFF7D6208),
+                Instrument.Silver to Color(0xFF5F656C),
+                Instrument.Oil to Color(0xFF373C44),
+                Instrument.Gas to Color(0xFF8D5A2D),
+            ),
+            tileEdge = Color.Transparent,
         )
 
         /** For a phone that is set to dark. */
@@ -83,6 +100,17 @@ class Look(
             button = Color(0xFFDEDEDB), buttonInk = Color(0xFF17181A), on = Color(0xFFDEDEDB), onInk = Color(0xFF17181A),
             said = Color(0xFF3A3E43), saidInk = Color(0xFFDEDEDB),
             mark = Color(0xFFEE6068),
+            markets = mapOf(
+                Instrument.Nasdaq to Color(0xFF337B8A),
+                Instrument.SAndP to Color(0xFF4E73AA),
+                Instrument.Dow to Color(0xFF7D7068),
+                Instrument.Russell to Color(0xFF8166A1),
+                Instrument.Gold to Color(0xFF8A6D0A),
+                Instrument.Silver to Color(0xFF6C7379),
+                Instrument.Oil to Color(0xFF4C535C),
+                Instrument.Gas to Color(0xFF9E6532),
+            ),
+            tileEdge = Color(0x40FFFFFF),
         )
     }
 }

@@ -1,7 +1,9 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -11,9 +13,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.Instrument
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.signedDollars
 
@@ -45,7 +49,7 @@ fun TradeView(id: String) {
                     pit.back()
                 }
             else if (canShare) {
-                Button("Share it") {
+                Button("Share it", symbol = Symbol.Share) {
                     pit.show(Tab.floor)
                     pit.floor.path += Floor.Stop(FloorPage.Share(id))
                 }
@@ -62,7 +66,7 @@ fun TradeView(id: String) {
                 }
             }
             val more = if (trade.note.isEmpty()) "Note, chart and more" else "Account, chart and more"
-            Block { Detail(more, first = true) { pit.open(Page.TradeDetails(id)) } }
+            Block { Detail(more, first = true, symbol = Symbol.Chart) { pit.open(Page.TradeDetails(id)) } }
         }
     }
 }
@@ -72,9 +76,15 @@ private fun TradeAtAGlance(trade: Trade) =
     Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 18.dp)) {
         val time = LocalPlatform.current.time(trade.at)
         val isToday = trade.day == LocalPit.current.day
-        Ends {
-            Short(trade.what, 17, weight = Bold)
-            Ink(LocalSurface.current.soft) { Short(if (isToday) time else "${trade.day.name}, $time", 15) }
+        val moment = if (isToday) time else "${trade.day.name}, $time"
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            MarketTile(trade.market)
+            Column(Modifier.weight(1f)) {
+                Short(trade.what, 18, weight = Bold)
+                Ink(LocalSurface.current.soft) {
+                    Label(listOfNotNull(Instrument.nameOf(trade.market), moment).joinToString(", "), 15)
+                }
+            }
         }
         Huge(trade.result.signedDollars, 100, Modifier.padding(top = 28.dp), LocalWidth.current - 4.dp)
         val fault = trade.tag?.let { " I ${it.label}." }.orEmpty()

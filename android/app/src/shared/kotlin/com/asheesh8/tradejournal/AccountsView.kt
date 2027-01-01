@@ -39,7 +39,7 @@ fun AccountsView() {
         Ground {
             if (accounts.isEmpty()) NoAccounts()
             for (account in accounts) AccountBlock(account)
-            Block { Detail("Fees and payouts", first = true) { pit.open(Page.FeesAndPayouts) } }
+            Block { Detail("Fees and payouts", first = true, symbol = Symbol.Receipt) { pit.open(Page.FeesAndPayouts) } }
         }
     }
 }
@@ -69,12 +69,13 @@ private fun AccountBlock(account: PropAccount) {
     val headline = account.headline(pit.day)
     val line = account.line(pit.day)
     Block {
-        if (!isAmountKnown) Detail(account.name, "Add its rules", first = true, open = open)
+        if (!isAmountKnown) Detail(account.name, "Add its rules", first = true, tile = { SizeTile(account) }, open = open)
         else
             Tap(open, Modifier.fillMaxWidth(), says = "${account.name}, $headline $line") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp)) {
-                    Ends {
-                        Box(Modifier.weight(1f)) { Short(account.name, 17, weight = Bold) }
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        SizeTile(account)
+                        Box(Modifier.weight(1f)) { Short(account.name, 18, weight = Bold) }
                         Chevron()
                     }
                     AmountBeside(headline, line)

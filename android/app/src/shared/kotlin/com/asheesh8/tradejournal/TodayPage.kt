@@ -66,7 +66,7 @@ fun TodayPage(
 
 /** A line across the bottom of Today: what it is, what it says, and the page it opens. */
 @Composable
-fun TodayLine(name: String, value: String, open: () -> Unit) =
+fun TodayLine(symbol: Symbol, name: String, value: String, open: () -> Unit) =
     Column(Modifier.fillMaxWidth().page(20.dp)) {
         Hair()
         Tap(
@@ -75,6 +75,8 @@ fun TodayLine(name: String, value: String, open: () -> Unit) =
             says = if (value.isEmpty()) name else "$name, $value",
         ) {
             Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                // The largest text needs the whole width.
+                if (!stacked) Picture(symbol)
                 if (value.isEmpty()) Label(name, 18, Modifier.weight(1f), weight = Bold)
                 else if (stacked) {
                     Column(Modifier.weight(1f)) {
@@ -95,7 +97,8 @@ fun TodayLine(name: String, value: String, open: () -> Unit) =
 fun MyPlanLine() {
     val pit = LocalPit.current
     val isSigned = pit.checkIn(pit.day) != null
-    if (isSigned) TodayLine("My plan", pit.checkIn.waitingFor ?: "no trade today") { pit.open(Page.Signed(pit.day)) }
+    if (isSigned)
+        TodayLine(Symbol.Plan, "My plan", pit.checkIn.waitingFor ?: "no trade today") { pit.open(Page.Signed(pit.day)) }
     else NewsLine()
 }
 
@@ -103,7 +106,7 @@ fun MyPlanLine() {
 @Composable
 fun NewsLine() {
     val pit = LocalPit.current
-    TodayLine("News and sessions", "") { pit.open(Page.News) }
+    TodayLine(Symbol.Clock, "News and sessions", "") { pit.open(Page.News) }
 }
 
 /** "CPI in 25 minutes, at 8:30 AM.", as the small words on the page. */
@@ -117,7 +120,7 @@ fun NewsSoon(release: Release, now: Instant) {
 @Composable
 fun NewsSoonLine(release: Release, now: Instant) {
     val pit = LocalPit.current
-    TodayLine(newsSaid(release, now), "") { pit.open(Page.News) }
+    TodayLine(Symbol.Clock, newsSaid(release, now), "") { pit.open(Page.News) }
 }
 
 @Composable
