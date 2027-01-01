@@ -184,7 +184,7 @@ fun Choice(label: String, onClick: () -> Unit) = Tap(onClick, Modifier.fillMaxWi
         // Both keep the size that was asked for, so they take a line each.
         Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Label(label, 17, weight = Bold)
-            Ink(LocalSurface.current.soft) { Label("Change", 17, weight = Bold) }
+            Ink(LocalLook.current.soft) { Label("Change", 17, weight = Bold) }
         }
     } else {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
