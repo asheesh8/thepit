@@ -266,9 +266,9 @@ private struct Talking: View {
     private var panel: some View {
         VStack(spacing: 12) {
             HStack(spacing: 1) {
-                Cell(label: "Mute", isOn: call.muted) { calls.mute(!call.muted) }
-                Cell(label: "Speaker", isOn: call.loud) { calls.loud(!call.loud) }
-                Cell(label: "Camera", isOn: call.camera) { Task { await calls.camera(!call.camera) } }
+                SwitchButton(label: "Mute", isOn: call.muted) { calls.mute(!call.muted) }
+                SwitchButton(label: "Speaker", isOn: call.loud) { calls.loud(!call.loud) }
+                SwitchButton(label: "Camera", isOn: call.camera) { Task { await calls.camera(!call.camera) } }
             }
             .padding(1)
             .background(Color.panelLine)
@@ -280,7 +280,7 @@ private struct Talking: View {
 }
 
 /// One thing I can turn on or off. Dark means on.
-private struct Cell: View {
+private struct SwitchButton: View {
     let label: String
     let isOn: Bool
     let action: () -> Void
