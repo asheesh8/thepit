@@ -143,8 +143,10 @@ struct EditMyPage: View {
             VStack(spacing: 0) {
                 BackBar(to: part == nil ? pit.floor.under(stop) : "Edit my page", back: back) {}
                     .modifier(Settles(by: 0))
-                if part == nil { FloorTitle(text: "Edit my page").modifier(Settles(by: 0)).transition(.turn) }
-                Hair().modifier(Settles(by: 0))
+                Group {
+                    if part == nil { PageTitle(text: "Edit my page").transition(.turn) } else { Hair() }
+                }
+                .modifier(Settles(by: 0))
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         if part == nil {

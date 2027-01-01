@@ -239,10 +239,7 @@ struct RootView: View {
         .environment(pit.motion)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: phase) { _, now in
-            if now == .active {
-                pit.refresh()
-                Task { await pit.floor.checkForNewChats() }
-            }
+            if now == .active { pit.refresh() }
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
