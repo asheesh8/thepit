@@ -229,6 +229,9 @@ struct Line: View {
     var limit = 90
     var done: () -> Void = {}
     @FocusState private var focused: Bool
+    @Environment(Motion.self) private var motion: Motion?
+    /// Temporary: the old way, to compare.
+    static var eager = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -243,7 +246,12 @@ struct Line: View {
                 .accessibilityLabel(label)
             Rectangle().frame(height: 2)
         }
-        .onAppear { focused = true }
+        .onAppear { if Self.eager { focused = true } }
+        // The first keyboard takes a moment to load and holds everything up, so the page shows first.
+        .task {
+            try? await Task.sleep(for: .seconds(motion?.moving == true ? Motion.length * Motion.pace : 0.05))
+            focused = true
+        }
     }
 }
 

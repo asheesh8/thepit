@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   test:
-    if: ${{ !contains(github.event.head_commit.message, '[film only]') }}
+    if: ${{ !contains(github.event.head_commit.message, ' only]') }}
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
@@ -81,7 +81,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
-    if: ${{ !contains(github.event.head_commit.message, '[film only]') }}
+    if: ${{ !contains(github.event.head_commit.message, ' only]') }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -125,3 +125,20 @@ jobs:
           import base64
           data = base64.b64encode(open('day.mp4', 'rb').read()).decode()
           for i in range(0, len(data), 8000): print('VID', data[i:i + 8000])"
+
+  # Opens the note field again and again, to find out why a test once missed it.
+  again:
+    if: contains(github.event.head_commit.message, '[again')
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open the note again and again
+        run: |
+          id=$(xcrun simctl create "Pit again" "iPhone 17")
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+          TEST_RUNNER_AGAIN=1 xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" CODE_SIGNING_ALLOWED=NO -test-iterations 15 \
+            -only-testing:ThePitUITests/ScreensTests/testNoteOld -only-testing:ThePitUITests/ScreensTests/testNoteNew 2>&1 | grep -E "error:|Test Case.*(passed|failed)|AUDIT"

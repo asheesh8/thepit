@@ -40,6 +40,7 @@ final class ScreensTests: XCTestCase {
         // The first keyboard after a launch can hold a busy simulator up. If it isn't that, leave a picture of where it stopped.
         if !field.waitForExistence(timeout: 15) { shot("98-no-field"); XCTFail("No field: \(name)", file: file, line: line); return }
         let empty = field.value as? String
+        field.tap()
         field.typeText(text)
         let typed = NSPredicate(format: "value == %@", text)
         if XCTWaiter().wait(for: [expectation(for: typed, evaluatedWith: field)], timeout: 5) != .completed, field.value as? String == empty { field.typeText(text) }
@@ -97,6 +98,20 @@ final class ScreensTests: XCTestCase {
         let sentence = app.descendants(matching: .any)["sentence"].firstMatch
         XCTAssertTrue(sentence.label.hasPrefix("I slept 5 to 6 hours. I’m calm. Nothing is pushing me. I argued with no one. I’m sober and well. I’m waiting for an opening range break, then a 5-minute entry."), sentence.label)
     }
+
+    private func note(_ extra: String...) throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["AGAIN"] != nil)
+        app.launchArguments = ["-uitest", "-at", friday, "-demo", "-signed"] + extra
+        app.launch()
+        lose("50", want: "my next setup"); tap("Close the day"); tap("did it"); tap("kept my limits"); tap("hard")
+        tap("Yes, $50,150"); let start = Date.now
+        let found = app.textFields["Next time"].waitForExistence(timeout: 20)
+        print("AUDIT note \(extra): \(found) after \(Date.now.timeIntervalSince(start))")
+        if !found { shot("98-no-field") }
+        XCTAssertTrue(found)
+    }
+    func testNoteOld() throws { try note("-eager") }
+    func testNoteNew() throws { try note() }
 
     /// Only the film job runs this, in slow motion.
     func testFilm() throws {
