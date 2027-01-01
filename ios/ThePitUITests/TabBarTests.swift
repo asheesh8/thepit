@@ -21,7 +21,10 @@ final class TabBarTests: XCTestCase {
     func testAtNight() {
         XCUIDevice.shared.appearance = .dark
         launch()
-        openEveryTab(named: "T2-night")
+        XCTAssertTrue(app.becomesDark(), "The app is still light on a dark iPhone")
+        openEveryTab(named: "T2-night") { tab in
+            XCTAssertTrue(self.app.becomesDark(), "\(tab) is light on a dark iPhone")
+        }
     }
 
     func testInTheLargestText() {
@@ -35,7 +38,7 @@ final class TabBarTests: XCTestCase {
     }
 
     /// Each tab can be hit with a thumb, says its word to VoiceOver and is the selected one once it is open.
-    private func openEveryTab(named name: String) {
+    private func openEveryTab(named name: String, check: (String) -> Void = { _ in }) {
         for tab in tabs {
             let button = app.buttons["tab \(tab)"]
             XCTAssertTrue(button.waitForExistence(timeout: 10), "No tab: \(tab)")
@@ -44,6 +47,7 @@ final class TabBarTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.width, 44)
             button.tap()
             XCTAssertTrue(button.wait(for: \.isSelected, toEqual: true, timeout: 5), "\(tab) didn't open")
+            check(tab)
             takePicture("\(name)-\(tab.lowercased())")
         }
     }
