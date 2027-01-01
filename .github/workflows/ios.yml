@@ -26,7 +26,7 @@ jobs:
           ${{ fromJSON(contains(github.event.head_commit.message, '[floor only]') && '[
             {"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}
           ]' || contains(github.event.head_commit.message, '[accounts]') && '[
-            {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount -only-testing:ThePitUITests/ScreensTests/testTheEmptyLogOffersWebsiteTrades -only-testing:ThePitUITests/ScreensTests/testAccountFormsInLargeText"}
+            {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount -only-testing:ThePitUITests/ScreensTests/testTheEmptyLogOffersWebsiteTrades -only-testing:ThePitUITests/ScreensTests/testAccountFormsInLargeText -only-testing:ThePitUITests/ScreensTests/testEmpty -only-testing:ThePitUITests/PlaybookFlowTests/testOtherTradersAndSharing -only-testing:ThePitTests"}
           ]' || contains(github.event.head_commit.message, '[playbook]') && '[
             {"on": "macos-15", "name": "iphone-se-playbook", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/PlaybookFlowTests -only-testing:ThePitTests"}
           ]' || '[

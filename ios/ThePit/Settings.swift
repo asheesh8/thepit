@@ -18,7 +18,6 @@ enum Home {
 
 struct SettingsView: View {
     @Environment(Pit.self) private var pit
-    @Environment(\.openURL) private var openURL
     @State private var leaving = false
 
     var body: some View {
@@ -28,21 +27,24 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Block {
-                        BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
-                        Hair()
-                        BlockRow(name: "Learn to journal") { pit.page = .learn }
-                        if !pit.sync.website.rules.isEmpty { Hair(); BlockRow(name: "My rules", value: "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
+                        BlockRow(name: "Extra check-in question") { pit.page = .habit }
+                        if !pit.sync.website.rules.isEmpty {
+                            Hair()
+                            // Moves to My plan once that page is built.
+                            BlockRow(name: "My rules") { pit.page = .pinned }
+                        }
                     }
                     Block {
-                        if pit.sync.server != nil { AccountRow(); Hair() }
-                        BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
-                    }
-                    if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {
-                        Block {
-                            if let privacy = Links.privacy { BlockRow(name: "Privacy") { openURL(privacy) }; Hair() }
-                            if let contact = Links.contact { BlockRow(name: "Get help") { openURL(contact) }; Hair() }
-                            if pit.sync.isOn { signOut }
+                        BlockRow(name: "My account and data") { pit.page = .accountAndData }
+                        if Links.privacy != nil || Links.contact != nil {
+                            Hair()
+                            BlockRow(name: "Privacy and help") { pit.page = .privacyAndHelp }
                         }
+                        Hair()
+                        BlockRow(name: "Learn to journal") { pit.page = .learn }
+                    }
+                    if pit.sync.isOn {
+                        Block { signOut }
                     }
                 }
                 .padding(.vertical, 12)
@@ -59,6 +61,55 @@ struct SettingsView: View {
             Task { await pit.sync.signOut(); leaving = false }
         } label: { BlockRow(name: "Sign out") }
             .buttonStyle(Pressed())
+    }
+}
+
+/// What is kept about the trader: their ThePit account, and what is on this iPhone.
+struct AccountAndDataView: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        Screen {
+            OpenedTop(title: "My account and data", to: "Settings") { pit.page = .settings }
+        } content: {
+            ScrollView {
+                Block {
+                    if pit.sync.server != nil {
+                        AccountRow()
+                        Hair()
+                    }
+                    BlockRow(name: "My data") { pit.page = .about }
+                }
+                .padding(.vertical, 12)
+            }
+            .background(Color.ground)
+        } panel: {}
+    }
+}
+
+/// Links that open outside the app.
+struct PrivacyAndHelpView: View {
+    @Environment(Pit.self) private var pit
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Screen {
+            OpenedTop(title: "Privacy and help", to: "Settings") { pit.page = .settings }
+        } content: {
+            ScrollView {
+                Block {
+                    if let privacy = Links.privacy {
+                        BlockRow(name: "Privacy") { openURL(privacy) }
+                    }
+                    if Links.privacy != nil, Links.contact != nil { Hair() }
+                    if let contact = Links.contact {
+                        BlockRow(name: "Get help") { openURL(contact) }
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+            .background(Color.ground)
+        } panel: {}
     }
 }
 

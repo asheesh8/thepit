@@ -254,7 +254,7 @@ struct AboutView: View {
             DeletePage(title: "Delete my data", goes: goes, stays: stays, cancel: { erasing = false }, done: erase)
         } else {
             Screen {
-                TopBar(left: "My data") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
+                TopBar(left: "My data") { Button("Done") { pit.page = .accountAndData }.buttonStyle(Reach(.trailing)) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {

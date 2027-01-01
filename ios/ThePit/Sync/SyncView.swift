@@ -32,7 +32,7 @@ struct SyncView: View {
     @State private var problem: String?
     private var name: String { Bundle.main.appName }
     /// An empty journal leads here too.
-    private var to: String { pit.beforeAccount == .settings ? "Settings" : pit.under }
+    private var to: String { pit.beforeAccount == .accountAndData ? "My account and data" : pit.under }
 
     var body: some View {
         let sync = pit.sync

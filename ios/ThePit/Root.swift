@@ -14,7 +14,7 @@ enum Page: Equatable {
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case playbook(PlaybookPage)
-    case settings, habit, learn, about, sync, pinned
+    case settings, habit, learn, accountAndData, privacyAndHelp, about, sync, pinned
     case websiteTrade(UUID)
 }
 
@@ -39,8 +39,8 @@ final class Pit {
             motion.cross()
         }
     }
-    /// The account page opens from Settings and from an empty journal, and goes back to either.
-    private(set) var beforeAccount = Page.settings
+    /// The account page opens from My account and data and from an empty journal, and goes back to either.
+    private(set) var beforeAccount = Page.accountAndData
     var day = TradingDay()
     /// The earlier week being read in Review.
     var earlier: TradingDay?
@@ -143,6 +143,8 @@ struct RootView: View {
             case .settings: SettingsView()
             case .habit: HabitView()
             case .learn: LearnView()
+            case .accountAndData: AccountAndDataView()
+            case .privacyAndHelp: PrivacyAndHelpView()
             case .about: AboutView()
             case .sync: SyncView()
             case .pinned: PinnedView()
