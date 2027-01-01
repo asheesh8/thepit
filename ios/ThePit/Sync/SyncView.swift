@@ -31,8 +31,14 @@ struct SyncView: View {
     /// Said once, when something the trader tapped didn't work.
     @State private var problem: String?
     private var name: String { Bundle.main.appName }
-    /// An empty journal leads here too.
-    private var to: String { pit.beforeAccount == .settings ? "Settings" : pit.under }
+    /// An empty journal and Pit Boss lead here too.
+    private var to: String {
+        switch pit.beforeAccount {
+        case .settings: "Settings"
+        case .boss: "Pit Boss"
+        default: pit.under
+        }
+    }
 
     var body: some View {
         let sync = pit.sync

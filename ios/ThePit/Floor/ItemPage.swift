@@ -40,39 +40,48 @@ struct ItemPage: View {
     var body: some View {
         let floor = pit.floor, item = floor.items[ref], mine = item?.by == floor.me?.id
         VStack(spacing: 0) {
-            FloorTop(aside: item == nil || gone ? nil : !mine ? "Report" : ref.kind == .trade ? "Stop sharing" : "Take it down") {
-                if mine { removing = true } else if let item { floor.open(.report(Reported(item))) }
+            FloorBar(more: item != nil && !gone) {
+                if let item {
+                    if mine { Button(ref.kind == .trade ? "Stop sharing" : "Take it down", role: .destructive) { removing = true } } else { Button("Report") { floor.open(.report(Reported(item))) } }
+                }
             }
             ScrollViewReader { scroll in
                 ScrollView {
-                    VStack(spacing: 0) {
+                    VStack(spacing: 12) {
                         if gone {
-                            Words([.app("This"), .mine("isn’t here"), .app("any more.")], size: 60).padding(.leading, 24).padding(.trailing, 20)
+                            Words([.app("This"), .mine("isn’t here"), .app("any more.")], size: 40).padding(.leading, 24).padding(.trailing, 20)
                         } else if let item {
-                            FloorRow(item: item, opens: false).modifier(Lead()).padding(.top, 12)
+                            FloorRow(item: item, opens: false, callOut: item.kind == .trade && !mine ? { floor.open(.callOut(trade: item.id, name: item.name)) } : nil).modifier(Lead())
                         }
-                        VStack(spacing: 0) {
-                            ForEach(FloorThread.order(replies ?? [])) { reply in
-                                row(reply).id(reply.id).transition(.offset(y: 60).combined(with: .opacity))
-                            }
-                            if replies?.isEmpty == true, !gone {
-                                Words([.app(mine ? "Nobody has said anything yet." : "Nobody has said anything yet. What would you tell \(item?.name ?? "them")?")], size: 18).padding(14)
+                        VStack(spacing: 12) {
+                            if let replies, !gone {
+                                let first = replies.filter { $0.under == nil }
+                                BlockTitle(title: first.isEmpty ? "No replies yet" : first.count == 1 ? "1 reply" : "\(first.count) replies")
+                                ForEach(first) { reply in
+                                    Block {
+                                        row(reply)
+                                        ForEach(replies.filter { $0.under == reply.id }) { answer in
+                                            row(answer)
+                                                .overlay(alignment: .leading) { Color.line.frame(width: 1).accessibilityHidden(true) }
+                                                .overlay(alignment: .top) { Hair() }
+                                                .padding(.leading, 28)
+                                                .transition(.opacity)
+                                        }
+                                    }
+                                    .id(reply.id).transition(.offset(y: 60).combined(with: .opacity))
+                                }
                             }
                         }
-                        .background(Color.card)
-                        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
-                        .padding(.horizontal, 12).padding(.top, 12)
-                        .opacity(replies == nil || gone ? 0 : 1)
                         .modifier(Settles())
                     }
-                    .padding(.bottom, 20)
+                    .padding(.top, 12).padding(.bottom, 20)
                 }
-                .background { Color.ground.modifier(Settles(by: 0)) }
+                .modifier(Grounded())
                 .onChange(of: replies?.count) { old, new in
-                    if let old, let new, new > old, let last = replies?.last { withAnimation(.settle) { scroll.scrollTo(last.id, anchor: .bottom) } }
+                    if let old, let new, new > old, let last = replies?.last { withAnimation(.settle) { scroll.scrollTo(last.under ?? last.id, anchor: .bottom) } }
                 }
             }
-            FloorTray(tabs: !writing) {
+            FloorTray(tabs: !writing, room: writing ? 16 : 6) {
                 if writing {
                     FloorTyping(label: under == nil ? "What do you want to say?" : "Answer \(under!.name)", text: $text)
                     HStack(spacing: 20) {
@@ -80,13 +89,9 @@ struct ItemPage: View {
                         Main(label: "Reply", action: send).disabled(working || text.trimmed.isEmpty)
                     }
                     .padding(.vertical, 10)
-                } else if let item, !gone {
-                    HStack(spacing: 12) {
-                        Main(label: "Reply") { under = nil; writing = true }
-                        if item.kind == .trade, !mine { FillButton(label: "Call it out", on: false, ink: .panelInk, paper: .panel, size: 21, height: 58, wide: true) { floor.open(.callOut(trade: item.id, name: item.name)) } }
-                    }
-                    .padding(.bottom, 10)
-                    Rule(faint: true)
+                } else if item != nil, !gone {
+                    BottomAction(label: "Reply") { under = nil; writing = true }
+                    Color.panelLine.frame(height: 1)
                 }
             }
         }
@@ -100,9 +105,10 @@ struct ItemPage: View {
     private func row(_ reply: FloorReply) -> some View {
         let mine = reply.by == pit.floor.me?.id
         return VStack(alignment: .leading, spacing: 0) {
-            Button { pit.floor.open(.person(reply.by)) } label: { Byline(name: reply.name, photo: reply.photo, at: reply.at, size: 28).padding(.top, 10).padding(.bottom, 6) }.buttonStyle(Pressed())
+            Button { pit.floor.open(.person(reply.by)) } label: { Byline(name: reply.name, photo: reply.photo, at: reply.at, size: 36).padding(.top, 11).padding(.bottom, 8) }.buttonStyle(Pressed())
             Button { withAnimation(.settle) { open = open == reply.id ? nil : reply.id } } label: {
-                Words(reply.sentence, size: 19).contentShape(Rectangle())
+                words(reply).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).tracking(-0.1).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())
             .accessibilityHint(open == reply.id ? "Hides what I can do with it" : "Shows what I can do with it")
@@ -114,9 +120,14 @@ struct ItemPage: View {
                 .font(.pitButton(17)).transition(.opacity)
             }
         }
-        .padding(.leading, reply.under == nil ? 14 : 38).padding(.trailing, 14).padding(.bottom, 12)
-        .overlay(alignment: .top) { if reply.id != replies?.first?.id { Hair().padding(.leading, reply.under == nil ? 0 : 38) } }
+        .padding(.horizontal, 14).padding(.bottom, 14)
         .foregroundStyle(Color.ink)
+    }
+
+    /// "Called it an emotional trade. The level was right there."
+    private func words(_ reply: FloorReply) -> Text {
+        guard reply.kind == .callout else { return Text(reply.body) }
+        return Text("Called it \(Callout(key: reply.reason).label).").font(.pitButton(18)) + Text(reply.body.isEmpty ? "" : " " + reply.body)
     }
 
     private func load() async {

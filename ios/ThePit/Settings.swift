@@ -37,7 +37,12 @@ struct SettingsView: View {
                         if !pit.sync.website.rules.isEmpty { Hair(); BlockRow(name: "My rules", value: "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
                     }
                     Block {
-                        if pit.sync.server != nil { AccountRow(); Hair() }
+                        if pit.sync.server != nil {
+                            AccountRow()
+                            Hair()
+                            BlockRow(name: "Pit Boss", value: pit.boss.hasAgreed ? "On" : "Off") { pit.page = .bossSettings }
+                            Hair()
+                        }
                         BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
                     }
                     if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {

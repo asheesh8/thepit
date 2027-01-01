@@ -107,7 +107,8 @@ final class OpeningTests: XCTestCase {
             ledger: ledger,
             sync: sync,
             playbook: Playbook(file: nil),
-            floor: Floor(home: nil)
+            floor: Floor(home: nil),
+            boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger)
         )
     }
 
