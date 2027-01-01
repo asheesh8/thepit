@@ -30,7 +30,7 @@ struct WhyITradePage: View {
 
     private func readingPage(_ why: String) -> some View {
         Screen {
-            BackBar(to: pit.profileWayBackName, back: { pit.leaveProfilePage() }) { EmptyView() }
+            BackBar(to: "My page", back: { pit.page = .tabs }) { EmptyView() }
             TitleBar(title: "Why I trade") { EmptyView() }
         } content: {
             ScrollView {
@@ -117,7 +117,7 @@ struct WhyITradePage: View {
     }
 
     private func cancelWriting() {
-        if pit.store.why == nil { pit.leaveProfilePage() } else { isWriting = false }
+        if pit.store.why == nil { pit.page = .tabs } else { isWriting = false }
     }
 
     private func keep() {
@@ -131,7 +131,7 @@ struct WhyITradePage: View {
     private func delete() {
         pit.store.why = nil
         if isOnMyPage, let me { show("", onPageOf: me) }
-        pit.leaveProfilePage()
+        pit.page = .tabs
     }
 
     private func show(_ why: String, onPageOf me: UUID) {

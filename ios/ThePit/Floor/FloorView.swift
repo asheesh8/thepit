@@ -128,7 +128,7 @@ private struct FeedPage: View {
                 Button { floor.open(.people) } label: { SymbolPicture(symbol: .find).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(Pressed()).accessibilityLabel("Find someone")
                 NoticesBell()
-                MyPhoto()
+                MyPageCorner()
             }
             scopes
             Hair()
@@ -175,7 +175,7 @@ private struct ChatsPage: View {
         VStack(spacing: 0) {
             TitleBar(title: "Chats", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
                 NoticesBell()
-                MyPhoto()
+                MyPageCorner()
             }
             Hair()
             ZStack(alignment: .bottom) {
@@ -187,16 +187,6 @@ private struct ChatsPage: View {
             }
         }
         .task { await floor.loadChats() }
-    }
-}
-
-/// Opens my page.
-private struct MyPhoto: View {
-    @Environment(Pit.self) private var pit
-    var body: some View {
-        let me = pit.floor.me
-        Button { pit.floor.open(.me) } label: { Photo(name: me?.name ?? "", address: me?.photo, size: 36).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle()) }
-            .buttonStyle(Pressed()).accessibilityLabel("My page")
     }
 }
 

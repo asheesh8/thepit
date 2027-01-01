@@ -14,7 +14,7 @@ struct BadgesPage: View {
                 BackBar(to: "Badges", back: { isShowingTheRest = false }) { EmptyView() }
                 TitleBar(title: "More to earn") { EmptyView() }
             } else {
-                BackBar(to: pit.profileWayBackName, back: { pit.leaveProfilePage() }) { EmptyView() }
+                BackBar(to: "My page", back: { pit.page = .tabs }) { EmptyView() }
                 TitleBar(title: "Badges") { EmptyView() }
             }
             Hair()

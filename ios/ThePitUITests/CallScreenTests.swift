@@ -124,12 +124,14 @@ final class CallScreenTests: XCTestCase {
 
     func testWhatCanInterruptMeWithoutAnAccount() {
         launch()
+        tap("My page")
         tap("Settings")
         tap("What can interrupt me")
         says("Close the day")
         XCTAssertFalse(app.buttons["Calls"].exists, "Nobody can call without an account")
         shot("01n-interrupt")
         tap("Back to Settings")
+        tap("Back to My page")
         tap("Back to Today")
     }
 

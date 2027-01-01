@@ -64,6 +64,7 @@ final class CommunityAndProfileTests: XCTestCase {
         expect("Copy trades")
         tap("Back to Settings")
         expect("Learn to journal")
+        tap("Back to My page")
         tap("Back to Today")
     }
 
@@ -254,6 +255,7 @@ private extension CommunityAndProfileTests {
 
     func openCommunityNeeds(_ extraArguments: String...) {
         launch(with: ["-signed"] + extraArguments)
+        tap("My page")
         tap("Settings")
         expect("Learn to journal")
         takePicture("60n-settings", after: 0)

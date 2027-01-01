@@ -90,6 +90,7 @@ final class MarketScreensTests: XCTestCase {
         says("told myself")
         XCTAssertFalse(app.buttons["market"].exists, "Today only speaks up when big news is close")
         shot("83m-today-quiet")
+        tap("My page")
         tap("Settings")
         tapRow("News and sessions")
         says("London opens in 40 minutes.")

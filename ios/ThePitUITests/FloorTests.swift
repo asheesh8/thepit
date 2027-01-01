@@ -118,7 +118,8 @@ final class FloorTests: XCTestCase {
 
     /// My page opens over any tab and goes back to it.
     func testMyPageOverToday() {
-        launch("-my-page")
+        launch()
+        tap("My page")
         says("shared trades stuck to the plan")
         XCTAssertTrue(app.buttons["tab Today"].firstMatch.isSelected, "It stays on the tab it was opened from")
         tap("My posts")
@@ -134,8 +135,9 @@ final class FloorTests: XCTestCase {
     }
 
     func testMyPageSignedOut() {
-        app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed", "-server", "-my-page"]
+        app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed", "-server"]
         app.launch()
+        tap("My page")
         says("My ThePit account")
         says("Why I trade")
         says("Badges")

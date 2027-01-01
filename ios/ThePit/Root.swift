@@ -70,8 +70,6 @@ final class Pit {
     private(set) var beforeTrade = Page.tabs
     /// Learn to journal opens from Settings and from an empty Days.
     private(set) var beforeLearn = Page.settings
-    /// Why I trade and Badges open from my page, and from My account and data while nobody is signed in.
-    private(set) var beforeProfilePage = Page.tabs
     var day = TradingDay()
     /// Which trades the Journal shows.
     var tradeFilter = TradeFilter()
@@ -180,7 +178,6 @@ final class Pit {
         case (.day, .tabs), (.day, .thisWeek): beforeDay = page
         case (.trade, .tabs), (.trade, .dayTrades), (.trade, .playbook): beforeTrade = page
         case (.learn, _): beforeLearn = page
-        case (.whyITrade, _), (.badges, _): beforeProfilePage = page
         default: break
         }
     }
@@ -417,15 +414,7 @@ struct TabTitle<Extra: View>: View {
                 // At the largest sizes it would be cut off beside the title, which doesn't grow either.
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
             NoticesBell()
-            Button { pit.page = .settings } label: {
-                Image(systemName: "person").font(.system(size: 16, weight: .semibold))
-                    .frame(width: 32, height: 32)
-                    .overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1.5) }
-                    .frame(width: 44, height: 44, alignment: .trailing)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(Pressed())
-            .accessibilityLabel("Settings")
+            MyPageCorner()
         }
         .modifier(Arrives(part: .bar))
     }

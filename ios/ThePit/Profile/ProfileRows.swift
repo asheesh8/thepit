@@ -21,8 +21,7 @@ struct PersonDetailsBlock: View {
     }
 }
 
-/// Two rows for a `Block`: why I trade, and my badges. They stand on my page, and in My account and data
-/// while nobody is signed in.
+/// Two rows for a `Block` on my page: why I trade, and my badges.
 struct WhyAndBadgesRows: View {
     @Environment(Pit.self) private var pit
 
@@ -31,18 +30,5 @@ struct WhyAndBadgesRows: View {
         BlockRow(name: "Why I trade") { pit.page = .whyITrade }
         Hair()
         BlockRow(name: "Badges", value: earnedCount == 0 ? "" : "\(earnedCount) earned") { pit.page = .badges }
-    }
-}
-
-// MARK: Getting back
-
-/// Why I trade and Badges go back to where they were opened.
-extension Pit {
-    var profileWayBackName: String {
-        beforeProfilePage == .accountAndData ? "My account and data" : "My page"
-    }
-
-    func leaveProfilePage() {
-        page = beforeProfilePage
     }
 }

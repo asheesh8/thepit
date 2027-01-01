@@ -97,10 +97,6 @@ struct AccountAndDataView: View {
                             BlockRow(name: "People I blocked") { pit.page = .blocked }
                         }
                     }
-                    // With an account these two are on my page.
-                    if pit.floor.home?.isOpen != true {
-                        Block { WhyAndBadgesRows() }
-                    }
                 }
                 .padding(.vertical, 12)
             }

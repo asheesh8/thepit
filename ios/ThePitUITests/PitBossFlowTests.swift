@@ -60,8 +60,8 @@ final class PitBossFlowTests: XCTestCase {
         says("What I did"); shot("977-day"); tap("Ask Pit Boss")
         says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Back to Wednesday"); tap("Back to Week"); tap("Back to Days")
         // The way out.
-        tap("Settings"); tap("Pit Boss"); shot("979-settings"); tap("Turn it off and delete its answers"); says("Pit Boss is off."); tap("Back to Settings")
-        tap("Back to Days"); tap("Trades"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I lost $100 short MNQ")).firstMatch.tap()
+        tap("My page"); tap("Settings"); tap("Pit Boss"); shot("979-settings"); tap("Turn it off and delete its answers"); says("Pit Boss is off."); tap("Back to Settings")
+        tap("Back to My page"); tap("Back to Days"); tap("Trades"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I lost $100 short MNQ")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Ask Pit Boss"].waitForExistence(timeout: 5))
     }
 
