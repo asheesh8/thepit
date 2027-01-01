@@ -34,7 +34,7 @@ final class Media: Sound {
     @ObservationIgnored private let config: RTCConfiguration
     @ObservationIgnored private let voice: RTCAudioTrack
     @ObservationIgnored private var camera: RTCCameraVideoCapturer?
-    @ObservationIgnored private var links: [String: Link] = [:]
+    @ObservationIgnored private var links: [String: CallLink] = [:]
     @ObservationIgnored private var screens: [String: Set<String>] = [:]
     @ObservationIgnored private var tone: AVAudioPlayer?
     @ObservationIgnored private var stopped = false
@@ -89,7 +89,7 @@ final class Media: Sound {
     }
 
     func peer(_ id: String, _ news: @escaping @MainActor (PeerNews) -> Void) -> any Peer {
-        let link = Link(id: id, media: self, news: news)
+        let link = CallLink(id: id, media: self, news: news)
         link.connection = Self.factory.peerConnection(with: config, constraints: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil), delegate: link)
         links[id] = link
         return link
@@ -241,7 +241,7 @@ final class Media: Sound {
 }
 
 /// One person's connection. WebRTC speaks from its own threads, so everything hops to the main one.
-final class Link: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Sendable {
+final class CallLink: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Sendable {
     private let id: String
     private weak var media: Media?
     private let news: @MainActor (PeerNews) -> Void
@@ -281,7 +281,7 @@ final class Link: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Sendable
     @MainActor func restart() { connection.restartIce() }
     @MainActor func close() { state = .closed; connection.delegate = nil; connection.close() }
 
-    private func say(_ work: @escaping @MainActor (Link) -> Void) { Task { @MainActor in if self.state != .closed { work(self) } } }
+    private func say(_ work: @escaping @MainActor (CallLink) -> Void) { Task { @MainActor in if self.state != .closed { work(self) } } }
 
     func peerConnectionShouldNegotiate(_ peerConnection: RTCPeerConnection) { say { $0.news(.wantsOffer) } }
 

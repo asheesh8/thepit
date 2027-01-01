@@ -35,6 +35,29 @@ struct Address: Equatable {
     var token: String
 }
 
+/// What a phone that signed out still has to tell the server. Kept until it got through, so signing out without a connection works too.
+struct Goodbye: Codable, Equatable {
+    var session: Server.Session
+    var addresses: [String]
+
+    /// Nil once it's said, or can't be said any more because the sign-in has ended by itself.
+    func said(to server: Server) async -> Goodbye? {
+        var left = self
+        do {
+            if session.until < Date.now.addingTimeInterval(60) { left.session = try await server.refresh(session) }
+            while let token = left.addresses.last {
+                do { try await server.forget(address: token, left.session) } catch Server.Failure.refused where left.session == session {
+                    left.session = try await server.refresh(session)
+                    continue
+                }
+                left.addresses.removeLast()
+            }
+            await server.signOut(left.session)
+            return nil
+        } catch Server.Failure.unreachable { return left } catch { return nil }
+    }
+}
+
 extension Server {
     func notices(_ session: Session) async throws -> [Notice] {
         let data = try await ask("rest/v1/rpc/my_notices", body: Data("{}".utf8), session)

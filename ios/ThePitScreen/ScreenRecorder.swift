@@ -12,13 +12,17 @@ final class ScreenRecorder: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         pipe?.clear()
         stop = ScreenPipe.Listener(.stop) { [weak self] in
+            self?.pipe?.clear(closing: true)
             ScreenPipe.say(.over)
             // The only way for the app to end it. The iPhone shows these words in a small alert.
             self?.finishBroadcastWithError(NSError(domain: "ThePit", code: 0, userInfo: [NSLocalizedFailureReasonErrorKey: "My screen isn’t shared any more."]))
         }
     }
 
-    override func broadcastFinished() { ScreenPipe.say(.over) }
+    override func broadcastFinished() {
+        pipe?.clear(closing: true)
+        ScreenPipe.say(.over)
+    }
 
     override func processSampleBuffer(_ sample: CMSampleBuffer, with type: RPSampleBufferType) {
         // Ten a second is plenty for a chart.

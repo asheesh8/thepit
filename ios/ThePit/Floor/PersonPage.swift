@@ -60,7 +60,7 @@ struct PersonPage: View {
             if let person {
                 Button("Report \(person.name)") { floor.open(.report(Reported(.person, id, by: id, name: person.name))) }
                 Button("Block \(person.name)", role: .destructive) {
-                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id) }
+                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); pit.calls.shut(out: id) }
                 }
             }
         } message: { Text("After a block, neither of you sees what the other writes. They aren’t told.") }

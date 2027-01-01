@@ -4,7 +4,7 @@ import XCTest
 /// Real WebRTC, with real sound and picture streams. Who rings whom is tested in ios/LocalServer.
 @MainActor final class CallMediaTests: XCTestCase {
     /// One end of a call.
-    private final class End {
+    @MainActor private final class End {
         let media = Media(routes: [])
         var line: CallLine!
         var states: [PeerState] = []

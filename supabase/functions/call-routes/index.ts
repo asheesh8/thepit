@@ -19,7 +19,9 @@ function projectKey(dictionary: string, legacy: string): string {
 }
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } }
-const PER_PERSON_PER_DAY = 200
+const PER_PERSON_PER_DAY = 30, ALL_TOGETHER_PER_DAY = 500
+// Long enough for a morning of trading together.
+const GOOD_FOR = 3 * 60 * 60
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -36,11 +38,13 @@ Deno.serve(async (req) => {
   try {
     // The relay is paid for by how much goes through it, so passes to it are counted.
     const admin = createClient(url, projectKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY'), options)
-    const { data: allowed, error } = await admin.rpc('take_quota', { p_key: `call-routes:${user.id}`, p_limit: PER_PERSON_PER_DAY, p_window_seconds: 86400 })
-    if (error) throw error
-    if (!allowed) return reply(200, { iceServers: free })
+    for (const [who, limit] of [[user.id, PER_PERSON_PER_DAY], ['all', ALL_TOGETHER_PER_DAY]]) {
+      const { data: allowed, error } = await admin.rpc('take_quota', { p_key: `call-routes:${who}`, p_limit: limit, p_window_seconds: 86400 })
+      if (error) throw error
+      if (!allowed) return reply(200, { iceServers: free })
+    }
     const answer = await fetch(`${Deno.env.get('TURN_HOST') || 'https://rtc.live.cloudflare.com'}/v1/turn/keys/${id}/credentials/generate-ice-servers`, {
-      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 6 * 60 * 60 }),
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: GOOD_FOR }),
     })
     if (!answer.ok) throw new Error(`relay ${answer.status}`)
     const { iceServers } = await answer.json()

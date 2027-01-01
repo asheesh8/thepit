@@ -52,6 +52,8 @@ final class Calls {
     @ObservationIgnored private var mineOf: String?
     @ObservationIgnored private var channel: Live.Channel?
     @ObservationIgnored private var line: CallLine?
+    /// People I blocked. In a group's call we don't see or hear each other.
+    @ObservationIgnored private var shut: Set<String> = []
     @ObservationIgnored private var limit: Task<Void, Never>?
     @ObservationIgnored private let patience: (ring: Double, answer: Double, lost: Double, said: Double)
 
@@ -229,6 +231,15 @@ final class Calls {
             finish("\(Bundle.main.appName) needs the microphone. Turn it on in the iPhone’s Settings.")
             return false
         }
+        if now.room.isGroup {
+            // Without knowing this, a call could connect me to someone I blocked.
+            guard let blocked = try? await sync.asking({ try await $0.shutOut($1) }) else {
+                if call?.id == now.id { finish("Couldn’t reach \(Bundle.main.appName).") }
+                return false
+            }
+            guard call?.id == now.id else { return false }
+            shut = blocked
+        }
         let routes = (try? await sync.asking { await $0.routes($1) }) ?? Route.free
         guard call?.id == now.id else { return false }
         let sound = tools.media(routes)
@@ -242,6 +253,7 @@ final class Calls {
             live.tell(channel, "signal", signal.payload)
         }, make: { sound.peer($0, $1) })
         self.line = line
+        line.shut(out: shut)
         line.onState = { [weak self] in self?.heard(from: $0, $1) }
         line.onScreen = { sound.screen($0, $1, $2) }
         line.onLeft = { [weak self] id in
@@ -254,6 +266,7 @@ final class Calls {
         }
         channel.onPeople = { [weak self] people in
             guard let self else { return }
+            let people = people.subtracting(shut)
             let left = self.people.subtracting(people)
             self.people = people
             line.see(people)
@@ -264,9 +277,18 @@ final class Calls {
         channel.onJoined = {
             if entered { live.tell(channel, "signal", Signal(from: me, .ready).payload) } else { entered = true; line.enter() }
         }
-        people = channel.people
+        people = channel.people.subtracting(shut)
         channel.onRefused = { [weak self] in self?.finish("This call isn’t open to me.") }
         return true
+    }
+
+    /// I just blocked someone. If we're in a call together, that ends here.
+    func shut(out person: UUID) {
+        shut.insert(person.key)
+        guard let call else { return }
+        if call.room.other == person.key { finish(nil); return }
+        line?.shut(out: [person.key])
+        people.remove(person.key)
     }
 
     private func heard(from id: String, _ state: PeerState) {
@@ -350,7 +372,7 @@ final class Calls {
         if let channel { live?.leave(channel) }
         channel = nil
         sound?.stop(); sound = nil
-        people = []; screens = []; problem = nil; notes = ""
+        people = []; screens = []; shut = []; problem = nil; notes = ""
     }
 
     private func watch(_ room: Room, _ seen: @escaping (Set<String>) -> Void) {

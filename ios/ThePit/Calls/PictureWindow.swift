@@ -48,14 +48,15 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
     override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
     private var screen: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
     private let queue = DispatchQueue(label: "picture window")
-    private var pool: CVPixelBufferPool?
-    private var poolSize = CGSize.zero
+    /// Only used on the queue above.
+    private nonisolated(unsafe) var pool: CVPixelBufferPool?
+    private nonisolated(unsafe) var poolSize = CGSize.zero
     private var turn = RTCVideoRotation._0
     var onSize: (CGSize) -> Void = { _ in }
     nonisolated(unsafe) var isWanted = false
 
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; screen.videoGravity = .resizeAspect }
-    required init?(coder: NSCoder) { nil }
+    required init?(coder: NSCoder) { fatalError("Not made from a file") }
 
     nonisolated func setSize(_ size: CGSize) { DispatchQueue.main.async { if size.width > 0 { self.onSize(size) } } }
 
@@ -89,7 +90,7 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
     }
 
     /// Browsers often send a kind of video the iPhone decodes into separate colour sheets. This puts them together.
-    private func copy(_ from: any RTCI420BufferProtocol) -> CVPixelBuffer? {
+    private nonisolated func copy(_ from: any RTCI420BufferProtocol) -> CVPixelBuffer? {
         let width = Int(from.width), height = Int(from.height), size = CGSize(width: width, height: height)
         if pool == nil || poolSize != size {
             poolSize = size; pool = nil

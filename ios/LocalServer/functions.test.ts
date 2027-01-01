@@ -12,6 +12,10 @@ async function jwt(role: string) {
   return `${text}.${b64(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}`
 }
 
+const hex = (t: string) => [...new TextEncoder().encode(t)].map((x) => x.toString(16)).join('')
+const address = (t: string, platform = 'ios') => (platform === 'ios' ? hex(t) : t).padEnd(40, '0')
+const unhex = (path: string) => path.replace(/[0-9a-f]{40}$/, (t) => new TextDecoder().decode(Uint8Array.from(t.match(/../g)!, (x) => parseInt(x, 16))))
+
 type Seen = { path: string; headers: Record<string, string>; body: any }
 const apple: Seen[] = [], google: Seen[] = []
 const quiet = { onListen() {} }
@@ -27,7 +31,7 @@ async function signed(token: string, k: CryptoKey, how: any) {
 
 const servers = [
   Deno.serve({ port: 9101, ...quiet }, async (r) => {
-    const path = new URL(r.url).pathname
+    const path = unhex(new URL(r.url).pathname)
     apple.push({ path, headers: Object.fromEntries(r.headers), body: await r.json() })
     return path.includes('dead') ? Response.json({ reason: 'Unregistered' }, { status: 410 }) : new Response(null, { status: 200 })
   }),
@@ -87,7 +91,8 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
     for (const [x, y] of [[a, b], [b, a]]) await call('rest/v1/follows', { follower_id: x.id, following_id: y.id }, x.token)
     await call('rest/v1/live_rooms', { id: room, host_id: a.id, dm_peer_id: b.id, title: 'DM', room_type: 'dm', is_public: false }, a.token)
     const say = (who: typeof a, body: string, where = room) => call('rest/v1/live_room_messages', { room_id: where, user_id: who.id, body }, who.token)
-    const phone = (who: typeof a, token: string, kind: string, platform = 'ios') => call('rest/v1/rpc/register_device', { p_token: token.padEnd(40, '0'), p_kind: kind, p_platform: platform, p_app: 'com.example.pit', p_test: true }, who.token)
+    // Apple's addresses are hex, so the names are written that way: the pretend server reads them back.
+    const phone = (who: typeof a, token: string, kind: string, platform = 'ios') => call('rest/v1/rpc/register_device', { p_token: address(token, platform), p_kind: kind, p_platform: platform, p_app: 'com.example.pit', p_test: true }, who.token)
     for (const [token, kind, platform] of [['alert', 'alert', 'ios'], ['ring', 'call', 'ios'], ['dead', 'alert', 'ios'], ['gring', 'call', 'android'], ['galert', 'alert', 'android']]) assertEquals((await phone(b, token, kind, platform)).status, 204)
     await phone(a, 'mine', 'alert')
     const clear = () => { apple.length = 0; google.length = 0 }
@@ -103,17 +108,17 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
       assertEquals(google[0].body.message.data.how, 'tell')
       assertEquals(google[0].headers.authorization, 'Bearer goog')
       await rest()
-      assertEquals((await sql`select count(*)::int n from public.devices where token like 'dead%'`)[0].n, 0)
+      assertEquals((await sql`select count(*)::int n from public.devices where token = ${address('dead')}`)[0].n, 0)
     })
     await t.step('builds from Xcode and from Apple each get their own key', async () => {
       const kid = (x: Seen) => JSON.parse(atob(x.headers.authorization.slice(7).split('.')[0])).kid
       assertEquals(kid(apple.find((x) => x.path.includes('/alert'))!), 'KEY2')
-      await call('rest/v1/rpc/register_device', { p_token: 'store'.padEnd(40, '0'), p_kind: 'alert', p_platform: 'ios', p_app: 'com.example.pit', p_test: false }, b.token)
+      await call('rest/v1/rpc/register_device', { p_token: address('store'), p_kind: 'alert', p_platform: 'ios', p_app: 'com.example.pit', p_test: false }, b.token)
       clear()
       await say(a, 'one for each')
       assert(await until(() => apple.length === 2))
       assertEquals(kid(apple.find((x) => x.path.includes('/store'))!), 'KEY1')
-      await call('rest/v1/rpc/forget_device', { p_token: 'store'.padEnd(40, '0') }, b.token)
+      await call('rest/v1/rpc/forget_device', { p_token: address('store') }, b.token)
       await until(() => google.length === 1)
     })
     await t.step('notes from a call', async () => {
@@ -126,6 +131,7 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
     await t.step('a call, and only one ring for two quick tries', async () => {
       clear()
       await say(a, '📞 @liar started a call. Tap to join.'); await say(a, '📞 again')
+      for (const ago of [25, 50, 75]) await sql`insert into public.live_room_messages (room_id, user_id, body, created_at) values (${room}, ${a.id}, '📞 once more', now() - make_interval(secs => ${ago}))`
       assert(await until(() => apple.length === 1 && google.length === 1)); await rest()
       assertEquals([apple.length, google.length], [1, 1])
       assertEquals([apple[0].headers['apns-topic'], apple[0].headers['apns-push-type'], apple[0].headers['apns-expiration']], ['com.example.pit.voip', 'voip', '0'])
@@ -172,10 +178,17 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
       assert((await call('rest/v1/rpc/notice_targets', { p_message: room }, b.token)).status >= 400)
       assert((await call('rest/v1/rpc/register_device', { p_token: 'x'.repeat(40), p_kind: 'alert', p_platform: 'ios', p_app: 'x' })).status >= 400)
     })
+    await t.step('only real addresses are taken', async () => {
+      const odd = (p_token: string, p_app = 'com.example.pit', p_platform = 'ios') => call('rest/v1/rpc/register_device', { p_token, p_kind: 'alert', p_platform, p_app, p_test: true }, b.token)
+      assertEquals((await odd('a'.repeat(64))).status, 204)
+      for (const [token, app, platform] of [['../'.repeat(20)], ['a'.repeat(63) + '?'], ['a'.repeat(64) + '\n'], ['a'.repeat(64), 'com.x\r\ny: z'], ['a b'.repeat(20), 'com.x', 'android']]) assertEquals((await odd(token, app, platform)).status, 400)
+    })
     await t.step('ways for a call to get through', async () => {
       const ask = async (port: number, token = '') => { const r = await fetch(`http://localhost:${port}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); return { status: r.status, ...(await r.json()) } }
       assertEquals((await ask(9202)).status, 401)
       assertEquals((await ask(9202, b.token)).iceServers[0], { urls: ['turn:relay.example:3478'], username: 'u', credential: 'c' })
+      for (let i = 0; i < 29; i++) await ask(9202, b.token)
+      assert((await ask(9202, b.token)).iceServers[0].urls[0].startsWith('stun:'), 'thirty a day for each person')
       assert((await ask(9203, b.token)).iceServers[0].urls[0].startsWith('stun:'))
     })
   } finally {

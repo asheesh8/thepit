@@ -71,7 +71,7 @@ async function toApple(t: Target): Promise<boolean> {
   const payload = ring
     ? { room: t.room_id, from: t.sender, name: t.who }
     : { aps: { alert: { title: t.title ? `${t.who} in ${t.title}` : t.who, body: t.body }, sound: 'default', 'thread-id': t.room_id }, room: t.room_id }
-  const reply = await fetch(`${host}/3/device/${t.token}`, {
+  const reply = await fetch(`${host}/3/device/${encodeURIComponent(t.token)}`, {
     method: 'POST',
     headers: {
       authorization: `bearer ${await applePass(t.is_test)}`,

@@ -30,8 +30,13 @@ import WebRTC
         super.init()
         provider.setDelegate(self, queue: .main)
         pushes.delegate = self
-        // Without a paid Apple account this simply never gives an address.
-        pushes.desiredPushTypes = [.voIP]
+    }
+
+    /// Only a phone that is signed in can be rung. Without a paid Apple account this simply never gives an address.
+    func reach(_ on: Bool) {
+        guard on != (pushes.desiredPushTypes == [.voIP]) else { return }
+        pushes.desiredPushTypes = on ? [.voIP] : []
+        if !on { address = nil }
     }
 
     var rings: Bool { true }

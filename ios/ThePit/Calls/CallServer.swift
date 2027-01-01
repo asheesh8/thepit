@@ -59,6 +59,14 @@ extension Server {
         return Set(((try? JSONDecoder().decode([Row].self, from: data)) ?? []).map(\.follower_id)).count == 2
     }
 
+    /// The people I blocked, by id.
+    func shutOut(_ session: Session) async throws -> Set<String> {
+        struct Row: Decodable { var blocked_id: UUID }
+        let data = try await ask("rest/v1/blocks?blocker_id=eq.\(session.user.key)&select=blocked_id", method: "GET", body: nil, session)
+        guard let rows = try? JSONDecoder().decode([Row].self, from: data) else { throw Failure.broken(200) }
+        return Set(rows.map(\.blocked_id.key))
+    }
+
     func myName(_ session: Session) async throws -> String {
         struct Row: Decodable { var username: String }
         let data = try await ask("rest/v1/profiles?id=eq.\(session.user.key)&select=username", method: "GET", body: nil, session)

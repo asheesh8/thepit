@@ -31,8 +31,8 @@ final class Sync {
     private(set) var trouble: Trouble?
 
     @ObservationIgnored let server: Server?
-    /// Runs while the old sign-in still works, so the phone can say goodbye with it.
-    @ObservationIgnored var onLeaving: (Server, Server.Session) async -> Void = { _, _ in }
+    /// Ends the old sign-in. Notices takes this over, so the phone is forgotten with it.
+    @ObservationIgnored var onLeaving: (Server, Server.Session) async -> Void = { await $0.signOut($1) }
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let secrets: Secrets
     @ObservationIgnored private let store: Store
@@ -85,7 +85,7 @@ final class Sync {
     func signOut() async {
         let old = session
         drop()
-        if let server, let old { await onLeaving(server, old); await server.signOut(old) }
+        if let server, let old { await onLeaving(server, old) }
     }
 
     private func drop() {

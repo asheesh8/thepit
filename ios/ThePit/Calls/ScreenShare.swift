@@ -13,7 +13,9 @@ import SwiftUI
     init(calls: Calls, file: URL? = ScreenPipe.file) {
         self.calls = calls
         pipe = file.flatMap { ScreenPipe($0) }
-        guard pipe != nil else { return }
+        guard let pipe else { return }
+        // Anything left from a recorder the iPhone closed before it could tidy up.
+        pipe.clear()
         ears = [ScreenPipe.Listener(.frame) { [weak self] in MainActor.assumeIsolated { self?.look() } },
                 ScreenPipe.Listener(.over) { [weak self] in MainActor.assumeIsolated { self?.over() } }]
     }
@@ -26,12 +28,16 @@ import SwiftUI
         if let picture = pipe?.take() { (calls.sound as? Media)?.take(screen: picture) }
     }
 
-    private func over() { calls.share(false) }
+    private func over() {
+        calls.share(false)
+        pipe?.clear()
+    }
 
     func stop() {
         stopping = .now
         calls.share(false)
         ScreenPipe.say(.stop)
+        pipe?.clear()
     }
 }
 

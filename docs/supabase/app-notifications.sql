@@ -1,6 +1,6 @@
 -- Notifications for the phone apps: where each phone is reached, what its owner allows,
 -- and the list of what others did. The website needs none of this and keeps working as it is.
--- Run after live-channel-access.sql and floor.sql. Safe to re-run.
+-- Run after function-quotas.sql, live-channel-access.sql and floor.sql. Safe to re-run.
 --
 -- Nothing is sent until supabase/functions/notify is deployed and both of these are in the vault:
 --   select vault.create_secret('https://<project>.supabase.co/functions/v1/notify', 'notify_url');
@@ -38,6 +38,10 @@ create or replace function public.register_device(p_token text, p_kind text, p_p
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'Sign in first.' using errcode = '42501'; end if;
+  -- Only what Apple and Google really hand out.
+  if p_token !~ (case p_platform when 'ios' then '^[0-9A-Fa-f]+$' else '^[A-Za-z0-9_:.-]+$' end) or length(p_token) not between 32 and 4096 or p_app !~ '^[A-Za-z0-9.-]{1,155}$' then
+    raise exception 'That is not a phone address.' using errcode = '22023';
+  end if;
   insert into public.devices as d (token, user_id, kind, platform, app, is_test)
   values (p_token, auth.uid(), p_kind, p_platform, p_app, p_test)
   on conflict (token) do update set user_id = excluded.user_id, kind = excluded.kind, platform = excluded.platform,
@@ -65,25 +69,27 @@ language sql stable security invoker set search_path = '' as $$
   select n.id, n.kind, p.username, n.symbol, left(n.words, 200), n.entry, n.post, n.at
   from (
     select 'f' || f.follower_id id, 'follow' kind, f.follower_id who, null::text symbol, null::text words, null::uuid entry, null::uuid post, f.created_at at
-      from public.follows f where f.following_id = auth.uid()
+      from public.follows f where f.following_id = (select auth.uid())
     union all
     select 'r' || r.entry_id || r.user_id, r.type, r.user_id, e.symbol, null, e.id, null, r.created_at
-      from public.reactions r join public.entries e on e.id = r.entry_id where e.user_id = auth.uid()
+      from public.reactions r join public.entries e on e.id = r.entry_id where e.user_id = (select auth.uid())
     union all
     select 'c' || c.id, 'comment', c.user_id, e.symbol, c.body, e.id, null, c.created_at
-      from public.comments c join public.entries e on e.id = c.entry_id where e.user_id = auth.uid()
+      from public.comments c join public.entries e on e.id = c.entry_id where e.user_id = (select auth.uid())
     union all
     select 't' || t.id, 'review', t.user_id, e.symbol, t.body, e.id, null, t.created_at
-      from public.callout_threads t join public.entries e on e.id = t.entry_id where e.user_id = auth.uid()
+      from public.callout_threads t join public.entries e on e.id = t.entry_id where e.user_id = (select auth.uid())
     union all
     select 'q' || r.post_id || r.user_id, r.type, r.user_id, null, null, null, o.id, r.created_at
-      from public.post_reactions r join public.posts o on o.id = r.post_id where o.user_id = auth.uid()
+      from public.post_reactions r join public.posts o on o.id = r.post_id where o.user_id = (select auth.uid())
     union all
     select 'd' || c.id, 'comment', c.user_id, null, c.body, null, o.id, c.created_at
-      from public.post_comments c join public.posts o on o.id = c.post_id where o.user_id = auth.uid()
+      from public.post_comments c join public.posts o on o.id = c.post_id where o.user_id = (select auth.uid())
   ) n
   join public.profiles p on p.id = n.who
-  where n.who <> auth.uid()
+  where n.who <> (select auth.uid())
+    -- Nothing from people I blocked, also from before I did.
+    and n.who not in (select b.blocked_id from public.blocks b where b.blocker_id = (select auth.uid()))
   order by n.at desc
   limit least(greatest(p_limit, 1), 200);
 $$;
@@ -94,10 +100,19 @@ grant execute on function public.register_device(text, text, text, text, boolean
   public.set_alerts(boolean, boolean, boolean), public.my_notices(integer) to authenticated;
 
 -- Who is told about a message, and how. A 📞 line in a direct message rings; the website and both apps write one for each call.
--- Ringing someone is limited to once every 20 seconds per chat, so the line can't be used to pester.
+-- Ringing someone is limited to once every 20 seconds per chat, by the server's clock (take_quota in function-quotas.sql).
+-- So ask only once for each message.
 create or replace function public.notice_targets(p_message uuid)
 returns table (token text, kind text, platform text, app text, is_test boolean, user_id uuid, how text, room_id uuid, sender uuid, who text, title text, body text)
-language sql stable security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare v_ring text;
+begin
+  select 'ring:' || m.room_id || ':' || m.user_id into v_ring
+    from public.live_room_messages m join public.live_rooms r on r.id = m.room_id
+    where m.id = p_message and r.room_type = 'dm' and m.body like '📞%';
+  if v_ring is not null and not public.take_quota(v_ring, 1, 20) then return; end if;
+  return query
   with m as (
     select m.*, r.room_type, r.title as room_title, r.host_id, r.dm_peer_id, m.body like '📞%' as is_call
     from public.live_room_messages m join public.live_rooms r on r.id = m.room_id
@@ -124,11 +139,10 @@ language sql stable security definer set search_path = '' as $$
       -- The same rule as for the live ring: both follow each other.
       and exists (select 1 from public.follows f where f.follower_id = m.user_id and f.following_id = people.id)
       and exists (select 1 from public.follows f where f.follower_id = people.id and f.following_id = m.user_id)
-      and not exists (select 1 from public.live_room_messages o where o.room_id = m.room_id and o.user_id = m.user_id
-        and o.id <> m.id and o.body like '📞%' and o.created_at between m.created_at - interval '20 seconds' and m.created_at)
     when m.room_type = 'dm' then coalesce(a.messages, true) and d.kind = 'alert'
     else coalesce(a.groups, false) and d.kind = 'alert'
   end;
+end;
 $$;
 revoke all on function public.notice_targets(uuid) from public, anon, authenticated;
 grant execute on function public.notice_targets(uuid) to service_role;

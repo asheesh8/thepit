@@ -40,7 +40,11 @@ final class Pit {
         calls = Calls(sync: sync, tools: tools)
         screenShare = ScreenShare(calls: calls)
         alerts = Alerts(sync: sync, defaults: defaults)
-        (tools?.bell as? PhoneBell)?.onAddress = { [alerts] in alerts.address(.call, $0) }
+        if let bell = tools?.bell as? PhoneBell {
+            bell.onAddress = { [alerts] in alerts.address(.call, $0) }
+            alerts.onReach = { bell.reach($0) }
+            bell.reach(sync.isOn)
+        }
         // Here and not on a screen: a phone woken by a call shows none.
         calls.listen()
         refresh()
@@ -161,7 +165,7 @@ struct RootView: View {
             if now != .inactive { pit.sync.soon(after: 0) }
         }
         .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.remind() }
-        .onChange(of: pit.sync.session?.user) { pit.calls.listen(); pit.alerts.share() }
+        .onChange(of: pit.sync.session?.user) { pit.calls.listen(); pit.alerts.account() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
 }

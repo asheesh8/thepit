@@ -25,7 +25,11 @@ final class Alerts {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let center: UNUserNotificationCenter?
     @ObservationIgnored private var addresses: [Address.Kind: String] = [:]
-    @ObservationIgnored private var given: Set<String> = []
+    /// Which account the server knows each address under.
+    @ObservationIgnored private var given: [String: UUID] = [:]
+    /// Turns the calls' own address on and off.
+    @ObservationIgnored var onReach: (Bool) -> Void = { _ in }
+    @ObservationIgnored private let unsaid = Keychain(name: "goodbye")
     @ObservationIgnored private var sending: Task<Void, Never>?
 
     init(sync: Sync, defaults: UserDefaults = .standard, center: UNUserNotificationCenter? = .current()) {
@@ -39,8 +43,10 @@ final class Alerts {
         switch await center.notificationSettings().authorizationStatus {
         case .notDetermined: allowed = .unasked
         case .denied: allowed = .no
-        default: allowed = .yes; UIApplication.shared.registerForRemoteNotifications()
+        default: allowed = .yes
         }
+        if allowed == .yes, sync.isOn { UIApplication.shared.registerForRemoteNotifications() }
+        share()
     }
 
     func ask() async {
@@ -63,16 +69,30 @@ final class Alerts {
         share()
     }
 
+    /// Someone signed in or out. Signed out, this phone isn't reachable at all.
+    func account() {
+        onReach(sync.isOn)
+        if !sync.isOn { UIApplication.shared.unregisterForRemoteNotifications() }
+        Task { await look() }
+    }
+
     /// Tells the server what changed, and keeps trying at each opening until it knows.
     func share() {
-        guard sync.isOn, sync.server != nil else { given = []; return }
+        guard let server = sync.server else { return }
         let before = sending
         sending = Task {
             await before?.value
+            // First, or it would undo what comes after it.
+            if let goodbye: Goodbye = unsaid.read() {
+                let left = await goodbye.said(to: server)
+                unsaid.write(left)
+                if left != nil { return }
+            }
+            guard sync.isOn, let me = sync.session?.user else { return }
             do {
-                for (kind, token) in addresses where !given.contains(token) {
+                for (kind, token) in addresses where given[token] != me {
                     try await sync.asking { try await $0.register(Address(kind: kind, token: token), $1) }
-                    given.insert(token)
+                    given[token] = me
                 }
                 if defaults.bool(forKey: "alerts.unsent") {
                     let now = choices
@@ -85,8 +105,11 @@ final class Alerts {
 
     /// A phone that signed out must stop ringing for that account.
     private func leave(_ server: Server, _ session: Server.Session) async {
-        for token in addresses.values { try? await server.forget(address: token, session) }
-        given = []
+        unsaid.write(Goodbye(session: session, addresses: Array(Set(addresses.values).union(given.keys))))
+        addresses = [:]; given = [:]
+        UIApplication.shared.unregisterForRemoteNotifications()
+        share()
+        await sending?.value
     }
 
     // MARK: The reminder

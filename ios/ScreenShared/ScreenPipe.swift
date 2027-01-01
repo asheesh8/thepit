@@ -1,7 +1,7 @@
 import Foundation
 
 /// Carries pictures of the screen from the iPhone's own screen recorder to the app, through memory both can see.
-/// Nothing is kept: each picture replaces an older one.
+/// Nothing is kept: each picture replaces an older one, and the last ones are wiped when sharing ends.
 final class ScreenPipe {
     enum Word: String { case frame, over, stop }
 
@@ -19,22 +19,39 @@ final class ScreenPipe {
     /// Nil when this build was signed without the group, so screens can't be shared.
     static var file: URL? { group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?.appending(path: "screen") }
 
+    /// The recorder takes pictures on a thread of its own, and a late one must not land after the wipe.
+    private let turn = NSLock()
+    private var closed = false
+
     init?(_ file: URL) {
         let handle = open(file.path, O_RDWR | O_CREAT, 0o600)
         guard handle >= 0 else { return nil }
         defer { close(handle) }
         guard ftruncate(handle, off_t(size)) == 0, let memory = mmap(nil, size, PROT_READ | PROT_WRITE, MAP_SHARED, handle, 0), memory != MAP_FAILED else { return nil }
         self.memory = memory
+        var file = file, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? file.setResourceValues(values)
     }
     deinit { munmap(memory, size) }
 
     private func place(_ i: Int) -> UnsafeMutableRawPointer { memory + i * (Self.slot + Self.head) }
 
-    func clear() { for i in 0..<2 { place(i).storeBytes(of: 0, as: UInt64.self) }; count = 0 }
+    /// Wipes the pictures themselves, not only the count of them. With `closing`, later ones are turned away.
+    func clear(closing: Bool = false) {
+        turn.withLock {
+            closed = closing
+            count = 0
+            memset(memory, 0, size)
+            msync(memory, size, MS_SYNC)
+        }
+    }
 
     /// Two places take turns, so one can be read while the other is written.
     func put(_ picture: Data) {
-        guard picture.count <= Self.slot else { return }
+        turn.lock()
+        defer { turn.unlock() }
+        guard !closed, picture.count <= Self.slot else { return }
         count += 1
         let place = place(Int(count % 2))
         place.storeBytes(of: 0, as: UInt64.self)

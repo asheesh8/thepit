@@ -165,7 +165,7 @@ struct ReportPage: View {
         guard let home = pit.floor.home, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await home.block(what.by, on: true) }) { pit.floor.drop(person: what.by); done() }
+            if await pit.floor.attempt({ try await home.block(what.by, on: true) }) { pit.floor.drop(person: what.by); pit.calls.shut(out: what.by); done() }
             working = false
         }
     }

@@ -191,6 +191,32 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
         #expect(await until { callers[1].calls.people.count == 2 })
         #expect(await talking(callers[1].calls))
         callers[1].calls.hangUp(); callers[2].calls.hangUp()
+
+        // One and two stay out of each other's way, and both still talk with the host.
+        _ = try await Trader.call("rest/v1/blocks", ["blocker_id": all[1].id.uuidString, "blocked_id": all[2].id.uuidString], all[1].access)
+        for caller in callers { caller.calls.dismiss(); await caller.calls.start(try await room(id, for: caller)) }
+        for caller in callers { #expect(await until { if case .talking = caller.calls.call?.stage { true } else { false } }) }
+        try await Task.sleep(for: .seconds(1))
+        #expect(callers[1].calls.people == [callers[0].me, callers[1].me])
+        #expect(callers[0].calls.people.count == 3)
+        // Blocked in the middle of a call.
+        callers[1].calls.shut(out: all[0].id)
+        #expect(callers[1].calls.people == [callers[1].me])
+        for caller in callers { caller.calls.hangUp() }
+    }
+
+    @Test func peopleIBlockedGetNoConnection() async throws {
+        var said: [Signal] = [], made: [String] = []
+        let line = CallLine(me: "b", send: { said.append($0) }, make: { id, news in made.append(id); return PretendPeer(news) })
+        line.shut(out: ["a", "c"])
+        line.see(["a", "b", "c", "d"])
+        line.hear(Signal(from: "a", .ready))
+        line.hear(Signal(from: "a", to: "b", .offer(.init(type: "offer", sdp: "a=fingerprint:x"))))
+        line.hear(Signal(from: "c", .ready))
+        await line.idle()
+        #expect(made == ["d"])
+        line.shut(out: ["d"])
+        #expect(line.peers.isEmpty && said.contains(Signal(from: "b", to: "d", .left)))
     }
 
     @Test func onlyPeopleWhoFollowEachOtherCanCall() async throws {
@@ -246,5 +272,25 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
         let other = Phone()
         await other.signIn(b)
         #expect(try await other.sync.asking { try await $0.notices($1) }.map(\.kind) == [.follow])
+        _ = try await Trader.call("rest/v1/blocks", ["blocker_id": a.id.uuidString, "blocked_id": b.id.uuidString], a.access)
+        #expect(try await phone.sync.asking { try await $0.notices($1) }.isEmpty, "Nothing from someone I blocked, also from before")
+    }
+
+    @Test func signingOutWithoutAConnectionIsFinishedLater() async throws {
+        let a = try await Trader.make(), phone = Phone(), token = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        await phone.signIn(a)
+        let server = phone.sync.server!, session = phone.sync.session!
+        _ = try await Trader.call("rest/v1/rpc/register_device", ["p_token": token, "p_kind": "alert", "p_platform": "ios", "p_app": "com.example.pit"], a.access)
+        phone.wire.down = true
+        let left = await Goodbye(session: session, addresses: [token]).said(to: server)
+        #expect(left?.addresses == [token])
+        phone.wire.down = false
+        // An hour or more later, when the sign-in has to be renewed first.
+        var later = try #require(left)
+        later.session.until = .distantPast
+        later.session.access = "old"
+        #expect(await later.said(to: server) == nil)
+        // The sign-in itself is over too.
+        await #expect(throws: Server.Failure.refused) { try await server.refresh(session) }
     }
 }

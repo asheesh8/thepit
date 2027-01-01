@@ -100,6 +100,9 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
     /// The stream my shared screen is in, told to everyone who comes in later too.
     private var screen: String?
 
+    /// People I blocked. They and I get no connection, also when we're in the same group.
+    private var shut: Set<String> = []
+
     var onState: (_ id: String, _ state: PeerState) -> Void = { _, _ in }
     var onScreen: (_ id: String, _ stream: String, _ on: Bool) -> Void = { _, _, _ in }
     var onLeft: (_ id: String) -> Void = { _ in }
@@ -131,6 +134,15 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
     /// My camera or screen came or went, so every connection gets what's missing.
     func bring() { for peer in peers.values { peer.bring() } }
 
+    func shut(out people: Set<String>) {
+        shut.formUnion(people)
+        for id in people where peers[id] != nil {
+            send(Signal(from: me, to: id, .left))
+            drop(id)
+            onLeft(id)
+        }
+    }
+
     /// Who is in the call, as the server sees it.
     func see(_ people: Set<String>) {
         for id in people where me < id { work { self.reach(id) } }
@@ -151,6 +163,7 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
     func idle() async { await jobs?.value }
 
     private func reach(_ id: String) {
+        guard !shut.contains(id) else { return }
         if let peer = peers[id] { if peer.state != .closed { return }; drop(id) }
         peer(id).bring()
     }
@@ -190,6 +203,7 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
 
     private func handle(_ signal: Signal) async {
         let id = signal.from
+        guard !shut.contains(id) else { return }
         switch signal.body {
         case .ready:
             if let screen { send(Signal(from: me, to: id, .screenStart(screen))) }
