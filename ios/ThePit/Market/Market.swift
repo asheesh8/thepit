@@ -29,22 +29,100 @@ struct Market {
         return "\(next.session.rawValue) opens \(when(next.opens))."
     }
 
-    /// The row on Today: whether there's big news, then the next session to open or close.
-    var row: String {
+    /// Whether there's big news today. Nil past the end of the lists.
+    private var news: String? {
         if let urgent { return urgent }
-        let news = ahead ?? (Releases.on(day).contains(where: \.kind.isBig) ? "Today’s big news is out." : Releases.knows(day) ? "No big news today." : nil)
-        let opening = Session.allCases.map { (session: $0, opens: $0.next(after: now).opens) }.min { $0.opens < $1.opens }!
-        let closing = Session.allCases.compactMap { session in session.isOpen(at: now).map { (session: session, closes: $0.closes) } }.min { $0.closes < $1.closes }
-        var next = opening.opens <= now + 2 * Self.hour ? "\(opening.session.rawValue) opens in \(wait(opening.opens))." : "\(opening.session.rawValue) opens \(when(opening.opens))."
-        if let closing, closing.closes <= opening.opens { next = "\(closing.session.rawValue) closes \(when(closing.closes))." }
-        return [news, next].compactMap { $0 }.joined(separator: " ")
+        return ahead ?? (Releases.on(day).contains(where: \.kind.isBig) ? "Today’s big news is out." : Releases.knows(day) ? "No big news today." : nil)
     }
 
-    /// A session on the news page, in words: "Open, closes 11:30 AM", or its hours, or that it's closed today.
-    func says(_ session: Session) -> (text: String, open: Bool) {
-        if let hours = session.isOpen(at: now) { return ("Open, closes \(time(hours.closes))", true) }
-        return (session.hours(in: day).map { "\(time($0.opens)) to \(time($0.closes))" } ?? "Closed today", false)
+    /// Today in words, where the strip would be too small to read.
+    var row: String {
+        if let urgent { return urgent }
+        let next = next, soon = !next.closes && next.at <= now + 2 * Self.hour
+        return [news, "\(next.session.rawValue) \(next.closes ? "closes" : "opens") \(soon ? "in \(wait(next.at))" : when(next.at))."].compactMap { $0 }.joined(separator: " ")
     }
+
+    /// What VoiceOver says for the strip.
+    var stripSpoken: String { [news, spoken].compactMap { $0 }.joined(separator: " ") }
+
+    /// "The next big one. 2:00 PM, then the Fed’s news conference at 2:30 PM."
+    func nextDetail(_ next: [Release]) -> String {
+        let times = next.enumerated().map { $0.offset == 0 ? time($0.element.at) : "then \($0.element.kind.midSentence) at \(time($0.element.at))" }
+        return "The next big one. \(times.joined(separator: ", "))."
+    }
+
+    // MARK: The session clock
+
+    /// Whichever session opens or closes first from now.
+    var next: (session: Session, at: Date, closes: Bool) {
+        let opens = Session.allCases.map { (session: $0, at: $0.next(after: now).opens, closes: false) }
+        let closes = Session.allCases.compactMap { session in session.isOpen(at: now).map { (session: session, at: $0.closes, closes: true) } }
+        return (closes + opens).min { $0.at < $1.at }!
+    }
+
+    /// In the middle of the clock: "1 h 23 min of London left", "London opens in 40 min", "Asia opens tomorrow".
+    var short: String {
+        let next = next, name = next.session.rawValue
+        if next.closes { return "\(wait(next.at, short: true)) of \(name) left" }
+        if next.at <= now + 12 * Self.hour { return "\(name) opens in \(wait(next.at, short: true))" }
+        return "\(name) opens \(when(next.at).components(separatedBy: " at ")[0])"
+    }
+
+    /// "10:07", as the phone's own clock would say it.
+    var clock: String {
+        var style = Date.FormatStyle().hour(.defaultDigits(amPM: .omitted)).minute()
+        style.timeZone = zone
+        return now.formatted(style)
+    }
+
+    /// The same, as VoiceOver says it.
+    var spoken: String {
+        let next = next, name = next.session.rawValue
+        if next.closes { return "\(name) is open for \(wait(next.at)) more." }
+        return "\(name) opens \(next.at <= now + 12 * Self.hour ? "in \(wait(next.at))" : when(next.at))."
+    }
+
+    /// "to 11:30 AM" while it's open, "from 9:30 AM" before that, and "Closed" after it or on a holiday.
+    func fact(_ session: Session) -> String {
+        if let hours = session.isOpen(at: now) { return "to \(time(hours.closes))" }
+        if let hours = session.hours(in: day), now < hours.opens { return "from \(time(hours.opens))" }
+        return "Closed"
+    }
+
+    /// How far through the futures day it is, from 0 at 6 PM in New York to 1 at the next 6 PM.
+    static func part(_ date: Date) -> Double {
+        let parts = newYork.dateComponents([.hour, .minute], from: date)
+        return Double((parts.hour! * 60 + parts.minute! + 6 * 60) % (24 * 60)) / (24 * 60)
+    }
+
+    /// Nil over a weekend, when the clock already shows Monday but the market hasn't reached it.
+    var hand: Double? {
+        // Six hours on, 6 PM is midnight, so the futures day has the same date as the calendar.
+        let date = Self.newYork.dateComponents([.year, .month, .day], from: Self.newYork.date(byAdding: .hour, value: 6, to: now)!)
+        return date == DateComponents(year: day.year, month: day.month, day: day.day) ? Self.part(now) : nil
+    }
+
+    /// Nil for a session that doesn't open today.
+    func bar(_ session: Session) -> ClosedRange<Double>? { session.hours(in: day).map { Self.part($0.opens)...Self.part($0.closes) } }
+
+    /// The four hours written on the clock, a quarter of the day apart, on the trader's own clock.
+    var quarters: [String] {
+        let noon = Self.newYork.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12))!
+        return [-18, -12, -6, 0].map { hours in
+            let date = Self.newYork.date(byAdding: .hour, value: hours, to: noon)!
+            var style = Date.FormatStyle().hour()
+            // India and a few others are half an hour off.
+            if zone.secondsFromGMT(for: date) % 3600 != 0 { style = style.minute() }
+            style.timeZone = zone
+            return date.formatted(style)
+        }
+    }
+
+    private static let newYork: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        return calendar
+    }()
 
     /// Big news still to come this futures day, however far off.
     var ahead: String? { Releases.bigAhead(on: day, now: now).map { "\($0.kind.name) is \(when($0.at))." } }
@@ -54,6 +132,18 @@ struct Market {
 
     func time(_ date: Date) -> String {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = zone
+        return date.formatted(style)
+    }
+
+    /// "Friday, January 15", the futures day's own name wherever the trader is.
+    var dayName: String { "\(day.name), \(Self.months[day.month - 1]) \(day.day)" }
+    private static let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+    /// "Jan 27" on the trader's own clock.
+    func date(_ date: Date) -> String {
+        // The app's words are in English, whatever the iPhone's region.
+        var style = Date.FormatStyle(locale: Locale(identifier: "en_US")).month(.abbreviated).day()
         style.timeZone = zone
         return date.formatted(style)
     }
@@ -72,9 +162,9 @@ struct Market {
     }
 
     /// "1 minute", "40 minutes", "1 hour 20 minutes"
-    private func wait(_ date: Date) -> String {
+    private func wait(_ date: Date, short: Bool = false) -> String {
         let minutes = max(1, Int((date.timeIntervalSince(now) / 60).rounded(.up)))
-        let parts = [(minutes / 60, "hour"), (minutes % 60, "minute")].filter { $0.0 > 0 }
-        return parts.map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }.joined(separator: " ")
+        let parts = [(minutes / 60, "hour", "h"), (minutes % 60, "minute", "min")].filter { $0.0 > 0 }
+        return parts.map { short ? "\($0.0) \($0.2)" : "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }.joined(separator: " ")
     }
 }

@@ -41,9 +41,9 @@ final class MarketScreensTests: XCTestCase {
         launch(["-demo", "-signed"], at: "2027-01-13T13:05:00Z")
         says("CPI in 25 minutes"); shot("81m-today-cpi"); says("told myself")
         XCTAssertGreaterThanOrEqual(app.buttons["market"].frame.height, 44)
-        tap("market"); says("How fast prices are rising for shoppers."); says("Open now."); shot("82m-news")
+        tap("market"); says("How fast prices are rising for shoppers."); says("London, to 11:30"); says("New York opens in 1 hour 25 minutes."); shot("82m-news")
         // The corner of the button, above and beside the word.
-        app.buttons["Done"].coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
+        app.buttons["Back to Today"].coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
         XCTAssertTrue(app.buttons["Lost"].waitForExistence(timeout: 5))
     }
 
@@ -51,7 +51,8 @@ final class MarketScreensTests: XCTestCase {
     func testAQuietDay() {
         launch(["-demo", "-signed"], at: "2027-01-12T07:20:00Z")
         says("$300"); shot("83m-today-london"); says("London opens in 40 minutes."); says("told myself")
-        tap("market"); says("no big news"); says("Next big one"); shot("84m-quiet")
+        tap("market"); says("Nothing on the news lists."); says("The next big one. 8:30"); says("London opens in 40 minutes."); shot("84m-quiet")
+        app.swipeUp(); says("They can move."); shot("84n-sources")
     }
 
     /// Today looks at the clock every 20 seconds. Once the words have landed, that must not set anything moving again.

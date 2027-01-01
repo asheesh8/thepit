@@ -95,17 +95,101 @@ final class MarketTests: XCTestCase {
     }
 
     func testSessionsInWords() {
+        func facts(_ text: String) -> [String?] { Session.allCases.map { plain(market(text).fact($0)) } }
+        XCTAssertEqual(facts("2027-01-15T15:07:00Z"), ["Closed", "to 11:30 AM", "to 4:00 PM"])
+        XCTAssertEqual(facts("2027-01-12T07:20:00Z"), ["Closed", "from 3:00 AM", "from 9:30 AM"])
+        XCTAssertEqual(facts("2027-01-18T15:07:00Z"), ["Closed", "to 11:30 AM", "Closed"], "Martin Luther King Jr. Day")
+        XCTAssertEqual(facts("2027-11-26T15:07:00Z"), ["Closed", "to 11:30 AM", "to 1:00 PM"], "The day after Thanksgiving")
+        XCTAssertEqual(market("2027-01-15T15:07:00Z").dayName, "Friday, January 15")
+        XCTAssertEqual(market("2027-01-15T15:07:00Z").date(date("2027-01-27T19:00:00Z")), "Jan 27")
+    }
+
+    func testWhatTheClockSays() {
+        XCTAssertEqual(market("2027-01-15T15:07:00Z").short, "1 h 23 min of London left")
+        XCTAssertEqual(market("2027-01-15T15:07:00Z").spoken, "London is open for 1 hour 23 minutes more.")
+        XCTAssertEqual(market("2027-01-12T07:20:00Z").short, "London opens in 40 min")
+        XCTAssertEqual(market("2027-01-12T07:20:00Z").spoken, "London opens in 40 minutes.")
+        XCTAssertEqual(market("2027-01-15T15:07:00Z").clock, "10:07")
+        XCTAssertEqual(market("2027-01-15T15:07:00Z").stripSpoken, "No big news today. London is open for 1 hour 23 minutes more.")
+        XCTAssertEqual(market("2027-01-16T17:00:00Z").short, "Asia opens tomorrow")
+        XCTAssertEqual(plain(market("2027-01-16T17:00:00Z").spoken), "Asia opens tomorrow at 7:00 PM.")
+    }
+
+    func testWhereThingsStandOnTheClock() {
         let friday = market("2027-01-15T15:07:00Z")
-        XCTAssertEqual(Session.allCases.map { plain(friday.says($0).text) }, ["7:00 PM to 1:30 AM", "Open, closes 11:30 AM", "Open, closes 4:00 PM"])
-        XCTAssertEqual(Session.allCases.map { friday.says($0).open }, [false, true, true])
-        // Martin Luther King Jr. Day.
-        XCTAssertEqual(market("2027-01-18T15:07:00Z").says(.newYork).text, "Closed today")
+        XCTAssertEqual(friday.hand!, (16 + 7.0 / 60) / 24, accuracy: 0.0001)
+        XCTAssertEqual(friday.bar(.asia)!.lowerBound, 1.0 / 24, accuracy: 0.0001)
+        XCTAssertEqual(friday.bar(.asia)!.upperBound, 7.5 / 24, accuracy: 0.0001)
+        XCTAssertEqual(friday.bar(.london)!.upperBound, 17.5 / 24, accuracy: 0.0001)
+        XCTAssertEqual(friday.quarters.map { plain($0) }, ["6 PM", "12 AM", "6 AM", "12 PM"])
+        XCTAssertEqual(market("2027-01-15T15:07:00Z", "America/Los_Angeles").quarters.map { plain($0) }, ["3 PM", "9 PM", "3 AM", "9 AM"])
+        XCTAssertEqual(plain(market("2027-01-15T15:07:00Z", "Asia/Kolkata").quarters[0]), "4:30 AM")
+        XCTAssertNil(market("2027-01-18T15:07:00Z").bar(.newYork), "Martin Luther King Jr. Day")
+        XCTAssertEqual(market("2027-11-26T15:07:00Z").bar(.newYork)!.upperBound, 19.0 / 24, accuracy: 0.0001)
+        // Summer, and the March weeks when London hasn't changed its clocks yet.
+        XCTAssertEqual(market("2027-07-14T15:07:00Z").bar(.asia)!.lowerBound, 2.0 / 24, accuracy: 0.0001)
+        XCTAssertEqual(market("2027-03-17T15:07:00Z").bar(.london)!.lowerBound, 10.0 / 24, accuracy: 0.0001)
+        // Every session of the year reads from left to right.
+        for days in 0..<365 {
+            let noon = market("2027-01-01T17:00:00Z").now + Double(days) * 86400
+            for session in Session.allCases { _ = Market(day: TradingDay(noon), now: noon).bar(session) }
+        }
+    }
+
+    /// From Friday 6 PM to Sunday 6 PM the clock shows Monday, and no hand.
+    func testTheWeekendHasNoHand() {
+        XCTAssertNotNil(market("2027-01-15T22:30:00Z").hand)
+        XCTAssertNil(market("2027-01-15T23:30:00Z").hand)
+        XCTAssertNil(market("2027-01-17T22:30:00Z").hand)
+        XCTAssertEqual(market("2027-01-17T23:30:00Z").hand!, 0.5 / 24, accuracy: 0.0001)
     }
 
     func testTheNextBigDayHasAllOfIt() {
         let now = date("2027-01-15T15:07:00Z")
         let next = Releases.nextBigDay(after: TradingDay(now), now: now)
         XCTAssertEqual(next.map(\.kind), [.fed, .fedTalk])
+        XCTAssertEqual(plain(market("2027-01-15T15:07:00Z").nextDetail(next)), "The next big one. 2:00 PM, then the Fed’s news conference at 2:30 PM.")
         XCTAssertEqual(next.map(\.at), [date("2027-01-27T19:00:00Z"), date("2027-01-27T19:30:00Z")])
     }
 }
+
+#if canImport(UIKit)
+import SwiftUI
+
+/// Pictures of the clock and the strip at hours the app's own tests don't stop at. They check nothing by themselves.
+final class MarketPictures: XCTestCase {
+    private static let hours = [("friday", "2027-01-15T15:07:00Z"), ("evening", "2027-01-15T01:00:00Z"), ("weekend", "2027-01-16T17:00:00Z"), ("holiday", "2027-01-18T15:07:00Z"), ("early-close", "2027-11-26T15:07:00Z"), ("noon", "2027-07-14T16:40:00Z")]
+
+    @MainActor private func picture<Content: View>(_ name: String, width: CGFloat, dark: Bool = false, @ViewBuilder _ content: () -> Content) throws {
+        let page = VStack(spacing: 12) { content() }.padding(.vertical, 12).frame(width: width).background(Color.ground).environment(\.colorScheme, dark ? .dark : .light)
+        let renderer = ImageRenderer(content: page)
+        renderer.scale = 2
+        let attachment = XCTAttachment(image: try XCTUnwrap(renderer.uiImage))
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func market(_ text: String, zone: String = "America/New_York") -> Market {
+        let now = ISO8601DateFormatter().date(from: text)!
+        return Market(day: TradingDay(now), now: now, zone: TimeZone(identifier: zone)!)
+    }
+
+    @MainActor func testPictures() throws {
+        for (width, dark) in [(375.0, false), (402.0, true)] {
+            try picture("91m-strips-\(Int(width))", width: width, dark: dark) {
+                ForEach(Self.hours, id: \.0) { hour in
+                    Block { SessionStrip(market: market(hour.1)).padding(.horizontal, 14).padding(.vertical, 9) }
+                }
+                Block { SessionStrip(market: market(Self.hours[0].1, zone: "Asia/Kolkata")).padding(.horizontal, 14).padding(.vertical, 9) }
+            }
+        }
+        for (index, hour) in Self.hours.enumerated() {
+            let market = market(hour.1, zone: index == 5 ? "Asia/Kolkata" : "America/New_York")
+            try picture("92m-clock-\(hour.0)", width: 375, dark: index == 2) {
+                Block { SessionClock(market: market, news: Releases.on(market.day).map(\.at)).padding(.vertical, 8) }
+            }
+        }
+    }
+}
+#endif

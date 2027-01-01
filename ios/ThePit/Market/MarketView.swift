@@ -37,69 +37,102 @@ struct MarketWarning: View {
     }
 }
 
-/// Today's releases and sessions, on the trader's own clock.
+/// The sessions on one line, for the new Today, inside a block. Big news within the hour takes its place.
+/// It looks at the clock by itself, so nothing around it is drawn again.
+struct MarketRow: View {
+    let day: TradingDay
+    @Environment(Pit.self) private var pit
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 20)) { _ in
+            let market = Market(day: day, now: Clock.now)
+            Group {
+                if market.urgent != nil || type.isAccessibilitySize {
+                    BlockRow(name: "News and sessions", value: market.row, style: .over, action: open)
+                } else {
+                    Button(action: open) { SessionStrip(market: market).padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle()) }
+                        .buttonStyle(Pressed())
+                        .accessibilityLabel("News and sessions. \(market.stripSpoken)")
+                }
+            }
+            .accessibilityIdentifier("market")
+        }
+    }
+
+    private func open() { pit.page = .market }
+}
+
+/// Today's releases, the next big ones and the sessions, on the trader's own clock.
 struct MarketView: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 20)) { _ in
-            let market = Market(day: pit.day, now: Clock.now), today = Releases.on(pit.day)
-            Screen {
-                TopBar(left: pit.day.name) {
-                    // The frame is inside the button, so all of it can be tapped and not only the word.
-                    Button { pit.page = .tabs } label: {
-                        Text("Done").frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
-                    }
-                    .buttonStyle(Pressed())
-                }
-            } content: {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Words(headline(market, today), size: 56).padding(.bottom, 22)
-                        ForEach(today, id: \.kind) { release in
-                            row(release.kind.name, market.time(release.at), release.kind.meaning + (release.at <= market.now ? " Already out." : ""), big: release.kind.isBig)
-                        }
-                        if Releases.knows(pit.day), let next = Releases.nextBig(after: pit.day, now: market.now) {
-                            Rule()
-                            Words([.app("Next big one:"), .mine("\(next.kind.midSentence), \(market.when(next.at)).")], size: 25).padding(.vertical, 14)
-                        }
-                        ForEach(Session.allCases, id: \.self) { session in
-                            let hours = session.hours(in: pit.day)
-                            row(session.rawValue, hours.map { "\(market.time($0.opens)) to \(market.time($0.closes))" } ?? "closed today", session.isOpen(at: market.now) == nil ? nil : "Open now.", big: session.isOpen(at: market.now) != nil)
-                        }
-                        Rule()
-                        Text("News dates come from the US statistics offices and the Federal Reserve, checked January 1, 2027. They can move. Sessions are the stock exchange hours in Tokyo, London and New York. Times are on this iPhone’s clock.")
-                            .font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
-                    }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
-                }
-            } panel: {}
-        }
-    }
-
-    private func headline(_ market: Market, _ today: [Release]) -> [Phrase] {
-        guard Releases.knows(pit.day) else { return [.app("I don’t have news dates for"), .mine("this day.")] }
-        let big = today.filter(\.kind.isBig)
-        if let next = big.first(where: { $0.at > market.now }) { return [.mine(next.kind.name), .app("is \(market.when(next.at)).")] }
-        if !big.isEmpty { return [.app("Today’s big news"), .mine("is out.")] }
-        return [.app("There’s"), .mine("no big news"), .app("today.")]
-    }
-
-    private func row(_ name: String, _ value: String, _ detail: String?, big: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Rule()
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) { title(name, big).fixedSize(); Spacer(minLength: 12); Text(value).font(.pitLabel(17)).fixedSize() }
-                VStack(alignment: .leading, spacing: 2) { title(name, big).fixedSize(horizontal: false, vertical: true); Text(value).font(.pitLabel(17)) }
+        Screen {
+            VStack(spacing: 0) {
+                BackBar(to: pit.tab.rawValue) { pit.page = .tabs } trailing: { EmptyView() }
+                TitleBar(title: "News and sessions") { EmptyView() }
+                Hair()
             }
-            .padding(.top, 10)
-            if let detail { Text(detail).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true) }
-        }
-        .padding(.bottom, 12)
-        .accessibilityElement(children: .combine)
+        } content: {
+            ScrollView {
+                TimelineView(.periodic(from: .now, by: 20)) { _ in
+                    blocks(Market(day: pit.day, now: Clock.now))
+                }
+            }
+            .background(Color.ground)
+        } panel: {}
     }
 
-    private func title(_ name: String, _ big: Bool) -> some View {
-        Text(name).font(.custom(big ? PitFont.bold : PitFont.regular, size: 26, relativeTo: .body)).tracking(-0.6)
+    private func blocks(_ market: Market) -> some View {
+        let today = Releases.on(pit.day), next = Releases.nextBigDay(after: pit.day, now: market.now)
+        return VStack(alignment: .leading, spacing: 12) {
+            Block {
+                SessionClock(market: market, news: today.map(\.at)).padding(.vertical, 8)
+                Hair()
+                FactsRow(Session.allCases.map { Fact(name: $0.rawValue, value: market.fact($0)) })
+            }
+            BlockTitle(title: market.dayName)
+            Block {
+                if today.isEmpty { BlockRow(name: Releases.knows(pit.day) ? "Nothing on the news lists." : "I don’t have news dates for this day.") }
+                ForEach(today, id: \.kind) { release in
+                    if release.kind != today.first?.kind { Hair() }
+                    TimeRow(time: market.time(release.at), name: release.kind.name,
+                            detail: (release.kind.isBig ? "Big news. " : "") + release.kind.meaning + (release.at <= market.now ? " Already out." : ""))
+                }
+                if Releases.knows(pit.day), let first = next.first {
+                    Hair()
+                    TimeRow(time: market.date(first.at), name: first.kind.name, detail: market.nextDetail(next))
+                }
+            }
+            Text("News dates come from the US statistics offices and the Federal Reserve, checked January 1, 2027. They can move. Sessions are the stock exchange hours in Tokyo, London and New York. Times are on this iPhone’s clock.")
+                .font(.pitLabel(15)).foregroundStyle(Color.soft)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 26)
+        }
+        .padding(.top, 12).padding(.bottom, 24)
+    }
+}
+
+/// A time on the left, so times line up, and what happens then. At the largest text the time goes on top.
+private struct TimeRow: View {
+    let time: String
+    let name: String
+    let detail: String
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 0))
+        layout {
+            Text(time).font(.pitButton(17)).lineLimit(1).minimumScaleFactor(0.8).frame(width: type.isAccessibilitySize ? nil : 88, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(.pitButton(19)).tracking(-0.2)
+                Text(detail).font(.pitLabel(16)).foregroundStyle(Color.soft)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .accessibilityElement(children: .combine)
     }
 }

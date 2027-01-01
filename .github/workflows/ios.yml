@@ -26,7 +26,7 @@ jobs:
           ${{ fromJSON(contains(github.event.head_commit.message, '[accounts]') && '[
             {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount"}
           ]' || contains(github.event.head_commit.message, '[market]') && '[
-            {"on": "macos-15", "name": "iphone-se-market", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitTests/MarketTests -only-testing:ThePitUITests/MarketScreensTests"}
+            {"on": "macos-15", "name": "iphone-se-market", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitTests/MarketTests -only-testing:ThePitTests/MarketPictures -only-testing:ThePitUITests/MarketScreensTests"}
           ]' || '[
             {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests"},
             {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
