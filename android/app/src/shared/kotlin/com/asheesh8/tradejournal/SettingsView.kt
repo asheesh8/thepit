@@ -62,7 +62,8 @@ fun MeView() {
     LaunchedEffect(open) { if (me == null) floor.enter() }
     // By the Floor when there is one, because that is what others see. By the journal on this phone when there isn't.
     var found by remember { mutableStateOf<FloorPerson?>(null) }
-    LaunchedEffect(me, floor.top) { if (me != null && floor.top == null) try { found = floor.home?.person(me.id); floor.mark(me.id, again = true) } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) {} }
+    var following by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(me, floor.top) { if (me != null && floor.top == null) try { found = floor.home?.person(me.id); floor.mark(me.id, again = true); following = floor.home?.following() } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) {} }
     Screen({ Behind { SettingsButton { pit.open(Page.Settings) } } }) {
         Ground {
             val trades = pit.ledger.book.trades
@@ -72,7 +73,7 @@ fun MeView() {
                     Hair()
                     if ((person.judged ?: 0) == 0) Ink(LocalSurface.current.soft) { Label("How often I stuck to the plan goes here, once I share trades.", 15, Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) }
                     else Stuck("Stuck to the plan, trades I shared", person.planned ?: 0, person.judged ?: 0, floor.marks[me.id].orEmpty())
-                    Facts(Fact("Followers", "${person.followers ?: 0}"))
+                    Facts(Fact("Followers", "${person.followers ?: 0}"), Fact("Following", following?.toString() ?: "…"))
                 }
                 Hair()
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {

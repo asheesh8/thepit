@@ -141,6 +141,7 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
         val shared = items.filter { it.by == id && it.shared && it.inPlan != null }
         return FloorPerson(id, mine.name, mine.bio, mine.photo, mine.markets, followers = 3, planned = shared.count { it.inPlan == true }, judged = shared.size)
     }
+    override suspend fun following() = who.count { it.following }
     override suspend fun people(search: String, relation: Relation) = who.filter { (search.isEmpty() || search.lowercase() in it.name) && it.blocked == (relation == Relation.blocked) && (relation != Relation.mutual || it.canWrite) }
     private fun person(id: String, change: (FloorPerson) -> FloorPerson) { val i = who.indexOfFirst { it.id == id }; if (i >= 0) who[i] = change(who[i]) }
     override suspend fun follow(id: String, on: Boolean) = person(id) { if (it.following == on) it else it.copy(following = on, followers = (it.followers ?: 0) + if (on) 1 else -1) }

@@ -201,7 +201,7 @@ fun Facts(vararg facts: Fact, line: Boolean = true) {
         Ink(if (fact.warns) surface.mark else surface.ink) {
             // On a small phone the letters go down a little before anything touches the edge.
             val value = @Composable { OneLine(fact.value, (if (LocalWidth.current < 330.dp) 18 else 20).sp, tracking = -0.015f, smallest = 0.5f) }
-            if (fact.marks.isEmpty()) value() else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { value(); Marks(fact.marks, 18.dp, silent = true) }
+            if (fact.marks.size < 3) value() else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { value(); Marks(fact.marks, 18.dp, silent = true) }
         }
     }
     if (line) Hair()

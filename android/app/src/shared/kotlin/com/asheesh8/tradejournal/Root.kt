@@ -171,7 +171,7 @@ fun TabWords() {
 
 /** The page, the panel, the tabs. */
 @Composable
-fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
+fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Unit = {}, /** How far the panel's first line is from its edge. */ above: Dp = 14.dp, content: @Composable BoxScope.() -> Unit) {
     val pit = LocalPit.current
     Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         top()
@@ -181,7 +181,8 @@ fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Uni
             }
         }
         Box(Modifier.fillMaxWidth().weight(1f), content = content)
-        Tray { panel(); TabWords() }
+        Hair()
+        Tray(top = above) { panel(); TabWords() }
     }
 }
 

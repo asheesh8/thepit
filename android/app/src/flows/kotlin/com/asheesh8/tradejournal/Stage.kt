@@ -25,6 +25,7 @@ import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.said
 import com.asheesh8.tradejournal.rules.sentence
 import com.asheesh8.tradejournal.rules.wait
+import java.util.TimeZone
 import kotlinx.coroutines.launch
 
 private val SemanticsNodeInteraction.exists get() = try { fetchSemanticsNode(); true } catch (_: AssertionError) { false } catch (_: IllegalStateException) { false }
@@ -51,6 +52,13 @@ abstract class Stage(private val nodes: SemanticsNodeInteractionsProvider) {
     /** A finger down in the middle of this node, which stays there until [lift]. */
     protected abstract fun down(node: SemanticsNodeInteraction)
     protected abstract fun lift()
+
+    /** Plays this with the phone set to another city. */
+    fun inZone(name: String, play: () -> Unit) {
+        val was = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone(name))
+        try { play(); quit() } finally { TimeZone.setDefault(was) }
+    }
 
     fun launch(vararg extra: String, at: String = friday) = open(listOf("-at", at) + extra)
 

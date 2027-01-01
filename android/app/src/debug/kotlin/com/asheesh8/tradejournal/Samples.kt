@@ -39,6 +39,7 @@ import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.json
+import com.asheesh8.tradejournal.rules.newYork
 import com.asheesh8.tradejournal.rules.session
 import com.asheesh8.tradejournal.rules.wait
 import java.io.File
@@ -114,7 +115,7 @@ object Samples {
 
     /** Twenty-six closed days, three accounts, and some fees. */
     private fun demo(store: Store, ledger: Ledger, today: TradingDay) {
-        val days = generateSequence(today.previous) { it.previous }.take(26).toList().reversed()
+        val days = generateSequence(today.previous) { it.previous }.filter { it.year < 2027 || Session.newYork.hours(it) != null }.take(26).toList().reversed()
         val short = setOf(1, 4, 7, 11, 15, 18, 24)
         val broke = mapOf(1 to Limits.pastLoss, 4 to Limits.tooMany, 6 to Limits.movedStop, 11 to Limits.tooMany, 18 to Limits.pastLoss, 24 to Limits.tooMany)
         val topstep = Plan.all.first { it.name == "50K Combine" }.account(50_200, 51_500)

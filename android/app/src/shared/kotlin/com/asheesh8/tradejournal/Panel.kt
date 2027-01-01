@@ -60,8 +60,8 @@ import androidx.compose.ui.unit.sp
 
 /** The panel that holds the answers. It reaches under the gesture bar, or sits on top of the keyboard. */
 @Composable
-fun Tray(question: String? = null, content: @Composable ColumnScope.() -> Unit) = On(LocalLook.current.onPanel) {
-    Column(Modifier.fillMaxWidth().background(LocalSurface.current.back).page().padding(top = 22.dp, bottom = 4.dp + bottomSpace())) {
+fun Tray(question: String? = null, top: Dp = 22.dp, content: @Composable ColumnScope.() -> Unit) = On(LocalLook.current.onPanel) {
+    Column(Modifier.fillMaxWidth().background(LocalSurface.current.back).page().padding(top = top, bottom = 4.dp + bottomSpace())) {
         if (question != null) Label(question, 16, Modifier.padding(bottom = 8.dp).semantics { heading() })
         content()
     }

@@ -36,6 +36,8 @@ interface FloorHome {
     suspend fun answer(callout: String, body: String)
     suspend fun remove(reply: FloorReply)
     suspend fun person(id: String): FloorPerson?
+    /** How many people this trader follows. */
+    suspend fun following(): Int
     suspend fun people(search: String = "", relation: Relation = Relation.all): List<FloorPerson>
     suspend fun follow(id: String, on: Boolean)
     suspend fun block(id: String, on: Boolean)
@@ -100,6 +102,7 @@ class LiveFloor(private val sync: Sync) : FloorHome {
     }
 
     override suspend fun person(id: String) = one("floor_person", FloorPerson.serializer(), "who" to key(id))?.let { it.copy(photo = ours(it.photo)) }
+    override suspend fun following() = sync.ask { server, session -> server.ask("rest/v1/follows?select=following_id&follower_id=eq.$mine", null, session, "GET") }.read { it.jsonArray.size }
     override suspend fun people(search: String, relation: Relation) =
         list("floor_people", FloorPerson.serializer(), "search" to search, "relation" to relation.name).map { it.copy(photo = ours(it.photo)) }
     override suspend fun follow(id: String, on: Boolean) =

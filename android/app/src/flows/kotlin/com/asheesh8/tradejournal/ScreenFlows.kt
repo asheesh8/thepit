@@ -147,6 +147,16 @@ abstract class ScreenFlows {
         tab("Today"); says("$300"); tab("Accounts"); says("$700")
     }
 
+    /** Every time on the page is by the phone's own clock: the marks, the middle, the hand's words and the hours. */
+    @Test fun sessionsByMyClock() = on {
+        val tuesday = "2027-01-05T15:07:00Z"
+        for ((zone, now, edge, closes) in listOf(listOf("America/New_York", "10:07 AM", "6 PM", "11:30 AM"), listOf("America/Los_Angeles", "7:07 AM", "3 PM", "8:30 AM"))) inZone(zone) {
+            launch("-demo", "-signed", at = tuesday)
+            tapStarting("News and sessions")
+            says("$now. A dial from $edge to $edge. London is open until $closes."); says("to $closes"); shot("40d-news-${zone.substringAfter('/')}")
+        }
+    }
+
     /** The same pages on a phone that is set to dark. */
     @Test fun night() = on {
         night(true)

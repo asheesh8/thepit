@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,9 +52,6 @@ import com.asheesh8.tradejournal.rules.session
 import com.asheesh8.tradejournal.rules.signedDollars
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -126,20 +124,21 @@ fun StopRuler(stop: Int, left: Int, note: String = "", modifier: Modifier = Modi
     }
 }
 
-private val clock = DateTimeFormatter.ofPattern("h a", Locale.US)
-private fun Instant.onMyClock() = clock.format(atZone(ZoneId.systemDefault()))
+/** "6 PM", or "18:00" on a phone that counts to 24. The same clock as every other time in the app: the phone's own. */
+private fun hour(at: Instant, time: (Instant) -> String) = time(at).replace(Regex(":00(?=\\s)"), "")
 
 /** Asia, London and New York across one futures day, on the trader's own clock, and where the day is now. */
 @Composable
 fun SessionStrip(day: TradingDay, now: Instant, big: Instant? = null, modifier: Modifier = Modifier) {
     val look = LocalLook.current
     val hours = Session.entries.associateWith { it.hours(day) }
-    Drawn(70f, "Sessions. ${sessionsSaid(day, now)}", modifier) {
-        val from = day.opens
+    val time = LocalPlatform.current::time
+    val from = day.opens
+    Drawn(70f, "Sessions, from ${hour(from, time)} to ${hour(from.plusSeconds(86400), time)}. ${sessionsSaid(day, now)}", modifier) {
         fun at(time: Instant) = 2 + (width - 4) * (Duration.between(from, time).toMinutes() / 1440f).coerceIn(0f, 1f)
         val base = 44f * (1 + (grow - 1) * 0.35f)
         for (i in 0..48) { val x = at(from.plusSeconds(i * 1800L)); line(x, base, x, base + if (i % 12 == 0) 9f else if (i % 2 == 0) 6f else 3.5f, look.soft, if (i % 12 == 0) 1.4f else 0.8f) }
-        for (i in 0..4) say(at(from.plusSeconds(i * 21600L)), base + 23 * grow.coerceAtMost(1.15f), from.plusSeconds(i * 21600L).onMyClock(), at = if (i == 0) 0f else if (i == 4) 1f else 0.5f)
+        for (i in 0..4) say(at(from.plusSeconds(i * 21600L)), base + 23 * grow.coerceAtMost(1.15f), hour(from.plusSeconds(i * 21600L), time), at = if (i == 0) 0f else if (i == 4) 1f else 0.5f)
         for ((session, open) in hours) {
             if (open == null) continue
             // New York opens while London is still going, so it has its own line.
@@ -169,25 +168,28 @@ fun sessionsSaid(day: TradingDay, now: Instant): String {
 fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier: Modifier = Modifier) {
     val look = LocalLook.current
     val said = sessionsSaid(day, now)
-    val shown = LocalPlatform.current.time(now)
-    Drawn(336f, "$shown. $said", modifier.width(336.dp), grows = 0f) {
+    val time = LocalPlatform.current::time
+    val shown = time(now)
+    val from = day.opens
+    BoxWithConstraints(modifier, Alignment.Center) { val side = minOf(336.dp, maxWidth); Drawn(side.value, "$shown. A dial from ${hour(from, time)} to ${hour(from.plusSeconds(86400), time)}. $said", Modifier.width(side), grows = 0f) {
         val c = width / 2
-        val from = day.opens
+        // The ring leaves room for the hours at its sides, on a small phone too.
+        val k = width / 336 * 0.93f
         fun turn(time: Instant) = Duration.between(from, time).toMinutes() / 1440f
-        fun x(r: Float, turn: Float) = c + r * sin(turn * 2 * PI).toFloat()
-        fun y(r: Float, turn: Float) = c - r * cos(turn * 2 * PI).toFloat()
+        fun x(r: Float, turn: Float) = c + r * k * sin(turn * 2 * PI).toFloat()
+        fun y(r: Float, turn: Float) = c - r * k * cos(turn * 2 * PI).toFloat()
         fun ray(turn: Float, r1: Float, r2: Float, color: Color, wide: Float) = line(x(r1, turn), y(r1, turn), x(r2, turn), y(r2, turn), color, wide)
         for (i in 0 until 96) ray(i / 96f, 140f, if (i % 24 == 0) 127f else if (i % 4 == 0) 131f else 135f, if (i % 4 == 0) look.ink else look.soft, if (i % 24 == 0) 2f else if (i % 4 == 0) 1.2f else 0.8f)
-        say(c, 18f, from.onMyClock()); say(c, 328f, from.plusSeconds(43200).onMyClock())
-        say(width, c + 4, from.plusSeconds(21600).onMyClock(), 11f, at = 1f); say(0f, c + 4, from.plusSeconds(64800).onMyClock(), 11f, at = 0f)
-        for (session in Session.entries) session.hours(day)?.let { open -> arc(c, if (session == Session.newYork) 103f else 117f, turn(open.opens) * 360 - 90, (turn(open.closes) - turn(open.opens)) * 360, if (now >= open.closes) look.panelLine else look.ink, 10f) }
+        say(c, 18f, hour(from, time)); say(c, width - 6, hour(from.plusSeconds(43200), time))
+        say(width, c + 4, hour(from.plusSeconds(21600), time), 11f, at = 1f); say(0f, c + 4, hour(from.plusSeconds(64800), time), 11f, at = 0f)
+        for (session in Session.entries) session.hours(day)?.let { open -> arc(c, (if (session == Session.newYork) 103f else 117f) * k, turn(open.opens) * 360 - 90, (turn(open.closes) - turn(open.opens)) * 360, if (now >= open.closes) look.panelLine else look.ink, 10f) }
         for (release in releases) dot(x(87f, turn(release)), y(87f, turn(release)), 3f)
         if (turn(now) in 0f..1f) ray(turn(now), 146f, 78f, look.mark, 2.5f)
         say(c, c + 4, shown.substringBefore(' '), 46f / grow, look.ink, Bold)
         val line = Session.entries.mapNotNull { session -> session.isOpen(now)?.let { session to it.closes } }.minByOrNull { it.second }
-        val under = if (line == null) "All closed" else Duration.between(now, line.second).toMinutes().let { m -> (if (m >= 60) "${m / 60} h " else "") + "${m % 60} min of ${line.first.title}" }
+        val under = if (line == null) "All closed" else Duration.between(now, line.second).toMinutes().let { m -> (if (m >= 60) "${m / 60} h " else "") + "${m % 60} min of ${line.first.title} left" }
         say(c, c + 26, under, 14f / grow)
-    }
+    } }
 }
 
 /** An account from where it fails to where it passes, one tick for every $100. The room that is gone is red, up to its best close. */
@@ -256,6 +258,8 @@ fun DaySteps(trades: List<Trade>, stop: Int?, large: Boolean, modifier: Modifier
 /** One mark for each shared trade, oldest first. Tall is in the plan, short and red is not. */
 @Composable
 fun Marks(plan: List<Boolean>, height: Dp = 12.dp, modifier: Modifier = Modifier, /** The words beside it say the same. */ silent: Boolean = false) {
+    // One or two would look like a stray dot, or like something new.
+    if (plan.size < 3) return
     val look = LocalLook.current
     Canvas(modifier.width((plan.size * 7f - 2.5f).coerceAtLeast(0f).dp).height(height).semantics { if (!silent) contentDescription = "In the plan on ${plan.count { it }} of the last ${plan.size}" }) {
         plan.forEachIndexed { i, kept ->

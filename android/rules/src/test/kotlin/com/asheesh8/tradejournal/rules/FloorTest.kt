@@ -109,6 +109,7 @@ class FloorTest : LocalServer() {
         repeat(2) { bo.floor.follow(ann.id, true) }
         val seen = assertNotNull(bo.floor.person(ann.id))
         assertEquals(FloorPerson(ann.id, me.name, "NY open only", null, listOf("futures"), following = true, followers = 1, planned = 2, judged = 3), seen)
+        assertEquals(listOf(1, 0), listOf(bo.floor.following(), ann.floor.following()))
         assertFalse(seen.canWrite)
         assertEquals(listOf(ann.id), bo.floor.people(me.name.drop(4).uppercase()).map { it.id })
         assertTrue(bo.floor.people(relation = Relation.mutual).isEmpty())

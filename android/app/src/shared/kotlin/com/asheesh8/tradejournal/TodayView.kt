@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.DayState
@@ -75,9 +77,9 @@ val TradingDay.long: String get() = written.format(middle.atZone(newYork))
 
 /** Today's name over whatever today has come to. */
 @Composable
-private fun Today(panel: @Composable ColumnScope.() -> Unit, top: @Composable ColumnScope.() -> Unit, blocks: @Composable ColumnScope.() -> Unit) {
+private fun Today(panel: @Composable ColumnScope.() -> Unit, top: @Composable ColumnScope.() -> Unit, above: Dp = 14.dp, blocks: @Composable ColumnScope.() -> Unit) {
     val day = LocalPit.current.day
-    Screen({ TitleBar(day.name, day.long) }, panel) { Sheet(top, blocks) }
+    Screen({ TitleBar(day.name, day.long) }, panel, above) { Sheet(top, blocks) }
 }
 
 /** The time by the app's clock, looked at again every little while. */
@@ -126,7 +128,8 @@ private fun LastNote(first: Boolean = true) {
 private fun OpenDay(state: DayState) {
     val pit = LocalPit.current
     Today({
-        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        // As tall without the link as with it, so nothing moves after the first trade.
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Short("Just traded? How did it go?", 16) }
             if (state.count > 0) Linked("Close the day", align = Alignment.CenterEnd) { pit.page = Page.Close(pit.day) }
         }
@@ -140,7 +143,7 @@ private fun OpenDay(state: DayState) {
             val lost = pit.ledger.trades(pit.day).filter { it.lost }
             StopRuler(stop.loss, minOf(state.left, stop.loss), if (lost.size == 1 && state.left < stop.loss) "lost ${LocalPlatform.current.time(lost[0].at)}" else "")
         }
-    }) {
+    }, above = 2.dp) {
         val account = state.account
         if (account != null && account.rule == LimitRule.unknown) Block {
             Said("I don’t know how ${account.name}’s limit moves, so I can’t warn you before it fails.")
