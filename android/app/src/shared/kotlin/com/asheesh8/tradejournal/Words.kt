@@ -46,14 +46,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.asheesh8.tradejournal.rules.Body
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Step
 import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.answers
-import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.glued
-import com.asheesh8.tradejournal.rules.sentence
 import com.asheesh8.tradejournal.rules.spoken
 import kotlin.math.floor
 import kotlin.math.roundToInt

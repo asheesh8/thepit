@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.Account
 import com.asheesh8.tradejournal.rules.Handled
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Side
@@ -38,13 +37,10 @@ import com.asheesh8.tradejournal.rules.Tag
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.Want
 import com.asheesh8.tradejournal.rules.app
-import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.plan
-import com.asheesh8.tradejournal.rules.said
 import com.asheesh8.tradejournal.rules.sentence
 import com.asheesh8.tradejournal.rules.signedDollars
 import com.asheesh8.tradejournal.rules.waitingFor

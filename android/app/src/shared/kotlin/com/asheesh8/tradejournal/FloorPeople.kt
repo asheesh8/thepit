@@ -43,9 +43,6 @@ import com.asheesh8.tradejournal.rules.Relation
 import com.asheesh8.tradejournal.rules.Reported
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.plan
-import com.asheesh8.tradejournal.rules.said
 import com.asheesh8.tradejournal.rules.sentence
 import java.util.Locale
 import kotlin.math.floor

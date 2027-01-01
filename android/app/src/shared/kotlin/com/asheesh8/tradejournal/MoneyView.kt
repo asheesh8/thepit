@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.sp
 import com.asheesh8.tradejournal.rules.Money
 import com.asheesh8.tradejournal.rules.MoneyKind
 import com.asheesh8.tradejournal.rules.app
-import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine

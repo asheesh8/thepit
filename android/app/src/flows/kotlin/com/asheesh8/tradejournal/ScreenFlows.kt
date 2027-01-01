@@ -2,14 +2,6 @@ package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
-import com.asheesh8.tradejournal.rules.Account
-import com.asheesh8.tradejournal.rules.Journal
-import com.asheesh8.tradejournal.rules.Stop
-import com.asheesh8.tradejournal.rules.balance
-import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.plan
-import com.asheesh8.tradejournal.rules.said
-import com.asheesh8.tradejournal.rules.wait
 import kotlinx.coroutines.launch
 import org.junit.Test
 

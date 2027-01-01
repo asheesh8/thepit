@@ -1,8 +1,5 @@
 package com.asheesh8.tradejournal
 
-import com.asheesh8.tradejournal.rules.Account
-import com.asheesh8.tradejournal.rules.Stop
-import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.sentence
 import kotlinx.coroutines.launch
 import org.junit.Test

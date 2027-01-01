@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Release
 import com.asheesh8.tradejournal.rules.Session
 import com.asheesh8.tradejournal.rules.TradingDay
-import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.opens
 import com.asheesh8.tradejournal.rules.session
 

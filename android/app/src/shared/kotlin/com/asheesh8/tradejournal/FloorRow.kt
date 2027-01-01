@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.asheesh8.tradejournal.rules.FloorItem
-import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.opens

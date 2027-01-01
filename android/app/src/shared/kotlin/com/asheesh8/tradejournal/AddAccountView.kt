@@ -12,12 +12,10 @@ import com.asheesh8.tradejournal.rules.LimitRule
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Plan
 import com.asheesh8.tradejournal.rules.PropAccount
-import com.asheesh8.tradejournal.rules.answers
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.plan
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer

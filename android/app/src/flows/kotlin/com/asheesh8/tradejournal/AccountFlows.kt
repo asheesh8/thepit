@@ -1,6 +1,5 @@
 package com.asheesh8.tradejournal
 
-import com.asheesh8.tradejournal.rules.Journal
 import kotlinx.coroutines.launch
 import org.junit.Test
 

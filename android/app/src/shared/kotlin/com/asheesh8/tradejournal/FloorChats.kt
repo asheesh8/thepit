@@ -45,7 +45,6 @@ import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.ended
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.said
-import com.asheesh8.tradejournal.rules.sentence
 import java.time.Duration
 import java.util.UUID
 import kotlin.math.floor

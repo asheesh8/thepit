@@ -1,10 +1,5 @@
 package com.asheesh8.tradejournal
 
-import com.asheesh8.tradejournal.rules.Journal
-import com.asheesh8.tradejournal.rules.answer
-import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.plan
-import com.asheesh8.tradejournal.rules.said
 import kotlin.math.floor
 import kotlinx.coroutines.launch
 import org.junit.Test

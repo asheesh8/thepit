@@ -14,7 +14,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.said
 
 /**

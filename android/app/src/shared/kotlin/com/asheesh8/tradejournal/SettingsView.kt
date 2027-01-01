@@ -24,16 +24,10 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.FloorPerson
 import com.asheesh8.tradejournal.rules.Habit
-import com.asheesh8.tradejournal.rules.Hold
 import com.asheesh8.tradejournal.rules.Ledger
-import com.asheesh8.tradejournal.rules.Plan
 import com.asheesh8.tradejournal.rules.Sync
-import com.asheesh8.tradejournal.rules.answers
 import com.asheesh8.tradejournal.rules.app
-import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.plan
 import kotlin.math.floor
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable

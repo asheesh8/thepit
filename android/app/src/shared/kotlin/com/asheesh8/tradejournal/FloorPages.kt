@@ -58,13 +58,11 @@ import com.asheesh8.tradejournal.rules.FloorThread
 import com.asheesh8.tradejournal.rules.ReportReason
 import com.asheesh8.tradejournal.rules.Reported
 import com.asheesh8.tradejournal.rules.Stop
-import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.opens
 import com.asheesh8.tradejournal.rules.said
 import kotlin.math.floor
 import kotlin.math.sqrt

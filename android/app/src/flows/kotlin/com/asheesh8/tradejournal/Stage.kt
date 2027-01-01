@@ -21,7 +21,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
-import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.said
 import com.asheesh8.tradejournal.rules.sentence
 import com.asheesh8.tradejournal.rules.wait

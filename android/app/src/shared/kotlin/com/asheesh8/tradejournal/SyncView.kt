@@ -19,15 +19,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Clock
-import com.asheesh8.tradejournal.rules.Hold
 import com.asheesh8.tradejournal.rules.Phrase
-import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.opens
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale

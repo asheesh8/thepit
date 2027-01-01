@@ -15,7 +15,6 @@ import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.Closing
 import com.asheesh8.tradejournal.rules.Goal
 import com.asheesh8.tradejournal.rules.Hit
-import com.asheesh8.tradejournal.rules.Hold
 import com.asheesh8.tradejournal.rules.LimitRule
 import com.asheesh8.tradejournal.rules.Limits
 import com.asheesh8.tradejournal.rules.Phrase
@@ -31,9 +30,7 @@ import com.asheesh8.tradejournal.rules.ended
 import com.asheesh8.tradejournal.rules.low
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.said
 import com.asheesh8.tradejournal.rules.sentence
-import com.asheesh8.tradejournal.rules.session
 import com.asheesh8.tradejournal.rules.times
 import com.asheesh8.tradejournal.rules.unended
 import com.asheesh8.tradejournal.rules.waitingFor

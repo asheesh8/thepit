@@ -50,10 +50,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.FloorPerson
-import com.asheesh8.tradejournal.rules.Hold
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.said
 import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers

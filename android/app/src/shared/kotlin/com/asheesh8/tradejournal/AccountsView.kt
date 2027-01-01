@@ -29,8 +29,6 @@ import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.session
 import com.asheesh8.tradejournal.rules.signedDollars
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer

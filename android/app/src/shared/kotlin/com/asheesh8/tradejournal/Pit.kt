@@ -4,10 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.asheesh8.tradejournal.rules.Account
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.DayState
-import com.asheesh8.tradejournal.rules.Journal
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.MoneyKind
 import com.asheesh8.tradejournal.rules.Server

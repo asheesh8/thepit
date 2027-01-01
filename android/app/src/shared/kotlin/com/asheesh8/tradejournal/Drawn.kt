@@ -44,7 +44,6 @@ import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.low
 import com.asheesh8.tradejournal.rules.newYork
-import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.opens
 import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.said

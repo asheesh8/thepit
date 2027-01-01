@@ -42,8 +42,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.opens
 import kotlin.math.floor
 
 // The pieces every screen is made of. A page opens with its name. Facts sit in blocks, a small label over a value.
