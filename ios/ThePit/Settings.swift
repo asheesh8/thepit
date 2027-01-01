@@ -30,7 +30,7 @@ struct SettingsView: View {
                         row("Learn to journal", "") { pit.page = .learn }
                         if pit.sync.server != nil {
                             row("\(Bundle.main.appName) account", pit.sync.isOn ? "on" : pit.sync.trouble == .signedOut ? "signed out" : "off") { pit.page = .sync }
-                            row("Pit Boss", pit.boss.agreed ? "on" : "off") { pit.page = .bossSettings }
+                            row("Pit Boss", pit.boss.hasAgreed ? "on" : "off") { pit.page = .bossSettings }
                         }
                         if !pit.sync.website.rules.isEmpty { row("My rules", "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
                         row("My data", pit.sync.isOn ? "here and in my account" : "on this iPhone") { pit.page = .about }

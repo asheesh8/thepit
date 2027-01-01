@@ -3,68 +3,115 @@ import Foundation
 /// Exactly what Pit Boss gets, in the trader's own sentence. The page shows these words and sends these words.
 /// Check-in answers about sleep, mood, arguments and being sober or sick are left out, and so are account names.
 extension Pit {
-    func words(for subject: PitBoss.Subject) -> [Phrase] {
+    /// Empty when there is nothing to ask about: the trade is gone, or the day isn't closed.
+    func wordsForPitBoss(about subject: PitBoss.Subject) -> [Phrase] {
         switch subject {
-        case .trade(let id): ledger.book.trades.first { $0.id == id }.map(words(for:)) ?? []
-        case .day(let day): words(for: day)
+        case .trade(let id):
+            guard let trade = ledger.book.trades.first(where: { $0.id == id }) else { return [] }
+            return words(about: trade)
+        case .day(let day):
+            return words(about: day)
         }
     }
 
-    private func words(for trade: Trade) -> [Phrase] {
-        let day = ledger.trades(on: trade.day)
-        var words = checkIn(on: trade.day)?.morning ?? [.app("I"), .mine("didn’t check in.")]
-        words += told(trade)
-        guard let i = day.firstIndex(where: { $0.id == trade.id }) else { return words }
-        if i > 0 {
-            let before = day[i - 1]
-            words += [.app("The trade before it"), .mine(before.result == 0 ? "broke even." : "\(before.lost ? "lost" : "made") \(abs(before.result).dollars).")]
+    private func words(about trade: Trade) -> [Phrase] {
+        let plan = signedPlan(for: trade.day)
+        let dayTrades = ledger.trades(on: trade.day)
+        guard let index = dayTrades.firstIndex(where: { $0.id == trade.id }) else {
+            return plan + trade.wordsForPitBoss
         }
-        return words + [.app("I logged it at"), .mine(trade.at.formatted(date: .omitted, time: .shortened) + ","),
-                        .app("trade"), .mine("\(i + 1) of \(day.count)"), .app("that day.")]
+
+        let time = trade.at.formatted(date: .omitted, time: .shortened)
+        let place: [Phrase] = [
+            .app("I logged it at"), .mine("\(time),"),
+            .app("trade"), .mine("\(index + 1) of \(dayTrades.count)"), .app("that day."),
+        ]
+        let before = index > 0 ? resultBefore(dayTrades[index - 1]) : []
+        return plan + trade.wordsForPitBoss + before + place
     }
 
-    private func words(for day: TradingDay) -> [Phrase] {
+    /// Losing the trade before is often why the next one was chased.
+    private func resultBefore(_ trade: Trade) -> [Phrase] {
+        let amount = abs(trade.result).dollars
+        let result = if trade.result == 0 {
+            "broke even."
+        } else if trade.lost {
+            "lost \(amount)."
+        } else {
+            "made \(amount)."
+        }
+        return [.app("The trade before it"), .mine(result)]
+    }
+
+    /// A very long day is cut at the end, and says so, because the server reads only so much.
+    private func words(about day: TradingDay) -> [Phrase] {
+        guard let closing = ledger.closing(day) else { return [] }
         let trades = ledger.trades(on: day)
-        // A very long day is cut at the end, and says so.
-        for shown in stride(from: trades.count, through: 0, by: -1) {
-            let words = words(for: day, trades, shown)
-            if words.spoken.utf16.count <= PitBoss.limit { return words }
+        for shownCount in stride(from: trades.count, through: 0, by: -1) {
+            let words = signedPlan(for: day)
+                + whatWasTraded(trades, showing: shownCount, closing: closing)
+                + closing.wordsForPitBoss
+            if words.spoken.utf16.count <= PitBoss.characterLimit { return words }
         }
         return []
     }
 
-    private func words(for day: TradingDay, _ trades: [Trade], _ shown: Int) -> [Phrase] {
-        var words = checkIn(on: day)?.morning ?? [.app("I"), .mine("didn’t check in.")]
-        guard let closing = ledger.closing(day) else { return [] }
-        if trades.isEmpty {
-            words += closing.traded ? [.app("I traded, and didn’t log it.")] : [.app("I"), .mine("didn’t trade.")]
-            if let waited = closing.waited { words += [.app("My setup"), .mine(waited.label + ".")] }
-        } else {
-            words += [.app("I traded"), .mine(trades.count.times + ".")]
-            for trade in trades.prefix(shown) { words += told(trade) }
-            let left = trades.dropFirst(shown)
-            if !left.isEmpty { words += [.app("After that I took"), .mine(left.count.of("more trade") + ","), .app("for"), .mine(Array(left).net.signedDollars + ".")] }
+    private func whatWasTraded(_ trades: [Trade], showing shownCount: Int, closing: Closing) -> [Phrase] {
+        guard !trades.isEmpty else {
+            var words: [Phrase] = closing.traded
+                ? [.app("I traded, and didn’t log it.")]
+                : [.app("I"), .mine("didn’t trade.")]
+            if let waited = closing.waited { words += [.app("My setup"), .mine("\(waited.label).")] }
+            return words
         }
-        if !closing.result.isEmpty { words += [.app("At the close, I")] + closing.result }
-        if let hit = closing.hit { words += [.app("It hit me"), .mine(hit.label + ".")] }
-        if let note = closing.goalNote, let goal = closing.goal { words += [.app("I’d told myself"), .mine("\(note.unended),"), .app("and"), .mine(goal.label + ".")] }
-        if !closing.note.isEmpty { words += [.app("Next time,"), .mine(closing.note.ended)] }
+
+        var words: [Phrase] = [.app("I traded"), .mine("\(trades.count.times).")]
+        words += trades.prefix(shownCount).flatMap(\.wordsForPitBoss)
+        let leftOut = Array(trades.dropFirst(shownCount))
+        if !leftOut.isEmpty {
+            words += [
+                .app("After that I took"), .mine("\(leftOut.count.of("more trade")),"),
+                .app("for"), .mine("\(leftOut.net.signedDollars)."),
+            ]
+        }
         return words
     }
 
-    private func told(_ trade: Trade) -> [Phrase] {
-        trade.sentence + (trade.note.isEmpty ? [] : [.app("My note:"), .mine(trade.note.ended)])
+    private func signedPlan(for day: TradingDay) -> [Phrase] {
+        checkIn(on: day)?.planForPitBoss ?? [.app("I"), .mine("didn’t check in.")]
     }
 }
 
-extension CheckIn {
+private extension Trade {
+    var wordsForPitBoss: [Phrase] {
+        guard !note.isEmpty else { return sentence }
+        return sentence + [.app("My note:"), .mine(note.ended)]
+    }
+}
+
+private extension Closing {
+    var wordsForPitBoss: [Phrase] {
+        var words: [Phrase] = []
+        if !result.isEmpty { words += [.app("At the close, I")] + result }
+        if let hit { words += [.app("It hit me"), .mine("\(hit.label).")] }
+        if let goalNote, let goal {
+            words += [.app("I’d told myself"), .mine("\(goalNote.unended),"), .app("and"), .mine("\(goal.label).")]
+        }
+        if !note.isEmpty { words += [.app("Next time,"), .mine(note.ended)] }
+        return words
+    }
+}
+
+private extension CheckIn {
     /// The plan signed that morning, and nothing about how they were.
-    var morning: [Phrase] {
+    var planForPitBoss: [Phrase] {
         guard let waitingFor else { return [.app("I said I"), .mine("wouldn’t trade.")] }
-        var words: [Phrase] = [.app("I said I’d wait for"), .mine(waitingFor + ",")]
-        words += [.app("then a"), .mine("\(entryMinutes)-minute entry.")]
-        if let stop { words += [.app("I’d stop at"), .mine(stop.label + ".")] }
-        if let promise { words += [.app("If I lost two in a row, I’d"), .mine(promise.words + ".")] }
+        var words: [Phrase] = [
+            .app("I said I’d wait for"), .mine("\(waitingFor),"),
+            .app("then a"), .mine("\(entryMinutes)-minute entry."),
+        ]
+        if let stop { words += [.app("I’d stop at"), .mine("\(stop.label).")] }
+        if let promise { words += [.app("If I lost two in a row, I’d"), .mine("\(promise.words).")] }
         return words
     }
 }

@@ -50,6 +50,7 @@ final class Pit {
         let now = TradingDay()
         if now != day { day = now; page = .tabs; tab = .today }
         ledger.open(day)
+        boss.openIfLocked()
     }
 
     func openCheckIn() {
@@ -126,7 +127,7 @@ struct RootView: View {
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
-        .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.boss.tidy() }
+        .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.boss.forgetDeletedSubjects() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
 }

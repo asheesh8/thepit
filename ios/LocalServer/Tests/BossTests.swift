@@ -62,58 +62,58 @@ import Testing
 
     @Test func nothingIsSentBeforeTheTraderAgrees() async {
         let desk = Desk(), trade = desk.trade()
-        #expect(await desk.boss.ask(trade, words: "I lost $100.") == .broken)
+        #expect(await desk.boss.ask(about: trade, words: "I lost $100.") == .cannotAnswer)
         #expect(desk.asked.isEmpty)
         desk.boss.agree()
-        #expect(await desk.boss.ask(trade, words: "I lost $100.") == nil)
+        #expect(await desk.boss.ask(about: trade, words: "I lost $100.") == nil)
         // The words on the page and what kind of thing it is. Nothing else.
         #expect(desk.asked == [["about": "trade", "words": "I lost $100."]])
-        let critique = desk.boss.critique(trade)
+        let critique = desk.boss.critique(of: trade)
         #expect(critique?.words == "I lost $100." && critique?.parts?.verdict == "You chased it.")
         // Nothing to praise, so there is no line about it.
         #expect(critique?.parts?.labeled.map(\.label) == ["What happened", "One thing for next time"])
         desk.reopen()
-        #expect(desk.boss.agreed && desk.boss.critique(trade) == critique && desk.asked.count == 1)
+        #expect(desk.boss.hasAgreed && desk.boss.critique(of: trade) == critique && desk.asked.count == 1)
     }
 
     @Test func troubleIsSaidPlainly() async {
         let desk = Desk(), trade = desk.trade()
         desk.boss.agree()
-        for (status, body, trouble) in [(429, "{}", PitBoss.Trouble.enough), (502, "{}", .broken), (400, "{}", .broken), (200, "{}", .broken), (200, #"{"text":"  "}"#, .broken),
-                                       (200, #"{"text":"x","parts":{"verdict":"Half."}}"#, .broken)] {
+        for (status, body, trouble) in [(429, "{}", PitBoss.Trouble.doneForToday), (502, "{}", .cannotAnswer), (400, "{}", .cannotAnswer), (200, "{}", .cannotAnswer), (200, #"{"text":"  "}"#, .cannotAnswer),
+                                       (200, #"{"text":"x","parts":{"verdict":"Half."}}"#, .cannotAnswer)] {
             desk.answers = [(status, body)]
-            #expect(await desk.boss.ask(trade, words: "x") == trouble)
-            #expect(desk.boss.critique(trade) == nil && desk.boss.reading == nil)
+            #expect(await desk.boss.ask(about: trade, words: "x") == trouble)
+            #expect(desk.boss.critique(of: trade) == nil && desk.boss.subjectBeingRead == nil)
         }
         desk.down = true
-        #expect(await desk.boss.ask(trade, words: "x") == .offline)
+        #expect(await desk.boss.ask(about: trade, words: "x") == .offline)
         let before = desk.asked.count
-        #expect(await desk.boss.ask(trade, words: String(repeating: "x", count: PitBoss.limit + 1)) == .broken)
+        #expect(await desk.boss.ask(about: trade, words: String(repeating: "x", count: PitBoss.characterLimit + 1)) == .cannotAnswer)
         #expect(desk.asked.count == before)
         let out = Desk(signedIn: false), other = out.trade()
         out.boss.agree()
-        #expect(await out.boss.ask(other, words: "x") == .signedOut && out.asked.isEmpty)
+        #expect(await out.boss.ask(about: other, words: "x") == .signedOut && out.asked.isEmpty)
     }
 
     @Test func anOldSignInIsRenewedOnce() async {
         let desk = Desk(), trade = desk.trade()
         desk.boss.agree()
         desk.answers = [(401, "{}"), (200, #"{"text":"Fine."}"#)]
-        #expect(await desk.boss.ask(trade, words: "x") == nil)
+        #expect(await desk.boss.ask(about: trade, words: "x") == nil)
         #expect(desk.tokens == ["Bearer old", "Bearer new"])
     }
 
     @Test func anAnswerGoesWithItsTrade() async {
         let desk = Desk(), trade = desk.trade(), day = PitBoss.Subject.day(TradingDay())
         desk.boss.agree()
-        _ = await desk.boss.ask(trade, words: "x"); _ = await desk.boss.ask(day, words: "y")
+        _ = await desk.boss.ask(about: trade, words: "x"); _ = await desk.boss.ask(about: day, words: "y")
         #expect(desk.boss.critiques.count == 2 && desk.asked.last?["about"] == "day")
-        desk.book.change { $0.trades = [] }; desk.boss.tidy()
+        desk.book.change { $0.trades = [] }; desk.boss.forgetDeletedSubjects()
         #expect(desk.boss.critiques.isEmpty)
         // Removed while it was being read.
         let second = desk.trade()
         desk.during = { desk.book.change { $0.trades = [] } }
-        #expect(await desk.boss.ask(second, words: "x") == nil)
+        #expect(await desk.boss.ask(about: second, words: "x") == nil)
         #expect(desk.boss.critiques.isEmpty)
     }
 
@@ -122,13 +122,36 @@ import Testing
         desk.boss.agree()
         desk.during = {
             // One at a time.
-            #expect(await desk.boss.ask(trade, words: "x") == .broken)
+            #expect(await desk.boss.ask(about: trade, words: "x") == .cannotAnswer)
             desk.boss.erase()
         }
-        #expect(await desk.boss.ask(trade, words: "x") == nil)
-        #expect(desk.asked.count == 1 && !desk.boss.agreed && desk.boss.critiques.isEmpty && desk.boss.reading == nil)
+        #expect(await desk.boss.ask(about: trade, words: "x") == nil)
+        #expect(desk.asked.count == 1 && !desk.boss.hasAgreed && desk.boss.critiques.isEmpty && desk.boss.subjectBeingRead == nil)
         desk.reopen()
-        #expect(!desk.boss.agreed && desk.boss.critiques.isEmpty)
+        #expect(!desk.boss.hasAgreed && desk.boss.critiques.isEmpty)
+    }
+
+    /// An iPhone that restarted can't open the file yet. Saving then would write over every answer.
+    @Test func aLockedFileIsNeverWrittenOver() async throws {
+        let desk = Desk()
+        let trade = desk.trade()
+        desk.boss.agree()
+        #expect(await desk.boss.ask(about: trade, words: "x") == nil)
+
+        // A folder in the file's place can't be read as a file, like a locked one.
+        let file = desk.folder.appending(path: "pit-boss.json")
+        let moved = desk.folder.appending(path: "moved.json")
+        try FileManager.default.moveItem(at: file, to: moved)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        desk.reopen()
+        #expect(!desk.boss.hasAgreed)
+        desk.boss.agree()
+        #expect(desk.boss.saveFailed)
+
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: moved, to: file)
+        desk.boss.openIfLocked()
+        #expect(desk.boss.hasAgreed && desk.boss.critique(of: trade)?.words == "x")
     }
 
     /// Kind words instead of a critique get no headline and no labels.
@@ -136,9 +159,9 @@ import Testing
         let desk = Desk(), trade = desk.trade()
         desk.boss.agree()
         desk.answers = [(200, ##"{"text":"**This matters more.**\n\nTalk to someone."}"##)]
-        #expect(await desk.boss.ask(trade, words: "x") == nil)
-        #expect(desk.boss.critique(trade)?.parts == nil && desk.boss.critique(trade)?.paragraphs == ["This matters more.", "Talk to someone."])
+        #expect(await desk.boss.ask(about: trade, words: "x") == nil)
+        #expect(desk.boss.critique(of: trade)?.parts == nil && desk.boss.critique(of: trade)?.paragraphs == ["This matters more.", "Talk to someone."])
         desk.reopen()
-        #expect(desk.boss.critique(trade)?.paragraphs.count == 2)
+        #expect(desk.boss.critique(of: trade)?.paragraphs.count == 2)
     }
 }

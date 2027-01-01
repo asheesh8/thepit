@@ -33,26 +33,26 @@ import XCTest
     func testATradeReadsThePlanTheTradeAndNothingPrivate() {
         let first = Trade(result: -50, market: "ES", handled: .leftAlone)
         let second = Trade(result: -100, side: .short, market: "MNQ", inPlan: false, tag: .chased, want: .nextSetup, note: "too early")
-        let words = pit([first, second]).words(for: .trade(second.id)).spoken
+        let words = pit([first, second]).wordsForPitBoss(about: .trade(second.id)).spoken
         XCTAssertTrue(words.hasPrefix("I said I’d wait for a sweep of Asia high, then a 5-minute entry. I’d stop at $300 or 3 trades. If I lost two in a row, I’d walk away for 15 minutes. I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup. My note: too early. The trade before it lost $50. I logged it at "), words)
         XCTAssertTrue(words.hasSuffix("trade 2 of 2 that day."), words)
         assertPrivate(words)
-        XCTAssertTrue(pit([]).words(for: .trade(UUID())).isEmpty)
+        XCTAssertTrue(pit([]).wordsForPitBoss(about: .trade(UUID())).isEmpty)
     }
 
     func testAClosedDayReadsItsTradesAndTheClose() {
-        let words = pit([Trade(result: 80, market: "ES", handled: .leftAlone)], close: true).words(for: .day(day)).spoken
+        let words = pit([Trade(result: 80, market: "ES", handled: .leftAlone)], close: true).wordsForPitBoss(about: .day(day)).spoken
         XCTAssertTrue(words.contains("I traded once. I made $80 long ES. It was in my plan. Once in, I left it alone. At the close, I said I kept my limits, but took too many trades. It hit me hard. Next time, wait for it."), words)
         assertPrivate(words)
-        XCTAssertTrue(pit([], close: true).words(for: .day(day)).spoken.contains("I didn’t trade. Next time") || pit([], close: true).words(for: .day(day)).spoken.contains("I didn’t trade."))
+        XCTAssertTrue(pit([], close: true).wordsForPitBoss(about: .day(day)).spoken.contains("I didn’t trade. Next time") || pit([], close: true).wordsForPitBoss(about: .day(day)).spoken.contains("I didn’t trade."))
         // An open day can't be asked about.
-        XCTAssertTrue(pit([Trade(result: 80, market: "ES")]).words(for: .day(day)).isEmpty)
+        XCTAssertTrue(pit([Trade(result: 80, market: "ES")]).wordsForPitBoss(about: .day(day)).isEmpty)
     }
 
     func testAVeryLongDayIsCutAndSaysSo() {
         let trades = (0..<40).map { _ in Trade(result: -10, market: "MNQ", inPlan: false, tag: .chased, note: String(repeating: "why ", count: 40)) }
-        let words = pit(trades, close: true).words(for: .day(day)).spoken
-        XCTAssertLessThanOrEqual(words.utf16.count, PitBoss.limit)
+        let words = pit(trades, close: true).wordsForPitBoss(about: .day(day)).spoken
+        XCTAssertLessThanOrEqual(words.utf16.count, PitBoss.characterLimit)
         XCTAssertTrue(words.contains("After that I took"), words)
         XCTAssertTrue(words.contains("more trades, for −$"), words)
     }
