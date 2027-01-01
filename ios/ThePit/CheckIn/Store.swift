@@ -6,7 +6,7 @@ import Observation
 final class Store {
     private struct Saved: Codable {
         var draft: CheckIn?
-        var last: CheckIn?
+        var signed: [CheckIn] = []
         var accounts: [Account] = []
     }
 
@@ -16,18 +16,28 @@ final class Store {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        saved = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        let data = defaults.data(forKey: Self.key)
+        if let data, let read = try? JSONDecoder().decode(Saved.self, from: data) {
+            saved = read
+        } else {
+            saved = Saved()
+            // Never write over check-ins this version cannot read.
+            if let data { defaults.set(data, forKey: "\(Self.key)-unread-\(Int(Date.now.timeIntervalSince1970))") }
+        }
     }
 
     /// Today's check-in. An unfinished one from an earlier trading day is dropped.
     func today(_ day: TradingDay = TradingDay()) -> CheckIn {
         if let draft = saved.draft, draft.day == day { return draft }
-        if let last = saved.last, last.day == day { return last }
-        return CheckIn(day: day, entryMinutes: saved.last?.entryMinutes ?? 5)
+        if let last = saved.signed.last, last.day == day { return last }
+        return CheckIn(day: day, entryMinutes: saved.signed.last?.entryMinutes ?? 5)
     }
 
     /// The last signed check-in from before `day`.
-    func previous(to day: TradingDay) -> CheckIn? { saved.last.flatMap { $0.day == day ? nil : $0 } }
+    func previous(to day: TradingDay) -> CheckIn? { saved.signed.last { $0.day != day } }
+
+    /// Every signed check-in, oldest first.
+    var signed: [CheckIn] { saved.signed }
 
     var accounts: [Account] { saved.accounts }
 
@@ -37,7 +47,8 @@ final class Store {
     }
 
     func sign(_ checkIn: CheckIn) {
-        saved.last = checkIn
+        saved.signed.removeAll { $0.day == checkIn.day }
+        saved.signed.append(checkIn)
         saved.draft = nil
     }
 

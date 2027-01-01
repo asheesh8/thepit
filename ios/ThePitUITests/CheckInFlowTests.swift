@@ -53,11 +53,42 @@ final class CheckInFlowTests: XCTestCase {
         let sign = app.descendants(matching: .any)["sign"].firstMatch
         sign.press(forDuration: 0.4)
         XCTAssertFalse(app.buttons["Open ThePit"].exists)
+        XCTAssertTrue(app.buttons["Can’t hold? Tap here to sign"].waitForExistence(timeout: 3))
+        shot("12b-let-go")
         sign.press(forDuration: 2)
         XCTAssertTrue(app.buttons["Open ThePit"].waitForExistence(timeout: 5))
         shot("13-signed")
         tap("Open ThePit")
         XCTAssertTrue(app.buttons["Read today’s check-in"].waitForExistence(timeout: 5))
+    }
+
+    func testQuittingHalfwayKeepsAnswers() {
+        launch("-yesterday")
+        tap("under 5 hours"); tap("anxious")
+        app.terminate()
+        launch("-keep")
+        XCTAssertTrue(app.buttons["I’m bored"].waitForExistence(timeout: 10))
+        XCTAssertTrue(sentence.hasPrefix("I slept under 5 hours. I’m anxious."), sentence)
+    }
+
+    /// The largest text size, and what Apple's own accessibility check says about each kind of page.
+    func testLargeTextAndAccessibility() throws {
+        launch("-yesterday", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        func audit(_ page: String) throws {
+            shot("30-large-\(page)")
+            try app.performAccessibilityAudit { issue in
+                print("AUDIT \(page): \(issue.compactDescription) | \(issue.element?.label ?? "-")")
+                return true
+            }
+        }
+        XCTAssertTrue(app.buttons["5 to 6 hours"].waitForExistence(timeout: 10))
+        try audit("sleep"); tap("5 to 6 hours"); tap("tired"); tap("I’m scared of missing out")
+        tap("Yes, and it’s not right yet"); try audit("reply"); tap("Keep going anyway")
+        tap("drinking, smoking or sick"); try audit("room"); tap("Yes, $700 left")
+        try audit("stop"); tap("Stop at $300 or 2 trades")
+        try audit("setup"); tap("a failed breakout")
+        try audit("level"); tap("New York high"); tap("I walk away for 15 minutes")
+        try audit("read-back")
     }
 
     func testFirstDayWithNoAccountAndNoTrade() {

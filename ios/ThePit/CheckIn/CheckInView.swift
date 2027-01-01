@@ -7,6 +7,7 @@ struct CheckInView: View {
     /// An earlier answer being changed.
     @State private var editing: CheckIn.Step?
     @State private var choosingEntry = false
+    @Environment(\.scenePhase) private var phase
 
     init(store: Store, leave: @escaping () -> Void) {
         self.store = store
@@ -28,6 +29,14 @@ struct CheckInView: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sensoryFeedback(.selection, trigger: checkIn)
+        .onChange(of: phase) { _, now in
+            // The app was left open past 6:00 PM New York time, so this is a new check-in.
+            if now == .active, checkIn.day != TradingDay() {
+                editing = nil
+                choosingEntry = false
+                checkIn = store.today()
+            }
+        }
     }
 
     private func question(_ step: CheckIn.Step) -> some View {
@@ -220,18 +229,3 @@ extension Array where Element: Equatable {
     }
 }
 
-struct TopBar<Trailing: View>: View {
-    let left: String
-    @ViewBuilder var trailing: Trailing
-
-    var body: some View {
-        HStack {
-            Text(left)
-            Spacer()
-            trailing
-        }
-        .font(.pitLabel(15))
-        .frame(minHeight: 44)
-        .padding(.horizontal, 24)
-    }
-}

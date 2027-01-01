@@ -76,6 +76,18 @@ final class CheckInTests: XCTestCase {
         XCTAssertNil(store.today(later).sleep)
         XCTAssertEqual(store.previous(to: later), c)
         XCTAssertEqual(store.accounts.first?.room, 700)
+        let next = CheckIn(day: later, sleep: .under5, signedAt: .now)
+        store.sign(next)
+        XCTAssertEqual(Store(defaults: defaults).signed, [c, next])
+    }
+
+    func testUnreadableDataIsSetAside() {
+        let defaults = UserDefaults(suiteName: "tests")!
+        defaults.removePersistentDomain(forName: "tests")
+        let odd = Data("not a check-in".utf8)
+        defaults.set(odd, forKey: "check-in")
+        Store(defaults: defaults).keep(full())
+        XCTAssertTrue(defaults.dictionaryRepresentation().contains { $0.key.hasPrefix("check-in-unread") && $0.value as? Data == odd })
     }
 
     func testSentenceFitsAndFontsAreInstalled() {

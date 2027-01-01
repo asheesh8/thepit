@@ -6,13 +6,17 @@ struct SignView: View {
     let change: (CheckIn.Step) -> Void
     let sign: () -> Void
     @State private var holding = false
+    /// They let go early, so offer a way that needs no holding.
+    @State private var letGo = false
+    @Environment(\.accessibilityReduceMotion) private var still
     private let seconds = 1.2
 
     var body: some View {
         ZStack {
             page(ink: .pit, paper: .white, label: "Hold to sign")
             page(ink: .white, paper: .pit, label: "Keep holding")
-                .mask { Fill(amount: holding ? 1 : 0).ignoresSafeArea() }
+                .mask { Fill(amount: still || holding ? 1 : 0).ignoresSafeArea() }
+                .opacity(still && !holding ? 0 : 1)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -32,6 +36,11 @@ struct SignView: View {
                 .padding(.leading, 24)
                 .padding(.trailing, 20)
                 .padding(.bottom, 14)
+            if letGo {
+                Button("Can’t hold? Tap here to sign", action: sign)
+                    .font(.pitLabel(17))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
             Text(label)
                 .font(.pitBold(30))
                 .tracking(-0.7)
@@ -39,7 +48,10 @@ struct SignView: View {
                 .foregroundStyle(.white)
                 .background(Color.pit.ignoresSafeArea(edges: .bottom))
                 .contentShape(Rectangle())
-                .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: sign) { holding = $0 }
+                .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: sign) { now in
+                    if holding, !now { letGo = true }
+                    holding = now
+                }
                 .accessibilityElement()
                 .accessibilityLabel("Sign")
                 .accessibilityAddTraits(.isButton)

@@ -23,7 +23,7 @@ struct ThePitApp: App {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-uitest") {
             let defaults = UserDefaults(suiteName: "uitest")!
-            defaults.removePersistentDomain(forName: "uitest")
+            if !arguments.contains("-keep") { defaults.removePersistentDomain(forName: "uitest") }
             let store = Store(defaults: defaults)
             if arguments.contains("-yesterday") { store.signSampleYesterday() }
             return store

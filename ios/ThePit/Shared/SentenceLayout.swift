@@ -1,22 +1,6 @@
 import SwiftUI
 import UIKit
 
-enum PitFont {
-    static let regular = "FamiljenGrotesk-Regular"
-    static let medium = "FamiljenGrotesk-Medium"
-    static let bold = "FamiljenGrotesk-Bold"
-}
-
-extension Font {
-    /// Small labels grow with the reader's text size setting.
-    static func pitLabel(_ size: CGFloat) -> Font { .custom(PitFont.medium, size: size, relativeTo: .subheadline) }
-    static func pitBold(_ size: CGFloat) -> Font { .custom(PitFont.bold, fixedSize: size) }
-}
-
-extension Color {
-    static let pit = Color(red: 201 / 255, green: 42 / 255, blue: 55 / 255)
-}
-
 /// Sets the sentence as large as it will go in the space above the answers.
 struct SentenceLayout {
     struct Word: Identifiable {
@@ -110,7 +94,12 @@ struct SentenceView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(phrases.map { $0.isBlank ? "blank" : $0.text }.joined(separator: " "))
         .accessibilityIdentifier("sentence")
+        .accessibilityActions {
+            if let change { ForEach(answered, id: \.self) { step in Button("Change \(step.name)") { change(step) } } }
+        }
     }
+
+    private var answered: [CheckIn.Step] { CheckIn.Step.allCases.filter { step in phrases.contains { $0.answers == step } } }
 
     private func text(_ word: SentenceLayout.Word, _ size: CGFloat) -> some View {
         Text(verbatim: word.text)

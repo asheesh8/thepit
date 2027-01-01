@@ -22,6 +22,7 @@ jobs:
         include:
           - { name: iphone-17, type: "iPhone 17" }
           - { name: iphone-se, type: "iPhone SE (3rd generation)" }
+          - { name: iphone-pro-max, type: "iPhone 17 Pro Max" }
     defaults:
       run:
         working-directory: ios
@@ -34,13 +35,29 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
-          xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$SIM" -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|Test Case|TEST|failed|Executed" 
+          xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$SIM" -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|Test Case|TEST|failed|Executed|AUDIT"
       - name: Collect pictures
         if: always()
         run: |
           mkdir -p out
           xcrun xcresulttool export attachments --path result.xcresult --output-path out || true
           cp build.log out/ || true
+      - name: Print small pictures
+        if: always()
+        # Lets people who can read the log, but not download artifacts, see the screens.
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, base64, pathlib
+          out = pathlib.Path("out")
+          try: tests = json.loads((out / "manifest.json").read_text())
+          except FileNotFoundError: tests = []
+          for a in (a for t in tests for a in t["attachments"]):
+              name = a["suggestedHumanReadableName"].split("_")[0]
+              if not name[:2].isdigit(): continue
+              subprocess.run(["sips", "-Z", "1000", "-s", "format", "jpeg", "-s", "formatOptions", "60", str(out / a["exportedFileName"]), "--out", "small.jpg"], capture_output=True)
+              data = base64.b64encode(open("small.jpg", "rb").read()).decode()
+              for i in range(0, len(data), 4000): print(f"PIC {name} {data[i:i + 4000]}")
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
