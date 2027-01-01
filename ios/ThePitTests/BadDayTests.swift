@@ -107,24 +107,24 @@ final class BadDayTests: XCTestCase {
         XCTAssertNotEqual(account.toTarget, 0, "says it’s at the target")
     }
 
-    // MARK: Second pass, on 5e983b3
+    // MARK: Second pass, on 419c614
 
     /// Two losses ended the day. Trading on, then wanting the money back, must not turn that into a walk.
     func testStoppedForTheDayStaysStopped() {
         let pit = pit(stop: .init(loss: 300, trades: 9), promise: .stopForDay)
         trade(pit, -50); trade(pit, -50)
-        XCTAssertEqual(pit.state.page, .stopped(.chose))
+        XCTAssertEqual(pit.state.page, .stopped(.promised))
         trade(pit, 20)
-        XCTAssertEqual(pit.state.page, .stopped(.chose))
+        XCTAssertEqual(pit.state.page, .stopped(.promised))
         trade(pit, -30, want: .moneyBack)
-        XCTAssertEqual(pit.state.page, .stopped(.chose))
+        XCTAssertEqual(pit.state.page, .stopped(.promised))
     }
 
     func testRemovingAnotherTradeKeepsTheStop() {
         let pit = pit(stop: .init(loss: 300, trades: 9), promise: .stopForDay)
         trade(pit, 10); trade(pit, -50); trade(pit, -50); trade(pit, 20)
         pit.ledger.remove(pit.ledger.book.trades[0])
-        XCTAssertEqual(pit.state.page, .stopped(.chose))
+        XCTAssertEqual(pit.state.page, .stopped(.promised))
     }
 
     func testRemovingAnotherTradeKeepsTheAccountFailed() {
