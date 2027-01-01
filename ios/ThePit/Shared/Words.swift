@@ -195,7 +195,7 @@ struct Keypad: View {
 struct Asking<Answers: View>: View {
     let left: String
     var back: (() -> Void)?
-    let cancel: () -> Void
+    var cancel: (() -> Void)?
     let phrases: [Phrase]
     var largest: CGFloat = 72
     @ViewBuilder var answers: Answers
@@ -206,10 +206,12 @@ struct Asking<Answers: View>: View {
                 HStack {
                     if let back { Button("Back", action: back).frame(minWidth: 44, minHeight: 44, alignment: .leading) } else { Text(left) }
                     Spacer()
-                    Button("Cancel", action: cancel).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    if let cancel { Button("Cancel", action: cancel).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
                 }
                 .font(.pitLabel(15))
+                .frame(minHeight: 44)
                 .padding(.horizontal, 24)
+                .modifier(Arrives(part: .bar))
                 SentenceView(phrases: phrases, largest: largest, ink: .pit, moves: true)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)

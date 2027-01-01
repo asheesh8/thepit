@@ -13,7 +13,7 @@ struct LogView: View {
             }
         }
     }
-    private enum Step { case kind, amount, market, plan, tag, handled, want }
+    private enum Step { case kind, amount, market, plan, tag, handled, want, logged }
 
     @Environment(Pit.self) private var pit
     @Environment(Motion.self) private var motion: Motion?
@@ -25,6 +25,7 @@ struct LogView: View {
     @State private var inPlan: Bool?
     @State private var tag: Trade.Tag?
     @State private var handled: Trade.Handled?
+    @State private var want: Trade.Want?
     @State private var account: UUID?
     @State private var choosing = Choosing.market
     @State private var typed = ""
@@ -38,7 +39,7 @@ struct LogView: View {
     private var amount: Int { Int(digits) ?? 0 }
 
     var body: some View {
-        Asking(left: pit.day.name, back: path.count > 1 ? back : nil, cancel: { pit.page = .tabs }, phrases: sentence, largest: largest) {
+        Asking(left: pit.day.name, back: path.count > 1 && step != .logged ? back : nil, cancel: step == .logged ? nil : { pit.page = .tabs }, phrases: sentence, largest: largest) {
             switch path.last! {
             case .kind:
                 Tray(question: "How did it go?") {
@@ -73,9 +74,11 @@ struct LogView: View {
             case .want:
                 Tray(question: "What do you want right now?") {
                     ForEach(Trade.Want.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 46, height: 84) { save(option) }
+                        Answer(label: option.label, size: 46, height: 84) { want = option; save() }
                     }
                 }
+            case .logged:
+                Tray { Text("Logged.").font(.pitBold(46)).tracking(-1.1).modifier(Arrives()).frame(minHeight: 168, alignment: .topLeading) }
             }
         }
         .onAppear {
@@ -108,6 +111,7 @@ struct LogView: View {
         if step == .handled { return words + [.app("Once in, I"), .blank] }
         if let tag { words += [.app("I"), .mine(tag.label + ".")] }
         if let handled { words += [.app("Once in, I"), .mine(handled.label + ".")] }
+        if step == .logged { return want.map { words + [.app("Now I want"), .mine($0.label + ".")] } ?? words }
         return words + [.app("Now I want"), .blank]
     }
 
@@ -202,14 +206,18 @@ struct LogView: View {
         if choosing != .market { choosing = .market } else { motion?.move(); path.removeLast() }
     }
 
-    private func next() { if kind == .lost { go(.want) } else { save(nil) } }
+    private func next() { if kind == .lost { go(.want) } else { save() } }
 
-    private func save(_ want: Trade.Want?) {
+    /// Saved at once. The last answer lands in the sentence before Today takes over.
+    private func save() {
         let result = kind == .lost ? -amount : kind == .made ? amount : 0
         let trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
                           inPlan: inPlan ?? true, tag: tag, handled: handled, want: want)
         pit.ledger.add(trade, promise: pit.checkIn.signedAt == nil ? nil : pit.checkIn.promise)
-        pit.show(.today)
+        go(.logged)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1 * Motion.pace) {
+            if case .log = pit.page { pit.show(.today) }
+        }
     }
 }
 

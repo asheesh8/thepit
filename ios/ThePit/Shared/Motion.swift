@@ -24,11 +24,18 @@ final class Motion {
 
     /// Stretches every movement, so a film can be made in slow motion and played back smoothly.
     static var pace = 1.0
-    static let length = 1.0
+    private var length: Double { crossing ? 1.15 : 1.0 }
     /// When the picked words touch down.
     static let landing = 0.5
 
     private(set) var moving = false
+    /// The whole page is changing. The old one clears first, so nothing ever flies over words that are still there.
+    @ObservationIgnored private(set) var crossing = false
+    /// How long the words wait for that.
+    private var lead: Double { crossing ? 0.14 : 0 }
+    /// The question standing in the panel. It goes before the answer passes it.
+    @ObservationIgnored var question: CGRect?
+    @ObservationIgnored private var asked: CGRect?
     @ObservationIgnored private var start = Date.distantPast
     @ObservationIgnored private var started = false
     @ObservationIgnored private var turn = 0
@@ -68,6 +75,7 @@ final class Motion {
         guard !UIAccessibility.isReduceMotionEnabled, panel >= 0 else { return stop() }
         edgeBefore = moving ? edge(at: .now) : panel
         old = picture(whole: true)
+        crossing = true
         flying = liftsAcross ? lifted : nil
         before = Scene()
         after = Scene()
@@ -85,6 +93,7 @@ final class Motion {
         (before, edgeBefore) = moving ? (scene(at: now), edge(at: now)) : (after, panel)
         flying = lifted
         old = picture(whole: false)
+        crossing = false
         steps = before.words.map { Step(way: .stays, from: $0, to: $0) }
         after = before
         begin()
@@ -93,6 +102,8 @@ final class Motion {
     private func begin() {
         start = .now
         started = false
+        asked = question
+        question = nil
         arrived = false
         moving = true
         turn += 1
@@ -100,7 +111,7 @@ final class Motion {
         // The next page has no sentence, so there is nothing to move to.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if self.turn == mine, !self.arrived { self.moving = false } }
         // In case nothing is ever drawn.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Self.length * Self.pace) { if self.turn == mine { self.moving = false } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2 + length * Self.pace) { if self.turn == mine { self.moving = false } }
     }
 
     /// The clock starts with the first picture drawn, so a phone that needs a moment shows the whole movement.
@@ -109,7 +120,7 @@ final class Motion {
         started = true
         start = date
         let mine = turn
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.length * Self.pace) { if self.turn == mine { self.moving = false } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + length * Self.pace) { if self.turn == mine { self.moving = false } }
     }
 
     private func picture(whole: Bool) -> (Image, CGSize, Bool)? {
@@ -129,7 +140,7 @@ final class Motion {
             let mine = turn
             if flying != nil, felt != turn {
                 felt = turn
-                DispatchQueue.main.asyncAfter(deadline: .now() + Self.landing * Self.pace) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + (Self.landing + lead) * Self.pace) {
                     if self.turn == mine { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7) }
                 }
             }
@@ -161,14 +172,16 @@ final class Motion {
         }
         let firstFlight = after.words.enumerated().first { flies($0.offset, $0.element) }?.offset
         var flights = 0, written = 0
+        // One or two words can slide to another line. More would run over each other, so they fade and are written there.
+        let wrapped = kept.filter { $0.value.line != after.words[$0.key].line }.count
         var along: CGFloat = 0
 
         steps = old.values.joined().filter { !$0.hidden }.map { Step(way: .leaves, from: $0, to: $0) }
         for (index, word) in after.words.enumerated() {
             if let from = kept[index] {
-                // A word that moves to another line is wiped and written there. Sliding across, it would run over the others.
                 if from.hidden { steps.append(Step(way: .written, from: word, to: word, delay: 0.1)) }
-                else { steps.append(Step(way: from.line == word.line ? .stays : .rewritten, from: from, to: word, delay: from.line == word.line ? 0 : 0.16)) }
+                else if from.line == word.line || wrapped < 3 { steps.append(Step(way: .stays, from: from, to: word)) }
+                else { steps.append(Step(way: .rewritten, from: from, to: word, delay: 0.16)) }
             } else if flies(index, word), let flying {
                 let size = button.first?.size ?? Self.size(of: flying)
                 var from = Word(text: word.text, bold: word.bold, x: flying.frame.minX + along, y: flying.frame.midY - size * SentenceLayout.lineBox / 2, width: 0, size: size)
@@ -244,7 +257,7 @@ final class Motion {
             if out < 1 { return Blank(x: old.x + old.width * out, y: old.y, width: old.width * (1 - out)) }
             return Blank(x: new.x, y: new.y, width: new.width * come)
         case let (old?, new?): return Blank(x: mix(old.x, new.x, p), y: mix(old.y, new.y, p), width: mix(old.width, new.width, p))
-        case let (nil, new?): return Blank(x: new.x, y: new.y, width: new.width * p)
+        case let (nil, new?): return Blank(x: new.x, y: new.y, width: new.width * ease(part(time, 0.1, 0.34)))
         case let (old?, nil):
             let p = ease(part(time, 0, 0.16))
             return Blank(x: old.x + old.width * p, y: old.y, width: old.width * (1 - p))
@@ -253,7 +266,7 @@ final class Motion {
     }
 
     private func scene(at date: Date) -> Scene {
-        let now = time(date)
+        let now = time(date) - lead
         let words = steps.filter { $0.way != .leaves }.map { step in
             let item = drawn(step, now)
             var word = item.word
@@ -269,8 +282,8 @@ final class Motion {
     func draw(in context: GraphicsContext, size: CGSize, origin: CGPoint, at date: Date) {
         tick(date)
         let now = time(date), edge = self.edge(at: date) - origin.y
-        let words = steps.map { drawn($0, now) }
-        let line = blank(now)
+        let words = steps.map { drawn($0, now - lead) }
+        let line = blank(now - lead)
         // Red ink above the panel's edge, white ink below it.
         for above in [true, false] {
             var page = context
@@ -278,7 +291,7 @@ final class Motion {
             let ink: Color = above ? .pit : .white
             // The old question and the answers that weren't picked drop away, leaving a gap where the picked one was.
             // When the whole page changes, its upper part fades too.
-            let gone = part(now, 0, 0.24)
+            let gone = part(now, 0, 0.16)
             if above, gone < 1, let old, old.whole {
                 var paper = page
                 paper.opacity = 1 - gone
@@ -293,6 +306,7 @@ final class Motion {
                 // Only its red part, or the white above it would show when the red rises.
                 panel.clip(to: Path(CGRect(x: 0, y: edgeBefore + drop, width: size.width, height: size.height)))
                 panel.draw(old.picture, in: CGRect(origin: CGPoint(x: -origin.x, y: drop), size: old.size))
+                if let asked { panel.fill(Path(asked.insetBy(dx: -3, dy: -2).offsetBy(dx: -origin.x, dy: drop)), with: .color(.pit.opacity(part(now, 0, 0.05)))) }
                 if let flying, flying.bare { panel.fill(Path(flying.frame.insetBy(dx: -3, dy: -1).offsetBy(dx: -origin.x, dy: drop)), with: .color(.pit)) }
             }
             for item in words where item.opacity > 0 && item.shown > 0 {
@@ -380,16 +394,20 @@ struct PanelBack: ViewModifier {
 
 /// New answers rise into place, the lower ones from a little further down. The button itself is there from the start.
 struct Arrives: ViewModifier {
-    enum Part { case question, answer, page, tray }
+    enum Part { case question, answer, page, tray, bar }
     var part = Part.answer
     @Environment(Motion.self) private var motion: Motion?
     @State private var here = false
 
     func body(content: Content) -> some View {
         let here = here, part = part
-        let delay = switch part { case .question: 0.26; case .answer: 0.4; case .page: 0.14; case .tray: 0.22 }
+        let crossing = motion?.crossing == true
+        let own = switch part { case .question: 0.22; case .answer: 0.36; case .page, .bar: 0.06; case .tray: 0.18 }
+        let delay = own + (crossing ? 0.12 : 0)
+        // The line at the top stays while only the question changes.
+        let animated = motion?.moving == true && (crossing || part != .bar)
         content
-            .animation(motion?.moving == true ? .timingCurve(0.16, 1, 0.3, 1, duration: (part == .answer ? 0.55 : 0.4) * Motion.pace).delay(delay * Motion.pace) : nil) { view in
+            .animation(animated ? .timingCurve(0.16, 1, 0.3, 1, duration: (part == .answer ? 0.55 : 0.4) * Motion.pace).delay(delay * Motion.pace) : nil) { view in
                 view
                     .visualEffect { words, place in words.offset(x: here || part != .question ? 0 : -18, y: here || part != .answer ? 0 : 20 + max(0, place.frame(in: .global).minY - 380) * 0.16) }
                     .opacity(here ? 1 : 0)

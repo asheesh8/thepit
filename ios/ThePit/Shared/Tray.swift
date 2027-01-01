@@ -5,11 +5,13 @@ struct Tray<Content: View>: View {
     var question: String?
     @ViewBuilder var content: Content
     @Environment(\.pitScale) private var scale
+    @Environment(Motion.self) private var motion: Motion?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let question {
-                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8).modifier(Arrives(part: .question)).id(question).accessibilityAddTraits(.isHeader)
+                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { motion?.question = $0 }
+                    .padding(.bottom, 8).modifier(Arrives(part: .question)).id(question).accessibilityAddTraits(.isHeader)
             }
             // Keypads, switches and lines wait until the old answers have gone.
             content.modifier(Arrives(part: .tray))
