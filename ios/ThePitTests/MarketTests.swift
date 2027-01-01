@@ -137,6 +137,9 @@ final class MarketTests: XCTestCase {
     }
 
     func testTheHoursOfATappedSession() {
+        XCTAssertEqual(plain(market("2027-01-15T15:07:00Z").shortHours(.london)), "London\n3:00 to 11:30 AM")
+        XCTAssertEqual(plain(market("2027-01-15T15:07:00Z").shortHours(.newYork)), "New York\n9:30 AM to 4:00 PM")
+        XCTAssertEqual(market("2027-01-18T15:07:00Z").shortHours(.newYork), "New York\nClosed")
         XCTAssertEqual(plain(market("2027-01-15T15:07:00Z").wholeHours(.london)), "London, 3:00 AM to 11:30 AM")
         XCTAssertEqual(market("2027-01-18T15:07:00Z").wholeHours(.newYork), "New York, closed")
         XCTAssertEqual(

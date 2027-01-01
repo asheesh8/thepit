@@ -33,7 +33,7 @@ struct SessionClock: View {
 
     /// The countdown, or the hours of the session that was tapped.
     private var words: String {
-        tapped.map(market.wholeHours) ?? market.shortCountdown
+        tapped.map(market.shortHours) ?? market.shortCountdown
     }
 
     /// A second tap on the same arc, or one beside the arcs, brings the countdown back.
@@ -147,6 +147,7 @@ private struct SessionClockFace: View {
 
     private func drawNow(on ring: SessionRing, in context: GraphicsContext) {
         guard let now = scale.positionOfNow(market.now) else { return }
-        context.stroke(ring.spoke(now, from: 78, to: 146), with: .color(.mark), lineWidth: 2.5)
+        // It starts just inside the inner arc, which keeps it clear of the time in the middle.
+        context.stroke(ring.spoke(now, from: 94, to: 146), with: .color(.mark), lineWidth: 2.5)
     }
 }

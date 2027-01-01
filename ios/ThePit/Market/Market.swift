@@ -86,7 +86,13 @@ struct Market {
         return "Closed"
     }
 
-    /// "London, 3:00 AM to 11:30 AM", or "New York, closed" on a holiday.
+    /// In the middle of the session clock, after a tap on an arc: "London", and "3:00 to 11:30 AM" under it.
+    func shortHours(_ session: Session) -> String {
+        guard let hours = session.hours(in: day) else { return "\(session.rawValue)\nClosed" }
+        return "\(session.rawValue)\n\(clock.span(from: hours.opens, to: hours.closes))"
+    }
+
+    /// The same for VoiceOver: "London, 3:00 AM to 11:30 AM", or "New York, closed" on a holiday.
     func wholeHours(_ session: Session) -> String {
         guard let hours = session.hours(in: day) else { return "\(session.rawValue), closed" }
         return "\(session.rawValue), \(clock.time(hours.opens)) to \(clock.time(hours.closes))"
