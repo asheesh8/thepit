@@ -32,7 +32,10 @@ import XCTest
         two = End("b") { signal in let sent = Signal(signal.payload)!; Task { one.line.hear(sent) } }
         one.line.enter(); one.line.see(["a"])
         two.line.enter(); two.line.see(["a", "b"]); one.line.see(["a", "b"])
-        await wait(20, "pictures both ways") { await one.frames(from: "b") > 3 && (await two.frames(from: "a")) > 3 }
+        await wait(20, "pictures both ways") {
+            let here = await one.frames(from: "b"), there = await two.frames(from: "a")
+            return here > 3 && there > 3
+        }
         XCTAssertEqual(one.media.pictures.count, 1)
         // One shares a screen, the way the recorder would hand it over.
         one.line.share(one.media.share(true), true)
