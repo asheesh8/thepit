@@ -183,14 +183,14 @@ extension PhoneBell: PKPushRegistryDelegate {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     if error != nil {
-                        known.remove(call.id)
-                    } else if let calls {
+                        self.known.remove(call.id)
+                    } else if let calls = self.calls {
                         calls.woken(by: call)
                     } else {
                         // The iPhone restarted and hasn't been unlocked, so the sign-in can't be read and nobody
                         // could answer. It had to ring, because Apple stops an app that doesn't.
-                        known.remove(call.id)
-                        provider.reportCall(with: call.id, endedAt: nil, reason: .failed)
+                        self.known.remove(call.id)
+                        self.provider.reportCall(with: call.id, endedAt: nil, reason: .failed)
                     }
                 }
                 completion()
