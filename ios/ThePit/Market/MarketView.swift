@@ -30,6 +30,8 @@ struct MarketWarning: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
+                // Comes in with the answers, so it isn't there while the last answer is still flying past.
+                .modifier(Arrives(part: .tray))
                 .accessibilityIdentifier("market warning")
         }
     }

@@ -12,7 +12,8 @@ final class MarketScreensTests: XCTestCase {
     }
 
     private func shot(_ name: String) {
-        Thread.sleep(forTimeInterval: 0.4)
+        // The words have landed by then.
+        Thread.sleep(forTimeInterval: 1.3)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -51,6 +52,39 @@ final class MarketScreensTests: XCTestCase {
         launch(["-demo", "-signed"], at: "2027-01-12T07:20:00Z")
         says("$300"); shot("83m-today-london"); says("London opens in 40 minutes."); says("told myself")
         tap("market"); says("no big news"); says("Next big one"); shot("84m-quiet")
+    }
+
+    /// Today looks at the clock every 20 seconds. Once the words have landed, that must not set anything moving again.
+    func testTheClockMovesNothing() {
+        launch(["-demo", "-signed"], at: "2027-01-12T07:20:00Z")
+        tap("Lost"); for digit in "100" { tap(String(digit)) }
+        tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
+        says("$200"); Thread.sleep(forTimeInterval: 2)
+        // The number and its sentence. The minutes in the market line below may change, and the status bar is the phone's.
+        let market = app.buttons["market"], lost = app.buttons["Lost"]
+        let bottom = (market.exists ? market : lost).frame.minY - 4
+        XCTAssertGreaterThan(bottom, 200)
+        func look() -> UIImage {
+            let image = app.screenshot().image, top = 60.0
+            let part = CGRect(x: 0, y: top * image.scale, width: image.size.width * image.scale, height: (bottom - top) * image.scale)
+            return UIImage(cgImage: image.cgImage!.cropping(to: part)!)
+        }
+        let first = look(), still = first.pngData(), start = Date.now
+        var looks = 0
+        while Date.now.timeIntervalSince(start) < 23 {
+            let now = look()
+            looks += 1
+            guard now.pngData() != still else { continue }
+            for (name, image) in [("89m-before", first), ("90m-moved", now)] {
+                let attachment = XCTAttachment(image: image)
+                attachment.name = name
+                attachment.lifetime = .keepAlways
+                add(attachment)
+            }
+            return XCTFail("Something moved \(Date.now.timeIntervalSince(start)) seconds in")
+        }
+        // A number counting again would take a second, so a look at least that often can't miss it.
+        XCTAssertGreaterThan(looks, 23)
     }
 
     func testTheCheckIn() {
