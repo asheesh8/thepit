@@ -183,11 +183,38 @@ struct Keypad: View {
     }
 
     private func key(_ label: String, says: String? = nil, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Key(action: action) {
             Text(label).font(.pitBold(44 * max(scale, 0.8))).frame(maxWidth: .infinity, minHeight: height).contentShape(Rectangle())
         }
-        .buttonStyle(Pressed())
         .accessibilityLabel(says ?? label)
+    }
+}
+
+/// A key counts the moment the finger touches it, like the keys of a phone. A button waits for the finger to lift,
+/// and when the phone is busy it can light up and still not count.
+private struct Key<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder var label: Label
+    @State private var counted = false
+
+    var body: some View {
+        // VoiceOver presses without touching, so the button still has its own action.
+        Button { if counted { counted = false } else { action() } } label: { label }
+            .buttonStyle(Touch { down in
+                if down {
+                    counted = true
+                    action()
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { counted = false }
+                }
+            })
+    }
+
+    private struct Touch: ButtonStyle {
+        let changed: (Bool) -> Void
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.opacity(configuration.isPressed ? 0.55 : 1).onChange(of: configuration.isPressed) { _, down in changed(down) }
+        }
     }
 }
 
@@ -195,7 +222,7 @@ struct Keypad: View {
 struct Asking<Answers: View>: View {
     let left: String
     var back: (() -> Void)?
-    let cancel: () -> Void
+    var cancel: (() -> Void)?
     let phrases: [Phrase]
     var largest: CGFloat = 72
     @ViewBuilder var answers: Answers
@@ -204,13 +231,15 @@ struct Asking<Answers: View>: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 HStack {
-                    if let back { Button("Back", action: back).frame(minWidth: 44, minHeight: 44, alignment: .leading) } else { Text(left) }
+                    if let back { Button("Back", action: back).buttonStyle(Reach(.leading)) } else { Text(left) }
                     Spacer()
-                    Button("Cancel", action: cancel).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    if let cancel { Button("Cancel", action: cancel).buttonStyle(Reach(.trailing)) }
                 }
                 .font(.pitLabel(15))
+                .frame(minHeight: 44)
                 .padding(.horizontal, 24)
-                SentenceView(phrases: phrases, largest: largest, ink: .pit)
+                .modifier(Arrives(part: .bar))
+                SentenceView(phrases: phrases, largest: largest, ink: .pit, moves: true)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
                     .padding(.bottom, 14)
@@ -218,7 +247,7 @@ struct Asking<Answers: View>: View {
             }
         }
         .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .background { Paper() }
     }
 }
 
@@ -229,6 +258,7 @@ struct Line: View {
     var limit = 90
     var done: () -> Void = {}
     @FocusState private var focused: Bool
+    @Environment(Motion.self) private var motion: Motion?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -243,7 +273,11 @@ struct Line: View {
                 .accessibilityLabel(label)
             Rectangle().frame(height: 2)
         }
-        .onAppear { focused = true }
+        // The first keyboard takes a moment to load and holds everything up, so the page shows first.
+        .task {
+            try? await Task.sleep(for: .seconds(motion?.moving == true ? 0.6 * Motion.pace : 0.05))
+            focused = true
+        }
     }
 }
 
@@ -258,11 +292,12 @@ struct HoldPage: View {
     @State private var holding = false
     @State private var letGo = false
     @Environment(\.accessibilityReduceMotion) private var still
-    private let seconds = 1.2
+    @Environment(Motion.self) private var motion: Motion?
+    private let seconds = 1.2 * Motion.pace
 
     var body: some View {
         ZStack {
-            page(.pit, .white, label)
+            page(.pit, .white, label, moves: true)
             page(.white, .pit, "Keep holding")
                 .mask { Rise(amount: still || holding ? 1 : 0).ignoresSafeArea() }
                 .opacity(still && !holding ? 0 : 1)
@@ -273,26 +308,30 @@ struct HoldPage: View {
         .sensoryFeedback(.impact, trigger: holding) { _, now in now }
     }
 
-    private func page(_ ink: Color, _ paper: Color, _ label: String) -> some View {
+    /// The red has reached the top, so the next page starts from there.
+    private func filled() { motion?.panel = 0; done() }
+
+    private func page(_ ink: Color, _ paper: Color, _ label: String, moves: Bool = false) -> some View {
         VStack(spacing: 0) {
             TopBar(left: left) {
                 HStack(spacing: 20) {
-                    if let back { Button("Back", action: back).frame(minWidth: 44, minHeight: 44) }
-                    Button("Cancel", action: cancel).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    if let back { Button("Back", action: back).buttonStyle(Reach(.leading)) }
+                    Button("Cancel", action: cancel).buttonStyle(Reach(.trailing))
                 }
             }
-            SentenceView(phrases: phrases, largest: 50, ink: ink)
+            SentenceView(phrases: phrases, largest: 50, ink: ink, moves: moves)
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
             if letGo {
                 Button("Can’t hold? Tap here instead", action: done).font(.pitLabel(17)).frame(maxWidth: .infinity, minHeight: 48)
             }
             Text(label)
                 .font(.pitBold(30)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.7)
+                .modifier(Arrives())
                 .frame(maxWidth: .infinity, minHeight: 76)
                 .foregroundStyle(.white)
-                .background(Color.pit.ignoresSafeArea(edges: .bottom))
+                .modifier(PanelBack(moves: moves))
                 .contentShape(Rectangle())
-                .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: done) { now in
+                .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: filled) { now in
                     if holding, !now { letGo = true }
                     holding = now
                 }
@@ -303,7 +342,7 @@ struct HoldPage: View {
                 .accessibilityIdentifier("hold")
         }
         .foregroundStyle(ink)
-        .background(paper.ignoresSafeArea())
+        .background { if moves { Paper() } else { paper.ignoresSafeArea() } }
     }
 }
 

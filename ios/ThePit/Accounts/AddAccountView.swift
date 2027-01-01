@@ -45,7 +45,7 @@ struct AddAccountView: View {
             ask([.app("I call it"), name.trimmingCharacters(in: .whitespaces).isEmpty ? .blank : .mine(name)], 76) {
                 Tray(question: taken ? "You already have one called that." : "What do you call it?") {
                     Line(label: "Firm and size", text: $name, limit: 30) { nameDone() }
-                    Main(label: "That’s it", action: nameDone).disabled(!named).padding(.vertical, 12)
+                    Main(label: "That’s it", carries: false, action: nameDone).disabled(!named).padding(.vertical, 12)
                 }
             }
         case .start:
@@ -76,7 +76,7 @@ struct AddAccountView: View {
         return ask(words + [typed.map { .mine($0.balance) } ?? .blank], 72) {
             Tray(question: typed != nil && !ready && above > 0 ? "It has to be at least \((above + 1).balance)." : question) {
                 Keypad(digits: $digits, minus: start == 0 && (step == .balance || step == .highest))
-                Main(label: typed == nil && suggest != nil ? says : "That’s it") { if let typed { done(typed) } else if let suggest { done(suggest) } }
+                Main(label: typed == nil && suggest != nil ? says : "That’s it", carries: false) { if let typed { done(typed) } else if let suggest { done(suggest) } }
                     .disabled(!ready && !(typed == nil && suggest != nil)).padding(.vertical, 8)
             }
         }
@@ -91,8 +91,8 @@ struct AddAccountView: View {
         go(.balance)
     }
 
-    private func go(_ next: Step) { digits = ""; path.append(next) }
-    private func back() { digits = ""; path.removeLast() }
+    private func go(_ next: Step) { pit.motion.move(); digits = ""; path.append(next) }
+    private func back() { pit.motion.move(); digits = ""; path.removeLast() }
     private func cancel() { pit.show(.accounts) }
 
     private func save(highest: Int?) {

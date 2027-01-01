@@ -21,7 +21,7 @@ struct SettingsView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Settings") { Button("Done") { pit.show(.review) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "Settings") { Button("Done") { pit.show(.review) }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -71,7 +71,7 @@ struct HabitView: View {
     var body: some View {
         let habit = pit.store.habit
         Screen {
-            TopBar(left: "Habit question") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "Habit question") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -122,7 +122,7 @@ struct LearnView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Learn to journal") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "Learn to journal") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
