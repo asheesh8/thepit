@@ -311,7 +311,7 @@ struct NewChatPage: View {
         Asking(left: "New chat", back: naming ? { naming = false } : nil, cancel: leave, phrases: phrases, largest: 72) {
             if naming {
                 Tray(question: "What’s the group called?") {
-                    Typing(label: "The group’s name", text: $title, limit: 40)
+                    FloorTyping(label: "The group’s name", text: $title, limit: 40)
                     Main(label: "Open the group", action: start).disabled(title.trimmed.isEmpty || working).padding(.vertical, 12)
                 }
             } else {

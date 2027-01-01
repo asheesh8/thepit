@@ -15,30 +15,54 @@ enum Samples {
             defaults.removePersistentDomain(forName: "uitest")
             try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
         }
-        let store = Store(defaults: defaults), ledger = Ledger(file: file)
+        let store = Store(defaults: defaults), ledger = Ledger(file: file), playbook = Playbook(file: file.deletingLastPathComponent().appending(path: "playbook.json"))
         let day = TradingDay()
         if arguments.contains("-yesterday") { yesterday(store, ledger, day.previous) }
         if arguments.contains("-gym") { store.habit = .gym }
         if arguments.contains("-demo") { demo(store, ledger, day) }
+        if arguments.contains("-strategies") { strategies(playbook, store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
         let account = Secrets(read: { nil }, save: { _ in true })
-        return Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger),
+        return Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger), playbook: playbook,
                    floor: Floor(home: arguments.contains("-floor") ? PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), alone: arguments.contains("-nobody"), defaults: defaults) : nil, defaults: defaults))
     }
 
-    /// Stands in for ThePit's server in pictures. It knows one password and keeps nothing.
+    /// Stands in for ThePit's server in pictures. It knows one password and one taken name, and keeps nothing.
     /// The real thing is tested in ios/LocalServer.
     private static var pretend: Server {
         Server(address: URL(string: "https://example.invalid")!, key: "") { request in
             let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+            let query = request.url!.query() ?? "", new = ["access_token": "a", "refresh_token": "b", "expires_in": 3600,
+                                                           "user": ["id": UUID().uuidString, "email": body["email"] ?? "trader@example.com"]] as [String: Any]
             var reply: Any = [:] as [String: Any]
-            if request.url!.path.hasSuffix("token") {
-                guard body["password"] as? String == "correct" else { return (Data(), 400) }
-                reply = ["access_token": "a", "refresh_token": "b", "expires_in": 3600, "user": ["id": UUID().uuidString, "email": body["email"]!]] as [String: Any]
-            } else if let changes = body["changes"] as? [[String: Any]] {
-                let items = changes.enumerated().map { i, change in change.merging(["rev": i + 1]) { $1 } }
-                reply = ["rev": items.count, "items": items] as [String: Any]
+            switch request.url!.lastPathComponent {
+            case "token":
+                guard query.contains("refresh_token") || body["password"] as? String == "correct" else { return (Data(), 400) }
+                reply = new
+            case "sign-in":
+                guard body["password"] as? String == "correct" else { return (Data(#"{"error":"Wrong username or password. You can also sign in with your email."}"#.utf8), 400) }
+                reply = new
+            case "signup": reply = new
+            case "profiles": reply = query.contains("eq.taken") ? [["id": UUID().uuidString]] : []
+            case "entries" where request.httpMethod != "GET" || query.contains("trade_context=eq.backtest"): reply = [[String: Any]]()
+            case "entries":
+                func trade(_ n: Int, _ symbol: String, _ side: String, _ pnl: Double?, _ text: String, hoursAgo: Double) -> [String: Any] {
+                    ["id": "00000000-0000-0000-0000-00000000000\(n)", "symbol": symbol, "direction": side, "pnl": pnl.map { $0 as Any } ?? NSNull(), "reflection": text,
+                     "created_at": Clock.now.addingTimeInterval(-hoursAgo * 3600).ISO8601Format()]
+                }
+                reply = [trade(1, "NQ", "long", -400, "Practice account. Entered before London high was swept.", hoursAgo: 1), trade(2, "ES", "short", nil, "", hoursAgo: 25)]
+            case "pinned_rules": reply = [["id": UUID().uuidString, "body": "No trades in the first five minutes."], ["id": UUID().uuidString, "body": "Two losses and I’m done."]]
+            case "prop_accounts", "backtest_reflections": reply = []
+            // One other trader has shared one strategy.
+            case "strategies":
+                reply = query.contains("is_public=is.true") ? [["id": "6b1f0c1e-3c53-4c53-9a53-0f4c1f9d7a11", "user_id": UUID().uuidString, "name": "Silver bullet", "is_public": true, "profiles": ["username": "nightdesk"],
+                                   "setup_conditions": "a fair value gap between 10 and 11", "entry_rules": "price comes back to the gap", "stop_rules": "behind the gap", "take_profit_rules": "twice my risk"]] : [[String: Any]]()
+            default:
+                if let changes = body["changes"] as? [[String: Any]] {
+                    let items = changes.enumerated().map { i, change in change.merging(["rev": i + 1]) { $1 } }
+                    reply = ["rev": items.count, "items": items] as [String: Any]
+                }
             }
             return (try JSONSerialization.data(withJSONObject: reply), 200)
         }
@@ -56,6 +80,29 @@ enum Samples {
         c.setup = .sweep; c.level = .asiaHigh; c.promise = .walkAway
         c.signedAt = date ?? day.middle.addingTimeInterval(-3 * 3600)
         return c
+    }
+
+    /// Two strategies, a run of tests, a write-up, and a few real trades of the first one.
+    private static func strategies(_ playbook: Playbook, _ store: Store, _ ledger: Ledger, _ today: TradingDay) {
+        var sweep = Strategy(name: "London sweep", at: today.previous.middle)
+        sweep.words = [.setup: "a sweep of London low", .entry: "the 5-minute closes back inside", .stop: "past the sweep", .target: "the other side of the range",
+                       .risk: "$100, two tries a day", .mistakes: "getting in before the sweep", .mantra: "no sweep, no trade"]
+        // The way people write on the website.
+        var gap = Strategy(name: "4-hour gap fade", at: today.previous.previous.middle)
+        gap.words = [.market: "NQ, ES", .setup: "Price trades into an open 4-hour gap.\nAsia range is small.", .entry: "First 5-minute close back out of the gap"]
+        let results: [Double] = [1, -1, 2, -1, -1, 3, 2, -1, 0, 1, -1, 2, -1, 2]
+        let tests = results.enumerated().map { i, r in
+            TestTrade(strategy: sweep.id, at: today.previous.middle.addingTimeInterval(Double(i) * 60), side: i % 3 == 0 ? .short : .long, market: "MNQ", result: r * 100, risk: 100,
+                      note: i == 5 ? "waited for the second sweep" : "")
+        }
+        playbook.keep { book in
+            book.strategies = [sweep, gap]
+            book.tests = tests
+            book.desks = [sweep.id: .init(market: "MNQ", risk: 100)]
+            book.writeUps = [WriteUp(strategy: sweep.id, title: "\(tests.count) tests, \(today.previous.short)", body: "it works best in the first hour", tests: tests.count,
+                                     lesson: "wait for the close", next: "test 20 more before I trade it", at: today.previous.middle.addingTimeInterval(3600))]
+        }
+        ledger.change { book in for i in book.trades.indices where book.trades[i].inPlan && i % 5 == 0 { book.trades[i].strategy = sweep.id } }
     }
 
     private static func yesterday(_ store: Store, _ ledger: Ledger, _ day: TradingDay) {

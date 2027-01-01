@@ -114,7 +114,7 @@ enum Relation: String { case all, mutual, blocked }
     }
     func report(_ what: Reported, _ reason: ReportReason) async throws {
         // Reporting the same thing twice is fine.
-        do { try await write("reports", ["kind": what.kind.rawValue, "target_id": what.id.key, "reason": reason.rawValue]) } catch Server.Failure.broken(409) {}
+        do { try await write("reports", ["kind": what.kind.rawValue, "target_id": what.id.key, "reason": reason.rawValue]) } catch Server.Failure.broken(409, _) {}
     }
     func save(_ me: FloorMe) async throws {
         try await write("profiles?id=eq.\(mine())", ["username": me.name, "bio": me.bio, "trading_categories": me.markets], method: "PATCH")

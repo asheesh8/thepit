@@ -415,7 +415,7 @@ struct MePage: View {
             Block { BlockRow(name: "People I blocked") { pit.floor.open(.blocked) } }
             if let refs {
                 Shared(refs: refs)
-                if refs.isEmpty { FillButton(label: "Share one from my log", on: true, height: 56, wide: true, selected: false) { pit.floor.path = []; pit.show(.log) }.padding(.horizontal, 12) }
+                if refs.isEmpty { FillButton(label: "Share one from my log", on: true, height: 56, wide: true, selected: false) { pit.floor.path = []; pit.show(.trades) }.padding(.horizontal, 12) }
             }
         }
         .padding(.top, 12).padding(.bottom, 20)
@@ -443,7 +443,7 @@ struct MePage: View {
             .disabled(working)
             Rule(faint: true)
         case .name:
-            Typing(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()
+            FloorTyping(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()
             Text("Small letters, numbers and _. It changes on the website too.").font(.pitLabel(15)).padding(.top, 8)
             ending(ready: clean.count >= 3) { $0.name = clean }
         case .markets:
@@ -461,7 +461,7 @@ struct MePage: View {
             }
             ending(ready: true) { $0.markets = Self.markets.filter(chosen.contains) }
         case .bio:
-            Typing(label: "How I trade, in a line or two", text: $text, limit: 160)
+            FloorTyping(label: "How I trade, in a line or two", text: $text, limit: 160)
             ending(ready: true) { $0.bio = text.trimmed }
         }
     }

@@ -11,7 +11,7 @@ struct FloorView: View {
         let floor = pit.floor
         Group {
             if floor.home?.isOpen != true {
-                if signingIn { SignInView { signingIn = false } } else { Door { signingIn = true } }
+                if signingIn { SignInView(to: chats ? "Chats" : "Floor") { signingIn = false } } else { Door { signingIn = true } }
             } else if let me = floor.me {
                 if me.signed < Floor.rules { RulesPage() } else { pages }
             } else {
@@ -20,6 +20,7 @@ struct FloorView: View {
         }
         .overlay(alignment: .top) { Trouble() }
         .task(id: floor.home?.isOpen) { await floor.enter() }
+        .onAppear { floor.onChats = chats }
     }
 
     private var pages: some View {

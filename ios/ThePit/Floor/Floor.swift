@@ -107,11 +107,11 @@ final class Floor {
         switch error as? Server.Failure {
         case .unreachable: "No connection. Nothing was sent."
         case .refused: "That isn’t allowed any more."
-        case .broken(404): "That isn’t there any more."
-        case .broken(409): "Someone already has that name."
-        case .broken(422): "There’s a word in that we don’t allow here."
-        case .broken(423): "You can’t post on the Floor any more."
-        case .broken(429): "That was a lot at once. Wait a minute, then try again."
+        case .broken(404, _): "That isn’t there any more."
+        case .broken(409, _): "Someone already has that name."
+        case .broken(422, _): "There’s a word in that we don’t allow here."
+        case .broken(423, _): "You can’t post on the Floor any more."
+        case .broken(429, _): "That was a lot at once. Wait a minute, then try again."
         default: "Something went wrong on our side. Try again later."
         }
     }

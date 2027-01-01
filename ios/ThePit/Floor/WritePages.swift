@@ -120,7 +120,7 @@ struct SharePage: View {
         missing = item == nil
     }
 
-    private func cancel() { pit.floor.path = []; pit.show(.log); pit.page = .trade(id) }
+    private func cancel() { pit.floor.path = []; pit.show(.trades); pit.page = .trade(id) }
 
     private func share(_ on: Bool) {
         guard let home = pit.floor.home, !working else { return }

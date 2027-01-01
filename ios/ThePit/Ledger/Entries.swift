@@ -51,6 +51,8 @@ struct Trade: Codable, Identifiable, Equatable {
     var note = ""
     /// A chart picture is kept next to the ledger, named after the trade.
     var hasChart: Bool?
+    /// The strategy it was a trade of.
+    var strategy: UUID?
 
     var lost: Bool { result < 0 }
 }
