@@ -62,7 +62,8 @@ private struct ProgressBlock: View {
                 if let title {
                     Text(title).font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.bottom, 4)
                 }
-                (Text("\(badge.kind.goal) ").font(.pitBold(26)) + Text(badge.kind.words))
+                (Text("\(badge.kind.goal) ").font(.custom(PitFont.bold, size: 26, relativeTo: .title2))
+                    + Text(badge.kind.words))
                     .font(.custom(PitFont.regular, size: 26, relativeTo: .title2)).tracking(-0.5)
                     .fixedSize(horizontal: false, vertical: true)
                 bar.padding(.top, 14)

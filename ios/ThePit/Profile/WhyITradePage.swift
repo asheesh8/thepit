@@ -6,6 +6,7 @@ struct WhyITradePage: View {
     private static let longestWhy = 120
 
     @Environment(Pit.self) private var pit
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var isWriting = false
     @State private var text = ""
     @State private var isSending = false
@@ -40,7 +41,7 @@ struct WhyITradePage: View {
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
         } panel: {
-            HStack(spacing: 12) {
+            buttonLayout {
                 PanelButton(label: "Change it") { startWriting(from: why) }
                 if let me {
                     pageButton(why, me)
@@ -49,6 +50,11 @@ struct WhyITradePage: View {
             .padding(.bottom, 10)
             Color.panelLine.frame(height: 1)
         }
+    }
+
+    /// Side by side, or one above the other when the largest text would cut their words off.
+    private var buttonLayout: AnyLayout {
+        textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
     }
 
     private func pageButton(_ why: String, _ me: UUID) -> some View {

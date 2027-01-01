@@ -10,6 +10,8 @@ struct ResourceLinksPage: View {
     /// Nil until they arrive.
     private var details: ProfileDetails? { pit.floor.profileDetails.details(of: person) }
 
+    private var hasLinks: Bool { details?.links.isEmpty == false }
+
     var body: some View {
         VStack(spacing: 0) {
             FloorBar()
@@ -17,15 +19,21 @@ struct ResourceLinksPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Words(headline, size: 40)
                         .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 20)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.paper)
                     if let links = details?.links, !links.isEmpty { list(links) }
                 }
             }
             .modifier(Settles())
-            FloorTray {
-                if isMine {
+            // The gray behind the links goes on to the bottom of the page, however few there are.
+            .background(hasLinks ? Color.ground : .paper)
+            if isMine {
+                FloorTray {
                     BottomAction(label: "Add something") { pit.floor.open(.addResourceLink) }
+                    Color.panelLine.frame(height: 1)
                 }
-                Color.panelLine.frame(height: 1)
+            } else {
+                FloorTray(room: TrayRoom.tabsAlone) {}
             }
         }
         .task(id: pit.floor.path.last?.page) {
@@ -36,7 +44,8 @@ struct ResourceLinksPage: View {
 
     private var headline: [Phrase] {
         if let why = details?.why, !why.isEmpty, !isMine {
-            return [.mine(name), .app("does this"), .mine(why.ended)]
+            // In their own voice, because what they wrote can say "my".
+            return [.mine("\(name):"), .app("I do this"), .mine(why.ended)]
         }
         let isEmpty = details?.links.isEmpty ?? false
         switch (isMine, isEmpty) {
@@ -62,7 +71,6 @@ struct ResourceLinksPage: View {
                 .padding(.horizontal, 24)
         }
         .padding(.vertical, 12)
-        .background(Color.ground)
     }
 
     private func report(_ link: ResourceLink) {
