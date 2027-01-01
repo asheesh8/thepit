@@ -46,22 +46,29 @@ struct TradeView: View {
         } panel: {
             if draft != nil {
                 NotePanel(trade: id, draft: $draft)
-            } else if pit.floor.home != nil {
-                PanelButton(label: "Share it", filled: false) {
-                    pit.show(.floor)
-                    pit.floor.path = [.init(.share(id))]
-                }
-                .padding(.bottom, 6)
+            } else {
+                BossButton(subject: .trade(id))
+                shareButton
             }
+        }
+    }
+
+    @ViewBuilder private var shareButton: some View {
+        if pit.floor.home != nil {
+            PanelButton(label: "Share it", filled: false) {
+                pit.show(.floor)
+                pit.floor.path = [.init(.share(id))]
+            }
+            .padding(.bottom, 6)
         }
     }
 
     private func whatHappened(_ trade: Trade) -> some View {
         Block {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(trade.side.rawValue.capitalized) \(trade.market)").font(.pitButton(17))
+                Text(trade.name).font(.pitButton(17))
                 Spacer(minLength: 12)
-                Text(time(trade)).font(.pitLabel(15)).foregroundStyle(Color.soft)
+                Text(trade.time(today: pit.day)).font(.pitLabel(15)).foregroundStyle(Color.soft)
             }
             .padding(.horizontal, 14).padding(.top, 14)
             BigNumber(text: trade.result.signedDollars, size: 104, width: max(width - 20, 100))
@@ -85,14 +92,18 @@ struct TradeView: View {
             }
         }
     }
-
-    private func time(_ trade: Trade) -> String {
-        let time = trade.at.formatted(date: .omitted, time: .shortened)
-        return trade.day == pit.day ? time : "\(trade.day.name), \(time)"
-    }
 }
 
 extension Trade {
+    /// "Short MNQ"
+    var name: String { "\(side.rawValue.capitalized) \(market)" }
+
+    /// "10:07 AM", with the day's name when it wasn't today.
+    func time(today: TradingDay) -> String {
+        let time = at.formatted(date: .omitted, time: .shortened)
+        return day == today ? time : "\(day.name), \(time)"
+    }
+
     /// "Not in my plan. I chased it."
     var planLine: String {
         let plan = inPlan ? "In my plan." : "Not in my plan."

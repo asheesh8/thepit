@@ -91,7 +91,7 @@ final class ScreensTests: XCTestCase {
         says("I signed this"); shot("48-walk-away")
         tab("Trades"); shot("49-log")
         tap("I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup."); shot("50-trade")
-        tap("Note, chart and more"); shot("50a-trade-more"); tap("Entry and exit, Add"); shot("50b-details"); fill(app.textFields["Got in at"], "21450.25"); fill(app.textFields["Risked"], "100"); tap("Keep it")
+        tap("Note, chart and more"); shot("50a-trade-more"); tap("Entry, exit and risk, Add"); shot("50b-details"); fill(app.textFields["Got in at"], "21450.25"); fill(app.textFields["Risked"], "100"); tap("Keep it")
         says("21,450.25"); says("−1R"); shot("50c-trade-details")
         tap("Back to Trade"); tap("Back to Trades"); tab("Today"); tap("I’m done for today"); says("I chose to stop"); shot("51-done")
         tap("Close the day"); shot("52a-close-goal"); tap("mostly did it"); shot("52-close-kept"); tap("kept my limits")

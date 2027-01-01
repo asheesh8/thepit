@@ -14,6 +14,7 @@ struct DetailsView: View {
         if let trade = pit.ledger.book.trades.first(where: { $0.id == id }) {
             Screen {
                 BackBar(to: "More") { pit.page = .moreOfTrade(id) } trailing: {}
+                PageTitle(text: "Entry, exit and risk")
             } content: {
                 ScrollView {
                     Block {
@@ -40,7 +41,7 @@ struct DetailsView: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(label).font(.custom(PitFont.regular, size: 19, relativeTo: .body))
             if field == .risk { Text("dollars").font(.pitLabel(15)).foregroundStyle(Color.soft) }
-            TextField("", text: text, prompt: Text("none").foregroundStyle(Color.soft))
+            TextField("", text: text, prompt: Text("Add").foregroundStyle(Color.soft))
                 .font(.pitBold(24))
                 .multilineTextAlignment(.trailing)
                 .keyboardType(field == .risk ? .numberPad : .decimalPad)

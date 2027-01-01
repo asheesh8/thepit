@@ -88,7 +88,7 @@ final class PlaybookFlowTests: XCTestCase {
         app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 2)
         tap("Start the day")
         tap("Made"); for digit in ["8", "0"] { tap(digit) }; tap("I made $80"); tap("MNQ"); says("You were waiting for London sweep."); tap("in my plan"); tap("left it alone")
-        tap("tab Journal"); tap(starting: "I made $80"); tap("Note, chart and more"); says("Setup: London sweep"); shot("32-trade")
+        tap("tab Journal"); tap("Trades"); tap(starting: "I made $80"); tap("Note, chart and more"); says("Setup: London sweep"); shot("32-trade")
         tap(starting: "Setup: London sweep"); shot("33-link"); tap("none of them"); says("Not one of my strategies"); tap(starting: "Not one of my strategies"); tap("London sweep"); says("Setup: London sweep")
         tap("Back to Trade"); tap("Back to Trades"); tap("Strategies"); says("1 trade, 3 tests"); tap(starting: "London sweep"); app.swipeUp(); tap(starting: "My trades of it"); says("+$80"); shot("34-trades-of-it"); app.terminate()
         launch("-keep"); tap("tab Journal"); tap("Strategies"); says("1 trade, 3 tests")

@@ -52,14 +52,24 @@ struct BackBar<Trailing: View>: View {
 /// The name of an opened page, under its way back.
 struct PageTitle: View {
     let text: String
+    /// Something short beside it, or under it when there is no room.
+    var note: String?
 
     var body: some View {
-        Text(text)
-            .font(.pitBold(30)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 24).padding(.top, 4).padding(.bottom, 12)
-            .overlay(alignment: .bottom) { Hair() }
-            .accessibilityAddTraits(.isHeader)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) { words }
+            VStack(alignment: .leading, spacing: 2) { words }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24).padding(.top, 4).padding(.bottom, 12)
+        .overlay(alignment: .bottom) { Hair() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var words: some View {
+        Text(text).font(.pitBold(30)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
+        if let note { Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1) }
     }
 }
 

@@ -11,13 +11,17 @@ struct OpenDayView: View {
             TabTitle(title: pit.day.name) {}
         } content: {
             GeometryReader { area in
-                ScrollView {
-                    page(isShort: area.size.height < 430)
-                        .padding(.horizontal, 24)
-                        .frame(minHeight: area.size.height, alignment: .top)
+                // Big news comes close while the page is open, so it looks at the clock now and then.
+                TimelineView(.periodic(from: .now, by: 20)) { _ in
+                    let sentence = aside(news: Market(day: pit.day, now: Clock.now).urgent)
+                    ScrollView {
+                        page(isShort: area.size.height < 430, aside: sentence)
+                            .padding(.horizontal, 24)
+                            .frame(minHeight: area.size.height, alignment: .top)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(.hidden)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollIndicators(.hidden)
             }
         } panel: {
             Text("Just traded? How did it go?")
@@ -29,8 +33,10 @@ struct OpenDayView: View {
     }
 
     /// A short page, as on an iPhone SE, has room for the ruler or a line of words, not both.
-    private func page(isShort: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    /// With the largest text the page scrolls, so my own note goes last: what has to be seen stays in sight.
+    private func page(isShort: Bool, aside: Aside?) -> some View {
+        let noteGoesLast = textSize.isAccessibilitySize && aside?.isNote == true
+        return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 8).frame(maxHeight: 84)
             Tally(value: state.left, largest: 158)
             Words(meaning, size: 25).padding(.top, 20)
@@ -38,9 +44,10 @@ struct OpenDayView: View {
                 LimitRuler(stop: stop.loss, left: state.left).padding(.top, 22)
             }
             Spacer(minLength: 20)
-            if let aside { asideWords(aside) }
+            if let aside, !noteGoesLast { asideWords(aside) }
             Hair()
             lastLine
+            if let aside, noteGoesLast { asideWords(aside).padding(.top, 8) }
         }
     }
 
@@ -60,34 +67,39 @@ struct OpenDayView: View {
     // MARK: One line about the number
 
     private struct Aside {
-        let name: String
+        var name: String?
         let value: String
+        var isNote = false
         var open: (() -> Void)?
     }
 
-    /// At most one: why the number may be wrong, or what I told myself, until my first trade.
-    private var aside: Aside? {
+    /// At most one: why the number may be wrong, then big news that is close, then what I told myself, until my
+    /// first trade.
+    private func aside(news: String?) -> Aside? {
         if let account = state.account, account.rule == .unknown {
             return Aside(name: "I can’t warn you before \(account.name) fails", value: "Tell me how its limit moves") {
                 pit.page = .rules(account.id)
             }
         }
         if let missing = state.missing { return Aside(name: "Why it’s lower than my log", value: missing) }
+        if let news { return Aside(value: news) { pit.page = .market } }
         guard state.count == 0, let last = pit.ledger.noteForToday(pit.day) else { return nil }
         let when = last.day == pit.day.previous ? "Last session" : "On \(last.day.short)"
-        return Aside(name: "\(when) I told myself", value: last.note)
+        return Aside(name: "\(when) I told myself", value: last.note, isNote: true)
     }
 
     @ViewBuilder private func asideWords(_ aside: Aside) -> some View {
         let words = VStack(alignment: .leading, spacing: 1) {
-            Text(aside.name).foregroundStyle(Color.soft)
+            if let name = aside.name { Text(name).foregroundStyle(Color.soft) }
             Text(aside.value).underline(aside.open != nil)
         }
         .font(.custom(PitFont.regular, size: 19, relativeTo: .body))
         .multilineTextAlignment(.leading)
         .padding(.bottom, 18)
         if let open = aside.open {
-            Button(action: open) { words }.buttonStyle(Pressed())
+            Button(action: open) { words.frame(minHeight: 44, alignment: .topLeading).contentShape(Rectangle()) }
+                .buttonStyle(Pressed())
+                .accessibilityIdentifier(aside.name == nil ? "market" : "aside")
         } else {
             words.accessibilityElement(children: .combine)
         }

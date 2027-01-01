@@ -21,6 +21,7 @@ struct TradeExtrasView: View {
     private func page(_ trade: Trade) -> some View {
         Screen {
             BackBar(to: "Trade") { pit.page = .trade(id) } trailing: {}
+            PageTitle(text: trade.name, note: "\(trade.result.signedDollars), \(trade.time(today: pit.day))")
         } content: {
             ScrollView {
                 VStack(spacing: 12) {
@@ -61,9 +62,7 @@ struct TradeExtrasView: View {
                 Hair()
             }
             strategyRow(trade)
-            BlockRow(name: "Entry and exit", value: trade.details?.prices ?? "Add") { pit.page = .details(id) }
-            Hair()
-            BlockRow(name: "Risked", value: risked(trade)) { pit.page = .details(id) }
+            BlockRow(name: "Entry, exit and risk", value: details(of: trade)) { pit.page = .details(id) }
         }
     }
 
@@ -76,9 +75,10 @@ struct TradeExtrasView: View {
         }
     }
 
-    private func risked(_ trade: Trade) -> String {
-        guard let risk = trade.details?.risk, let multiple = trade.multiple else { return "Add" }
-        return "\(risk.dollars), \(multiple.multiple)"
+    /// "in at 21,450.25, −1R", or whichever half there is.
+    private func details(of trade: Trade) -> String {
+        let known = [trade.details?.prices, trade.multiple?.multiple].compactMap { $0 }
+        return known.isEmpty ? "Add" : known.joined(separator: ", ")
     }
 
     /// What I answered when I logged it. It can't be changed, so nothing here opens.

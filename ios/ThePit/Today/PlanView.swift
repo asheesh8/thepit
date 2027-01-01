@@ -14,6 +14,8 @@ struct PlanView: View {
                     SignedSlip(checkIn: pit.checkIn, number: pit.store.signed.count)
                     Block {
                         BlockRow(name: "How I slept and felt") { pit.page = .checkIn }
+                        Hair()
+                        BlockRow(name: "News and sessions") { pit.page = .market }
                     }
                     if let account = pit.state.account, account.rule == .highestBalance, !account.isLocked {
                         Block {
