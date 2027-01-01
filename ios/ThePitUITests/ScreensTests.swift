@@ -224,7 +224,7 @@ final class ScreensTests: XCTestCase {
         tap("Next"); fill(app.textFields["Email"], "trader@example.com"); fill(app.secureTextFields["New password"], "correct"); shot("97e-email-password")
         tap("Make my account"); says("Signed in as")
         app.swipeUp(); tap("Delete my account"); says("What’s on this iPhone stays here"); shot("97f-delete-account")
-        app.buttons["hold"].press(forDuration: 2)
+        hold()
         says("Keep a copy"); shot("97g-account-gone")
         tap("Done"); tab("Log"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
     }

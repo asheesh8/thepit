@@ -152,6 +152,7 @@ struct SignUpView: View {
                 Tray(question: problem ?? "Other traders see this name on the website. Letters, numbers and _.") {
                     Field { TextField("", text: $wanted, prompt: hint("Username")) }
                         .textContentType(.username).keyboardType(.asciiCapable).submitLabel(.next)
+                        .onChange(of: wanted) { problem = nil }
                         .focused($focus, equals: .name).onSubmit(check).accessibilityLabel("Username")
                     Main(label: working ? "Checking" : name.count < 3 ? "At least 3 letters" : "Next", action: check).disabled(name.count < 3 || working).padding(.vertical, 12)
                 }
