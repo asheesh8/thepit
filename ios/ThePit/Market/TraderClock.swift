@@ -12,13 +12,18 @@ struct TraderClock {
         return date.formatted(style)
     }
 
-    /// "8:05", large in the middle of the session clock, where AM or PM wouldn't fit.
-    var timeNow: String {
-        // Asking the formatter to leave AM and PM out gives "08:05", so they are cut off here.
-        let withAMOrPM = time(now)
-        guard let firstDigit = withAMOrPM.firstIndex(where: \.isNumber),
-              let lastDigit = withAMOrPM.lastIndex(where: \.isNumber) else { return withAMOrPM }
-        return String(withAMOrPM[firstDigit...lastDigit])
+    /// The time now in two parts: "8:05", large in the middle of the session clock, and a small "AM" after it.
+    /// The second part is nil when the iPhone uses 24 hours.
+    var timeNow: (digits: String, amOrPM: String?) {
+        // Asking the formatter to leave AM and PM out gives "08:05", so the two are taken apart here.
+        let text = time(now)
+        guard let first = text.firstIndex(where: \.isNumber), let last = text.lastIndex(where: \.isNumber) else {
+            return (text, nil)
+        }
+        var rest = text
+        rest.removeSubrange(first...last)
+        rest = rest.trimmingCharacters(in: .whitespaces)
+        return (String(text[first...last]), rest.isEmpty ? nil : rest)
     }
 
     /// "6 PM"

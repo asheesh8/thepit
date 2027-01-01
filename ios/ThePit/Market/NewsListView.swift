@@ -15,7 +15,7 @@ struct NewsListView: View {
         Screen {
             VStack(spacing: 0) {
                 BackBar(to: "News and sessions", back: goBack) { EmptyView() }
-                TitleBar(title: "News and hours") { EmptyView() }
+                TitleBar(title: "Hours and dates") { EmptyView() }
                 Hair()
             }
         } content: {

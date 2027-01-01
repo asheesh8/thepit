@@ -12,21 +12,14 @@ struct Market {
         clock = TraderClock(now: now, zone: zone)
     }
 
-    private static let minute: TimeInterval = 60
-    private static let hour: TimeInterval = 60 * minute
+    private static let hour: TimeInterval = 60 * 60
 
     // MARK: News
 
-    /// A big release within the hour, or one that came out in the last 15 minutes. Today gives its one line to it.
+    /// From an hour before a big release until it's out. Today makes room for it.
     var urgent: String? {
-        let bigReleases = Releases.on(day).filter(\.kind.isBig)
-        if let next = bigReleases.first(where: { $0.at > now }), next.at <= now + Self.hour {
-            return "\(next.kind.name) in \(clock.wait(until: next.at)), at \(clock.time(next.at))."
-        }
-        if let last = bigReleases.last(where: { $0.at <= now }), now < last.at + 15 * Self.minute {
-            return "\(last.kind.name) came out at \(clock.time(last.at))."
-        }
-        return nil
+        guard let next = Releases.nextBig(on: day, now: now), next.at <= now + Self.hour else { return nil }
+        return "\(next.kind.name) in \(clock.wait(until: next.at)), at \(clock.time(next.at))."
     }
 
     /// In the check-in, next to the setup question, only on a day with big news ahead.
@@ -91,6 +84,18 @@ struct Market {
         if let hours = session.openHours(at: now) { return "to \(clock.time(hours.closes))" }
         if let hours = session.hours(in: day), now < hours.opens { return "from \(clock.time(hours.opens))" }
         return "Closed"
+    }
+
+    /// "London, 3:00 AM to 11:30 AM", or "New York, closed" on a holiday.
+    func wholeHours(_ session: Session) -> String {
+        guard let hours = session.hours(in: day) else { return "\(session.rawValue), closed" }
+        return "\(session.rawValue), \(clock.time(hours.opens)) to \(clock.time(hours.closes))"
+    }
+
+    /// The whole session clock for VoiceOver, which can't tap an arc.
+    var spokenClock: String {
+        let sessions = Session.allCases.map { wholeHours($0) + "." }
+        return ([spokenCountdown] + sessions).joined(separator: " ")
     }
 
     /// In the middle of the session clock: "1 h 23 min of London left", "London opens in 40 min",
