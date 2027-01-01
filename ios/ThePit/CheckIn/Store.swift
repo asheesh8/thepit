@@ -73,6 +73,13 @@ final class Store {
         saved.accounts = [account] + saved.accounts.filter { $0.name != account.name }
     }
 
+    /// Today's check-in keeps pointing at an account that got a new name.
+    func rename(account old: String, to new: String) {
+        if saved.draft?.account?.name == old { saved.draft?.account?.name = new }
+        for i in saved.signed.indices where saved.signed[i].account?.name == old { saved.signed[i].account?.name = new }
+        for i in saved.accounts.indices where saved.accounts[i].name == old { saved.accounts[i].name = new }
+    }
+
     /// The accounts screen is the owner of this list; the check-in only reads it.
     func replace(accounts: [Account]) { saved.accounts = accounts }
 

@@ -69,7 +69,7 @@ struct ReviewView: View {
 
     private func row(_ day: TradingDay) -> some View {
         let closing = pit.ledger.closing(day)
-        let text: String = if let closing { closing.traded ? closing.kept?.label ?? "" : "didn’t need a trade" }
+        let text: String = if let closing { closing.traded ? closing.outcome?.label ?? "" : "didn’t need a trade" }
             else if day > pit.day { "" }
             else if day == pit.day { "still open" }
             else { pit.checkIn(on: day) == nil ? "nothing written" : "never closed it" }
@@ -130,8 +130,11 @@ struct ReviewView: View {
     @ViewBuilder private var patterns: some View {
         let days = Pattern.days(pit.store.signed, pit.ledger.book.closings).count
         let found = Pattern.find(pit.store.signed, pit.ledger.book.closings)
+        // Straight after the week's own last line, a second line would only double it.
+        let follows = habit != nil || !mistakes.isEmpty || Pattern.streak(pit.store.signed, pit.ledger.book.closings, today: pit.day) > 1
+            || pit.earlier != nil || pit.ledger.book.closings.contains { $0.day < week[0] }
         VStack(alignment: .leading, spacing: 16) {
-            Rule()
+            if follows { Rule() }
             Text("What my check-ins say").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
             if days < Pattern.checkInsNeeded {
                 Words([.app("Not enough yet. I start comparing after"), .mine("\(Pattern.checkInsNeeded) closed days."), .app("I have"), .mine("\(days).")], size: 27)
@@ -169,7 +172,7 @@ struct WeekView: View {
 
     /// Most broken first.
     private var options: [(kept: Closing.Kept, days: Int)] {
-        Closing.Kept.allCases.filter { $0 != .kept }.map { kept in (kept, closings.filter { $0.traded && $0.kept == kept }.count) }.sorted { $0.1 > $1.1 }
+        Closing.Kept.allCases.filter { $0 != .kept }.map { kept in (kept, closings.filter { $0.traded && $0.outcome == kept }.count) }.sorted { $0.1 > $1.1 }
     }
 
     var body: some View {

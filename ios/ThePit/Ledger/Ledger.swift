@@ -14,7 +14,13 @@ final class Ledger {
         var hold: Hold?
         /// A day the trader stopped before reaching a limit.
         var doneDay: TradingDay?
+        /// A day that was closed and then traded again, kept until it is closed again.
+        var reopened: Closing?
+        /// The last account and room the check-in handed over.
+        var taken: Taken?
     }
+
+    struct Taken: Codable, Equatable { var day: TradingDay; var account: Account }
 
     private(set) var book: Book
     /// The last change did not reach the phone's storage.
@@ -118,7 +124,7 @@ final class Ledger {
 
     /// What last time's self wrote for today.
     func noteForToday(_ day: TradingDay) -> (day: TradingDay, note: String)? {
-        book.closings.filter { $0.day < day }.max { $0.day < $1.day }.flatMap { $0.note.isEmpty ? nil : ($0.day, $0.note) }
+        (book.closings + [book.reopened].compactMap { $0 }).filter { $0.day < day }.max { $0.day < $1.day }.flatMap { $0.note.isEmpty ? nil : ($0.day, $0.note) }
     }
 
     // MARK: Changes
@@ -129,13 +135,17 @@ final class Ledger {
     func add(_ trade: Trade, promise: CheckIn.Promise?, now: Date = Clock.now) {
         open(trade.day)
         change { book in
+            // A trade after the close opens the day again. What was written comes back at the next close.
+            if let i = book.closings.firstIndex(where: { $0.day == trade.day }) { book.reopened = book.closings.remove(at: i) }
             book.trades.append(trade)
             if let i = book.accounts.firstIndex(where: { $0.id == trade.account }) { book.accounts[i].traded(trade.result) }
         }
         guard trade.lost else { return }
         let reason: Hold.Reason? = lossesInARow(on: trade.day) >= 2 ? .twoLosses : trade.want == .moneyBack ? .moneyBack : nil
         guard let reason else { return }
-        change { $0.hold = Hold(day: trade.day, promise: promise ?? .walkAway, reason: reason, signed: promise != nil, until: now.addingTimeInterval(15 * 60)) }
+        // They signed that two losses end the day. Wanting the money back after one only brings the walk.
+        let kept = reason == .moneyBack && promise == .stopForDay ? .walkAway : promise ?? .walkAway
+        change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(15 * 60)) }
     }
 
     /// Takes a trade back out, and out of its account unless the balance was typed since.
@@ -144,7 +154,20 @@ final class Ledger {
         change { book in
             book.trades.removeAll { $0.id == trade.id }
             if let i = book.accounts.firstIndex(where: { $0.id == trade.account }), book.accounts[i].typedAt < trade.at {
-                book.accounts[i].traded(-trade.result)
+                book.accounts[i].undo(trade.result)
+            }
+            let left = book.trades.filter { $0.day == trade.day }
+            // The reason for the walk may have been the mistake.
+            if let hold = book.hold, hold.day == trade.day {
+                let two = left.reversed().prefix { $0.lost }.count >= 2
+                if hold.reason == .twoLosses ? !two : left.last?.want != .moneyBack { book.hold = nil }
+            }
+            if let closed = book.reopened, closed.day == trade.day, left.count <= closed.count ?? 0 {
+                book.closings.append(closed)
+                book.reopened = nil
+            }
+            for i in book.closings.indices where book.closings[i].day == trade.day && book.closings[i].stop != nil {
+                book.closings[i].logged = Closing.broken(left, stop: book.closings[i].stop)
             }
         }
     }
@@ -159,6 +182,7 @@ final class Ledger {
         change { book in
             book.closings.removeAll { $0.day == closing.day }
             book.closings.append(closing)
+            if book.reopened?.day == closing.day { book.reopened = nil }
             book.hold = nil
         }
     }
@@ -179,8 +203,11 @@ final class Ledger {
 
     /// The check-in asks for one account and its room. Keep both sides saying the same number.
     func take(_ told: Account, now: Date = Clock.now) {
-        let today = TradingDay(now)
+        let today = TradingDay(now), taken = Taken(day: today, account: told)
         open(today)
+        // Reading the check-in again says nothing new. Taking the morning's room twice would erase the day's losses.
+        guard book.taken != taken else { return }
+        change { $0.taken = taken }
         if let known = account(named: told.name) {
             if known.room(on: today) != told.room { update(known.id) { $0.type(room: told.room, now: now) } }
         } else {

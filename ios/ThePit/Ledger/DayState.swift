@@ -14,6 +14,8 @@ struct DayState: Equatable {
         case loss, trades, account, chose
         /// They signed that they wouldn’t trade, and did.
         case noTrade
+        /// They closed the day, and then traded.
+        case reopened
         /// Stopping because they felt like it isn't an alarm.
         func isRed(_ ledger: Ledger) -> Bool { self != .chose || ledger.book.hold != nil }
     }
@@ -26,38 +28,50 @@ struct DayState: Equatable {
     /// Which limit is the nearest one.
     var nearest = Smallest.stop
     var net = 0
+    /// The most the day was down.
+    var low = 0
     var count = 0
     var account: PropAccount?
 
     init(checkIn: CheckIn, ledger: Ledger, day: TradingDay) {
         let trades = ledger.trades(on: day)
-        net = trades.reduce(0) { $0 + $1.result }
+        net = trades.net
+        low = trades.low
         count = trades.count
         page = .open
         if ledger.closing(day) != nil { page = .closed; return }
+        let reopened = ledger.book.reopened?.day == day, done = ledger.book.doneDay == day
         guard checkIn.signedAt != nil else {
-            page = ledger.book.hold.map { .hold($0) } ?? .notCheckedIn(started: checkIn.sleep != nil)
+            page = reopened ? .stopped(.reopened) : done ? .stopped(.chose)
+                : ledger.book.hold.map { .hold($0) } ?? .notCheckedIn(started: checkIn.sleep != nil)
             return
         }
-        account = checkIn.account.flatMap { ledger.account(named: $0.name) }
+        let main = checkIn.account.flatMap { ledger.account(named: $0.name) }
+        account = main
         if let stop = checkIn.stop {
-            // A win never buys a bigger loss.
-            left = min(stop.loss, stop.loss + net)
+            // A win never buys a bigger loss, and never reopens a day that reached its stop.
+            left = low <= -stop.loss ? 0 : min(stop.loss, stop.loss + net)
             tradesLeft = stop.trades - count
         }
-        if let room = account?.room(on: day), room < left { left = room; nearest = .account }
-        if let account, let daily = account.dailyLoss {
-            let spent = trades.filter { $0.account == account.id }.reduce(0) { $0 + $1.result }
-            if daily + min(0, spent) < left { left = daily + min(0, spent); nearest = .daily }
+        // The account from the morning, and any other one traded today.
+        let used = [main].compactMap { $0 } + ledger.book.accounts.filter { other in other.id != main?.id && trades.contains { $0.account == other.id } }
+        for account in used {
+            if let room = account.room(on: day), room < left { left = room; nearest = .account; self.account = account }
+            if let daily = account.dailyLoss {
+                let own = trades.filter { $0.account == account.id }
+                let rest = own.low <= -daily ? 0 : daily + min(0, own.net)
+                if rest < left { left = rest; nearest = .daily; self.account = account }
+            }
         }
         left = max(0, left)
         tradesLeft = max(0, tradesLeft)
 
-        if account?.failed == true { page = .stopped(.account) }
-        else if ledger.book.doneDay == day { page = .stopped(.chose) }
+        if let failed = used.first(where: \.failed) { account = failed; page = .stopped(.account) }
         else if checkIn.notTrading { page = count == 0 ? .notTrading : .stopped(.noTrade) }
         else if left == 0 { page = .stopped(nearest == .account ? .account : .loss) }
         else if tradesLeft == 0 { page = .stopped(.trades) }
+        else if reopened { page = .stopped(.reopened) }
+        else if done { page = .stopped(.chose) }
         else if let hold = ledger.book.hold { page = hold.promise == .stopForDay && hold.signed ? .stopped(.chose) : .hold(hold) }
     }
 }

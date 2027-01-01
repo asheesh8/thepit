@@ -229,6 +229,110 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(l.rooms(on: TradingDay(monday), last: "New").map(\.name), ["New", "A"])
     }
 
+    // MARK: A bad day
+
+    func testReadingTheCheckInAgainDoesNotEraseLosses() {
+        let l = ledger(), c = signed(), today = TradingDay(monday)
+        l.take(c.account!, now: monday)
+        l.add(trade(-250, on: l), promise: c.promise, now: monday)
+        l.take(c.account!, now: monday)
+        XCTAssertEqual(l.book.accounts[0].room(on: today), 450)
+        l.take(Account(name: "A", room: 400), now: monday)
+        XCTAssertEqual(l.book.accounts[0].room(on: today), 400, "A new answer still counts")
+    }
+
+    func testWinningItBackDoesNotReopenTheDay() {
+        let l = ledger(), c = signed()
+        l.add(trade(-300, on: l), promise: c.promise, now: monday)
+        l.add(trade(250, on: l), promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.loss))
+        XCTAssertEqual(state(c, l).left, 0)
+    }
+
+    func testAFailedAccountStaysFailedUntilTheFirmSaysOtherwise() {
+        let l = ledger(account(.fixed, balance: 48_100)), c = signed(), loss = trade(-100, on: l)
+        l.add(loss, promise: c.promise, now: monday)
+        l.add(trade(500, on: l), promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.account))
+        l.update(l.book.accounts[0].id) { $0.type(balance: 48_600, closed: false, now: monday) }
+        XCTAssertFalse(l.book.accounts[0].failed)
+        var told = PropAccount(name: "B", told: 50, now: monday)
+        told.traded(-50); told.traded(200)
+        XCTAssertTrue(told.failed)
+    }
+
+    func testAMistypedLossDoesNotFailTheAccount() {
+        let l = ledger(account(.fixed, balance: 48_100)), slip = trade(-1_000, on: l)
+        l.add(slip, promise: nil, now: monday)
+        XCTAssertTrue(l.book.accounts[0].failed)
+        l.remove(slip)
+        XCTAssertFalse(l.book.accounts[0].failed)
+        XCTAssertEqual(l.book.accounts[0].balance, 48_100)
+    }
+
+    func testTradingAfterTheCloseOpensTheDayAgain() {
+        let l = ledger(), c = signed(), today = TradingDay(monday)
+        func close() { l.close(Closing(day: today, traded: true, kept: .kept, note: "stop sooner", stop: c.stop, count: l.trades(on: today).count, logged: Closing.broken(l.trades(on: today), stop: c.stop))) }
+        l.add(trade(-100, on: l), promise: c.promise, now: monday); close()
+        XCTAssertEqual(state(c, l).page, .closed)
+        XCTAssertEqual(l.closing(today)?.keptLimits, true)
+        let more = trade(-50, on: l)
+        l.add(more, promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.reopened))
+        XCTAssertEqual(l.noteForToday(TradingDay(tuesday))?.note, "stop sooner")
+        l.remove(more)
+        XCTAssertEqual(state(c, l).page, .closed, "It was a mistake, so the close stands")
+        l.add(trade(-400, on: l), promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.loss))
+        close()
+        XCTAssertEqual(l.closing(today)?.keptLimits, false)
+        XCTAssertEqual(l.closing(today)?.result.spoken, "said I kept my limits, but went past my loss.")
+        XCTAssertNil(l.book.reopened)
+    }
+
+    func testWhatTheLogSaysAboutTheLimits() {
+        let l = ledger(), stop = CheckIn.Stop(loss: 300, trades: 2)
+        func said(_ results: Int...) -> Closing.Kept? { Closing.broken(results.map { trade($0, on: l) }, stop: stop) }
+        XCTAssertNil(said(-100, -200))
+        XCTAssertNil(said(-305), "Slippage on the last trade")
+        XCTAssertEqual(said(-400), .pastLoss)
+        XCTAssertEqual(said(-300, 250), .pastLoss)
+        XCTAssertEqual(said(10, 10, 10), .tooMany)
+        XCTAssertEqual(Closing.broken([trade(50, on: l)], stop: .init(loss: 0, trades: 0)), .tooMany)
+    }
+
+    func testAnotherAccountTradedTodayCounts() {
+        let l = ledger(), c = signed()
+        var other = PropAccount(name: "B", start: 50_000, maxLoss: 2_000, rule: .fixed, balance: 48_150, now: monday)
+        l.change { $0.accounts.append(other) }
+        XCTAssertEqual(state(c, l).left, 300, "Not traded today, so it says nothing")
+        var t = trade(-100, on: l); t.account = other.id
+        l.add(t, promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).left, 50)
+        XCTAssertEqual(state(c, l).account?.name, "B")
+        other = l.book.accounts[1]; t = trade(-50, on: l); t.account = other.id
+        l.add(t, promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.account))
+    }
+
+    func testStoppingWithoutACheckIn() {
+        let l = ledger(), c = CheckIn(day: TradingDay(monday))
+        l.add(trade(-100, on: l), promise: nil, now: monday)
+        l.change { $0.doneDay = TradingDay(self.monday) }
+        XCTAssertEqual(state(c, l).page, .stopped(.chose))
+    }
+
+    func testOneLossNeverBringsTheTwoLossPromise() {
+        let l = ledger(), c = signed(.stopForDay)
+        l.add(trade(-50, want: .moneyBack, on: l), promise: c.promise, now: monday)
+        XCTAssertEqual(l.book.hold?.promise, .walkAway)
+        let slip = trade(-50, want: .nextSetup, on: l)
+        l.add(slip, promise: c.promise, now: monday)
+        XCTAssertEqual(state(c, l).page, .stopped(.chose))
+        l.remove(slip)
+        XCTAssertNil(l.book.hold)
+    }
+
     // MARK: Patterns
 
     private func history(_ count: Int, short: Set<Int>, broke: Set<Int>) -> ([CheckIn], [Closing], TradingDay) {

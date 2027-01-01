@@ -48,9 +48,9 @@ struct DayView: View {
         guard closing.traded else { return [.app("I"), .mine("didn’t trade."), .app("That counts.")] + next(closing) }
         var words: [Phrase] = []
         if trades.isEmpty {
-            words = [.app("I traded and"), .mine((closing.kept?.label ?? "") + ".")]
+            words = [.app("I traded and")] + closing.result
         } else {
-            words = [.app("I traded"), .mine(trades.count.times), .app("and"), .mine((closing.kept?.label ?? "") + ".")]
+            words = [.app("I traded"), .mine(trades.count.times), .app("and")] + closing.result
             words += trades.outsidePlan
             words += promise
         }

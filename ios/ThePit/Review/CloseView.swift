@@ -12,17 +12,17 @@ struct CloseView: View {
     @State private var digits = ""
     @State private var fixing = false
 
-    init(day: TradingDay, count: Int, goal: String?) {
+    init(day: TradingDay, count: Int, goal: String?, written: String = "") {
         self.day = day
         self.count = count
         _path = State(initialValue: [goal != nil ? .goal : count > 0 ? .kept : .traded])
-        _closing = State(initialValue: Closing(day: day, traded: count > 0, goalNote: goal))
+        _closing = State(initialValue: Closing(day: day, traded: count > 0, goalNote: goal, note: written, count: count))
     }
 
     private var step: Step { path.last! }
     private var account: PropAccount? {
         let name = pit.checkIn(on: day)?.account?.name
-        return pit.ledger.book.accounts.first { $0.name == name && $0.rule != .unknown }
+        return pit.ledger.book.accounts.first { $0.name == name && $0.rule != .unknown && !$0.failed }
     }
 
     var body: some View {
@@ -46,7 +46,7 @@ struct CloseView: View {
         case .traded:
             ask(100) {
                 Tray(question: "Did you trade \(day == pit.day ? "today" : "on \(day.name)")?") {
-                    Answer(label: "didn’t trade", size: 46, height: 84) { closing.traded = false; closing.kept = nil; closing.hit = nil; go(waitingFor == nil ? .note : .waited) }
+                    Answer(label: "didn’t trade", size: 46, height: 84) { closing.traded = false; closing.kept = nil; closing.logged = nil; closing.hit = nil; go(waitingFor == nil ? .note : .waited) }
                     Answer(label: "traded, and didn’t log it", size: 33, height: 72) { closing.traded = true; closing.waited = nil; go(.kept) }
                 }
             }
@@ -54,7 +54,12 @@ struct CloseView: View {
             ask(84) {
                 Tray(question: keptQuestion) {
                     ForEach(Closing.Kept.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 36, height: 60) { closing.kept = option; go(.hit) }
+                        Answer(label: option.label, size: 36, height: 60) {
+                            closing.kept = option
+                            closing.stop = limits
+                            closing.logged = Closing.broken(pit.ledger.trades(on: day), stop: limits)
+                            go(.hit)
+                        }
                     }
                 }
             }
@@ -107,12 +112,20 @@ struct CloseView: View {
 
     private var waitingFor: String? { pit.checkIn(on: day)?.waitingFor }
 
+    /// What they signed that morning. Signing no trade means none.
+    private var limits: CheckIn.Stop? {
+        guard let checkIn = pit.checkIn(on: day) else { return nil }
+        return checkIn.notTrading ? .init(loss: 0, trades: 0) : checkIn.stop
+    }
+
     /// Put what was logged next to the question. The answer is still theirs.
     private var keptQuestion: String {
         let question = "Did you keep your limits?"
-        guard let stop = pit.checkIn(on: day)?.stop else { return question }
-        let lost = -pit.ledger.trades(on: day).reduce(0) { $0 + $1.result }
+        guard let stop = limits, count > 0 else { return question }
+        if stop.trades == 0 { return question + " You said you wouldn’t trade, and logged \(count.of("trade"))." }
+        let trades = pit.ledger.trades(on: day), lost = -trades.low
         if lost > stop.loss { return question + " You logged \(lost.dollars) lost against a \(stop.loss.dollars) stop." }
+        if Closing.broken(trades, stop: stop) == .pastLoss { return question + " You reached your \(stop.loss.dollars) stop, then traded again." }
         if count > stop.trades { return question + " You logged \(count.of("trade")) against a limit of \(stop.trades)." }
         return question
     }
@@ -129,8 +142,8 @@ struct CloseView: View {
         if step == .traded { return words + [.app("I"), .blank] }
         if closing.traded {
             words += count > 0 ? [.app("I traded"), .mine(count.times), .app("and")] : [.app("I traded and")]
-            guard step != .kept, let kept = closing.kept else { return words + [.blank] }
-            words += [.mine(kept.label + "."), .app("It hit me")]
+            guard step != .kept, closing.kept != nil else { return words + [.blank] }
+            words += closing.result + [.app("It hit me")]
             guard step != .hit, let hit = closing.hit else { return words + [.blank] }
             words.append(.mine(hit.label + "."))
             if let account {
