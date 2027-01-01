@@ -1,11 +1,15 @@
 import SwiftUI
 
 @main
+@MainActor
 struct ThePitApp: App {
-    @State private var pit = ThePitApp.make()
+    @State private var opening = Opening(
+        isUnlocked: { UIApplication.shared.isProtectedDataAvailable },
+        make: ThePitApp.make
+    )
 
     var body: some Scene {
-        WindowGroup { RootView(pit: pit) }
+        WindowGroup { OpeningView(opening: opening) }
     }
 
     private static func make() -> Pit {
