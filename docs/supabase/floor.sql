@@ -433,7 +433,7 @@ begin
 end;
 $$;
 
--- The website finds a direct chat by this same title.
+-- One direct chat for each two people, whoever opened it.
 create or replace function public.open_chat(peer uuid)
 returns uuid language plpgsql set search_path = '' as $$
 declare
@@ -441,11 +441,18 @@ declare
   found uuid;
 begin
   perform pg_advisory_xact_lock(hashtextextended(name, 1));
-  select r.id into found from public.live_rooms r where r.room_type = 'dm' and r.title = name order by r.created_at limit 1;
-  if found is null then
-    insert into public.live_rooms (title, room_type, is_public, host_id, dm_peer_id, agenda) values (name, 'dm', false, auth.uid(), peer, 'Direct message') returning id into found;
-  end if;
-  return found;
+  for attempt in 1..2 loop
+    select r.id into found from public.live_rooms r
+      where r.room_type = 'dm' and ((r.host_id = auth.uid() and r.dm_peer_id = peer) or (r.host_id = peer and r.dm_peer_id = auth.uid())) order by r.created_at limit 1;
+    if found is not null then return found; end if;
+    begin
+      insert into public.live_rooms (title, room_type, is_public, host_id, dm_peer_id, agenda) values (name, 'dm', false, auth.uid(), peer, 'Direct message') returning id into found;
+      return found;
+    exception when unique_violation then
+      -- The other person opened it on the website at the same moment.
+    end;
+  end loop;
+  raise exception 'That chat couldn''t be opened.';
 end;
 $$;
 
