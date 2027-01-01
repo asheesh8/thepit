@@ -203,11 +203,11 @@ struct AskNeedPage: View {
     var body: some View {
         Group {
             if second {
-                SayPage(left: "Ask for something", lead: "It would help me because", prompt: "my New York trades look worse", text: $details, limit: 300, back: { second = false }, cancel: leave) {
+                SayPage(left: "Ask for something", lead: "It would help me because", prompt: "I trade London", text: $details, limit: 300, back: { second = false }, cancel: leave) {
                     Main(label: working ? "Asking" : details.trimmed.isEmpty ? "Ask without a reason" : "Ask for it", action: ask).disabled(working).padding(.bottom, 12)
                 }
             } else {
-                SayPage(left: "Ask for something", lead: "I need", prompt: "to filter my log by session", text: $title, limit: Need.longestTitle, cancel: leave) {
+                SayPage(left: "Ask for something", lead: "I need", prompt: "to filter my log", text: $title, limit: Need.longestTitle, cancel: leave) {
                     if let same = Need.like(title, in: pit.floor.extras.needs ?? []).first {
                         Button { pit.floor.open(.need(same.id)) } label: {
                             VStack(alignment: .leading, spacing: 2) {
@@ -229,7 +229,7 @@ struct AskNeedPage: View {
         guard let home = pit.floor.extras.home, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ _ = try await home.ask(title.trimmed, because: details.trimmed); try await pit.floor.extras.loadNeeds() }) {
+            if await pit.floor.attempt({ _ = try await home.ask(title.trimmed.prefix(1).uppercased() + title.trimmed.dropFirst(), because: details.trimmed); try await pit.floor.extras.loadNeeds() }) {
                 pit.floor.extras.shelf = .wanted
                 leave()
             }

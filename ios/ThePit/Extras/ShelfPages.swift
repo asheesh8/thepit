@@ -149,7 +149,7 @@ struct AddLinkPage: View {
                 }
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
             case .title:
-                SayPage(left: "What shaped me", lead: "It’s called", prompt: "the 2022 mentorship", text: $title, limit: ShelfLink.longestTitle, back: { step = .address }, cancel: leave) {
+                SayPage(left: "What shaped me", lead: "It’s called", prompt: "the mentorship", text: $title, limit: ShelfLink.longestTitle, back: { step = .address }, cancel: leave) {
                     Main(label: "Next") { step = .category }.disabled(title.trimmed.isEmpty).padding(.bottom, 12)
                 }
             case .category:

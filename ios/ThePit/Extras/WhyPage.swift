@@ -15,7 +15,7 @@ struct WhyPage: View {
         Group {
             if writing || pit.store.why == nil {
                 GeometryReader { screen in
-                    SayPage(left: "Why I trade", lead: "I do this", prompt: "to pay off the house", text: $text, limit: 120, note: "I’ll see it each morning, just before I sign.",
+                    SayPage(left: "Why I trade", lead: "I do this", prompt: "to buy a house", text: $text, limit: 120, note: "I’ll see it each morning, just before I sign.",
                             cancel: { if pit.store.why == nil { done() } else { writing = false } }) {
                         HStack(spacing: 20) {
                             if pit.store.why != nil { Plain(label: "Delete it") { keep(nil) } }
