@@ -149,6 +149,17 @@ class Floor(val home: FloorHome?, private val kept: File) {
     }
 
     suspend fun loadChats() { val home = home ?: return; if (!attempt { chats = home.chats() }) chats = chats ?: emptyList() }
+    /** Looks for new messages for the mark on the tab. Nobody asked it to, so it says nothing when it can't. */
+    suspend fun checkForMessages() {
+        val home = home ?: return
+        try {
+            chats = home.chats()
+        } catch (stopped: CancellationException) {
+            throw stopped
+        } catch (_: Exception) {
+            // The next look is a minute away.
+        }
+    }
     /** Someone has written since this trader last looked. */
     val waiting get() = chats.orEmpty().any(::isNew)
 

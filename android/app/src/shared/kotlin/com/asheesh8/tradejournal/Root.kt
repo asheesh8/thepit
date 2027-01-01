@@ -82,6 +82,14 @@ fun Root(pit: Pit, platform: Platform) {
 private fun Here(pit: Pit) {
     // For my photo at the top of each tab. It says nothing when it doesn't come.
     LaunchedEffect(pit) { if (pit.floor.home?.isOpen == true && pit.floor.me == null) pit.floor.enter() }
+    // Only while the app is open, and not on the Chats tab, which looks more often itself.
+    val isSignedIn = pit.floor.me != null
+    LaunchedEffect(pit, isSignedIn, pit.tab == Tab.chats) {
+        while (isSignedIn && pit.tab != Tab.chats) {
+            pit.floor.checkForMessages()
+            pause(seconds = 60)
+        }
+    }
     val page = pit.page
     if (page == Page.Tabs) LocalPlatform.current.Back(pit.tab != Tab.today) { if (pit.earlier != null) pit.earlier = null else pit.show(Tab.today) }
     when (page) {

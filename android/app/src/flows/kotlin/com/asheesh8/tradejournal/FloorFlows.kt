@@ -56,6 +56,12 @@ abstract class FloorFlows {
         tap("Follow"); tap("See what they’ve said"); gone("I don’t follow"); shot("125-somebody")
     }
 
+    @Test fun aNewMessageShowsBeforeChatsIsOpened() = on {
+        launch("-demo", "-signed", "-floor")
+        offers("Chats, something new")
+        shot("129-new-message")
+    }
+
     @Test fun chats() = on {
         floor()
         tab("Chats"); says("NY open crew"); shot("130-chats")
