@@ -293,11 +293,7 @@ struct RulesView: View {
     private func rename(_ account: PropAccount) {
         let new = name.trimmingCharacters(in: .whitespaces)
         if !new.isEmpty, pit.ledger.account(named: new) == nil {
-            pit.ledger.change { book in
-                for i in book.accounts.indices where book.accounts[i].id == id { book.accounts[i].name = new }
-                for i in book.money.indices where book.money[i].account == account.name { book.money[i].account = new }
-                if book.taken?.account.name == account.name { book.taken?.account.name = new }
-            }
+            pit.ledger.renameAccount(id, to: new)
             pit.store.rename(account: account.name, to: new)
         }
         show(nil)

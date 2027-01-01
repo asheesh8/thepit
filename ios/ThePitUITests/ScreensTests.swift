@@ -265,8 +265,8 @@ final class ScreensTests: XCTestCase {
         tap("Skip for now"); shot("90-empty-today")
         tab("Trades"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Days"); shot("93-empty-review")
         tap("Settings"); shot("93b-settings")
-        tap("Extra check-in question, Off"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
-        tap("Learn to journal"); shot("93d-learn"); tap("Done"); tap("My data, On this iPhone"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
+        tap("Extra check-in question"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
+        tap("Learn to journal"); shot("93d-learn"); tap("Done"); tap("My account and data"); tap("My data"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
         says("checked in")
     }
 
@@ -284,7 +284,7 @@ final class ScreensTests: XCTestCase {
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }
 
-    private func openAccount(_ state: String) { tab("Days"); tap("Settings"); app.buttons.matching(NSPredicate(format: "label CONTAINS 'ThePit account' AND label CONTAINS %@", state)).firstMatch.tap() }
+    private func openAccount(_ state: String) { tab("Days"); tap("Settings"); tap("My account and data"); app.buttons.matching(NSPredicate(format: "label CONTAINS 'ThePit account' AND label CONTAINS %@", state)).firstMatch.tap() }
 
     func testThePitAccount() {
         launch("-demo", "-signed", "-server")
@@ -297,14 +297,14 @@ final class ScreensTests: XCTestCase {
         fill(password, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "correct"); tap("Sign in")
         says("Signed in as"); says("Last sent"); shot("96d-account-on")
         flip("Send my check-ins too"); says("they’re taken out of my account"); shot("96e-check-ins-too")
-        tap("Back to Settings"); shot("96l-settings"); tap("My rules, 2"); says("first five minutes"); shot("96h-rules")
-        tap("Back to Settings"); tap("My data, Here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("96f-delete-both")
-        tap("Cancel"); tap("Done")
+        tap("Back to My account and data"); shot("96m-account-and-data"); tap("Back to Settings"); shot("96l-settings"); tap("My rules"); says("first five minutes"); shot("96h-rules")
+        tap("Back to Settings"); tap("My account and data"); tap("My data"); tap("Delete everything"); says("from my ThePit account"); shot("96f-delete-both")
+        tap("Cancel"); tap("Done"); tap("Back to Settings")
         // What was written on the website is in the log, and the day's stop hasn't moved.
         tab("Trades"); says("From the website"); shot("96i-log")
         app.buttons["−$400. Long NQ. From the website."].firstMatch.tap(); says("Written on the website"); shot("96j-website-trade")
         tap("Back to Trades"); tab("Today"); says("$300"); shot("96k-stop-not-moved")
-        tab("Days"); tap("Settings"); tap("Sign out"); tap("My ThePit account, Signed out"); says("Nothing is being sent"); shot("96g-signed-out")
+        tab("Days"); tap("Settings"); tap("Sign out"); tap("My account and data"); tap("My ThePit account, Signed out"); says("Nothing is being sent"); shot("96g-signed-out")
     }
 
     func testMakingAndDeletingAnAccount() {
@@ -322,7 +322,7 @@ final class ScreensTests: XCTestCase {
         app.swipeUp(); tap("Delete my account"); says("What’s on this iPhone."); shot("97f-delete-account")
         hold()
         says("The journal works without it"); shot("97g-account-gone")
-        tap("Back to Settings"); tab("Trades"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
+        tap("Back to My account and data"); tap("Back to Settings"); tab("Trades"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
     }
 
     func testTheEmptyLogOffersWebsiteTrades() {

@@ -47,7 +47,15 @@ final class SavedFile {
         try? FileManager.default.copyItem(at: url, to: copy)
     }
 
-    /// Deletes the file and every copy set aside, because the trader asked for it. Folders next to it, such as the
+    /// Keeps the file exactly as it was when this build first opened it, so an update that goes wrong can be put right.
+    func keepCopy(before build: String) {
+        let copy = url.deletingPathExtension().appendingPathExtension("before-\(build).json")
+        guard !FileManager.default.fileExists(atPath: copy.path) else { return }
+        // The app works without the copy, and the next launch tries again.
+        try? FileManager.default.copyItem(at: url, to: copy)
+    }
+
+    /// Deletes the file and every copy kept of it, because the trader asked for it. Folders next to it, such as the
     /// ledger's charts, belong to the store that made them.
     func erase() {
         let folder = url.deletingLastPathComponent()

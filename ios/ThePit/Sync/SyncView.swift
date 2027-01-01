@@ -34,7 +34,7 @@ struct SyncView: View {
     /// An empty journal and Pit Boss lead here too.
     private var to: String {
         switch pit.beforeAccount {
-        case .settings: "Settings"
+        case .accountAndData: "My account and data"
         case .boss: "Pit Boss"
         default: pit.under
         }

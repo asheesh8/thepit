@@ -17,7 +17,7 @@ enum Page: Equatable {
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case playbook(PlaybookPage)
-    case settings, habit, learn, about, sync, pinned, blocked
+    case settings, habit, learn, accountAndData, privacyAndHelp, about, sync, pinned, blocked
     case market, newsList
     case websiteTrade(UUID)
     case boss(PitBoss.Subject), bossSettings
@@ -47,8 +47,8 @@ final class Pit {
             motion.cross()
         }
     }
-    /// The account page opens from Settings and from an empty journal, and goes back to either.
-    private(set) var beforeAccount = Page.settings
+    /// The account page opens from My account and data and from an empty journal, and goes back to either.
+    private(set) var beforeAccount = Page.accountAndData
     /// News and sessions opens from Today, My plan and Settings, and goes back to where it was.
     private(set) var beforeNews = Page.tabs
     /// The list a day was opened from: the month, or the week.
@@ -149,6 +149,11 @@ final class Pit {
         }
     }
 
+    func saveAgain() {
+        if ledger.saveFailed { ledger.save() }
+        if store.saveFailed { store.save() }
+    }
+
     func erase() {
         ledger.erase()
         boss.erase()
@@ -203,6 +208,8 @@ struct RootView: View {
             case .settings: SettingsView()
             case .habit: HabitView()
             case .learn: LearnView()
+            case .accountAndData: AccountAndDataView()
+            case .privacyAndHelp: PrivacyAndHelpView()
             case .about: AboutView()
             case .sync: SyncView()
             case .market: MarketView()
@@ -378,8 +385,8 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 top
-                if pit.ledger.saveFailed {
-                    Button { pit.ledger.save() } label: {
+                if pit.ledger.saveFailed || pit.store.saveFailed {
+                    Button { pit.saveAgain() } label: {
                         Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
                             .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12)
                     }

@@ -41,10 +41,36 @@ struct OpenedTop: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             BackBar(to: to, back: back) { EmptyView() }
-            Text(title).font(.pitButton(34)).tracking(-1).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 24).padding(.bottom, 12).accessibilityAddTraits(.isHeader)
+            LargeTitle(text: title, size: 34).padding(.horizontal, 24).padding(.bottom, 12)
             Hair()
         }
         .foregroundStyle(Color.ink)
+    }
+}
+
+/// A page's name when it may run over several lines, which stay close together at every text size.
+struct LargeTitle: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        Words([.mine(text)], size: size).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A page that scrolls under its top bar. A thin line shows while it does, so cut words don't look like a fault.
+struct ScrollUnderBar<Content: View>: View {
+    @ViewBuilder var content: Content
+    @State private var isUnderBar = false
+
+    var body: some View {
+        ScrollView {
+            content.onGeometryChange(for: Bool.self) { page in
+                page.frame(in: .scrollView).minY < -1
+            } action: { isUnderBar = $0 }
+        }
+        .overlay(alignment: .top) {
+            Hair().opacity(isUnderBar ? 1 : 0)
+        }
     }
 }

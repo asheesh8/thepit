@@ -108,8 +108,8 @@ final class FloorTests: XCTestCase {
         tap("See it as others do"); says("2 of 3 stuck to the plan"); shot("86h-as-others"); back()
         open("About me"); write("Sweeps only.", in: "How I trade, in a line or two"); shot("87f-about")
         tap("Keep it"); says("Sweeps only."); back(); says("shared trades stuck to the plan")
-        tap("Settings"); tap("People I blocked"); says("lena_es"); shot("86j-blocked")
-        tap("Unblock"); says("I haven’t blocked anyone."); back(); back(); says("shared trades stuck to the plan")
+        tap("Settings"); tap("My account and data"); tap("People I blocked"); says("lena_es"); shot("86j-blocked")
+        tap("Unblock"); says("I haven’t blocked anyone."); back(); back(); back(); says("shared trades stuck to the plan")
     }
 
     func testFollowingNobody() {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everyone this trader blocked. It opens from Settings.
+/// Everyone this trader blocked. It opens from My account and data.
 struct BlockedPage: View {
     @Environment(Pit.self) private var pit
     @State private var people: [FloorPerson]?
@@ -9,7 +9,7 @@ struct BlockedPage: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Settings") { pit.page = .settings } trailing: { EmptyView() }
+            BackBar(to: "My account and data") { pit.page = .accountAndData } trailing: { EmptyView() }
         } content: {
             ScrollView {
                 VStack(spacing: 12) {

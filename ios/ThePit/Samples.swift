@@ -15,7 +15,8 @@ enum Samples {
             defaults.removePersistentDomain(forName: "uitest")
             try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
         }
-        let store = Store(defaults: defaults), ledger = Ledger(file: file), playbook = Playbook(file: file.deletingLastPathComponent().appending(path: "playbook.json"))
+        let store = Store(file: file.deletingLastPathComponent().appending(path: "check-ins.json"), defaults: defaults)
+        let ledger = Ledger(file: file), playbook = Playbook(file: file.deletingLastPathComponent().appending(path: "playbook.json"))
         let day = TradingDay()
         if arguments.contains("-yesterday") { yesterday(store, ledger, day.previous) }
         if arguments.contains("-gym") { store.habit = .gym }

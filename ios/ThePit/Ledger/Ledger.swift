@@ -30,52 +30,32 @@ final class Ledger {
     /// The last change did not reach the phone's storage.
     private(set) var saveFailed = false
     /// There was no book to open, or this version couldn't read it. An empty book then says nothing about what was deleted.
-    @ObservationIgnored private(set) var unread = true
-    @ObservationIgnored private let file: URL?
+    @ObservationIgnored private(set) var hasNoReadableBook = true
+    @ObservationIgnored private let file: SavedFile?
 
-    /// The file is there and could not be read, so it must not be written over.
-    @ObservationIgnored private var isUnread = false
+    /// The journal is there but couldn't be opened, so an empty book is not what the trader wrote.
+    var isLocked: Bool { file?.isLocked ?? false }
 
     /// The build of the app, such as "4". Every update has a new one.
     @ObservationIgnored private let build: String
 
     init(file: URL? = Ledger.home, build: String = Ledger.appBuild) {
-        self.file = file
+        self.file = file.map { SavedFile($0) }
         self.build = build
         book = Book()
         load()
     }
 
     private func load() {
-        guard let file else { return }
-        let data: Data
+        guard let file, let data = file.read() else { return }
+        file.keepCopy(before: build)
         do {
-            data = try Data(contentsOf: file)
-            isUnread = false
-        } catch CocoaError.fileReadNoSuchFile {
-            isUnread = false
-            return
+            book = try JSONDecoder().decode(Book.self, from: data)
+            hasNoReadableBook = false
         } catch {
-            isUnread = true
-            return
-        }
-        keepCopy(of: data)
-        if let read = try? JSONDecoder().decode(Book.self, from: data) {
-            book = read
-            unread = false
-        } else {
             // Never write over a book this version cannot read.
-            let spare = file.deletingPathExtension().appendingPathExtension("unread-\(Int(Date.now.timeIntervalSince1970)).json")
-            try? FileManager.default.copyItem(at: file, to: spare)
+            file.setAside()
         }
-    }
-
-    /// The book exactly as it was when this build first opened it, so an update that goes wrong can be put right.
-    private func keepCopy(of data: Data) {
-        guard let file else { return }
-        let copy = file.deletingPathExtension().appendingPathExtension("before-\(build).json")
-        guard !FileManager.default.fileExists(atPath: copy.path) else { return }
-        try? data.write(to: copy, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }
@@ -92,13 +72,8 @@ final class Ledger {
 
     func save() {
         guard let file else { return }
-        guard !isUnread else {
-            saveFailed = true
-            return
-        }
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(book).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try file.write(JSONEncoder().encode(book))
             saveFailed = false
         } catch {
             saveFailed = true
@@ -108,19 +83,20 @@ final class Ledger {
     func erase() {
         book = Book()
         saveFailed = false
-        isUnread = false
         guard let file else { return }
-        // Also the copies kept before an update, or when a book could not be read.
-        let folder = file.deletingLastPathComponent(), stem = file.deletingPathExtension().lastPathComponent
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(stem) {
-            try? FileManager.default.removeItem(at: folder.appending(path: name))
-        }
+        file.erase()
+        // Fails when there never was a chart, and then there is nothing to delete.
+        try? FileManager.default.removeItem(at: chartFolder(beside: file))
+    }
+
+    private func chartFolder(beside file: SavedFile) -> URL {
+        file.url.deletingLastPathComponent().appending(path: "ledger-charts")
     }
 
     // MARK: Charts
 
     private func chartFile(_ id: UUID) -> URL? {
-        file?.deletingLastPathComponent().appending(path: "ledger-charts/\(id.uuidString).jpg")
+        file.map { chartFolder(beside: $0).appending(path: "\(id.uuidString).jpg") }
     }
 
     func chart(_ id: UUID) -> UIImage? { chartFile(id).flatMap { UIImage(contentsOfFile: $0.path) } }
@@ -146,7 +122,7 @@ final class Ledger {
 
     /// Move every account on to today's trading day.
     func open(_ day: TradingDay = TradingDay()) {
-        if isUnread, book == Book() { load() }
+        if isLocked, book == Book() { load() }
         change { book in
             for i in book.accounts.indices { book.accounts[i].roll(to: day) }
             if let hold = book.hold, hold.day != day { book.hold = nil }
@@ -251,6 +227,23 @@ final class Ledger {
     func update(_ account: UUID, _ edit: (inout PropAccount) -> Void) {
         change { book in
             if let i = book.accounts.firstIndex(where: { $0.id == account }) { edit(&book.accounts[i]) }
+        }
+    }
+
+    /// Gives an account a new name everywhere the journal mentions it.
+    /// Fees and payouts point to their account by name, so they have to move with it.
+    func renameAccount(_ id: UUID, to newName: String) {
+        guard let oldName = account(id)?.name else { return }
+        change { book in
+            for i in book.accounts.indices where book.accounts[i].id == id {
+                book.accounts[i].name = newName
+            }
+            for i in book.money.indices where book.money[i].account == oldName {
+                book.money[i].account = newName
+            }
+            if book.taken?.account.name == oldName {
+                book.taken?.account.name = newName
+            }
         }
     }
 
