@@ -95,15 +95,14 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
         said[items[3].id] = listOf(reply(dee, 90, "", FloorReply.Kind.callout, Callout.GoodLoss))
         for (i in items.indices) count(items[i].id)
         fun line(by: String, name: String, minutes: Long, words: String) = FloorMessage(new(), by, name, words, ago(minutes))
-        room(listOf(marcus), null, listOf(line(marcus.id, marcus.name, 31, "you still watching Asia high?"), line(mine.id, mine.name, 29, "Yes. Not touching it till it sweeps."), line(marcus.id, marcus.name, 28, "ok I’m holding you to that")))
+        room(listOf(marcus), null, listOf(line(marcus.id, marcus.name, 31, "you still watching Asia high?"), line(mine.id, mine.name, 29, "Yes. Not touching it till it sweeps."), line(marcus.id, marcus.name, 28, "ok I’m holding you to that")), MESSAGE_ROOM)
         room(listOf(marcus, dee, kofi), "NY open crew", listOf(line(dee.id, dee.name, 48, "morning"), line(kofi.id, kofi.name, 41, "flat till 9:45 for me")))
         room(listOf(dee), null, listOf(line(dee.id, dee.name, 2_900, "you said two trades"), line(mine.id, mine.name, 2_890, "that one’s on me")))
     }
 
     private fun add(name: String, bio: String, photo: String?, following: Boolean, followsMe: Boolean, planned: Int, judged: Int) =
         FloorPerson(new(), name, bio, photo, if (judged > 0) listOf("futures") else emptyList(), following, followsMe, followers = judged / 2, planned = planned, judged = judged).also { who += it }
-    private fun room(people: List<FloorPerson>, title: String?, messages: List<FloorMessage>): String {
-        val id = new()
+    private fun room(people: List<FloorPerson>, title: String?, messages: List<FloorMessage>, id: String = new()): String {
         rooms += FloorChat(id, title != null, title != null && messages.isEmpty(), title.orEmpty(), people.map { FloorChat.Who(it.id, it.name, it.photo) }, messages.lastOrNull()?.at ?: Clock.now, messages.lastOrNull())
         lines[id] = messages
         return id
@@ -188,4 +187,9 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
         else { val i = rooms.indexOfFirst { it.id == outOf }; if (i >= 0) rooms[i] = rooms[i].copy(people = rooms[i].people.filter { it.id != person }) }
     }
     override suspend fun group(title: String, people: List<String>) = room(who.filter { it.id in people }, title, emptyList())
+
+    companion object {
+        /** The chat that the sample message came from. */
+        const val MESSAGE_ROOM = "00000000-0000-0000-0000-0000000000aa"
+    }
 }

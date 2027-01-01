@@ -12,6 +12,7 @@ import com.asheesh8.tradejournal.rules.InterruptionChoices
 import com.asheesh8.tradejournal.rules.Interruptions
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.MoneyKind
+import com.asheesh8.tradejournal.rules.PhoneReach
 import com.asheesh8.tradejournal.rules.PitBoss
 import com.asheesh8.tradejournal.rules.Playbook
 import com.asheesh8.tradejournal.rules.PlaybookSync
@@ -162,10 +163,15 @@ object Home {
     /** The publishable key, which the website already shows to everyone. Never the secret one. */
     private const val KEY = ""
     val server: Server? get() = address?.let { Server(it, KEY) }
+    /** Null until there is one, and then no message reaches a closed phone. */
+    val google: GoogleProject? = null
 }
 
+/** Google's names for this app, from its Firebase page. Every app carries its own openly, so none is a secret. */
+class GoogleProject(val id: String, val appId: String, val apiKey: String, val senderId: String)
+
 /** Where the trader is, and what the app knows. One per app. */
-class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val critic: PitBoss, private val interruptionsKept: Interruptions, private val reminders: Reminders, private val scope: CoroutineScope) {
+class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val critic: PitBoss, private val interruptionsKept: Interruptions, private val reminders: Reminders, private val scope: CoroutineScope, private val reach: PhoneReach? = null) {
     /** Goes up with every change to what is kept, so the screens draw again. */
     private var changes by mutableStateOf(0)
     val store: Store get() { changes; return kept }
@@ -266,6 +272,21 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     suspend fun shareInterruptions() {
         val service = floor.home?.notices ?: return
         floor.me?.let { interruptionsKept.share(service, it.id) }
+    }
+
+    /** Lets messages reach this phone while the app is closed, if someone is signed in. */
+    suspend fun openReach() {
+        tryQuietly { reach?.open() }
+    }
+
+    /** Google reaches this phone under a new address. */
+    suspend fun moveTo(address: String) {
+        tryQuietly { reach?.moveTo(address) }
+    }
+
+    fun openChat(room: String) {
+        show(Tab.chats)
+        floor.open(FloorPage.Chat(room))
     }
 
     /** The phone reminds by itself, so it has to know the days ahead, and when one is already closed. */

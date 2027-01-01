@@ -41,7 +41,7 @@ class PitBossTest {
                 override fun read() =
                     Server.Session("ME", "a@example.com", "old", "r", Long.MAX_VALUE)
 
-                override fun save(session: Server.Session?) = true
+                override fun save(value: Server.Session?) = true
             }
         val scope = CoroutineScope(kotlin.coroutines.EmptyCoroutineContext)
         val sync =

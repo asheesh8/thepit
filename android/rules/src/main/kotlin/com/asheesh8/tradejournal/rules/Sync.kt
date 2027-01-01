@@ -77,6 +77,9 @@ class Sync(
     /** The other parts that keep their own things on the server. */
     var parts: List<SyncedPart> = emptyList()
 
+    /** Takes over ending the sign-in, for whoever still has something to say with it. */
+    var leaving: (suspend (Server.Session) -> Unit)? = null
+
     val website = Website(File(file.parentFile, "website.json"))
     /** Called after every change, so the screens can follow. */
     var changed: () -> Unit = {}
@@ -174,7 +177,12 @@ class Sync(
     suspend fun signOut() {
         val old = session
         drop()
-        if (old != null) server?.signOut(old)
+        if (old != null) leave(old)
+    }
+
+    /** Ends a sign-in on the server too. */
+    private suspend fun leave(old: Server.Session) {
+        leaving?.invoke(old) ?: server?.signOut(old)
     }
 
     private fun drop() {
@@ -212,7 +220,7 @@ class Sync(
             if (session == null) return@alone false
             try { asking { server, session -> server.deleteAccount(session) } } catch (_: Server.Failure) { return@alone false } catch (_: Stopped) { return@alone false }
             for (part in parts) part.forget(phoneToo = false)
-            drop()
+            signOut()
             forgetOwner()
             true
         }

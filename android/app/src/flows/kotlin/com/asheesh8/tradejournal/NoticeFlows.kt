@@ -126,4 +126,13 @@ abstract class NoticeFlows {
             night(false)
         }
     }
+
+    @Test
+    fun aMessageOpensItsChat() = on {
+        launch("-demo", "-signed", "-floor", "-message")
+        says("ok I’m holding you to that")
+        shot("222-chat-from-message")
+        goBack()
+        says("NY open crew")
+    }
 }

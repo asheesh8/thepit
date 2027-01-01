@@ -69,7 +69,7 @@ class SameNameTest {
         val session = Server.Session("ME", "a@example.com", "access", "refresh", Long.MAX_VALUE)
         val secrets = object : Secrets {
             override fun read() = session
-            override fun save(session: Server.Session?) = true
+            override fun save(value: Server.Session?) = true
         }
         val file = File(Files.createTempDirectory("same-name").toFile(), "account.json")
         file.writeText("""{"user":"ME","email":"a@example.com"}""")

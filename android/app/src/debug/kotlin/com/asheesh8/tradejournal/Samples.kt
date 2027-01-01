@@ -51,13 +51,16 @@ object Samples {
         val playbook = Playbook(File(folder, "playbook.json"))
         if ("-strategies" in arguments) fillPlaybook(playbook, ledger, day)
         val scope = MainScope()
-        val secrets = object : Secrets { override fun read() = Server.Session("u", "trader@example.com", "a", "b", Long.MAX_VALUE).takeIf { "-in" in arguments }; override fun save(session: Server.Session?) = true }
+        val secrets = object : Secrets { override fun read() = Server.Session("u", "trader@example.com", "a", "b", Long.MAX_VALUE).takeIf { "-in" in arguments }; override fun save(value: Server.Session?) = true }
         val account = File(folder, "account.json")
         if ("-in" in arguments) account.writeText("""{"user":"u","email":"trader@example.com"}""")
         val sync = Sync(if ("-server" in arguments) pretend(arguments) else null, account, secrets, store, ledger, scope)
         val boss = PitBoss(File(folder, "pit-boss.json"), sync, ledger)
-        return Pit(store, ledger, sync, playbook,
+        val pit = Pit(store, ledger, sync, playbook,
             Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments, "-owner" in arguments, "-notices-fail" in arguments) else null, File(folder, "floor.json")), boss, Interruptions(File(folder, "interruptions.json")), reminders, scope)
+        // As if the notification of a message was tapped.
+        if ("-message" in arguments) pit.openChat(PretendFloor.MESSAGE_ROOM)
+        return pit
     }
 
     /**

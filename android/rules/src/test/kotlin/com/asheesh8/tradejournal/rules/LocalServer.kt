@@ -51,7 +51,7 @@ abstract class LocalServer {
                 // Java on a computer can't send a PATCH this way. Android can, and the phones' own tests check it.
                 if (request.method == "PATCH") patch(request) else Server.overTheNetwork(request)
             }
-            val secrets = object : Secrets { override fun read() = kept; override fun save(session: Server.Session?) = true.also { kept = session } }
+            val secrets = object : Secrets { override fun read() = kept; override fun save(value: Server.Session?) = true.also { kept = value } }
             store = Store(File(folder, "check-ins.json")); ledger = Ledger(File(folder, "ledger.json"))
             sync = Sync(server, File(folder, "account.json"), secrets, store, ledger, scope)
         }

@@ -13,7 +13,7 @@ class FloorItemTest {
     private fun feed(answer: String): List<FloorItem> = runBlocking {
         val folder: File = Files.createTempDirectory("floor").toFile()
         val session = Server.Session("ME", "a@example.com", "access", "refresh", Long.MAX_VALUE)
-        val secrets = object : Secrets { override fun read() = session; override fun save(session: Server.Session?) = true }
+        val secrets = object : Secrets { override fun read() = session; override fun save(value: Server.Session?) = true }
         File(folder, "account.json").writeText("""{"user":"ME","email":"a@example.com"}""")
         val sync = Sync(Server("https://pit.example/", "key") { Server.Answer(200, answer) }, File(folder, "account.json"), secrets, Store(null), Ledger(null), CoroutineScope(coroutineContext))
         LiveFloor(sync).feed()

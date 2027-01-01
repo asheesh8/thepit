@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import com.asheesh8.tradejournal.rules.PushedMessage
 import com.asheesh8.tradejournal.rules.Server
 import java.io.File
 import java.time.Instant
@@ -161,13 +162,39 @@ class PhoneReminderTest {
         val waiting = shell("dumpsys alarm").decodeToString().lines()
         return waiting.count { it.trim().startsWith("RTC_WAKEUP #") && app.packageName in it }
     }
+}
 
-    private fun waitFor(what: String, until: () -> Boolean) {
-        val end = SystemClock.uptimeMillis() + 10_000
-        while (!until()) {
-            check(SystemClock.uptimeMillis() < end, what)
-            SystemClock.sleep(200)
+/** A message that Google brought while the app was closed. */
+class PhoneMessageTest {
+    private val app = instruments.targetContext
+    private val notifications = app.getSystemService(NotificationManager::class.java)
+
+    @Test
+    fun keepsTheLatestOfEachChat() {
+        letTheAppNotify()
+        val messages = MessageNotifications(app)
+        try {
+            messages.show(PushedMessage("room 1", "bo", "First"))
+            messages.show(PushedMessage("room 1", "bo", "Second"))
+            messages.show(PushedMessage("room 2", "cy in Desk", "Third"))
+            waitFor("Not both chats") { countShown("Second") == 1 && countShown("Third") == 1 }
+            same(0, countShown("First"))
+        } finally {
+            notifications.cancelAll()
         }
+    }
+
+    private fun countShown(words: String) =
+        notifications.activeNotifications.count {
+            it.notification.extras.getString(Notification.EXTRA_TEXT) == words
+        }
+}
+
+private fun waitFor(what: String, until: () -> Boolean) {
+    val end = SystemClock.uptimeMillis() + 10_000
+    while (!until()) {
+        check(SystemClock.uptimeMillis() < end, what)
+        SystemClock.sleep(200)
     }
 }
 

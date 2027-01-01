@@ -179,9 +179,13 @@ class Server(
     }
 }
 
-/** Where the sign-in is kept. The password itself is never kept. */
-interface Secrets {
-    fun read(): Server.Session?
+/** Something only this app can read. */
+interface Secret<T : Any> {
+    fun read(): T?
+
     /** Null takes it out. False when it couldn't be written. */
-    fun save(session: Server.Session?): Boolean
+    fun save(value: T?): Boolean
 }
+
+/** Where the sign-in is kept. The password itself is never kept. */
+typealias Secrets = Secret<Server.Session>

@@ -101,6 +101,7 @@ private fun Here(pit: Pit) {
         tryQuietly { pit.floor.notices.load(me) }
         tryQuietly { pit.shareInterruptions() }
     }
+    LaunchedEffect(pit, pit.sync.isOn, pit.visits) { pit.openReach() }
     // Only while the app is open, and not on the Chats tab, which looks more often itself.
     val isSignedIn = pit.floor.me != null
     LaunchedEffect(pit, isSignedIn, pit.tab == Tab.chats) {

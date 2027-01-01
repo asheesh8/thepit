@@ -3,7 +3,8 @@ package com.asheesh8.tradejournal
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import com.asheesh8.tradejournal.rules.Secrets
+import com.asheesh8.tradejournal.rules.Goodbye
+import com.asheesh8.tradejournal.rules.Secret
 import com.asheesh8.tradejournal.rules.Server
 import com.asheesh8.tradejournal.rules.json
 import java.io.File
@@ -15,10 +16,17 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.serialization.KSerializer
 
-/** Keeps the sign-in locked with a key that never leaves the phone's own key store. It is left out of every backup. */
-class PhoneSecrets(context: Context) : Secrets {
-    private val file = File(context.noBackupFilesDir, "session")
+/** The sign-in of whoever uses this phone. */
+class PhoneSecrets(context: Context) : PhoneSecret<Server.Session>(context, "session", Server.Session.serializer())
+
+/** The sign-in that just ended, until the server has heard about it. */
+class PhoneGoodbyes(context: Context) : PhoneSecret<Goodbye>(context, "goodbye", Goodbye.serializer())
+
+/** Kept in a file, locked with a key that never leaves the phone's own key store. It is left out of every backup. */
+open class PhoneSecret<T : Any>(context: Context, name: String, private val serializer: KSerializer<T>) : Secret<T> {
+    private val file = File(context.noBackupFilesDir, name)
 
     private fun key(): SecretKey {
         val keys = KeyStore.getInstance(STORE).apply { load(null) }
@@ -29,20 +37,20 @@ class PhoneSecrets(context: Context) : Secrets {
         }.generateKey()
     }
 
-    /** A sign-in that can't be unlocked is as good as none: the trader signs in again. */
-    override fun read(): Server.Session? = attempt {
+    /** What can't be unlocked is as good as none: the trader signs in again. */
+    override fun read(): T? = attempt {
         if (!file.exists()) return null
         val bytes = file.readBytes()
         val cipher = Cipher.getInstance(FORM).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV)) }
-        json.decodeFromString(Server.Session.serializer(), cipher.doFinal(bytes, IV, bytes.size - IV).decodeToString())
+        json.decodeFromString(serializer, cipher.doFinal(bytes, IV, bytes.size - IV).decodeToString())
     }
 
-    override fun save(session: Server.Session?): Boolean {
-        if (session == null) { file.delete(); return true }
+    override fun save(value: T?): Boolean {
+        if (value == null) { file.delete(); return true }
         return attempt {
             val cipher = Cipher.getInstance(FORM).apply { init(Cipher.ENCRYPT_MODE, key()) }
             val next = File(file.path + ".next")
-            next.writeBytes(cipher.iv + cipher.doFinal(json.encodeToString(Server.Session.serializer(), session).toByteArray()))
+            next.writeBytes(cipher.iv + cipher.doFinal(json.encodeToString(serializer, value).toByteArray()))
             next.renameTo(file)
         } ?: false
     }

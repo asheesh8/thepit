@@ -1,8 +1,10 @@
 package com.asheesh8.tradejournal.rules
 
+import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.jsonArray
 import org.junit.Assume
 import org.junit.Before
 
@@ -43,5 +45,40 @@ class NoticesServerTest : LocalFloor() {
         repeat(2) {
             ann.floor.notices.saveChoices(InterruptionChoices(calls = false, groups = true))
         }
+    }
+
+    /** Google's line, which hands out one address. */
+    private object Line : MessageLine {
+        override fun open() {}
+
+        override fun close() {}
+    }
+
+    private class Goodbyes : Secret<Goodbye> {
+        var kept: Goodbye? = null
+
+        override fun read() = kept
+
+        override fun save(value: Goodbye?) = true.also { kept = value }
+    }
+
+    @Test
+    fun theServerTakesAndForgetsThePhone() = test {
+        val ann = trader("ann")
+        val goodbyes = Goodbyes()
+        val reach = PhoneReach(ann.phone.sync, Line, goodbyes, "com.example.app", isTest = true)
+        // As long as Google's are.
+        val address = UUID.randomUUID().toString().replace("-", "").take(22)
+        reach.moveTo(address)
+        assertEquals(1, countPhones(address))
+        ann.phone.sync.signOut()
+        assertEquals(0, countPhones(address))
+        assertEquals(null, goodbyes.kept)
+    }
+
+    /** Nobody signed in may look this up, so it asks with the throwaway server's own key. */
+    private fun countPhones(address: String): Int {
+        val answer = call("rest/v1/devices?token=eq.$address", null, System.getenv("SERVICE"), "GET")
+        return json.parseToJsonElement(answer).jsonArray.size
     }
 }
