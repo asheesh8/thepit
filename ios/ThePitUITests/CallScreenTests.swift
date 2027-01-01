@@ -82,7 +82,11 @@ final class CallScreenTests: XCTestCase {
         launch("-talking", "-chart", "-camera")
         says("Their screen"); shot("08c-chart", after: 2)
         tap("Keep using the app"); says("On a call with marcus"); shot("09c-picture", after: 1.5)
-        XCTAssertFalse(app.buttons["Their screen"].frame.intersects(find("$300").frame), "The picture covers what I can still lose")
+        let picture = app.buttons["Their screen"]
+        XCTAssertTrue(picture.exists, "There should be room for the picture")
+        for words in ["$300", "left to lose today", "My plan"] {
+            XCTAssertFalse(picture.frame.intersects(find(words).frame), "The picture covers: \(words)")
+        }
     }
 
     func testWhatCanInterruptMeWithoutAnAccount() {

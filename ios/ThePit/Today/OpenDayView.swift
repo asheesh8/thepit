@@ -37,15 +37,17 @@ struct OpenDayView: View {
     /// With the largest text the page scrolls, so my own note goes last: what has to be seen stays in sight.
     private func page(isShort: Bool, aside: Aside?) -> some View {
         let noteGoesLast = textSize.isAccessibilitySize && aside?.isNote == true
+        // The small picture of a call stands under the number, so the page makes room for it there.
+        let hasCallPicture = pit.calls.pictureOverApp != nil
         return VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 8).frame(maxHeight: 84)
+            Spacer(minLength: 8).frame(maxHeight: hasCallPicture ? 8 : 84)
             // A smaller number leaves room for the whole plan. It is still the biggest thing on the page.
             Tally(value: state.left, largest: isShort && textSize.isAccessibilitySize ? 108 : 158)
             Words(meaning, size: 25).padding(.top, 20)
-            if let stop = pit.checkIn.stop, hasMoved, !textSize.isAccessibilitySize, !isShort || aside == nil {
+            if let stop = pit.checkIn.stop, hasMoved, !textSize.isAccessibilitySize, !isShort || aside == nil, !hasCallPicture {
                 LimitRuler(stop: stop.loss, left: state.left).padding(.top, 22)
             }
-            Spacer(minLength: 20)
+            Spacer(minLength: 20).leavesRoomForCallPicture()
             if let aside, !noteGoesLast { asideWords(aside) }
             Hair()
             lastLine
