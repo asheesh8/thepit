@@ -105,7 +105,7 @@ struct RootView: View {
             case .about: AboutView()
             }
         }
-        .overlay { MotionLayer(motion: pit.motion) }
+        .overlay { MotionLayer(motion: pit.motion).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
         .environment(pit)
         .environment(pit.motion)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)

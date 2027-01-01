@@ -255,7 +255,7 @@ struct Line: View {
         }
         // The first keyboard takes a moment to load and holds everything up, so the page shows first.
         .task {
-            try? await Task.sleep(for: .seconds(motion?.moving == true ? 0.6 * Motion.pace : 0.05))
+            try? await Task.sleep(for: .seconds(motion?.moving == true ? 0.4 * Motion.pace : 0.05))
             focused = true
         }
     }

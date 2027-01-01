@@ -78,13 +78,19 @@ struct LogView: View {
                     }
                 }
             case .logged:
-                Tray { Text("Logged.").font(.pitBold(46)).tracking(-1.1).modifier(Arrives()).frame(minHeight: 168, alignment: .topLeading) }
+                Tray { Text("Logged.").font(.pitBold(46)).tracking(-1.1).modifier(Arrives()).frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading) }
+                    .task {
+                        try? await Task.sleep(for: .seconds(0.55 * Motion.pace))
+                        if !Task.isCancelled { pit.show(.today) }
+                    }
             }
         }
         .onAppear {
             account = pit.checkIn.account.flatMap { pit.ledger.account(named: $0.name)?.id } ?? pit.ledger.book.accounts.first?.id
             side = pit.ledger.book.trades.last?.side ?? .long
         }
+        // No need to wait for it.
+        .gesture(TapGesture().onEnded { pit.show(.today) }, including: step == .logged ? .all : .subviews)
         .sensoryFeedback(.selection, trigger: path.count)
     }
 
@@ -118,10 +124,9 @@ struct LogView: View {
     private var largest: CGFloat {
         switch step {
         case .kind: 124
-        case .amount: 112
-        case .market: 84
-        case .plan: 72
-        default: 56
+        case .amount: 96
+        case .market, .plan: 76
+        default: 60
         }
     }
 
@@ -209,16 +214,13 @@ struct LogView: View {
 
     private func next() { if kind == .lost { go(.want) } else { save() } }
 
-    /// Saved at once. The last answer lands in the sentence before Today takes over.
+    /// Saved at once. Today takes over as soon as the last answer has landed in the sentence.
     private func save() {
         let result = kind == .lost ? -amount : kind == .made ? amount : 0
         let trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
                           inPlan: inPlan ?? true, tag: tag, handled: handled, want: want)
         pit.ledger.add(trade, promise: pit.checkIn.signedAt == nil ? nil : pit.checkIn.promise)
         go(.logged)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1 * Motion.pace) {
-            if case .log = pit.page { pit.show(.today) }
-        }
     }
 }
 
