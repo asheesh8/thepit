@@ -54,9 +54,8 @@ enum Samples {
             case "pit-boss":
                 // Long enough to see that it is reading.
                 try await Task.sleep(for: .seconds(2))
-                if ProcessInfo.processInfo.arguments.contains("-boss-done") { return (Data(), 429) }
-                reply = ProcessInfo.processInfo.arguments.contains("-boss-help")
-                    ? ["text": "This matters more than any trade. You don’t have to carry it alone.\n\nPlease talk to someone you trust today, or to one of the people below."] : roast
+                guard let answer = pitBossAnswer else { return (Data(), 429) }
+                reply = answer
             case "profiles": reply = query.contains("eq.taken") ? [["id": UUID().uuidString]] : []
             case "entries":
                 func trade(_ n: Int, _ symbol: String, _ side: String, _ pnl: Double?, _ text: String, hoursAgo: Double) -> [String: Any] {
@@ -76,13 +75,30 @@ enum Samples {
         }
     }
 
+    /// Nil once Pit Boss is done for the day.
+    private static var pitBossAnswer: [String: Any]? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-boss-done") { return nil }
+        return arguments.contains("-boss-help") ? kindWords : critique
+    }
+
     /// Written by hand for pictures. No AI was asked.
-    private static let roast: [String: Any] = ["text": "You had a plan. You chased anyway.", "parts": [
-        "verdict": "You had a plan. You chased anyway.",
-        "happened": "You said you’d wait for a sweep of Asia high, then a 5-minute entry. This trade had neither. You wrote “chased it” yourself, so you knew before the $100 was gone.",
-        "right": "You logged it straight away, and you wanted your next setup, not your money back.",
-        "next": "Before you click, say the setup out loud. If you can’t name it, it isn’t in your plan.",
-    ]]
+    private static let critique: [String: Any] = [
+        "text": "You had a plan. You chased anyway.",
+        "parts": [
+            "verdict": "You had a plan. You chased anyway.",
+            "happened": "You said you’d wait for a sweep of Asia high, then a 5-minute entry. This trade had neither. "
+                + "You wrote “chased it” yourself, so you knew before the $100 was gone.",
+            "right": "You logged it straight away, and you wanted your next setup, not your money back.",
+            "next": "Before you click, say the setup out loud. If you can’t name it, it isn’t in your plan.",
+        ],
+    ]
+
+    /// What comes back when a trader writes that they are in trouble. Also written by hand.
+    private static let kindWords: [String: Any] = [
+        "text": "This matters more than any trade. You don’t have to carry it alone.\n\n"
+            + "Please talk to someone you trust today, or to one of the people below.",
+    ]
 
     private static func checkIn(_ day: TradingDay, at date: Date? = nil, sleep: CheckIn.Sleep = .sixToSeven, push: CheckIn.Push = .nothing,
                                 argument: CheckIn.Argument = .no, mood: CheckIn.Mood = .calm, habit: Habit.Answer? = nil) -> CheckIn {
