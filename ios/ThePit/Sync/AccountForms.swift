@@ -20,16 +20,23 @@ extension Sync.SignInProblem {
     }
 }
 
+/// A word at the right edge that can be tapped anywhere in a finger's width around it, not just on its letters.
+struct Roomy: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
+    }
+}
+
 /// One line to type in, on red.
 private struct Field<Input: View>: View {
     @ViewBuilder let input: Input
     var body: some View {
-        input.font(.pitBold(26)).tint(.white).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
+        input.font(.pitBold(26)).tint(Color.panelMark).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
             .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
     }
 }
 
-private func hint(_ text: String) -> Text { Text(text).foregroundStyle(.white.opacity(0.8)) }
+private func hint(_ text: String) -> Text { Text(text).foregroundStyle(Color.panelInk.opacity(0.8)) }
 
 struct SignInView: View {
     let done: () -> Void
@@ -56,9 +63,9 @@ struct SignInView: View {
                         .focused($focus, equals: .name).onSubmit { focus = .password }.accessibilityLabel("Email or username")
                     HStack {
                         SecureField("", text: $password, prompt: hint("Password"))
-                            .font(.pitBold(26)).tint(.white).textContentType(.password).submitLabel(.go)
+                            .font(.pitBold(26)).tint(Color.panelMark).textContentType(.password).submitLabel(.go)
                             .focused($focus, equals: .password).onSubmit(signIn).accessibilityLabel("Password")
-                        Button("I forgot it") { forgot = true }.font(.pitLabel(16)).frame(minWidth: 44, minHeight: 52)
+                        Button("I forgot it") { forgot = true }.font(.pitLabel(16)).buttonStyle(Roomy())
                     }
                     .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
                     Main(label: working ? "Signing in" : "Sign in", action: signIn).disabled(!ready).padding(.vertical, 12)
@@ -132,7 +139,8 @@ struct SignUpView: View {
     @Environment(Pit.self) private var pit
     private enum Step { case name, rest, email }
     @State private var step = Step.name
-    @State private var name = ""
+    /// As typed. Changing it under someone's fingers loses letters, so the sentence above shows what it becomes.
+    @State private var wanted = ""
     @State private var typed = ""
     @State private var password = ""
     @State private var problem: String?
@@ -140,6 +148,7 @@ struct SignUpView: View {
     @FocusState private var focus: Place?
     private enum Place { case name, email, password }
 
+    private var name: String { Sync.username(wanted) }
     private var email: String { typed.trimmingCharacters(in: .whitespaces) }
     private var ready: Bool { email.contains("@") && !password.isEmpty && !working }
 
@@ -148,9 +157,9 @@ struct SignUpView: View {
         case .name:
             Asking(left: "New account", cancel: done, phrases: [.app("Call me"), name.isEmpty ? .blank : .mine(name)], largest: 84) {
                 Tray(question: problem ?? "Other traders see this name on the website. Letters, numbers and _.") {
-                    Field { TextField("", text: $name, prompt: hint("Username")) }
+                    Field { TextField("", text: $wanted, prompt: hint("Username")) }
                         .textContentType(.username).keyboardType(.asciiCapable).submitLabel(.next)
-                        .onChange(of: name) { _, new in name = Sync.username(new) }
+                        .onChange(of: wanted) { problem = nil }
                         .focused($focus, equals: .name).onSubmit(check).accessibilityLabel("Username")
                     Main(label: working ? "Checking" : name.count < 3 ? "At least 3 letters" : "Next", action: check).disabled(name.count < 3 || working).padding(.vertical, 12)
                 }

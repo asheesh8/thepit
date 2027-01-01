@@ -220,11 +220,11 @@ final class ScreensTests: XCTestCase {
         tap("Cancel"); tap("Make an account")
         let name = app.textFields["Username"]
         fill(name, "Taken"); tap("Next"); says("already has that name"); shot("97c-taken")
-        fill(name, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Asia High"); says("asiahigh"); shot("97d-name")
+        fill(name, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Asia High"); shot("97d-name"); says("asiahigh")
         tap("Next"); fill(app.textFields["Email"], "trader@example.com"); fill(app.secureTextFields["New password"], "correct"); shot("97e-email-password")
         tap("Make my account"); says("Signed in as")
         app.swipeUp(); tap("Delete my account"); says("What’s on this iPhone stays here"); shot("97f-delete-account")
-        app.buttons["hold"].press(forDuration: 2)
+        hold()
         says("Keep a copy"); shot("97g-account-gone")
         tap("Done"); tab("Log"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
     }

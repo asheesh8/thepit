@@ -51,20 +51,20 @@ struct WebsiteTradeView: View {
         if let entry = pit.sync.website.trades(besides: pit.ledger.book.trades).first(where: { $0.id == id }) {
             Screen {
                 TopBar(left: "\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))") {
-                    Button("Done") { pit.page = .tabs }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    Button("Done") { pit.page = .tabs }.buttonStyle(Roomy())
                 }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Words([.mine(entry.amount + (entry.result == nil ? "." : "")), .app(entry.what)], size: 50)
                         if !entry.reflection.isEmpty { Rule(); Text(entry.reflection).font(.custom(PitFont.regular, size: 24, relativeTo: .body)).textSelection(.enabled) }
-                        Text("Written on the website, so it’s changed there. It doesn’t count toward my stop or my patterns here.").font(.pitLabel(16))
+                        Text("Written on the website, so it’s changed there. It doesn’t count toward my stop or my patterns here.").font(.pitLabel(16)).foregroundStyle(Color.soft)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                 }
             } panel: {}
         } else {
-            Color.white.onAppear { pit.page = .tabs }
+            Color.paper.onAppear { pit.page = .tabs }
         }
     }
 }
@@ -75,7 +75,7 @@ struct PinnedView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "My rules") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "My rules") { Button("Done") { pit.page = .settings }.buttonStyle(Roomy()) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -84,7 +84,7 @@ struct PinnedView: View {
                         Words([.mine(rule.body)], size: 32)
                     }
                     Rule()
-                    Text("Pinned on the website, and changed there.").font(.pitLabel(16))
+                    Text("Pinned on the website, and changed there.").font(.pitLabel(16)).foregroundStyle(Color.soft)
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
