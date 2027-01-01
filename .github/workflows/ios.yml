@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   test:
+    if: ${{ !contains(github.event.head_commit.message, '[film only]') }}
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
@@ -80,6 +81,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
+    if: ${{ !contains(github.event.head_commit.message, '[film only]') }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:
@@ -92,29 +94,30 @@ jobs:
           set -o pipefail
           xcodebuild archive -project ThePit.xcodeproj -scheme ThePit -configuration Release -destination "generic/platform=iOS" -archivePath ThePit.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*\.swift|ARCHIVE"
 
-  # Films the whole day in real time, only when a commit message asks for it. It never fails the run.
+  # Films the words moving, only when a commit message asks for it. It never fails the run.
+  # [film only] skips the tests, for trying out a movement quickly.
   film:
-    if: contains(github.event.head_commit.message, '[film]')
-    needs: [test, release]
+    if: contains(github.event.head_commit.message, '[film')
     runs-on: macos-26
     timeout-minutes: 30
-    continue-on-error: true
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
-      - name: Film the day
+      - name: Film the words
         run: |
           id=$(xcrun simctl create "Pit film" "iPhone 17")
           sudo systemsetup -settimezone America/New_York >/dev/null 2>&1 || true
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
           xcrun simctl status_bar "$id" override --time 10:07 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           set -- -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-          xcodebuild build-for-testing "$@" | grep -E "error:|BUILD" || true
+          set -o pipefail
+          xcodebuild build-for-testing "$@" 2>&1 | grep -E "error:|warning: .*\.swift|BUILD"
+          set +o pipefail
           xcrun simctl io "$id" recordVideo --codec h264 --force day.mov & film=$!
           sleep 3
-          xcodebuild test-without-building "$@" -only-testing:ThePitUITests/ScreensTests/testAWholeFirstDay | grep -E "error:|Test Case|TEST" || true
+          TEST_RUNNER_FILM=1 xcodebuild test-without-building "$@" -only-testing:ThePitUITests/ScreensTests/testFilm 2>&1 | grep -E "error:|Test Case|TEST" || true
           kill -INT $film; wait $film || true
           avconvert --preset Preset960x540 --source day.mov --output day.mp4 --replace
           ls -l day.mov day.mp4

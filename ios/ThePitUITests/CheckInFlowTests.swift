@@ -11,7 +11,8 @@ final class CheckInFlowTests: XCTestCase {
     }
 
     private func shot(_ name: String) {
-        Thread.sleep(forTimeInterval: 0.4)
+        // The words have landed by then.
+        Thread.sleep(forTimeInterval: 1)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways

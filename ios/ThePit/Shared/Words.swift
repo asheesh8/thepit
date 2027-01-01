@@ -210,7 +210,7 @@ struct Asking<Answers: View>: View {
                 }
                 .font(.pitLabel(15))
                 .padding(.horizontal, 24)
-                SentenceView(phrases: phrases, largest: largest, ink: .pit)
+                SentenceView(phrases: phrases, largest: largest, ink: .pit, moves: true)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
                     .padding(.bottom, 14)
@@ -218,7 +218,7 @@ struct Asking<Answers: View>: View {
             }
         }
         .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .background { Paper() }
     }
 }
 
@@ -258,11 +258,11 @@ struct HoldPage: View {
     @State private var holding = false
     @State private var letGo = false
     @Environment(\.accessibilityReduceMotion) private var still
-    private let seconds = 1.2
+    private let seconds = 1.2 * Motion.pace
 
     var body: some View {
         ZStack {
-            page(.pit, .white, label)
+            page(.pit, .white, label, moves: true)
             page(.white, .pit, "Keep holding")
                 .mask { Rise(amount: still || holding ? 1 : 0).ignoresSafeArea() }
                 .opacity(still && !holding ? 0 : 1)
@@ -273,7 +273,7 @@ struct HoldPage: View {
         .sensoryFeedback(.impact, trigger: holding) { _, now in now }
     }
 
-    private func page(_ ink: Color, _ paper: Color, _ label: String) -> some View {
+    private func page(_ ink: Color, _ paper: Color, _ label: String, moves: Bool = false) -> some View {
         VStack(spacing: 0) {
             TopBar(left: left) {
                 HStack(spacing: 20) {
@@ -281,7 +281,7 @@ struct HoldPage: View {
                     Button("Cancel", action: cancel).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                 }
             }
-            SentenceView(phrases: phrases, largest: 50, ink: ink)
+            SentenceView(phrases: phrases, largest: 50, ink: ink, moves: moves)
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
             if letGo {
                 Button("Can’t hold? Tap here instead", action: done).font(.pitLabel(17)).frame(maxWidth: .infinity, minHeight: 48)
@@ -290,7 +290,7 @@ struct HoldPage: View {
                 .font(.pitBold(30)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 76)
                 .foregroundStyle(.white)
-                .background(Color.pit.ignoresSafeArea(edges: .bottom))
+                .modifier(PanelBack(moves: moves))
                 .contentShape(Rectangle())
                 .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: done) { now in
                     if holding, !now { letGo = true }
@@ -303,7 +303,7 @@ struct HoldPage: View {
                 .accessibilityIdentifier("hold")
         }
         .foregroundStyle(ink)
-        .background(paper.ignoresSafeArea())
+        .background { if moves { Paper() } else { paper.ignoresSafeArea() } }
     }
 }
 

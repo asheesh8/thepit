@@ -81,6 +81,7 @@ final class Pit {
 
 struct RootView: View {
     let pit: Pit
+    @State private var motion = Motion()
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -112,7 +113,10 @@ struct RootView: View {
             case .about: AboutView()
             }
         }
+        .overlay { MotionLayer(motion: motion) }
         .environment(pit)
+        .environment(motion)
+        .onChange(of: pit.page) { motion.stop() }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .preferredColorScheme(pit.red ? .dark : .light)
         .onChange(of: phase) { _, now in if now == .active { pit.refresh() } }
@@ -172,6 +176,6 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
             .fitted(to: screen.size)
         }
         .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .background { Paper() }
     }
 }

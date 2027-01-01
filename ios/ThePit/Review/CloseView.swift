@@ -6,6 +6,7 @@ struct CloseView: View {
     let day: TradingDay
     let count: Int
     @Environment(Pit.self) private var pit
+    @Environment(Motion.self) private var motion: Motion?
     @State private var path: [Step]
     @State private var closing: Closing
     @State private var balance: Int?
@@ -164,9 +165,10 @@ struct CloseView: View {
 
     private func go(_ next: Step) {
         if next == .sign { closing.note = closing.note.trimmingCharacters(in: .whitespacesAndNewlines) }
+        motion?.move()
         path.append(next)
     }
-    private func back() { if fixing { fixing = false } else { path.removeLast() } }
+    private func back() { motion?.move(); if fixing { fixing = false } else { path.removeLast() } }
     private func cancel() { pit.page = .tabs }
 
     private func save() {

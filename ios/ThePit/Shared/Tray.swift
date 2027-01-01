@@ -9,7 +9,7 @@ struct Tray<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let question {
-                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8).modifier(Arrives()).accessibilityAddTraits(.isHeader)
             }
             content
         }
@@ -19,7 +19,7 @@ struct Tray<Content: View>: View {
         // iPhones with a Home button have no space of their own at the bottom.
         .padding(.bottom, scale < 0.9 ? 12 : 4)
         .foregroundStyle(.white)
-        .background(Color.pit.ignoresSafeArea(edges: .bottom))
+        .modifier(PanelBack())
     }
 }
 
@@ -44,14 +44,18 @@ struct Answer: View {
     let height: CGFloat
     let action: () -> Void
     @Environment(\.pitScale) private var scale
+    @Environment(Motion.self) private var motion: Motion?
+    @State private var id = UUID()
 
     var body: some View {
-        Button(action: action) {
+        Button { motion?.lift(id); action() } label: {
             Text(label)
                 .font(.pitBold(size * max(scale, 0.8)))
                 .tracking(-0.025 * size)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .modifier(Arrives())
+                .modifier(Lifts(id: id, text: label))
                 .frame(maxWidth: .infinity, minHeight: max(44, height * scale), alignment: .leading)
                 .contentShape(Rectangle())
         }
@@ -63,18 +67,23 @@ struct Main: View {
     let label: String
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    @Environment(Motion.self) private var motion: Motion?
+    @State private var id = UUID()
 
     var body: some View {
-        Button(action: action) {
+        Button { motion?.lift(id); action() } label: {
             Text(label)
                 .font(.pitButton(21))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .modifier(Lifts(id: id, text: label, leaves: false))
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 58)
                 .foregroundStyle(enabled ? Color.pit : .white)
                 .background(enabled ? .white : .clear)
                 .overlay { if !enabled { Rectangle().strokeBorder(.white, lineWidth: 2) } }
+                .modifier(Arrives())
+                .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
     }
@@ -86,7 +95,7 @@ struct Plain: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label).font(.pitButton(20)).lineLimit(1).minimumScaleFactor(0.7).frame(minHeight: 50).contentShape(Rectangle())
+            Text(label).font(.pitButton(20)).lineLimit(1).minimumScaleFactor(0.7).modifier(Arrives()).frame(minHeight: 50).contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
     }

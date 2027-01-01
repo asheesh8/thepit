@@ -16,6 +16,7 @@ struct LogView: View {
     private enum Step { case kind, amount, market, plan, tag, handled, want }
 
     @Environment(Pit.self) private var pit
+    @Environment(Motion.self) private var motion: Motion?
     @State private var kind: Kind?
     @State private var path: [Step]
     @State private var digits = ""
@@ -195,10 +196,10 @@ struct LogView: View {
 
     // MARK: Moving
 
-    private func go(_ step: Step) { path.append(step) }
+    private func go(_ step: Step) { motion?.move(); path.append(step) }
 
     private func back() {
-        if choosing != .market { choosing = .market } else { path.removeLast() }
+        if choosing != .market { choosing = .market } else { motion?.move(); path.removeLast() }
     }
 
     private func next() { if kind == .lost { go(.want) } else { save(nil) } }

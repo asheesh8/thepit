@@ -13,7 +13,8 @@ final class ScreensTests: XCTestCase {
     }
 
     private func shot(_ name: String) {
-        Thread.sleep(forTimeInterval: 0.4)
+        // The words have landed by then.
+        Thread.sleep(forTimeInterval: 1)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -87,6 +88,28 @@ final class ScreensTests: XCTestCase {
         app.terminate()
         launch("-demo"); tap("Skip for now")
         says("checked in"); shot("63-morning")
+    }
+
+    /// Answers can be tapped while the words of the last one are still flying.
+    func testQuickAnswers() {
+        launch()
+        for answer in ["5 to 6 hours", "calm", "Nothing is pushing me", "No", "sober and well", "an opening range break"] { app.buttons[answer].firstMatch.tap() }
+        let sentence = app.descendants(matching: .any)["sentence"].firstMatch
+        XCTAssertTrue(sentence.label.hasPrefix("I slept 5 to 6 hours. I’m calm. Nothing is pushing me. I argued with no one. I’m sober and well. I’m waiting for an opening range break, then a 5-minute entry."), sentence.label)
+    }
+
+    /// Only the film job runs this, in slow motion.
+    func testFilm() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["FILM"] != nil)
+        func pick(_ label: String, wait: Double = 7) { tap(label); Thread.sleep(forTimeInterval: wait) }
+        launch("-yesterday", "-slow"); Thread.sleep(forTimeInterval: 4)
+        pick("5 to 6 hours"); pick("tired"); pick("I want to make back a loss", wait: 9); pick("Keep going anyway"); pick("Yes, and we made it right")
+        pick("sober and well"); pick("a liquidity sweep"); pick("Asia high"); pick("Yes, $700 left"); pick("Stop at $300 or 2 trades"); pick("I walk away for 15 minutes", wait: 10)
+        app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 8); Thread.sleep(forTimeInterval: 5)
+        tap("Start the day"); Thread.sleep(forTimeInterval: 5)
+        tap("Lost"); for digit in "100" { tap(String(digit)) }
+        Thread.sleep(forTimeInterval: 2)
+        pick("I lost $100"); pick("MNQ"); pick("not in my plan"); pick("chased it")
     }
 
     /// One real day with nothing filled in beforehand: check in, lose twice, walk away, close, read it back.
