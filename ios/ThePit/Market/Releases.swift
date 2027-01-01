@@ -21,6 +21,8 @@ struct Release: Equatable {
             }
         }
 
+        var midSentence: String { name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name }
+
         var meaning: String {
             switch self {
             case .jobs: "How many people found work last month."

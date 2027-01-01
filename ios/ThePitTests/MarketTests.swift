@@ -56,8 +56,8 @@ final class MarketTests: XCTestCase {
     }
 
     func testTheCheckInOnlySpeaksUpOnABigDay() {
-        XCTAssertEqual(plain(market("2027-01-13T12:20:00Z").warning), "CPI is at 8:30 AM. Price can jump past a stop.")
-        XCTAssertEqual(plain(market("2027-01-13T02:00:00Z").warning), "CPI is tomorrow at 8:30 AM. Price can jump past a stop.")
+        XCTAssertEqual(plain(market("2027-01-13T12:20:00Z").warning), "CPI is at 8:30 AM. Stops can slip.")
+        XCTAssertEqual(plain(market("2027-01-13T02:00:00Z").warning), "CPI is tomorrow at 8:30 AM. Stops can slip.")
         XCTAssertNil(market("2027-01-13T14:00:00Z").warning, "It is already out")
         XCTAssertNil(market("2027-01-15T12:00:00Z").warning, "Retail sales isn’t a big one")
     }

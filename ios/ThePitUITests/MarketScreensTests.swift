@@ -38,7 +38,7 @@ final class MarketScreensTests: XCTestCase {
     /// CPI day, January 13, 2027, 8:05 AM in New York.
     func testBigNews() {
         launch(["-demo", "-signed"], at: "2027-01-13T13:05:00Z")
-        says("CPI in 25 minutes"); says("told myself"); shot("81m-today-cpi")
+        says("CPI in 25 minutes"); shot("81m-today-cpi"); says("told myself")
         XCTAssertGreaterThanOrEqual(app.buttons["market"].frame.height, 44)
         tap("market"); says("How fast prices are rising for shoppers."); says("Open now."); shot("82m-news")
         tap("Done"); XCTAssertTrue(app.buttons["Lost"].waitForExistence(timeout: 5))
@@ -47,7 +47,7 @@ final class MarketScreensTests: XCTestCase {
     /// Tuesday, January 12: nothing on the lists. London opens at 3:00 AM in New York.
     func testAQuietDay() {
         launch(["-demo", "-signed"], at: "2027-01-12T07:20:00Z")
-        says("London opens in 40 minutes."); says("told myself"); shot("83m-today-london")
+        says("$300"); shot("83m-today-london"); says("London opens in 40 minutes."); says("told myself")
         tap("market"); says("no big news"); says("Next big one"); shot("84m-quiet")
     }
 

@@ -33,7 +33,7 @@ struct Market {
     var ahead: String? { Releases.bigAhead(on: day, now: now).map { "\($0.kind.name) is \(when($0.at))." } }
 
     /// In the check-in, next to the setup question, only on a day with big news ahead.
-    var warning: String? { ahead.map { $0 + " Price can jump past a stop." } }
+    var warning: String? { ahead.map { $0 + " Stops can slip." } }
 
     func time(_ date: Date) -> String {
         var style = Date.FormatStyle(date: .omitted, time: .shortened)

@@ -10,6 +10,8 @@ struct MarketLine: View {
             Words([.app(text)], size: 19).frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
+        // The 44 points to tap reach into the space around the line, so it takes no more room than its words.
+        .padding(.vertical, -10)
         .accessibilityLabel(text)
         .accessibilityHint("Opens today’s news")
         .accessibilityIdentifier("market")
@@ -51,7 +53,7 @@ struct MarketView: View {
                         }
                         if Releases.knows(pit.day), let next = Releases.nextBig(after: pit.day, now: market.now) {
                             Rule()
-                            Words([.app("Next big one:"), .mine("\(next.kind.name), \(market.when(next.at)).")], size: 25).padding(.vertical, 14)
+                            Words([.app("Next big one:"), .mine("\(next.kind.midSentence), \(market.when(next.at)).")], size: 25).padding(.vertical, 14)
                         }
                         ForEach(Session.allCases, id: \.self) { session in
                             let hours = session.hours(in: pit.day)
@@ -79,8 +81,8 @@ struct MarketView: View {
         VStack(alignment: .leading, spacing: 4) {
             Rule()
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) { title(name, big); Spacer(minLength: 12); Text(value).font(.pitLabel(17)).fixedSize() }
-                VStack(alignment: .leading, spacing: 2) { title(name, big); Text(value).font(.pitLabel(17)) }
+                HStack(alignment: .firstTextBaseline) { title(name, big).fixedSize(); Spacer(minLength: 12); Text(value).font(.pitLabel(17)).fixedSize() }
+                VStack(alignment: .leading, spacing: 2) { title(name, big).fixedSize(horizontal: false, vertical: true); Text(value).font(.pitLabel(17)) }
             }
             .padding(.top, 10)
             if let detail { Text(detail).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true) }
@@ -90,6 +92,6 @@ struct MarketView: View {
     }
 
     private func title(_ name: String, _ big: Bool) -> some View {
-        Text(name).font(big ? .pitBold(26) : .custom(PitFont.regular, fixedSize: 26)).tracking(-0.6).fixedSize()
+        Text(name).font(.custom(big ? PitFont.bold : PitFont.regular, size: 26, relativeTo: .body)).tracking(-0.6)
     }
 }
