@@ -230,11 +230,13 @@ struct AboutView: View {
                                          tests: pit.playbook.book.tests, writeUps: pit.playbook.book.writeUps))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
-    private var what: [Phrase] {
-        let all: [Phrase] = [.app("Delete"), .mine("every check-in, trade, account, strategy and note")]
-        if pit.sync.isOn { return all + [.app("from this iPhone and from my \(Bundle.main.appName) account. What I shared or wrote on the website stays there until I delete it there.")] }
-        if pit.sync.known != nil { return all + [.app("from this iPhone. I’m signed out, so the copy in my account stays.")] }
-        return all + [.app("from this iPhone. \(Bundle.main.appName) has no copy to bring back. An older backup of this iPhone could still have one.")]
+    private var goes: String {
+        "Every check-in, trade, account, strategy and note, from this iPhone" + (pit.sync.isOn ? " and from my \(Bundle.main.appName) account." : ".")
+    }
+    private var stays: String {
+        if pit.sync.isOn { return "What I shared or wrote on the website, until I delete it there." }
+        if pit.sync.known != nil { return "The copy in my \(Bundle.main.appName) account, because I’m signed out." }
+        return "Nothing. \(Bundle.main.appName) has no copy to bring back. An older backup of this iPhone could still have one."
     }
 
     /// The account goes first. If it can't be reached, this iPhone keeps everything too.
@@ -249,8 +251,7 @@ struct AboutView: View {
 
     var body: some View {
         if erasing {
-            HoldPage(left: "My data", phrases: what,
-                     label: "Hold to delete", cancel: { erasing = false }, done: erase)
+            DeletePage(title: "Delete my data", goes: goes, stays: stays, cancel: { erasing = false }, done: erase)
         } else {
             Screen {
                 TopBar(left: "My data") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }

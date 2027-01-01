@@ -280,8 +280,9 @@ final class ScreensTests: XCTestCase {
         fill(name, "Taken"); fill(app.textFields["Email"], "trader@example.com"); fill(app.secureTextFields["New password"], "correct\n")
         says("already has that name"); shot("97c-taken")
         fill(name, String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Asia High"); says("Other traders see asiahigh"); shot("97d-name")
-        fill(app.secureTextFields["New password"], "\n"); says("Signed in as")
-        app.swipeUp(); tap("Delete my account"); says("What’s on this iPhone stays here"); shot("97f-delete-account")
+        app.secureTextFields["New password"].tap(); shot("97e-password"); XCTAssertTrue(app.buttons["Make my account"].isHittable)
+        app.secureTextFields["New password"].typeText("\n"); says("Signed in as")
+        app.swipeUp(); tap("Delete my account"); says("What’s on this iPhone."); shot("97f-delete-account")
         hold()
         says("The journal works without it"); shot("97g-account-gone")
         tap("Back to Settings"); tab("Trades"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
@@ -292,6 +293,14 @@ final class ScreensTests: XCTestCase {
         tap("Skip for now"); tab("Trades"); says("Trades I saved on the website"); shot("96m-empty-log")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Trades I saved'")).firstMatch.tap(); says("The journal works without it")
         tap("Back to Trades"); says("logged a trade")
+    }
+
+    func testAccountFormsInLargeText() {
+        launch("-demo", "-signed", "-server", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        openAccount("Sign in"); says("The journal works without it"); shot("98a-large-sign-in")
+        app.swipeUp(); shot("98b-large-sign-in-end"); tap("Make an account"); shot("98c-large-make-account")
+        fill(app.textFields["Username"], "asia_high"); shot("98d-large-username")
+        app.textFields["Email"].tap(); app.secureTextFields["New password"].tap(); shot("98e-large-password")
     }
 
     /// The same pages on an iPhone that is set to dark.
