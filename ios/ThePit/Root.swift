@@ -21,8 +21,11 @@ final class Pit {
     let ledger: Ledger
     let sync: Sync
     let floor: Floor
+    @ObservationIgnored let motion = Motion()
+    /// What Today last said they can still lose, so the next number can count from it.
+    @ObservationIgnored var shown: Int?
     var tab = Tab.today
-    var page = Page.tabs
+    var page = Page.tabs { willSet { if newValue != page { motion.cross() } } }
     var day = TradingDay()
     /// The earlier week being read in Review.
     var earlier: TradingDay?
@@ -121,7 +124,9 @@ struct RootView: View {
             case .badges: BadgesPage()
             }
         }
+        .overlay { MotionLayer(motion: pit.motion) }
         .environment(pit)
+        .environment(pit.motion)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .preferredColorScheme(pit.red ? .dark : .light)
         .onChange(of: phase) { _, now in
@@ -180,7 +185,7 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
                     }
                     .foregroundStyle(.white).background(Color.pit)
                 }
-                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(Arrives(part: .page))
                 Tray {
                     panel
                     TabWords()
@@ -189,6 +194,6 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
             .fitted(to: screen.size)
         }
         .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .background { Paper() }
     }
 }

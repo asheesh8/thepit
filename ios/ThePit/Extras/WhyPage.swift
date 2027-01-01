@@ -31,8 +31,8 @@ struct WhyPage: View {
                 } content: {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
-                            Words([.app("I do this"), .mine(why.ended)], size: why.count > 60 ? 44 : 60)
-                            Words([.app("I see it each morning, just before I sign."), .app(shown ? "It’s on my page too." : "Nobody else sees it.")], size: 25)
+                            Words([.app("I do this"), .mine(why.ended)], size: why.count > 60 ? 34 : 40)
+                            Words([.app("I see it each morning, just before I sign."), .app(shown ? "It’s on my page too." : "Nobody else sees it.")], size: 19)
                         }
                         .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
                     }
@@ -83,7 +83,7 @@ private struct Problem: View {
         if let problem = pit.floor.problem {
             Button { pit.floor.problem = nil } label: {
                 Text(problem).font(.pitButton(18)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24).padding(.vertical, 14).foregroundStyle(Color.panelInk).background(Color.panel.ignoresSafeArea(edges: .top))
+                    .padding(.horizontal, 24).padding(.vertical, 14).foregroundStyle(Color.panelInk).background(Color.panel.ignoresSafeArea(edges: .top)).overlay(alignment: .bottom) { Hair() }
             }
             .buttonStyle(Pressed())
         }
@@ -108,6 +108,7 @@ struct WhyAbove: ViewModifier {
                             .lineLimit(2).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, minHeight: room, maxHeight: room, alignment: .topLeading)
                             .accessibilityIdentifier("why")
+                            .modifier(Arrives(part: .page))
                     }
                     content
                 }

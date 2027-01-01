@@ -18,6 +18,7 @@ struct ChatList: View {
                 ForEach(floor.chats ?? []) { ChatRow(chat: $0) }
             }
         }
+        .contentMargins(.bottom, 130, for: .scrollContent)
         .refreshable { await floor.load(.chats) }
         // Keeps up while it is being looked at.
         .task {
@@ -38,7 +39,7 @@ private struct ChatName: View {
     var body: some View {
         HStack(spacing: 12) {
             Photo(name: name, address: photo, size: 44)
-            Text(name).font(bold ? .pitBold(32) : .custom(PitFont.regular, fixedSize: 32)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
+            Text(name).font(bold ? .pitBold(24) : .custom(PitFont.regular, fixedSize: 24)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)
         }
     }
 }
@@ -57,13 +58,13 @@ private struct ChatRow: View {
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
                         .opacity(floor.isLifted(key) ? 0 : 1)
                     Spacer(minLength: 12)
-                    Text(new ? "New" : chat.at.onTheFloor).font(new ? .pitButton(16) : .pitLabel(16))
+                    Text(new ? "New" : chat.at.onTheFloor).font(new ? .pitButton(14) : .pitLabel(14)).foregroundStyle(new ? Color.mark : Color.soft)
                 }
-                Text(line).font(new ? .pitButton(19) : .custom(PitFont.regular, size: 19, relativeTo: .body)).lineLimit(1).padding(.leading, 56)
+                Text(line).font(new ? .pitButton(17) : .custom(PitFont.regular, size: 17, relativeTo: .body)).foregroundStyle(new ? Color.ink : Color.soft).lineLimit(1).padding(.leading, 56)
             }
             .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Rule() }
+            .overlay(alignment: .top) { Hair() }
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
@@ -120,7 +121,7 @@ struct ChatView: View {
                     Button("Leave it", role: .destructive) { Task { if let me = floor.me, await floor.part(chat, from: me.id) { leave() } } }
                 } message: { Text("I won’t see what they write after that.") }
             }
-            Rule().modifier(Settles(by: 0))
+            Hair().modifier(Settles(by: 0))
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 6) {
@@ -168,13 +169,13 @@ struct ChatView: View {
         let message = line.message, mine = message.by == pit.floor.me?.id
         let pause = after.map { message.at.timeIntervalSince($0.message.at) > 600 } ?? true
         VStack(spacing: 4) {
-            if pause { Text(message.at.onTheFloor == message.at.formatted(date: .omitted, time: .shortened) ? message.at.onTheFloor : "\(message.at.onTheFloor), \(message.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(14)).padding(.vertical, 8) }
+            if pause { Text(message.at.onTheFloor == message.at.formatted(date: .omitted, time: .shortened) ? message.at.onTheFloor : "\(message.at.onTheFloor), \(message.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(14)).foregroundStyle(Color.soft).padding(.vertical, 8) }
             if mine {
                 HStack(spacing: 0) {
                     Spacer(minLength: 64)
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text(message.body).font(.custom(PitFont.bold, size: 24, relativeTo: .body)).tracking(-0.4).multilineTextAlignment(.leading)
-                            .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 10).foregroundStyle(.white).background(Color.pit)
+                        Text(message.body).font(.custom(PitFont.medium, size: 20, relativeTo: .body)).tracking(-0.2).multilineTextAlignment(.leading)
+                            .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 10).foregroundStyle(Color.saidInk).background(Color.said)
                         if line.state == .failed { Button("Not sent. Try again") { again(line) }.font(.pitButton(15)).buttonStyle(Reach()).padding(.trailing, 20) }
                     }
                 }
@@ -190,7 +191,7 @@ struct ChatView: View {
                         .padding(.top, 6)
                     }
                     Button { withAnimation(.settle) { open = open == line.id ? nil : line.id } } label: {
-                        Text(message.body).font(.custom(PitFont.regular, size: 24, relativeTo: .body)).tracking(-0.4).multilineTextAlignment(.leading).padding(.vertical, 6).contentShape(Rectangle())
+                        Text(message.body).font(.custom(PitFont.regular, size: 20, relativeTo: .body)).tracking(-0.2).multilineTextAlignment(.leading).padding(.vertical, 6).contentShape(Rectangle())
                     }
                     .buttonStyle(Pressed()).accessibilityLabel("\(message.name): \(message.body)").accessibilityHint("Shows a way to report it")
                     if open == line.id {
@@ -307,7 +308,7 @@ struct NewChatPage: View {
         let on = chosen.contains { $0.id == person.id }
         return Button { if on { chosen.removeAll { $0.id == person.id } } else { chosen.append(person) } } label: {
             HStack(spacing: 12) {
-                Photo(name: person.name, address: person.photo, size: 40, ink: .white, paper: .pit)
+                Photo(name: person.name, address: person.photo, size: 40, ink: .panelInk, paper: .panel)
                 Text(person.name).font(on ? .pitBold(36) : .custom(PitFont.regular, fixedSize: 36)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
                 if on { Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true) }

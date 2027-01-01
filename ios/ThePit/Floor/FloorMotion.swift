@@ -28,15 +28,6 @@ extension Animation {
     static let settle = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.5)
 }
 
-/// A word that can be tapped anywhere in a finger's width around it, not just on its letters.
-struct Reach: ButtonStyle {
-    let edge: Alignment
-    init(_ edge: Alignment = .leading) { self.edge = edge }
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: edge).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
-    }
-}
-
 /// The page before is gone before the words of the next one come, so two pages are never read through each other.
 private struct Clears: ViewModifier {
     let here: Bool
@@ -62,7 +53,7 @@ struct Arriving<Content: View>: View {
 
     var body: some View {
         content
-            .background { Color.white.modifier(Clears(here: here)).ignoresSafeArea() }
+            .background { Color.paper.modifier(Clears(here: here)).ignoresSafeArea() }
             .environment(\.here, here)
             .environment(\.stop, stop)
             .environment(\.leave, leave)
@@ -115,7 +106,7 @@ struct FloorTop: View {
             Spacer()
             Button("Done", action: leave).buttonStyle(Reach(.trailing))
         }
-        .font(.pitLabel(15)).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
+        .font(.pitLabel(15)).foregroundStyle(Color.soft).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
     }
 }
 
@@ -123,6 +114,8 @@ struct FloorTop: View {
 /// it apart from a red trade that scrolls up against it.
 struct FloorTray<Content: View>: View {
     var tabs = true
+    /// Nothing but the tabs.
+    var snug = false
     @ViewBuilder var content: Content
     @Environment(Pit.self) private var pit
     @Environment(\.here) private var here
@@ -137,12 +130,12 @@ struct FloorTray<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 24)
-        .padding(.top, 18)
+        .padding(.top, snug ? 2 : 16)
         .padding(.bottom, scale < 0.9 ? 12 : 4)
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.panelInk)
         .background(alignment: .bottom) {
-            Color.pit
-                .overlay(alignment: .top) { Color.white.frame(height: 1.5) }
+            Color.panel
+                .overlay(alignment: .top) { Color.panelLine.frame(height: 1) }
                 .padding(.top, here ? 0 : inset)
                 .ignoresSafeArea(edges: .bottom)
         }
@@ -168,19 +161,20 @@ struct Filling: Shape {
 struct FillButton: View {
     let label: String
     let on: Bool
-    var ink = Color.pit, paper = Color.white
+    var ink = Color.ink, paper = Color.paper
     var size: CGFloat = 17
     var height: CGFloat = 44
     var wide = false
     /// For a box that is filled because it matters most, not because it is on.
     var selected: Bool?
+    var edge = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             words(ink, paper)
                 .overlay { words(paper, ink).mask { Filling(amount: on ? 1 : 0) } }
-                .overlay { Rectangle().strokeBorder(ink, lineWidth: 2) }
+                .overlay { if edge { Rectangle().strokeBorder(ink, lineWidth: 2) } }
                 .animation(.easeOut(duration: 0.3), value: on)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

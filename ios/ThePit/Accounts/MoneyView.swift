@@ -9,7 +9,7 @@ struct MoneyView: View {
         let year = pit.day.year
         let items = pit.ledger.book.money.filter { $0.day.year == year }
         Screen {
-            TopBar(left: "\(String(year))") { Button("Accounts") { pit.show(.accounts) }.frame(minHeight: 44) }
+            TopBar(left: "\(String(year))") { Button("Accounts") { pit.show(.accounts) }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -70,7 +70,7 @@ struct EntryView: View {
     var body: some View {
         let words: [Phrase] = kind == .fee ? [.app("I paid")] : [.app("I got paid")]
         if choosing {
-            Asking(left: "", back: { choosing = false }, cancel: { pit.page = .money },
+            Asking(left: "", back: { pit.motion.move(); choosing = false }, cancel: { pit.page = .money },
                    phrases: words + [.mine(amount.dollars), .app(kind == .fee ? "for" : "from"), .blank], largest: 72) {
                 Tray(question: kind == .fee ? "What was it for?" : "Which account? Its balance goes down by \(amount.dollars).") {
                     ScrollView {
@@ -86,7 +86,7 @@ struct EntryView: View {
             Asking(left: kind == .fee ? "Fee" : "Payout", cancel: { pit.page = .money }, phrases: words + [amount > 0 ? .mine(amount.dollars) : .blank], largest: 108) {
                 Tray {
                     Keypad(digits: $digits)
-                    Main(label: amount > 0 ? "\(amount.dollars)" : "How much?") { if pit.ledger.book.accounts.isEmpty { save("") } else { choosing = true } }
+                    Main(label: amount > 0 ? "\(amount.dollars)" : "How much?") { if pit.ledger.book.accounts.isEmpty { save("") } else { pit.motion.move(); choosing = true } }
                         .disabled(amount == 0).padding(.vertical, 8)
                 }
             }

@@ -1,38 +1,63 @@
 import SwiftUI
+import UIKit
 
 /// Every color in the app, named for what it is for. Pages use these names and never a color itself,
-/// so the whole app changes here. For now they hold the red and white the app already has.
+/// so the whole app changes here. The first value is for a light iPhone, the second for a dark one.
+///
+/// No words ever sit on red. Red is for small marks that mean something, and for the few words that are a warning.
 extension Color {
     /// The page, and the words on it.
-    static let paper = Color.white
-    static let ink = Color.pit
+    static let paper = Color(0xF5F5F4, 0x17181A)
+    static let ink = Color(0x1B1C1E, 0xDEDEDB)
     /// Dates, hints and anything that can wait.
-    static let soft = Color.pit
+    static let soft = Color(0x5F6266, 0x9A9DA1)
     /// Lines between things on the page.
-    static let line = Color.pit
+    static let line = Color(0xD3D4D6, 0x34363A)
+
+    /// A block that stands on the page, such as one post in the feed. Its words are ink, its edge is line.
+    static let card = Color(0xFFFFFF, 0x202225)
 
     /// The panel at the bottom, and the words on it.
-    static let panel = Color.pit
-    static let panelInk = Color.white
-    static let panelLine = Color.white.opacity(0.45)
+    static let panel = Color(0xE5E6E7, 0x232528)
+    static let panelInk = Color(0x1B1C1E, 0xDEDEDB)
+    static let panelLine = Color(0xC6C8CA, 0x3D4044)
     /// The line under the tab that is open, and the cursor.
-    static let panelMark = Color.white
+    static let panelMark = Color(0xC92A37, 0xEE6068)
 
     /// The main button on the panel, and its label.
-    static let button = Color.white
-    static let buttonInk = Color.pit
+    static let button = Color(0x1B1C1E, 0xDEDEDB)
+    static let buttonInk = Color(0xF5F5F4, 0x17181A)
     /// A small button on the page that is switched on, such as props.
-    static let on = Color.pit
-    static let onInk = Color.white
+    static let on = Color(0x1B1C1E, 0xDEDEDB)
+    static let onInk = Color(0xF5F5F4, 0x17181A)
 
     /// My own chat messages.
-    static let said = Color.pit
-    static let saidInk = Color.white
+    static let said = Color(0xE1E2E4, 0x303337)
+    static let saidInk = Color(0x1B1C1E, 0xDEDEDB)
 
     /// The one color that means something: the blank being filled in, a limit, signing.
-    static let mark = Color.pit
-    /// A trade outside the plan, or a day a limit was broken: behind it, its words, and the words that say so.
-    static let broke = Color.pit
-    static let brokeInk = Color.white
-    static let brokeMark = Color.white
+    static let mark = Color(0xC92A37, 0xEE6068)
+
+    private init(_ light: UInt32, _ dark: UInt32) {
+        self.init(uiColor: UIColor { phone in
+            let hex = phone.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+    }
+}
+
+/// A row to look at twice: a trade outside the plan, or a day a limit was broken. A red bar stands at its left edge.
+struct Marked: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .leading) { if on { Color.mark.frame(width: 6).accessibilityHidden(true) } }
+    }
+}
+
+/// How much of an account's room is gone.
+struct RoomBar: View {
+    let used: Double
+    var body: some View {
+        Color.line.overlay { Color.mark.scaleEffect(x: min(1, max(0, used)), anchor: .leading) }.frame(height: 6).accessibilityHidden(true)
+    }
 }

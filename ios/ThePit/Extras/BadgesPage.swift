@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Eleven badges for keeping one's word. Each fills with red the way a day does when it is signed.
+/// Eleven badges for keeping one's word. An earned one is filled in, and the others show how far along they are.
 struct BadgesPage: View {
     @Environment(Pit.self) private var pit
     @Environment(\.dynamicTypeSize) private var textSize
@@ -16,8 +16,8 @@ struct BadgesPage: View {
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Words(earned == 0 ? [.app("The first badge is"), .mine("one closed day.")] : [.app("I’ve earned"), .mine("\(earned) of \(badges.count)"), .app(badges.count == earned ? "badges. All of them." : "badges.")], size: 56)
-                    Words([.app("They’re for keeping my word, never for profit. Only I see them.")], size: 25)
+                    Words(earned == 0 ? [.app("The first badge is"), .mine("one closed day.")] : [.app("I’ve earned"), .mine("\(earned) of \(badges.count)"), .app(badges.count == earned ? "badges. All of them." : "badges.")], size: 40)
+                    Words([.app("They’re for keeping my word, never for profit. Only I see them.")], size: 19)
                     Grid(horizontalSpacing: 10, verticalSpacing: 10) {
                         if textSize.isAccessibilitySize {
                             ForEach([newest] + rest) { badge in GridRow { tile(badge) } }
@@ -46,9 +46,12 @@ private struct BadgeTile: View {
     private var state: String { badge.earned.map { "Earned \($0.short)" } ?? "\(badge.have) of \(badge.kind.goal)" }
 
     var body: some View {
-        side(.ink, .paper)
-            .overlay { side(.onInk, .on).mask { Filling(amount: filled || still ? badge.amount : 0) } }
-            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 2) }
+        side(.ink, .card)
+            .overlay(alignment: .bottomLeading) {
+                if !badge.isEarned { Color.line.overlay { Color.ink.scaleEffect(x: filled || still ? badge.amount : 0, anchor: .leading) }.frame(height: 6) }
+            }
+            .overlay { side(.onInk, .on).mask { Filling(amount: badge.isEarned && (filled || still) ? 1 : 0) } }
+            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1) }
             .animation(still ? nil : .easeOut(duration: 0.7), value: filled)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(badge.kind.goal) \(badge.kind.words). \(state).")
@@ -56,13 +59,13 @@ private struct BadgeTile: View {
 
     private func side(_ ink: Color, _ paper: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(badge.kind.goal)").font(.pitBold(64)).tracking(-2).frame(height: 56, alignment: .leading)
-            Text(badge.kind.words).font(.pitButton(18)).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 12)
-            Text(state).font(.pitLabel(15))
+            Text("\(badge.kind.goal)").font(.pitBold(44)).tracking(-1.2).frame(height: 42, alignment: .leading)
+            Text(badge.kind.words).font(.pitButton(17)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 10)
+            Text(state).font(.pitLabel(14))
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 164, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 18)
+        .frame(maxWidth: .infinity, minHeight: 136, maxHeight: .infinity, alignment: .topLeading)
         .foregroundStyle(ink).background(paper)
     }
 }

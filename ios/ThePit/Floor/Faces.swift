@@ -38,12 +38,12 @@ struct Loaded<Shown: View, Waiting: View>: View {
     }
 }
 
-/// Someone's face, square, printed in the page's one color. Their first letter until they add a photo.
+/// Someone's face, square and without color. Their first letter until they add a photo.
 struct Photo: View {
     let name: String
     let address: String?
     let size: CGFloat
-    var ink = Color.pit, paper = Color.white
+    var ink = Color.ink, paper = Color.paper
 
     var body: some View {
         ZStack {
@@ -51,8 +51,7 @@ struct Photo: View {
             Text(name.first.map { $0.uppercased() } ?? "").font(.pitBold(size * 0.6)).foregroundStyle(paper)
             if let url = Pictures.url(address) {
                 Loaded(url: url, side: size * 3) { image in
-                    // White where the picture is light, red where it is dark.
-                    ZStack { Color.pit; image.resizable().scaledToFill().grayscale(1).contrast(1.15).blendMode(.screen) }.compositingGroup()
+                    image.resizable().scaledToFill().grayscale(1)
                 } waiting: { Color.clear }
             }
         }
@@ -64,7 +63,7 @@ struct Photo: View {
 struct Chart: View {
     let url: URL
     let name: String
-    var ink = Color.pit
+    var ink = Color.ink
     /// A tall screenshot would push everything else off the feed.
     var tallest: CGFloat?
 

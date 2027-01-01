@@ -9,7 +9,7 @@ struct DayView: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 TopBar(left: "\(day.name), \(day.short)") {
-                    Button("Done") { pit.page = .tabs }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    Button("Done") { pit.page = .tabs }.buttonStyle(Reach(.trailing))
                 }
                 ScrollView {
                     VStack(spacing: 0) {

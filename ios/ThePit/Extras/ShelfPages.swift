@@ -9,16 +9,33 @@ struct PersonExtras: View {
         let extras = pit.floor.extras.pages[person.id] ?? ProfileExtras(), mine = person.id == pit.floor.me?.id
         VStack(alignment: .leading, spacing: 12) {
             if !person.blocked {
-                if !extras.why.isEmpty { Words([.app(mine ? "I do this" : "\(person.name) does this"), .mine(extras.why.ended)], size: 25) }
+                if !extras.why.isEmpty { Words([.app(mine ? "I do this" : "\(person.name) does this"), .mine(extras.why.ended)], size: 20) }
                 if !extras.links.isEmpty {
-                    Button { pit.floor.open(.shelf(person.id, name: person.name)) } label: {
-                        Text("What shaped \(mine ? "me" : person.name): \(extras.links.count.of("link"))").font(.pitButton(18)).underline().multilineTextAlignment(.leading)
-                    }
-                    .buttonStyle(Reach())
+                    BoxRow(label: "What shaped \(mine ? "me" : person.name)", value: extras.links.count.of("link")) { pit.floor.open(.shelf(person.id, name: person.name)) }
                 }
             }
         }
         .task(id: person.id) { try? await pit.floor.extras.loadPage(of: person.id) }
+    }
+}
+
+/// A row that opens something, on a page that is otherwise words.
+private struct BoxRow: View {
+    let label: String
+    let value: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(label).font(.pitButton(17)).multilineTextAlignment(.leading)
+                Spacer(minLength: 12)
+                Text(value).font(.pitLabel(15)).foregroundStyle(Color.soft)
+            }
+            .padding(.horizontal, 14).frame(minHeight: 50).background(Color.card)
+            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).accessibilityHidden(true) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
     }
 }
 
@@ -27,7 +44,7 @@ struct MyBadges: View {
     @Environment(Pit.self) private var pit
     var body: some View {
         let earned = Badge.all(pit.ledger.book).filter(\.isEarned).count
-        Button { pit.page = .badges } label: { Text("My badges: \(earned) of \(Badge.Kind.allCases.count)").font(.pitButton(18)).underline() }.buttonStyle(Reach())
+        BoxRow(label: "My badges", value: "\(earned) of \(Badge.Kind.allCases.count)") { pit.page = .badges }
     }
 }
 
@@ -51,19 +68,23 @@ struct ShelfPage: View {
     var body: some View {
         let links = pit.floor.extras.pages[id]?.links, mine = id == pit.floor.me?.id
         VStack(spacing: 0) {
-            TopBar(left: "") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
+            FloorTop()
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Words(headline(mine, empty: links?.isEmpty ?? false), size: 56).padding(.bottom, 20)
-                    ForEach(links ?? []) { row($0, mine) }
-                    if links?.isEmpty == false { Rule(); Text("These open outside the app.").font(.pitLabel(16)).padding(.top, 12) }
+                    Words(headline(mine, empty: links?.isEmpty ?? false), size: 40).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
+                    if let links, !links.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(links) { row($0, mine) }
+                            Text("These open outside the app.").font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 24)
+                        }
+                        .padding(.vertical, 12).background(Color.ground)
+                    }
                 }
-                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
             }
             .modifier(Settles())
             FloorTray {
                 if mine {
-                    Shout(label: "Add something", size: 40) { pit.floor.open(.addLink) }
+                    Shout(label: "Add something", size: 28) { pit.floor.open(.addLink) }
                 }
                 Rule(faint: true)
             }
@@ -77,20 +98,28 @@ struct ShelfPage: View {
     }
 
     private func row(_ link: ShelfLink, _ mine: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Rule().padding(.bottom, 6)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(link.category.tag).accessibilityHidden(true)
+                Spacer(minLength: 12)
+                Button(mine ? "Take it off" : "Report") { if mine { remove(link) } else { pit.floor.open(.report(Reported(.resource, link.id, by: id, name: name))) } }
+                    .buttonStyle(Reach(.trailing)).accessibilityLabel(mine ? "Take off \(link.title)" : "Report \(link.title)")
+            }
+            .font(.pitLabel(14)).foregroundStyle(Color.soft).padding(.horizontal, 14)
             Button { if let address = link.address { openURL(address) } } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Words([.mine(link.title)], size: 28)
-                    Text("\(link.category.tag) on \(link.place)").font(.pitLabel(16)).lineLimit(1).truncationMode(.middle)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(link.title).font(.pitButton(21)).tracking(-0.4).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text(link.place).font(.pitLabel(15)).foregroundStyle(Color.soft).lineLimit(1).truncationMode(.middle)
                 }
-                .contentShape(Rectangle())
+                .padding(.horizontal, 14).padding(.bottom, 14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())
             .accessibilityLabel("\(link.title). \(link.category.tag) on \(link.place)").accessibilityAddTraits(.isLink).accessibilityHint("Opens outside the app")
-            Button(mine ? "Take it off" : "Report") { if mine { remove(link) } else { pit.floor.open(.report(Reported(.resource, link.id, by: id, name: name))) } }
-                .font(.pitLabel(15)).buttonStyle(Reach()).accessibilityLabel(mine ? "Take off \(link.title)" : "Report \(link.title)")
         }
+        .foregroundStyle(Color.ink)
+        .background(Color.card)
+        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
+        .padding(.horizontal, 12)
     }
 
     private func remove(_ link: ShelfLink) {
@@ -124,7 +153,7 @@ struct AddLinkPage: View {
                     Main(label: "Next") { step = .category }.disabled(title.trimmed.isEmpty).padding(.bottom, 12)
                 }
             case .category:
-                Asking(left: "What shaped me", back: { step = .title }, cancel: leave, phrases: [.mine(title.trimmed), .app("on \(place) is"), .blank], largest: 56) {
+                Asking(left: "What shaped me", back: { step = .title }, cancel: leave, phrases: [.mine(title.trimmed), .app("on \(place) is"), .blank], largest: 44) {
                     Tray { ForEach(ShelfLink.Category.allCases, id: \.self) { category in Answer(label: category.label, size: 34, height: 56) { add(category) } } }.disabled(working)
                 }
             }

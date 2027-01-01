@@ -72,15 +72,15 @@ struct BigTyping: View {
     let label: String
     @Binding var text: String
     let limit: Int
-    var largest: CGFloat = 56
+    var largest: CGFloat = 40
     var done: () -> Void = {}
     @FocusState private var focused: Bool
 
     private var size: CGFloat { text.count < 32 ? largest : text.count < 80 ? largest * 0.75 : largest * 0.5 }
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.soft.opacity(0.45)), axis: .vertical)
-            .font(.pitBold(size)).tracking(-0.025 * size).tint(Color.ink)
+        TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.soft), axis: .vertical)
+            .font(.pitBold(size)).tracking(-0.025 * size).tint(Color.mark)
             .focused($focused)
             .submitLabel(.done)
             .onChange(of: text) { _, new in
@@ -111,12 +111,12 @@ struct SayPage<Panel: View>: View {
                 Spacer()
                 Button("Cancel", action: cancel).buttonStyle(Reach(.trailing))
             }
-            .font(.pitLabel(15)).frame(minHeight: 44).padding(.horizontal, 24)
+            .font(.pitLabel(15)).foregroundStyle(Color.soft).frame(minHeight: 44).padding(.horizontal, 24)
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    Words([.app(lead)], size: 56)
+                    Words([.app(lead)], size: 40)
                     BigTyping(label: prompt, text: $text, limit: limit)
-                    if let note { Text(note).font(.pitLabel(17)).fixedSize(horizontal: false, vertical: true).padding(.top, 14) }
+                    if let note { Text(note).font(.pitLabel(17)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 14) }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
             }

@@ -8,7 +8,7 @@ struct AccountsView: View {
         let accounts = pit.ledger.book.accounts
         Screen {
             TopBar(left: "Accounts") {
-                Button("Fees and payouts") { pit.page = .money }.frame(minHeight: 44)
+                Button("Fees and payouts") { pit.page = .money }.buttonStyle(Reach(.trailing))
             }
         } content: {
             if accounts.isEmpty {
@@ -58,35 +58,56 @@ extension PropAccount {
     }
 }
 
+/// Keeps the edge of the red from running through words or a number, where it looks like a mistake.
+/// It moves to the nearer side of whatever it would cut.
+struct Clear {
+    private var spots: [String: ClosedRange<CGFloat>] = [:]
+    var height: CGFloat = 1
+
+    mutating func keep(_ name: String, _ frame: CGRect) {
+        // The $ and the comma of a big number reach below its line.
+        spots[name] = frame.minY - 3...frame.maxY + 3 + (name == "number" ? frame.height * 0.1 : 0)
+    }
+
+    func amount(_ real: Double) -> Double {
+        guard real > 0, real < 1, height > 1 else { return real }
+        // Spots that touch count as one.
+        let joined = spots.values.sorted { $0.lowerBound < $1.lowerBound }.reduce(into: [ClosedRange<CGFloat>]()) { all, next in
+            if let last = all.last, last.upperBound >= next.lowerBound { all[all.count - 1] = last.lowerBound...max(last.upperBound, next.upperBound) } else { all.append(next) }
+        }
+        let edge = height * (1 - real)
+        guard let spot = joined.first(where: { $0.contains(edge) }) else { return real }
+        let side = edge - spot.lowerBound < spot.upperBound - edge ? spot.lowerBound : spot.upperBound
+        return min(1, max(0, 1 - side / height))
+    }
+}
+
+private extension View {
+    func clear(_ name: String, _ clear: Binding<Clear>) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .named("band")) } action: { clear.wrappedValue.keep(name, $0) }
+    }
+}
+
 private struct Band: View {
     let account: PropAccount
     let day: TradingDay
-    /// Where the small line sits, and how tall the band is.
-    @State private var line = CGRect.zero
-    @State private var height: CGFloat = 1
-
-    /// The edge of the red never runs through the small line, where it would be hard to read. It moves to the nearer side.
-    private var amount: Double {
-        let real = account.flood(on: day), edge = height * (1 - real), top = line.minY - 5, bottom = line.maxY + 5
-        guard real > 0, real < 1, height > 1, edge > top, edge < bottom else { return real }
-        return 1 - (edge - top < bottom - edge ? top : bottom) / height
-    }
+    @State private var clear = Clear()
 
     var body: some View {
-        Flooded(amount: amount) {
+        Flooded(amount: clear.amount(account.flood(on: day))) {
             VStack(alignment: .leading, spacing: 0) {
                 Rule(faint: true)
-                Text(account.name).font(.pitLabel(20)).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 12).padding(.horizontal, 24)
-                Huge(text: account.headline(day), largest: 88).padding(.top, 10).padding(.horizontal, 24)
+                Text(account.name).font(.pitLabel(20)).lineLimit(1).minimumScaleFactor(0.6).clear("name", $clear).padding(.top, 12).padding(.horizontal, 24)
+                Huge(text: account.headline(day), largest: 88).clear("number", $clear).padding(.top, 10).padding(.horizontal, 24)
                 Text(account.line(day)).font(.pitLabel(18)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("band")) } action: { line = $0 }
+                    .clear("line", $clear)
                     .padding(.top, 12).padding(.horizontal, 24)
                 Spacer(minLength: 14)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .coordinateSpace(.named("band"))
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { clear.height = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(account.name), \(account.headline(day)) \(account.line(day))")
         .accessibilityAddTraits(.isButton)
@@ -96,6 +117,7 @@ private struct Band: View {
 struct AccountView: View {
     let id: UUID
     @Environment(Pit.self) private var pit
+    @State private var clear = Clear()
 
     var body: some View {
         if let account = pit.ledger.account(id) {
@@ -103,7 +125,8 @@ struct AccountView: View {
                 EmptyView()
             } content: {
                 ZStack(alignment: .top) {
-                    Flooded(amount: account.flood(on: pit.day)) { words(account) }
+                    Flooded(amount: clear.amount(account.flood(on: pit.day))) { words(account) }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { clear.height = $0 }
                     // Buttons sit outside the flooded copy so each exists once.
                     bar(account)
                 }
@@ -120,9 +143,9 @@ struct AccountView: View {
 
     private func bar(_ account: PropAccount) -> some View {
         let red = account.flood(on: pit.day) > 0.94
-        return TopBar(left: "") { Button("Change rules") { pit.page = .rules(id) }.frame(minHeight: 44) }
+        return TopBar(left: "") { Button("Change rules") { pit.page = .rules(id) }.buttonStyle(Reach(.trailing)) }
             .overlay(alignment: .leading) {
-                Button("Accounts") { pit.show(.accounts) }.font(.pitLabel(15)).frame(minHeight: 44).padding(.leading, 24)
+                Button("Accounts") { pit.show(.accounts) }.font(.pitLabel(15)).buttonStyle(Reach(.leading)).padding(.leading, 24)
             }
             .foregroundStyle(red ? .white : Color.pit)
     }
@@ -130,11 +153,11 @@ struct AccountView: View {
     private func words(_ account: PropAccount) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Words([.app(account.failed || account.room(on: pit.day) == nil ? account.name : "\(account.name) has")], size: 38)
-                Huge(text: account.headline(pit.day)).padding(.vertical, 4)
-                if account.room(on: pit.day) != nil, !account.failed { Words([.app(account.rule == .highestBalance && !account.isLocked ? "left at most." : "left before it fails.")], size: 38) }
+                Words([.app(account.failed || account.room(on: pit.day) == nil ? account.name : "\(account.name) has")], size: 38).clear("name", $clear)
+                Huge(text: account.headline(pit.day)).clear("number", $clear).padding(.vertical, 4)
+                if account.room(on: pit.day) != nil, !account.failed { Words([.app(account.rule == .highestBalance && !account.isLocked ? "left at most." : "left before it fails.")], size: 38).clear("line", $clear) }
                 VStack(alignment: .leading, spacing: 14) {
-                    Words(explain(account), size: 25)
+                    Words(explain(account), size: 25).clear("why", $clear)
                     if let more = account.toTarget, account.rule != .unknown, !account.failed {
                         Words(more == 0 ? [.app("It’s at"), .mine("the target.")] : [.app("I need"), .mine(more.dollars), .app("more to pass.")], size: 25)
                     }
@@ -144,6 +167,8 @@ struct AccountView: View {
                 .padding(.top, 14)
             }
             .padding(.top, 48).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
+            // Measured from the top of the words, so the red stays still while they scroll.
+            .coordinateSpace(.named("band"))
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -183,7 +208,7 @@ struct BalanceView: View {
                    phrases: [.app("\(account.name) is at"), typed.map { .mine($0.balance) } ?? .blank], largest: 76) {
                 Tray(question: "It was at \(account.balance.balance).") {
                     Keypad(digits: $digits, minus: account.start == 0)
-                    Main(label: "It closed there") { save(true) }.disabled(typed == nil).padding(.top, 6)
+                    Main(label: "It closed there", carries: false) { save(true) }.disabled(typed == nil).padding(.top, 6)
                     Plain(label: "I’m still in the session") { save(false) }.disabled(typed == nil).frame(maxWidth: .infinity)
                 }
             }
@@ -222,12 +247,12 @@ struct RulesView: View {
 
     private func list(_ account: PropAccount) -> some View {
         Screen {
-            TopBar(left: account.name) { Button("Done") { pit.page = .account(id) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: account.name) { Button("Done") { pit.page = .account(id) }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(spacing: 0) {
-                    row("Name", account.name) { name = account.name; editing = .name }
-                    row("The limit", account.rule.label) { editing = .rule }
+                    row("Name", account.name) { name = account.name; show(.name) }
+                    row("The limit", account.rule.label) { show(.rule) }
                     if account.rule != .unknown {
                         row("Most it can lose", account.maxLoss.dollars) { open(.maxLoss) }
                         row("It fails at", account.limit?.balance ?? "") { open(.limit) }
@@ -274,19 +299,25 @@ struct RulesView: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private func open(_ field: Field) { digits = ""; editing = field }
+    /// From the list to a question is another page. From one question to the next, the sentence carries on.
+    private func show(_ field: Field?) {
+        if editing == nil || field == nil { pit.motion.cross() } else { pit.motion.move() }
+        editing = field
+    }
+
+    private func open(_ field: Field) { digits = ""; show(field) }
 
     @ViewBuilder private func edit(_ field: Field, _ account: PropAccount) -> some View {
         switch field {
         case .name:
-            Asking(left: "Name", cancel: { editing = nil }, phrases: [.app("I call it"), name.isEmpty ? .blank : .mine(name)], largest: 76) {
+            Asking(left: "Name", cancel: { show(nil) }, phrases: [.app("I call it"), name.isEmpty ? .blank : .mine(name)], largest: 76) {
                 Tray {
                     Line(label: "Name", text: $name, limit: 30) { rename(account) }
-                    Main(label: "Keep it") { rename(account) }.padding(.vertical, 12)
+                    Main(label: "Keep it", carries: false) { rename(account) }.padding(.vertical, 12)
                 }
             }
         case .rule:
-            RuleQuestion(name: account.name, maxLoss: account.maxLoss, cancel: { editing = nil }) { rule in
+            RuleQuestion(name: account.name, maxLoss: account.maxLoss, cancel: { show(nil) }) { rule in
                 // An account known only by its room has no numbers yet.
                 if rule != .unknown, account.maxLoss == 0 {
                     left = account.room(on: pit.day)
@@ -296,7 +327,7 @@ struct RulesView: View {
                     open(.maxLoss)
                 } else {
                     pit.ledger.update(id) { $0.setRule(rule, maxLoss: $0.maxLoss, lock: $0.lock, highest: max($0.mark, $0.balance)) }
-                    editing = nil
+                    show(nil)
                 }
             }
         default:
@@ -316,10 +347,10 @@ struct RulesView: View {
         default: ("The firm stops me for the day at", "Dollars lost in one day.")
         }
         let optional = field == .lock || field == .target || field == .daily
-        return Asking(left: account.name, cancel: { editing = nil; draft = nil }, phrases: [.app(words), typed.map { .mine($0.balance) } ?? .blank], largest: 72) {
+        return Asking(left: account.name, cancel: { show(nil); draft = nil }, phrases: [.app(words), typed.map { .mine($0.balance) } ?? .blank], largest: 72) {
             Tray(question: question) {
                 Keypad(digits: $digits, minus: account.start == 0 && (field == .limit || field == .highest || field == .balance))
-                Main(label: "Keep it") { keep(field, typed, account) }.disabled(typed == nil).padding(.top, 6).padding(.bottom, optional ? 0 : 8)
+                Main(label: "Keep it", carries: false) { keep(field, typed, account) }.disabled(typed == nil).padding(.top, 6).padding(.bottom, optional ? 0 : 8)
                 if optional { Plain(label: field == .lock ? "It never stops" : "There isn’t one") { keep(field, nil, account) }.frame(maxWidth: .infinity) }
             }
         }
@@ -335,7 +366,7 @@ struct RulesView: View {
             }
             pit.store.rename(account: account.name, to: new)
         }
-        editing = nil
+        show(nil)
     }
 
     private func keep(_ field: Field, _ value: Int?, _ account: PropAccount) {
@@ -351,7 +382,7 @@ struct RulesView: View {
             case .name, .rule, .balance: break
             }
         }
-        editing = nil
+        show(nil)
     }
 
     /// The most it can lose, then where it fails, then its balance unless the room left already says it.
@@ -374,7 +405,7 @@ struct RulesView: View {
         }
         pit.ledger.update(id) { $0 = new }
         draft = nil
-        editing = nil
+        show(nil)
     }
 }
 
@@ -390,15 +421,15 @@ struct RuleQuestion: View {
                phrases: [.app("My"), .mine(name)] + (maxLoss > 0 ? [.app("can lose"), .mine(maxLoss.dollars + "."), .app("The limit"), .blank] : [.app("has a limit that"), .blank]), largest: 58) {
             Tray(question: "How does the limit move?") {
                 ForEach(LimitRule.allCases, id: \.self) { rule in
-                    Button { choose(rule) } label: {
+                    Flying(text: rule.label, across: false) { choose(rule) } words: { lifts in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(rule.label).font(.pitBold(29)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(rule.label).font(.pitBold(29)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.6).modifier(lifts)
                             if rule == .highestBalance { Text("even open profit, before I close the trade").font(.pitLabel(16)) }
                         }
                         .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
                         .contentShape(Rectangle())
+                        .modifier(Arrives())
                     }
-                    .buttonStyle(Pressed())
                 }
             }
         }
