@@ -41,7 +41,7 @@ final class LaunchTests: XCTestCase {
         try setPermissions(0o000, on: storage.probe)
 
         var timesBuilt = 0
-        let launch = Launch(storage: storage, callTools: .phone) { _ in
+        let launch = Launch(storage: storage, callTools: Calls.Tools.phone) { _ in
             timesBuilt += 1
             return Samples.pit(["-uitest"])
         }
