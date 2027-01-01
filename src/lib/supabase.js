@@ -31,10 +31,12 @@ function createMissingSupabaseClient() {
       getSession: async () => ({ data: { session: null }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       signInWithPassword: async () => missingResponse(),
+      setSession: async () => missingResponse(),
       signUp: async () => missingResponse(),
       signInWithOAuth: async () => missingResponse(),
       signOut: async () => ({ error: null }),
     },
+    functions: { invoke: async () => missingResponse() },
     from: () => createMissingBuilder(),
     storage: {
       from: () => ({
@@ -54,3 +56,9 @@ function createMissingSupabaseClient() {
 export const supabase = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey)
   : createMissingSupabaseClient()
+
+/** The message a function sent back with its error, or the fallback. */
+export async function functionErrorMessage(error, fallback) {
+  const body = await error?.context?.json?.().catch(() => null)
+  return body?.error || fallback
+}

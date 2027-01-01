@@ -73,7 +73,6 @@ cp .env.example .env.local
 |------------------------|--------------------------------------------------------|
 | `VITE_SUPABASE_URL`    | Supabase > Settings > API > Project URL                |
 | `VITE_SUPABASE_ANON_KEY` | Supabase > Settings > API > anon/public key          |
-| `VITE_ANTHROPIC_KEY`   | console.anthropic.com > API Keys (for Pit Boss feature) |
 
 ### 3. Set up Supabase
 
@@ -108,6 +107,19 @@ drop function if exists public.cleanup_stale_live_rooms cascade;
 ```
 
 Then run `docs/supabase/schema.sql` right after.
+
+### 4. Deploy the functions
+
+Username sign-in and Pit Boss run as Supabase Edge Functions (`supabase/functions`).
+
+```bash
+npx supabase login
+npx supabase link --project-ref <your-project-ref>
+npx supabase secrets set ANTHROPIC_API_KEY=<your key>   # Pit Boss only
+npx supabase functions deploy sign-in pit-boss
+```
+
+Existing projects: run `docs/supabase/function-quotas.sql` before deploying the functions, and `docs/supabase/profile-email-cleanup.sql` after the matching website version is live.
 
 Then go to **Supabase > Storage** and create two public buckets:
 

@@ -21,7 +21,7 @@
 create table if not exists public.profiles (
   id                 uuid        primary key references auth.users(id) on delete cascade,
   username           text        not null unique,
-  email              text        not null default '',
+  email              text        not null default '', -- always empty; see clear_profile_email
   bio                text        not null default '',
   avatar_url         text        not null default '',
   trading_categories text[]      not null default '{}',
@@ -39,11 +39,10 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
-  insert into public.profiles (id, username, email)
+  insert into public.profiles (id, username)
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1)),
-    coalesce(new.email, '')
+    coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1))
   )
   on conflict (id) do nothing;
   return new;
@@ -54,6 +53,23 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- The account email lives in auth.users only.
+create or replace function public.clear_profile_email()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.email := '';
+  return new;
+end;
+$$;
+
+drop trigger if exists clear_profile_email on public.profiles;
+create trigger clear_profile_email
+  before insert or update on public.profiles
+  for each row execute function public.clear_profile_email();
 
 alter table public.profiles enable row level security;
 
@@ -978,7 +994,42 @@ grant execute on function public.cleanup_stale_live_rooms() to authenticated;
 
 
 -- =============================================================================
--- SECTION 22 · SCHEMA CACHE REFRESH
+-- SECTION 22 · FUNCTION QUOTAS
+-- =============================================================================
+-- Usage limits for the functions in supabase/functions.
+
+create table if not exists public.function_quotas (
+  key          text        primary key,
+  window_start timestamptz not null default now(),
+  used         integer     not null default 0
+);
+
+alter table public.function_quotas enable row level security;
+revoke all on public.function_quotas from public, anon, authenticated;
+
+-- Counts one use of p_key. Returns false once p_limit is passed within the window.
+create or replace function public.take_quota(p_key text, p_limit integer, p_window_seconds integer)
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.function_quotas as q (key, window_start, used)
+  values (p_key, now(), 1)
+  on conflict (key) do update set
+    used = case when q.window_start < now() - make_interval(secs => p_window_seconds)
+                then 1 else q.used + 1 end,
+    window_start = case when q.window_start < now() - make_interval(secs => p_window_seconds)
+                then now() else q.window_start end
+  returning used <= p_limit;
+$$;
+
+revoke all on function public.take_quota(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.take_quota(text, integer, integer) to service_role;
+
+
+-- =============================================================================
+-- SECTION 23 · SCHEMA CACHE REFRESH
 -- =============================================================================
 
 notify pgrst, 'reload schema';
