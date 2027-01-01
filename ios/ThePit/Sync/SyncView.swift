@@ -23,7 +23,7 @@ struct SyncView: View {
             .disabled(working)
         case nil:
             Screen {
-                TopBar(left: "\(name) account") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: "\(name) account") { Button("Done") { pit.page = .settings }.buttonStyle(Roomy()) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
@@ -55,7 +55,7 @@ struct SyncView: View {
     }
 
     @ViewBuilder private func on(_ sync: Sync) -> some View {
-        Words([.app("My journal is on this iPhone"), .mine("and in my account.")], size: 56)
+        Words([.app("My journal is on this iPhone"), .mine("and in my account.")], size: 48)
         if let problem { Words([.mine(problem)], size: 25) }
         Words(status(sync), size: 25)
         Words(sync.known?.checkIns == true
@@ -70,9 +70,9 @@ struct SyncView: View {
 
     @ViewBuilder private func off(_ sync: Sync) -> some View {
         if sync.trouble == .signedOut {
-            Words([.app("I’m signed out."), .mine("Nothing is being sent.")], size: 56)
+            Words([.app("I’m signed out."), .mine("Nothing is being sent.")], size: 48)
         } else {
-            Words([.app("Keep a copy"), .mine("in my \(name) account.")], size: 56)
+            Words([.app("Keep a copy"), .mine("in my \(name) account.")], size: 48)
         }
         Words([.app("My trades show in my journal on the website, where only I see them until I share one. My strategies and tests go too. A new iPhone gets everything back.")], size: 25)
         Words([.app("Check-ins and chart pictures aren’t sent."), .mine("If I lose this iPhone, only its own backup can bring them back."), .app("I can choose to send the check-ins too.")], size: 25)

@@ -23,7 +23,7 @@ jobs:
         # [accounts] or [playbook] in a commit message runs only those screens on one iPhone, to leave GitHub's few Macs free.
         include: >-
           ${{ fromJSON(contains(github.event.head_commit.message, '[accounts]') && '[
-            {"name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount"}
+            {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount"}
           ]' || contains(github.event.head_commit.message, '[playbook]') && '[
             {"on": "macos-15", "name": "iphone-se-playbook", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/PlaybookFlowTests -only-testing:ThePitTests"}
           ]' || '[
