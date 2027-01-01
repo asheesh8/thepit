@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor
 struct ThePitApp: App {
     @UIApplicationDelegateAdaptor private var phone: PhoneDelegate
+    @Environment(\.scenePhase) private var phase
     @State private var launch = Launch(callTools: .phone, makePit: ThePitApp.makePit)
 
     var body: some Scene {
@@ -14,6 +15,10 @@ struct ThePitApp: App {
                 // A screen is showing, so the iPhone is unlocked. Only the news of it hasn't come yet.
                 Color.paper.ignoresSafeArea().onAppear { launch.buildIfReadable() }
             }
+        }
+        .onChange(of: phase) {
+            // Asked again each time, so one missed notification can't leave the trader on an empty page.
+            if phase == .active { launch.buildIfReadable() }
         }
     }
 

@@ -61,6 +61,7 @@ final class Pit {
         playbook: Playbook,
         floor: Floor,
         tools: Calls.Tools? = nil,
+        alertsFile: URL = Alerts.standardFile,
         defaults: UserDefaults = .standard
     ) {
         self.store = store
@@ -71,7 +72,7 @@ final class Pit {
         self.floor = floor
         calls = Calls(sync: sync, tools: tools)
         screenShare = ScreenShare(calls: calls)
-        alerts = Alerts(sync: sync, defaults: defaults)
+        alerts = Alerts(sync: sync, file: alertsFile)
         notices = NoticeBook(sync: sync, defaults: defaults)
         // Here and not on a screen: a phone woken by a call shows none.
         calls.startListening(alerts: alerts, isSignedIn: sync.isOn)
@@ -130,6 +131,7 @@ final class Pit {
         ledger.erase()
         store.erase()
         playbook.erase()
+        alerts.erase()
         show(.today)
     }
 }

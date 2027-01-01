@@ -44,7 +44,7 @@ final class CallScreenTests: XCTestCase {
         XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8)); shot("01c-chat")
         tap("Call marcus"); says("Calling"); shot("02c-calling")
         says("On a call, "); tap("Mute"); XCTAssertEqual(app.buttons["Mute"].firstMatch.value as? String, "on"); shot("03c-talking")
-        tap("Mute"); tap("Notes")
+        tap("Mute"); tap("More"); XCTAssertTrue(app.buttons["Show my screen"].waitForExistence(timeout: 8)); shot("13c-more"); tap("Notes")
         app.textViews["Call notes"].firstMatch.exists ? app.textViews["Call notes"].firstMatch.typeText("Wait for the sweep. Two trades, then out.") : app.textFields["Call notes"].firstMatch.typeText("Wait for the sweep. Two trades, then out.")
         shot("04c-notes")
         tap("Back to Call"); tap("Keep using the app")
@@ -67,6 +67,7 @@ final class CallScreenTests: XCTestCase {
     func testAGroupCall() {
         launch("-group", "-camera")
         says("dee_trades"); says("They can see my whole screen."); shot("12c-group", after: 2)
+        XCTAssertTrue(app.buttons["Stop showing my screen"].isHittable)
         tap("Hang up"); XCTAssertTrue(app.buttons["tab Today"].waitForExistence(timeout: 8))
     }
 
@@ -75,7 +76,7 @@ final class CallScreenTests: XCTestCase {
         tap("tab Chats")
         let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'NY open crew'")).firstMatch
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
-        tap("Notes we share"); 
+        tap("Notes we share")
         // What was typed in a field is its value, not its label.
         let notes = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", "Nobody trades the first five minutes")).firstMatch
         XCTAssertTrue(notes.waitForExistence(timeout: 8)); shot("10c-shared-notes")

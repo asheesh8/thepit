@@ -121,17 +121,52 @@ private struct Talking: View {
     var body: some View {
         CallPage {
             VStack(alignment: .leading, spacing: 0) {
-                Button { calls.isOpen = false } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
-                        Text("Keep using the app").font(.pitButton(17)).lineLimit(1)
-                    }
-                }
-                .buttonStyle(Reach(.leading)).padding(.leading, 18)
+                top
                 if let screen { shared(screen) } else if call.room.isGroup { heading.padding(.horizontal, 24); group } else { alone }
             }
         } panel: { panel }
     }
+
+    private var top: some View {
+        HStack {
+            Button { calls.isOpen = false } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .accessibilityHidden(true)
+                    Text("Keep using the app").font(.pitButton(17)).lineLimit(1)
+                }
+            }
+            .buttonStyle(Reach(.leading))
+            Spacer(minLength: 12)
+            more
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 24)
+    }
+
+    /// What I need less often than the microphone. Stopping my screen isn't here: that stays on the page.
+    private var more: some View {
+        Menu {
+            if canShowScreen, !call.sharing {
+                Button("Show my screen") { presses += 1 }
+            }
+            Button("Notes", action: write)
+            if call.camera {
+                Button("Turn the camera around") { media?.turnAround() }
+            }
+        } label: {
+            Text("More")
+                .font(.pitButton(17))
+                .foregroundStyle(Color.ink)
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                .contentShape(Rectangle())
+        }
+        // Apple's own button for showing a screen has to be on the page to be pressed.
+        .background(alignment: .trailing) { BroadcastButton(press: presses).frame(width: 44, height: 44) }
+    }
+
+    private var canShowScreen: Bool { isTalking && (pit.screenShare.isPossible || calls.pretends) }
 
     /// One other person: their face takes what room there is.
     private var alone: some View {
@@ -173,19 +208,22 @@ private struct Talking: View {
     private var group: some View {
         let mine = pit.sync.session?.user.key ?? "me"
         let others = calls.people.subtracting([mine]).sorted { (call.room.names[$0] ?? "") < (call.room.names[$1] ?? "") }
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12) {
+            ScrollView {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
                     ForEach(others, id: \.self) { id in
                         Tile(name: call.room.names[id] ?? "someone", photo: call.room.photos[id], track: media?.pictures.first { $0.person == id }?.track)
                     }
                     Tile(name: "me", letter: pit.floor.me?.name, photo: pit.floor.me?.photo, track: call.camera ? media?.mine : nil, mirrored: media?.front ?? true)
                 }
-                lines
+                .padding(.top, 10)
             }
-            .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 14)
+            .scrollBounceBehavior(.basedOnSize)
+            // Under the faces and not among them, so it can't scroll away.
+            lines
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 14)
     }
 
     private var heading: some View {
@@ -205,7 +243,15 @@ private struct Talking: View {
 
     /// What I should know. A red bar stands beside it, so it isn't missed.
     @ViewBuilder private var lines: some View {
-        if call.sharing { CallWarning(words: "They can see my whole screen. My balance too, if I open it.") }
+        if call.sharing {
+            HStack(spacing: 12) {
+                CallWarning(words: "They can see my whole screen. My balance too, if I open it.")
+                Spacer(minLength: 0)
+                PanelButton(label: "Stop", filled: false, height: 48) { pit.screenShare.stop() }
+                    .frame(width: 84)
+                    .accessibilityLabel("Stop showing my screen")
+            }
+        }
         if let problem = calls.problem { CallWarning(words: problem) }
     }
 
@@ -219,22 +265,13 @@ private struct Talking: View {
 
     private var panel: some View {
         VStack(spacing: 12) {
-            VStack(spacing: 1) {
-                HStack(spacing: 1) {
-                    Cell(label: "Mute", on: call.muted, says: true) { calls.mute(!call.muted) }
-                    Cell(label: "Speaker", on: call.loud, says: true) { calls.loud(!call.loud) }
-                    Cell(label: "Camera", on: call.camera, says: true) { Task { await calls.camera(!call.camera) } }
-                }
-                HStack(spacing: 1) {
-                    if pit.screenShare.isPossible || calls.pretends, isTalking {
-                        Cell(label: call.sharing ? "Stop showing" : "Show screen", on: call.sharing) { if call.sharing { pit.screenShare.stop() } else { presses += 1 } }
-                            .background(alignment: .trailing) { BroadcastButton(press: presses).frame(width: 44, height: 44) }
-                    }
-                    Cell(label: "Notes", on: false, action: write)
-                    if call.camera { Cell(label: "Turn camera", on: false) { media?.turnAround() } }
-                }
+            HStack(spacing: 1) {
+                Cell(label: "Mute", isOn: call.muted) { calls.mute(!call.muted) }
+                Cell(label: "Speaker", isOn: call.loud) { calls.loud(!call.loud) }
+                Cell(label: "Camera", isOn: call.camera) { Task { await calls.camera(!call.camera) } }
             }
-            .padding(1).background(Color.panelLine)
+            .padding(1)
+            .background(Color.panelLine)
             SquareButton(label: "Hang up", symbol: "phone.down.fill", ends: true) { calls.hangUp() }
                 .background(Color.card).overlay { Rectangle().strokeBorder(Color.panelLine, lineWidth: 1).allowsHitTesting(false) }
         }
@@ -242,28 +279,26 @@ private struct Talking: View {
     }
 }
 
-/// One thing I can turn on or off. Dark means on, and it says so too.
+/// One thing I can turn on or off. Dark means on.
 private struct Cell: View {
     let label: String
-    let on: Bool
-    var says = false
+    let isOn: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 0) {
-                Text(label).font(.pitButton(17)).lineLimit(1).minimumScaleFactor(0.6)
-                if says { Text(on ? "on" : "off").font(.pitLabel(14)) }
-            }
-            .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, minHeight: says ? 58 : 50)
-            .foregroundStyle(on ? Color.onInk : .ink)
-            .background(on ? Color.on : .card)
-            .contentShape(Rectangle())
+            Text(label)
+                .font(.pitButton(17))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, minHeight: 58)
+                .foregroundStyle(isOn ? Color.onInk : .ink)
+                .background(isOn ? Color.on : .card)
+                .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
-        .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue(says ? (on ? "on" : "off") : "").accessibilityAddTraits(.isButton)
-        .accessibilityAction { action() }
+        .accessibilityValue(isOn ? "on" : "off")
     }
 }
 

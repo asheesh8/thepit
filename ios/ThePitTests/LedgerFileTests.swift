@@ -80,7 +80,15 @@ final class LedgerFileTests: XCTestCase {
         let account = folder.appending(path: "account.json")
         let sync = Sync(server: nil, file: account, secrets: signedOut, store: store, ledger: ledger)
         let floor = Floor(home: nil, defaults: defaults)
-        return Pit(store: store, ledger: ledger, sync: sync, playbook: playbook, floor: floor, defaults: defaults)
+        return Pit(
+            store: store,
+            ledger: ledger,
+            sync: sync,
+            playbook: playbook,
+            floor: floor,
+            alertsFile: folder.appending(path: "alerts.json"),
+            defaults: defaults
+        )
     }
 
     private func saveOneTrade() -> Trade {
