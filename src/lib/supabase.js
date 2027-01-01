@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { notePasswordReset } from './passwordReset'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -53,6 +54,8 @@ function createMissingSupabaseClient() {
     removeChannel: () => {},
   }
 }
+
+notePasswordReset()
 
 export const supabase = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey)

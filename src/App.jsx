@@ -53,6 +53,8 @@ import WeeklyReviewGate from './components/WeeklyReviewGate'
 import FloatingCall from './components/FloatingCall'
 import { CallProvider } from './contexts/CallContext'
 import Notifications from './pages/Notifications'
+import NewPassword from './pages/NewPassword'
+import { isPasswordReset, clearPasswordReset } from './lib/passwordReset'
 import { primeDeviceNotificationPermission, registerDeviceNotifications } from './lib/deviceNotifications'
 
 function TransitionRoutes({ session }) {
@@ -101,6 +103,7 @@ function GuestRoutes() {
 export default function App() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [resetting, setResetting] = useState(isPasswordReset)
 
   useEffect(() => {
     registerDeviceNotifications()
@@ -121,6 +124,10 @@ export default function App() {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#0a0a0a' }}>
       <span style={{ fontFamily: 'Bebas Neue', fontSize: '2rem', letterSpacing: '0.2em', color: '#e63946' }}>THE PIT</span>
     </div>
+  )
+
+  if (session && resetting) return (
+    <NewPassword onDone={() => { clearPasswordReset(); setResetting(false) }} />
   )
 
   return (
