@@ -52,12 +52,6 @@ export default function LiveRoom({ session }) {
   }, [id])
 
   useEffect(() => {
-    if (!room) return
-    const stored = sessionStorage.getItem(`room-unlocked:${room.id}`) === 'true'
-    setRoomUnlocked(!room.room_password || room.host_id === session.user.id || stored)
-  }, [room?.id, room?.room_password, room?.host_id, session.user.id])
-
-  useEffect(() => {
     if (!room || needsPassword) return
 
     const markPresence = async () => {
@@ -109,6 +103,10 @@ export default function LiveRoom({ session }) {
         .order('created_at', { ascending: true }),
     ])
     if (roomError) setError(roomError.message)
+    if (roomData?.room_password) {
+      const { data: canEnter } = await supabase.rpc('can_enter_live_room', { p_room_id: id })
+      setRoomUnlocked(canEnter === true)
+    }
     setRoom(roomData)
     setMessages(messageData || [])
     setActions(actionData || [])
@@ -142,15 +140,16 @@ export default function LiveRoom({ session }) {
     }
   }
 
-  const unlockRoom = (event) => {
+  const unlockRoom = async (event) => {
     event.preventDefault()
-    if (passwordInput === room.room_password) {
-      sessionStorage.setItem(`room-unlocked:${room.id}`, 'true')
-      setRoomUnlocked(true)
-      setPasswordError('')
+    setPasswordError('')
+    const { data: unlocked, error: unlockError } = await supabase
+      .rpc('unlock_live_room', { p_room_id: room.id, p_password: passwordInput })
+    if (unlocked) {
+      await loadRoom()
       return
     }
-    setPasswordError('Wrong room password.')
+    setPasswordError(unlockError?.message || 'Wrong room password.')
   }
 
   if (loading) return <div style={{ paddingTop: '100px', textAlign: 'center', fontFamily: 'Space Mono', fontSize: '11px', color: 'var(--dim)' }}>LOADING ROOM...</div>

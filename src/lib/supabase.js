@@ -37,6 +37,7 @@ function createMissingSupabaseClient() {
       signOut: async () => ({ error: null }),
     },
     functions: { invoke: async () => missingResponse() },
+    rpc: async () => missingResponse(),
     from: () => createMissingBuilder(),
     storage: {
       from: () => ({
