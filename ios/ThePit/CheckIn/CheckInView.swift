@@ -233,6 +233,7 @@ struct CheckInView: View {
     private func answer(_ step: CheckIn.Step? = nil, _ set: (inout CheckIn) -> Void) {
         var next = checkIn
         set(&next)
+        NSLog("AUDIT answer %@", String(describing: next.nextStep))
         motion?.move()
         if let step, next.needsReply(step) {
             editing = step

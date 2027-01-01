@@ -117,8 +117,14 @@ jobs:
           set +o pipefail
           xcrun simctl io "$id" recordVideo --codec h264 --force day.mov & film=$!
           sleep 3
-          TEST_RUNNER_FILM=1 xcodebuild test-without-building "$@" -only-testing:ThePitUITests/ScreensTests/testFilm 2>&1 | grep -E "error:|Test Case|TEST" || true
+          # If the app stops answering, say what it was doing.
+          (n=0; while sleep 2; do p=$(pgrep -x ThePit | head -1); [ -n "$p" ] || continue; c=$(ps -o %cpu= -p $p | cut -d. -f1); echo "$(date +%T) cpu $c" >> cpu.txt
+            if [ "${c:-0}" -gt 85 ]; then n=$((n+1)); else n=0; fi; [ $n = 4 ] && sample $p 1 -file busy.txt >/dev/null 2>&1; done) & watch=$!
+          TEST_RUNNER_FILM=1 xcodebuild test-without-building "$@" -only-testing:ThePitUITests/ScreensTests/testFilm 2>&1 | grep -E "error:|Test Case|TEST|^ +t =.*(Tap|Wait|Find|idle)" || true
+          kill $watch; cat cpu.txt | tr '\n' ';'; echo; head -150 busy.txt || true
+          xcrun simctl spawn "$id" log show --last 8m --style compact --predicate 'process == "ThePit" AND eventMessage CONTAINS "AUDIT"' | cut -c1-140 || true
           kill -INT $film; wait $film || true
+          xcodebuild test-without-building "$@" -only-testing:ThePitUITests/CheckInFlowTests/testWholeCheckIn -only-testing:ThePitUITests/ScreensTests/testADay 2>&1 | grep -E "error:|Test Case" || true
           avconvert --preset Preset960x540 --source day.mov --output day.mp4 --replace
           ls -l day.mov day.mp4
           python3 -c "

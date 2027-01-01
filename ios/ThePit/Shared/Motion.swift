@@ -30,6 +30,7 @@ final class Motion {
 
     private(set) var moving = false
     @ObservationIgnored private var start = Date.distantPast
+    @ObservationIgnored private var started = false
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var felt = 0
     @ObservationIgnored private var before = Scene()
@@ -91,12 +92,25 @@ final class Motion {
 
     private func begin() {
         start = .now
+        started = false
         arrived = false
         moving = true
         turn += 1
         let mine = turn
         // The next page has no sentence, so there is nothing to move to.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if self.turn == mine, !self.arrived { self.moving = false } }
+        // In case nothing is ever drawn.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Self.length * Self.pace) { if self.turn == mine { self.moving = false } }
+        NSLog("AUDIT move %d, picture %d", turn, old == nil ? 0 : 1)
+    }
+
+    /// The clock starts with the first picture drawn, so a phone that needs a moment shows the whole movement.
+    private func tick(_ date: Date) {
+        guard !started else { return }
+        started = true
+        start = date
+        let mine = turn
+        NSLog("AUDIT drawn %d", turn)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.length * Self.pace) { if self.turn == mine { self.moving = false } }
     }
 
@@ -163,7 +177,7 @@ final class Motion {
                 let match = button.firstIndex { Self.plain($0.text) == Self.plain(word.text) }
                 if let match { from.x = button.remove(at: match).x }
                 along += (SentenceLayout.measure(word.text, bold: word.bold) + SentenceLayout.measure(" ", bold: false)) * size
-                steps.append(Step(way: .flies, from: from, to: word, delay: min(Double(flights) * 0.035, 0.16), appears: match == nil))
+                steps.append(Step(way: .flies, from: from, to: word, delay: min(Double(flights) * 0.014, 0.07), appears: match == nil))
                 flights += 1
             } else {
                 // Words before the answer set it up. Words after it wait until it has landed.
@@ -211,10 +225,10 @@ final class Motion {
             return Drawn(word: Word(text: step.to.text, bold: step.to.bold, x: mix(step.from.x, step.to.x, p), y: mix(step.from.y, step.to.y, p),
                                     width: step.to.width, size: mix(step.from.size, step.to.size, p)))
         case .flies:
-            // The phrase crosses together while each word rises in turn, so it travels as a wave and drops onto the line.
+            // The phrase crosses together with each word a moment behind the last, and drops onto the line.
             // Halfway it is a little larger, as if picked up off the page.
             let p = part(time, step.delay, 0.5), q = part(time, 0.04, 0.56)
-            let size = mix(step.from.size, step.to.size, ease(q)) * (1 + 0.13 * sin(.pi * q))
+            let size = mix(step.from.size, step.to.size, ease(q)) * (1 + 0.06 * sin(.pi * q))
             return Drawn(word: Word(text: step.to.text, bold: step.to.bold, x: mix(step.from.x, step.to.x, ease(q)), y: mix(step.from.y, step.to.y, land(p)),
                                     width: step.to.width, size: size),
                          opacity: step.appears ? part(p, 0, 0.35) : 1)
@@ -250,6 +264,7 @@ final class Motion {
     // MARK: Drawing
 
     func draw(in context: GraphicsContext, size: CGSize, origin: CGPoint, at date: Date) {
+        tick(date)
         let now = time(date), edge = self.edge(at: date) - origin.y
         let words = steps.map { drawn($0, now) }
         let line = blank(now)
@@ -270,6 +285,8 @@ final class Motion {
                 var panel = page
                 panel.opacity = 1 - gone
                 let drop = 26 * gone * gone - origin.y
+                // Only its red part, or the white above it would show when the red rises.
+                panel.clip(to: Path(CGRect(x: 0, y: edgeBefore + drop, width: size.width, height: size.height)))
                 panel.draw(old.picture, in: CGRect(origin: CGPoint(x: -origin.x, y: drop), size: old.size))
                 if let flying, flying.bare { panel.fill(Path(flying.frame.insetBy(dx: -3, dy: -1).offsetBy(dx: -origin.x, dy: drop)), with: .color(.pit)) }
             }
