@@ -27,11 +27,14 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(spacing: 0) {
                         row("Add a habit question", pit.store.habit?.name.lowercased() ?? "off") { pit.page = .habit }
+                        row("Why I trade", pit.store.why == nil ? "not written" : "") { pit.page = .why }
+                        row("My badges", "\(Badge.all(pit.ledger.book).filter(\.isEarned).count) of \(Badge.Kind.allCases.count)") { pit.page = .badges }
                         row("Learn to journal", "") { pit.page = .learn }
                         if pit.sync.server != nil {
                             row("\(Bundle.main.appName) account", pit.sync.isOn ? "on" : pit.sync.trouble == .signedOut ? "signed out" : "off") { pit.page = .sync }
                         }
                         row("My data", pit.sync.isOn ? "here and in my account" : "on this iPhone") { pit.page = .about }
+                        if pit.floor.home != nil { row("Ask for a feature", "") { pit.floor.extras.open(from: pit) } }
                         if let privacy = Links.privacy { link("Privacy policy", privacy) }
                         if let contact = Links.contact { link("Write to \(Bundle.main.appName)", contact) }
                         Rule()

@@ -50,6 +50,11 @@ struct FloorView: View {
         case .write: WritePage()
         case .share(let id): SharePage(id: id)
         case .report(let what): ReportPage(what: what)
+        case .needs: NeedsPage()
+        case .need(let id): NeedPage(id: id)
+        case .askNeed: AskNeedPage()
+        case .shelf(let id, let name): ShelfPage(id: id, name: name)
+        case .addLink: AddLinkPage()
         }
     }
 }

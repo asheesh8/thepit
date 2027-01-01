@@ -5,6 +5,8 @@ enum FloorPage: Hashable {
     case person(UUID), people, blocked, me
     case chat(UUID), newChat
     case write, share(UUID), report(Reported)
+    case needs, need(UUID), askNeed
+    case shelf(UUID, name: String), addLink
 }
 
 /// What the Floor shows, and where on it the trader is.
@@ -30,6 +32,8 @@ final class Floor {
     }
 
     let home: FloorHome?
+    /// Community Needs, whys and lists of links.
+    let extras: Extras
     var path: [Stop] = []
     var scope = Scope.everyone
     private(set) var me: FloorMe?
@@ -50,6 +54,7 @@ final class Floor {
 
     init(home: FloorHome?, defaults: UserDefaults = .standard) {
         self.home = home
+        extras = Extras(home)
         self.defaults = defaults
         read = defaults.dictionary(forKey: "floor.read") as? [String: Double] ?? [:]
     }
@@ -82,6 +87,7 @@ final class Floor {
         case .refused: "That isn’t allowed any more."
         case .broken(404): "That isn’t there any more."
         case .broken(409): "Someone already has that name."
+        case .broken(412): "That’s as many as fit. Take one down first."
         case .broken(422): "There’s a word in that we don’t allow here."
         case .broken(423): "You can’t post on the Floor any more."
         case .broken(429): "That was a lot at once. Wait a minute, then try again."
@@ -96,12 +102,13 @@ final class Floor {
             let new = try await home.me()
             if let me, me.id != new.id { forget() }
             me = new
+            extras.arrived(new.id)
             away = false
         } catch is CancellationError {} catch { away = me == nil }
     }
 
     private func forget() {
-        me = nil; items = [:]; lists = [:]; finished = []; chats = nil; path = []; away = false
+        me = nil; items = [:]; lists = [:]; finished = []; chats = nil; path = []; away = false; extras.forget()
     }
 
     func sign() async {

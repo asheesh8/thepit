@@ -141,12 +141,12 @@ enum Relation: String { case all, mutual, blocked }
 
     // MARK: Asking
 
-    private func mine() throws -> String {
+    func mine() throws -> String {
         guard let session = sync.session else { throw Server.Failure.refused }
         return session.user.key
     }
 
-    private func call<T: Decodable>(_ function: String, _ arguments: [String: Any?] = [:]) async throws -> T? {
+    func call<T: Decodable>(_ function: String, _ arguments: [String: Any?] = [:]) async throws -> T? {
         let body = try JSONSerialization.data(withJSONObject: arguments.compactMapValues { $0 })
         let data = try await sync.asking { server, session in try await server.ask("rest/v1/rpc/\(function)", body: body, session) }
         do { return try Journal.decoder.decode(T?.self, from: data) } catch { throw Server.Failure.broken(200) }
@@ -162,7 +162,7 @@ enum Relation: String { case all, mutual, blocked }
         }
     }
 
-    private func write(_ path: String, _ row: [String: Any]? = nil, method: String = "POST", prefer: String? = nil) async throws {
+    func write(_ path: String, _ row: [String: Any]? = nil, method: String = "POST", prefer: String? = nil) async throws {
         let body = try row.map { try JSONSerialization.data(withJSONObject: $0) }
         // Nothing is asked back, because not everything that can be written can be read.
         let wishes = [prefer, "return=minimal"].compactMap { $0 }.joined(separator: ",")

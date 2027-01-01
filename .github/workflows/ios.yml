@@ -20,18 +20,18 @@ jobs:
       fail-fast: false
       matrix:
         # Each phone runs in three parts at once. A test class that isn't named here still runs, in the first part.
-        # [floor only] in a commit message runs the Floor's own tests on one iPhone, for a quick look.
+        # [floor only] or [extras only] in a commit message runs just those tests on one iPhone, for a quick look.
         include: >-
-          ${{ fromJSON(contains(github.event.head_commit.message, '[floor only]') && '[{"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
-          {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+          ${{ fromJSON(contains(github.event.head_commit.message, '[extras only]') && '[{"on": "macos-15", "name": "iphone-17-d", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ExtrasTests"}]' || contains(github.event.head_commit.message, '[floor only]') && '[{"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
+          {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/ExtrasTests"},
           {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-          {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"},
-          {"name": "iphone-se-a", "type": "iPhone SE (3rd generation)", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+          {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests -only-testing:ThePitUITests/ExtrasTests"},
+          {"name": "iphone-se-a", "type": "iPhone SE (3rd generation)", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/ExtrasTests"},
           {"name": "iphone-se-b", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-          {"name": "iphone-se-c", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/FloorTests"},
-          {"name": "iphone-pro-max-a", "type": "iPhone 17 Pro Max", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
+          {"name": "iphone-se-c", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/FloorTests -only-testing:ThePitUITests/ExtrasTests"},
+          {"name": "iphone-pro-max-a", "type": "iPhone 17 Pro Max", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/ExtrasTests"},
           {"name": "iphone-pro-max-b", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/ScreensTests"},
-          {"name": "iphone-pro-max-c", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/FloorTests"}
+          {"name": "iphone-pro-max-c", "type": "iPhone 17 Pro Max", "tests": "-only-testing:ThePitUITests/FloorTests -only-testing:ThePitUITests/ExtrasTests"}
           ]') }}
     defaults:
       run:
@@ -89,7 +89,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
-    if: ${{ !contains(github.event.head_commit.message, '[floor only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[floor only]') && !contains(github.event.head_commit.message, '[extras only]') }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:

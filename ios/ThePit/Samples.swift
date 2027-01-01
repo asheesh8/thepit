@@ -16,6 +16,9 @@ enum Samples {
         let store = Store(defaults: defaults), ledger = Ledger(file: file)
         let day = TradingDay()
         if arguments.contains("-yesterday") { yesterday(store, ledger, day.previous) }
+        if arguments.contains("-why") { store.why = "to be home when my daughter gets out of school" }
+        // Every question answered, and not signed yet.
+        if arguments.contains("-ready") { var draft = checkIn(day); draft.signedAt = nil; store.keep(draft) }
         if arguments.contains("-gym") { store.habit = .gym }
         if arguments.contains("-demo") { demo(store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }

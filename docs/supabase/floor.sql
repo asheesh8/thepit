@@ -130,7 +130,7 @@ begin
 end $$;
 drop trigger if exists guard_ban on public.profiles;
 create trigger guard_ban before update on public.profiles for each row
-  when ((new.username, new.bio, new.avatar_url) is distinct from (old.username, old.bio, old.avatar_url)) execute function private.guard_ban();
+  when ((new.username, new.bio, new.avatar_url, new.goal_text) is distinct from (old.username, old.bio, old.avatar_url, old.goal_text)) execute function private.guard_ban();
 
 -- Live channels have their own table of rules.
 do $$
@@ -220,7 +220,7 @@ begin
   if row->>'room_type' = 'dm' then row := row - 'title'; end if;
   said := concat_ws(' . ', row->>'body', row->>'agenda', row->>'notes', row->>'music_title', row->>'reflection', row->>'what_id_do_differently', row->>'symbol', row->>'username', row->>'bio',
     row->>'title', row->>'name', row->>'market', row->>'timeframes', row->>'setup_conditions', row->>'entry_rules', row->>'stop_rules', row->>'take_profit_rules', row->>'invalidation_rules',
-    row->>'risk_rules', row->>'mistakes_to_avoid', row->>'example_notes', row->>'mantra', row->>'lesson', row->>'next_follow_through');
+    row->>'risk_rules', row->>'mistakes_to_avoid', row->>'example_notes', row->>'mantra', row->>'lesson', row->>'next_follow_through', row->>'goal_text', row->>'details');
   if public.has_floor_word(said) then
     raise sqlstate 'PT422' using message = 'That has a word in it that isn''t allowed here.';
   end if;
@@ -242,12 +242,12 @@ drop trigger if exists guard_floor on public.live_rooms;
 create trigger guard_floor_new before insert on public.live_rooms for each row execute function public.guard_floor();
 create trigger guard_floor before update on public.live_rooms for each row
   when ((new.title, new.agenda, new.notes, new.music_title) is distinct from (old.title, old.agenda, old.notes, old.music_title)) execute function public.guard_floor();
--- Only when a name or bio changes, so an old one never stops somebody saving something else.
+-- Only when a name, bio or goal changes, so an old one never stops somebody saving something else.
 drop trigger if exists guard_floor_new on public.profiles;
 drop trigger if exists guard_floor on public.profiles;
 create trigger guard_floor_new before insert on public.profiles for each row execute function public.guard_floor();
 create trigger guard_floor before update on public.profiles for each row
-  when ((new.username, new.bio) is distinct from (old.username, old.bio)) execute function public.guard_floor();
+  when ((new.username, new.bio, new.goal_text) is distinct from (old.username, old.bio, old.goal_text)) execute function public.guard_floor();
 
 -- -----------------------------------------------------------------------------
 -- 4. Reports
@@ -255,7 +255,7 @@ create trigger guard_floor before update on public.profiles for each row
 create table if not exists public.reports (
   id          uuid        primary key default gen_random_uuid(),
   reporter_id uuid        not null default auth.uid() references public.profiles(id) on delete cascade,
-  kind        text        not null check (kind in ('trade', 'post', 'comment', 'post_comment', 'callout', 'callout_reply', 'message', 'person', 'strategy', 'backtest')),
+  kind        text        not null,
   target_id   uuid        not null,
   reason      text        not null check (reason in ('hateful', 'harassing', 'sexual', 'selling', 'other')),
   -- Filled in by the database, so a report can't put words in someone's mouth, and deleting the post doesn't hide it.
@@ -265,6 +265,9 @@ create table if not exists public.reports (
   handled_at  timestamptz,
   unique (reporter_id, kind, target_id)
 );
+alter table public.reports drop constraint if exists reports_kind_check;
+alter table public.reports add constraint reports_kind_check
+  check (kind in ('trade', 'post', 'comment', 'post_comment', 'callout', 'callout_reply', 'message', 'person', 'strategy', 'backtest', 'need', 'resource'));
 alter table public.reports enable row level security;
 drop policy if exists "Users can report" on public.reports;
 create policy "Users can report" on public.reports for insert to authenticated with check ((select auth.uid()) = reporter_id);
@@ -288,9 +291,12 @@ begin
     when 'callout'       then select c.user_id, c.reason || ' | ' || c.body into new.about_id, new.copy from public.callout_threads c where c.id = new.target_id;
     when 'callout_reply' then select c.user_id, c.body into new.about_id, new.copy from public.callout_replies c where c.id = new.target_id;
     when 'message'       then select m.user_id, m.body into new.about_id, new.copy from public.live_room_messages m where m.id = new.target_id;
-    when 'person'        then select p.id, concat_ws(' | ', p.username, p.bio) into new.about_id, new.copy from public.profiles p where p.id = new.target_id;
+    when 'person'        then select p.id, concat_ws(' | ', p.username, p.bio, nullif(p.goal_text, '')) into new.about_id, new.copy from public.profiles p where p.id = new.target_id;
     when 'strategy'      then select x.user_id, to_jsonb(x)::text into new.about_id, new.copy from public.strategies x where x.id = new.target_id and x.is_public;
     when 'backtest'      then select x.user_id, concat_ws(' | ', x.title, x.body, x.lesson, x.next_follow_through) into new.about_id, new.copy from public.backtest_reflections x where x.id = new.target_id and x.is_public;
+    -- From community-needs.sql and schema.sql.
+    when 'need'          then select x.user_id, concat_ws(' | ', x.title, nullif(x.details, '')) into new.about_id, new.copy from public.feature_requests x where x.id = new.target_id;
+    when 'resource'      then select x.user_id, concat_ws(' | ', x.title, x.url) into new.about_id, new.copy from public.resources x where x.id = new.target_id;
   end case;
   if new.about_id is null then raise sqlstate 'PT404' using message = 'That isn''t there any more.'; end if;
   new.copy := coalesce(new.copy, '');
@@ -319,9 +325,11 @@ begin
       when 'callout'       then delete from public.callout_threads where id = r.target_id;
       when 'callout_reply' then delete from public.callout_replies where id = r.target_id;
       when 'message'       then delete from public.live_room_messages where id = r.target_id;
-      when 'person'        then update public.profiles set bio = '', avatar_url = '' where id = r.target_id;
+      when 'person'        then update public.profiles set bio = '', avatar_url = '', goal_text = '' where id = r.target_id;
       when 'strategy'      then update public.strategies set is_public = false where id = r.target_id;
       when 'backtest'      then update public.backtest_reflections set is_public = false where id = r.target_id;
+      when 'need'          then delete from public.feature_requests where id = r.target_id;
+      when 'resource'      then delete from public.resources where id = r.target_id;
     end case;
   end if;
   if ban then insert into public.floor_bans (user_id, reason) values (r.about_id, r.reason) on conflict do nothing; end if;

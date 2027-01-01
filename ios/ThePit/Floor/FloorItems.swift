@@ -211,7 +211,7 @@ enum ReportReason: String, CaseIterable {
 
 /// Something that can be reported. The names are the database's.
 struct Reported: Hashable {
-    enum Kind: String { case trade, post, comment, postComment = "post_comment", callout, calloutReply = "callout_reply", message, person, strategy, backtest }
+    enum Kind: String { case trade, post, comment, postComment = "post_comment", callout, calloutReply = "callout_reply", message, person, strategy, backtest, need, resource }
     var kind: Kind
     var id: UUID
     var by: UUID

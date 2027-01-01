@@ -24,6 +24,7 @@ struct PersonPage: View {
                             Photo(name: person.name, address: person.photo, size: 104)
                             Words(headline(person), size: person.name.count > 12 ? 46 : 56)
                             if !person.blocked { About(person: person) }
+                            PersonExtras(person: person)
                         }
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
@@ -286,6 +287,8 @@ struct MePage: View {
                 if let person {
                     Words(headline(person), size: 56)
                     About(person: FloorPerson(id: me.id, name: me.name, bio: me.bio, markets: me.markets, followers: person.followers), mine: true)
+                    PersonExtras(person: person)
+                    MyBadges()
                     if refs?.isEmpty == true { FillButton(label: "Share one from my log", on: false) { pit.floor.path = []; pit.show(.log) } }
                 }
             }
@@ -326,6 +329,7 @@ struct MePage: View {
                 Text(working ? "Sending my photo" : "My photo").font(.pitBold(34)).tracking(-0.85).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading).contentShape(Rectangle())
             }
             .disabled(working)
+            MyExtraRows()
             Rule(faint: true)
         case .name:
             Typing(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()
