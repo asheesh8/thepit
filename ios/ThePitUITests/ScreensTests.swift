@@ -107,6 +107,18 @@ final class ScreensTests: XCTestCase {
     }
 
     /// Only the trades outside my plan, and then all of them again.
+    /// Its trades stay when an account is removed, and one line in Accounts moves them to another.
+    func testTradesMoveToAnotherAccount() {
+        launch("-demo", "-signed")
+        lose("50", want: "my next setup"); tab("Accounts"); tapButton(startingWith: "Topstep")
+        tap("How its limit moves"); tap("More"); tap("Remove this account"); tap("Remove it")
+        shot("72a-trades-left-behind"); tapButton(startingWith: "39 trades from a removed account")
+        shot("72b-which-account"); tap("Apex 50K intraday"); says("$1,600")
+        XCTAssertFalse(app.buttons["39 trades from a removed account, Move"].exists)
+        tab("Trades"); tapButton(startingWith: "I lost $50"); tap("Note, chart and more")
+        tap("Account, Apex 50K intraday"); tap("No account"); says("None"); tab("Accounts"); says("$1,650")
+    }
+
     /// "Other" lists the markets that aren't offered yet, and the code is what lands in the sentence.
     func testAnotherMarket() {
         launch("-demo", "-signed")

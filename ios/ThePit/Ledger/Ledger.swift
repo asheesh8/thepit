@@ -22,6 +22,15 @@ final class Ledger {
         var taken: Taken?
         /// The last account taken off the list, kept for the rest of its trading day in case it was a mistake.
         var removedAccount: PropAccount?
+
+        /// Undoes a trade on its account, once the trade is off it. A balance typed since already says what is left.
+        mutating func takeBack(_ trade: Trade) {
+            guard let index = accounts.firstIndex(where: { $0.id == trade.account }) else { return }
+            let typedAt = accounts[index].typedAt
+            guard typedAt < trade.at else { return }
+            let own = trades.filter { $0.account == trade.account && $0.at > typedAt }
+            accounts[index].undo(trade.result, dip: own.low - own.net)
+        }
     }
 
     struct Taken: Codable, Equatable { var day: TradingDay; var account: Account }
@@ -203,11 +212,7 @@ final class Ledger {
         if let chart = chartFile(trade.id) { try? FileManager.default.removeItem(at: chart) }
         change { book in
             book.trades.removeAll { $0.id == trade.id }
-            if let i = book.accounts.firstIndex(where: { $0.id == trade.account }), book.accounts[i].typedAt < trade.at {
-                let typedAt = book.accounts[i].typedAt
-                let own = book.trades.filter { $0.account == trade.account && $0.at > typedAt }
-                book.accounts[i].undo(trade.result, dip: own.low - own.net)
-            }
+            book.takeBack(trade)
             let left = book.trades.filter { $0.day == trade.day }
             // The reason for the walk may have been the mistake.
             if let hold = book.hold, hold.day == trade.day {

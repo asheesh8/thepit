@@ -45,6 +45,13 @@ struct JournalMonth {
     /// Empty squares before the first day, so it stands under its own weekday. Monday is weekday 2.
     var blanks: Int { days[0].weekday - 2 }
 
+    /// The days as rows of five, Monday to Friday. Nil stands for a square outside this month.
+    var weeks: [[TradingDay?]] {
+        var squares = Array(repeating: TradingDay?.none, count: blanks) + days.map(Optional.some)
+        while !squares.count.isMultiple(of: 5) { squares.append(nil) }
+        return stride(from: 0, to: squares.count, by: 5).map { Array(squares[$0..<$0 + 5]) }
+    }
+
     /// Nil for a day that was never closed.
     func mark(_ day: TradingDay) -> Mark? {
         guard let closing = closings[day] else { return nil }
