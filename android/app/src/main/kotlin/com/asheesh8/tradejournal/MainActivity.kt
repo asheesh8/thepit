@@ -6,16 +6,23 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.lifecycleScope
+import com.asheesh8.tradejournal.rules.Calls
+import com.asheesh8.tradejournal.rules.FloorHome
 import com.asheesh8.tradejournal.rules.Interruptions
 import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.rules.LiveCalls
 import com.asheesh8.tradejournal.rules.LiveFloor
+import com.asheesh8.tradejournal.rules.LiveLine
 import com.asheesh8.tradejournal.rules.PhoneReach
 import com.asheesh8.tradejournal.rules.PitBoss
 import com.asheesh8.tradejournal.rules.Playbook
@@ -33,6 +40,16 @@ class PitApp : Application() {
     /** The trader is looking at the app. */
     @Volatile var isOnScreen = false
     private val scope = MainScope()
+    val bell by lazy { PhoneBell(this, scope) }
+
+    /** Shows the phone's own question about a permission. Only a page that is open can ask it. */
+    var askPermission: (suspend (String) -> Boolean)? = null
+
+    /** Shows the phone's own question about showing the screen. */
+    var askForScreen: (suspend () -> Intent?)? = null
+
+    /** The app was on the screen since it started. Google can also start it without showing anything. */
+    var hasBeenOpened = false
 
     override fun onCreate() {
         super.onCreate()
@@ -51,8 +68,16 @@ class PitApp : Application() {
         return Pit(
             store, ledger, sync, playbook, Floor(floorHome, File(filesDir, "floor.json")),
             PitBoss(File(filesDir, "pit-boss.json"), sync, ledger), Interruptions(File(filesDir, INTERRUPTIONS)),
-            CloseReminders(this), scope, reach(sync), pretendCalls(floorHome, scope),
+            CloseReminders(this), scope, reach(sync), makeCalls(sync, floorHome),
         )
+    }
+
+    private fun makeCalls(sync: Sync, home: FloorHome?): Calls? {
+        val server = Home.server
+        if (home !is LiveFloor || server == null) return pretendCalls(home, scope)
+        val live = LiveLine(server, scope) { sync.ask { _, session -> session.access } }
+        val tools = PhoneCallTools(this, bell, scope)
+        return Calls(LiveCalls(sync, home), live, tools, scope) { sync.user }.also { bell.calls = it }
     }
 
     private fun reach(sync: Sync): PhoneReach {
@@ -70,6 +95,14 @@ class PitApp : Application() {
         scope.launch { pit?.floor?.checkForMessages() }
     }
 
+    /** Someone calls, and the app may not even be open. */
+    fun hearCall(room: String) {
+        scope.launch {
+            val pit = pit ?: kept().also { pit = it }
+            pit.calls?.hearInvitation(room)
+        }
+    }
+
     companion object {
         const val INTERRUPTIONS = "interruptions.json"
     }
@@ -82,16 +115,31 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as PitApp
-        pit = app.pit ?: app.start(intent).also { opened ->
-            app.pit = opened
-            savedInstanceState?.getString(PLACE)?.let(opened::restore)
-        }
+        pit = app.pit ?: app.start(intent).also { app.pit = it }
+        if (!app.hasBeenOpened) savedInstanceState?.getString(PLACE)?.let(pit::restore)
+        app.hasBeenOpened = true
         // The app draws behind the clock and the gesture bar. Their signs follow its colors: see Phone.Bars.
         enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         phone = Phone(this)
         setContent { Root(pit, phone) }
         if (savedInstanceState == null) openPageOf(intent)
+        lifecycleScope.launch { snapshotFlow { isCallOpen }.collect { coverLock(it) } }
+    }
+
+    private val isCallOpen
+        get() = pit.calls?.run { isOpen && call != null } == true
+
+    /** A call shows over a locked phone. The journal never does, so this ends when the call's page closes. */
+    private fun coverLock(isOn: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(isOn)
+            setTurnScreenOn(isOn)
+            return
+        }
+        @Suppress("DEPRECATION")
+        val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        if (isOn) window.addFlags(flags) else window.clearFlags(flags)
     }
 
     /** A notification was tapped while the app was open. */
@@ -103,11 +151,24 @@ class MainActivity : ComponentActivity() {
     private fun openPageOf(intent: Intent) {
         if (intent.getBooleanExtra(CloseReminders.OPENS_CLOSING, false)) pit.openClosing()
         intent.getStringExtra(MessageNotifications.OPENS_CHAT)?.let(pit::openChat)
+        openCallOf(intent)
+    }
+
+    /** The notification of a call was tapped, or its Answer button. */
+    private fun openCallOf(intent: Intent) {
+        val calls = pit.calls ?: return
+        val id = intent.getStringExtra(CallNotifications.OPENS_CALL) ?: return
+        if (calls.call?.id != id) return
+        calls.isOpen = true
+        coverLock(true)
+        if (intent.getBooleanExtra(CallNotifications.ANSWERS, false)) pit.work { calls.answer() }
     }
 
     override fun onStart() {
         super.onStart()
         (application as PitApp).isOnScreen = true
+        (application as PitApp).askPermission = phone::askPermission
+        (application as PitApp).askForScreen = phone::askForScreen
     }
 
     override fun onResume() { super.onResume(); phone.lookAtNotificationPermission(); pit.refresh(); pit.sync.soon(0) }

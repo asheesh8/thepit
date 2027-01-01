@@ -4,6 +4,7 @@ import android.content.Context
 import com.asheesh8.tradejournal.rules.Interruptions
 import com.asheesh8.tradejournal.rules.MessageLine
 import com.asheesh8.tradejournal.rules.PushedMessage
+import com.asheesh8.tradejournal.rules.PushedRing
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
@@ -47,14 +48,20 @@ class MessageService : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) = app.movePhoneTo(installationId)
 
     override fun onMessageReceived(message: RemoteMessage) {
+        PushedRing.findRoom(message.data)?.let { return hearCall(it) }
         val pushed = PushedMessage.of(message.data) ?: return
         if (app.isOnScreen) app.lookForMessages()
         else if (isWanted()) MessageNotifications(this).show(pushed)
     }
 
-    /** The server may not have heard yet that the trader signed out or flipped a switch. */
-    private fun isWanted(): Boolean {
-        val choices = Interruptions(File(filesDir, PitApp.INTERRUPTIONS)).choices
-        return PhoneSecrets(this).read() != null && (choices.messages || choices.groups)
+    private fun hearCall(room: String) {
+        if (isSignedIn() && readChoices().calls) app.hearCall(room)
     }
+
+    /** The server may not have heard yet that the trader signed out or flipped a switch. */
+    private fun isWanted() = isSignedIn() && readChoices().run { messages || groups }
+
+    private fun isSignedIn() = PhoneSecrets(this).read() != null
+
+    private fun readChoices() = Interruptions(File(filesDir, PitApp.INTERRUPTIONS)).choices
 }

@@ -16,6 +16,9 @@ import kotlinx.serialization.json.putJsonObject
  * line that dials it hears the others.
  */
 class PretendExchange {
+    /** Lines may speak from different threads, and like the real one it hears them one after another. */
+    private val turn = Any()
+
     private class Visitor(val line: Line, val ref: String) {
         var person: String? = null
     }
@@ -26,21 +29,23 @@ class PretendExchange {
     /** Topics that turn everyone away. */
     val closedTopics = mutableSetOf<String>()
 
-    fun dial(): LiveSocket = Line().also(lines::add)
+    fun dial(): LiveSocket = synchronized(turn) { Line().also(lines::add) }
 
     /** Pulls the plug on every line at once. */
-    fun cutEveryLine() = lines.toList().forEach(Line::close)
+    fun cutEveryLine() = synchronized(turn) { lines.toList().forEach(Line::close) }
 
     private inner class Line : LiveSocket {
         private val heard = Channel<String>(Channel.UNLIMITED)
 
-        override fun send(text: String) = answer(this, Json.parse(text))
+        override fun send(text: String) = synchronized(turn) { answer(this, Json.parse(text)) }
 
         override suspend fun receive() = heard.receive()
 
         override fun close() {
-            lines -= this
-            for (topic in rooms.keys.toList()) leave(this, topic)
+            synchronized(turn) {
+                lines -= this
+                for (topic in rooms.keys.toList()) leave(this, topic)
+            }
             heard.close(IOException("Cut"))
         }
 

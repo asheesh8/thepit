@@ -1,6 +1,7 @@
 package com.asheesh8.tradejournal
 
 import android.Manifest
+import android.app.Activity
 import android.app.ActivityManager
 import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
@@ -12,6 +13,8 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.media.projection.MediaProjectionConfig
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -23,6 +26,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -49,6 +53,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -193,6 +198,42 @@ class Phone(private val activity: ComponentActivity) : Platform {
     override val isReachableWhenClosed = Home.google != null
 
     private val notificationQuestion = activity.registerForActivityResult(RequestPermission()) { lookAtNotificationPermission() }
+
+    private var permissionAnswer: CompletableDeferred<Boolean>? = null
+    private val permissionQuestion =
+        activity.registerForActivityResult(RequestPermission()) { permissionAnswer?.complete(it) }
+
+    /** Waits for the trader's answer. After two times no, Android says no without asking. */
+    suspend fun askPermission(name: String): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        permissionAnswer = answer
+        permissionQuestion.launch(name)
+        return answer.await()
+    }
+
+    private var screenAnswer: CompletableDeferred<Intent?>? = null
+    private val screenQuestion =
+        activity.registerForActivityResult(StartActivityForResult()) { answer ->
+            val isYes = answer.resultCode == Activity.RESULT_OK
+            screenAnswer?.complete(answer.data.takeIf { isYes })
+        }
+
+    /** Android's own question, with its warning about what others get to see. Null after a no. */
+    suspend fun askForScreen(): Intent? {
+        val answer = CompletableDeferred<Intent?>()
+        screenAnswer = answer
+        val projection = activity.getSystemService(MediaProjectionManager::class.java)
+        val question =
+            if (Build.VERSION.SDK_INT < 34) projection.createScreenCaptureIntent()
+            // The app says that they see the whole screen, so that is the only thing to choose.
+            else projection.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+        try {
+            screenQuestion.launch(question)
+        } catch (_: ActivityNotFoundException) {
+            return null
+        }
+        return answer.await()
+    }
 
     /** The trader may have changed it in the phone's settings. */
     fun lookAtNotificationPermission() {

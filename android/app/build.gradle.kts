@@ -20,7 +20,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro")
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -41,6 +41,10 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.1")
     // Brings messages to a phone whose app is closed.
     implementation("com.google.firebase:firebase-messaging:26.0.3")
+    // Voices and cameras, straight from phone to phone.
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
+    // Lets a call ring and behave like any other call on the phone.
+    implementation("androidx.core:core-telecom:1.1.0")
     constraints {
         // Messaging brings a very old one, whose bug breaks choosing a picture and asking for permissions.
         implementation("androidx.fragment:fragment:1.8.9")

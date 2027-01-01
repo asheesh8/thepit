@@ -31,6 +31,9 @@ jobs:
       # The version that would go to Google, built without signing.
       - name: Build the release
         run: ./gradlew :app:assembleRelease :app:lintDebug --console=plain
+      # Newer phones read memory in pieces of 16 KB, and Google Play refuses an app that can't.
+      - name: Check the machine code for 16 KB phones
+        run: ci/check-16kb.sh app/build/outputs/apk/release/*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apps

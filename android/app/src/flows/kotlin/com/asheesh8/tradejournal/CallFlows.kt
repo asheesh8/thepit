@@ -89,6 +89,19 @@ abstract class CallFlows {
         says("Their screen")
         says("My camera")
         shot("243-chart")
+        tap("More")
+        tap("Show my screen")
+        says("They can see my whole screen. My balance too, if I open it.")
+        shot("251-showing-my-screen")
+        tap("Stop showing my screen")
+        gone("They can see my whole screen. My balance too, if I open it.")
+        tap("Keep using the app")
+        offers("Their screen")
+        shot("249-small-picture")
+        tab("Journal")
+        shot("250-small-picture-journal")
+        tap("Their screen")
+        offers("Keep using the app")
     }
 
     @Test

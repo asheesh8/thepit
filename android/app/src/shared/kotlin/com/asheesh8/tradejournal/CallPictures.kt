@@ -10,6 +10,9 @@ interface CallPicture {
     val person: String?
     val isScreen: Boolean
 
+    /** Its width for a height of one. */
+    val shape: Float
+
     /** A face fills its place and loses its edges. A screen is always shown whole. */
     @Composable fun Draw(modifier: Modifier)
 }

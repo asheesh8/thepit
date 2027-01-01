@@ -53,6 +53,7 @@ class PretendShownMedia(
 /** What a camera on a desk might see, without being anyone. */
 private class PretendCamera(override val person: String?) : CallPicture {
     override val isScreen = false
+    override val shape = 0.75f
 
     @Composable
     override fun Draw(modifier: Modifier) {
@@ -74,6 +75,7 @@ private class PretendCamera(override val person: String?) : CallPicture {
 /** A chart someone might share: a fall through the Asia low, then back up. */
 private class PretendChart(override val person: String?) : CallPicture {
     override val isScreen = true
+    override val shape = 0.75f
 
     @Composable
     override fun Draw(modifier: Modifier) {

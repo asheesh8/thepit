@@ -66,7 +66,26 @@ open class PretendMedia(private val scope: CoroutineScope) : CallMedia {
 
     override fun showCamera(isOn: Boolean) = true
 
-    override fun markScreen(person: String, stream: String, isOn: Boolean) {}
+    /** Whose screens are shown to me. */
+    var screens = emptySet<String>()
+        private set
+
+    /** The phone ends showing the screen by itself. */
+    var stopScreen: () -> Unit = {}
+        private set
+
+    var isScreenWorking = true
+
+    override fun showScreen(consent: ScreenConsent, stopped: () -> Unit): String? {
+        stopScreen = stopped
+        return "screen".takeIf { isScreenWorking }
+    }
+
+    override fun hideScreen() {}
+
+    override fun markScreen(person: String, stream: String, isOn: Boolean) {
+        screens = if (isOn) screens + person else screens - person
+    }
 
     override fun forget(person: String) {}
 
@@ -92,6 +111,8 @@ class PretendBell(override val canRing: Boolean = true) : CallBell {
     }
 }
 
+object PretendScreenConsent : ScreenConsent
+
 class PretendCallTools(
     private val scope: CoroutineScope,
     override val bell: PretendBell = PretendBell(),
@@ -103,6 +124,10 @@ class PretendCallTools(
     override suspend fun mayUseMicrophone() = isMicrophoneAllowed
 
     override suspend fun mayUseCamera() = isCameraAllowed
+
+    var isScreenAllowed = true
+
+    override suspend fun askForScreen() = PretendScreenConsent.takeIf { isScreenAllowed }
 
     override fun openMedia(routes: List<CallRoute>) = makeMedia()
 }

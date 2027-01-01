@@ -78,6 +78,8 @@ class Calls(
     private var line: CallLine? = null
     /** People I blocked. In a group's call we don't see or hear each other. */
     private var shutOut = emptySet<String>()
+    /** The stream my screen is in, while I show it. */
+    private var myScreen: String? = null
     private var deadline: Job? = null
     private var lastInvitation: Invitation? = null
 
@@ -415,6 +417,37 @@ class Calls(
         if (isOn) useLoudspeaker(true)
     }
 
+    suspend fun showScreen() {
+        problem = null
+        if (!canShowScreen) return
+        val asked = call
+        val consent = tools.askForScreen() ?: return
+        // Much may have happened while the phone asked.
+        if (!canShowScreen || call?.id != asked?.id) return
+        // The phone has to say that the screen is shown before it may be.
+        change { it.copy(isShowingScreen = true) }
+        val stream = media?.showScreen(consent, stopped = ::hideScreen)
+        if (stream == null) {
+            change { it.copy(isShowingScreen = false) }
+            problem = "The screen can’t be shown right now."
+            return
+        }
+        myScreen = stream
+        line?.share(stream, isOn = true)
+        line?.bringMine()
+    }
+
+    val canShowScreen
+        get() = call?.let { it.stage is Call.Talking && !it.isShowingScreen } == true
+
+    fun hideScreen() {
+        val stream = myScreen ?: return
+        myScreen = null
+        media?.hideScreen()
+        line?.share(stream, isOn = false)
+        change { it.copy(isShowingScreen = false) }
+    }
+
     private fun change(edit: (Call) -> Call) {
         val now = call?.takeIf { !it.hasEnded } ?: return
         call = edit(now).also(tools.bell::show)
@@ -432,7 +465,7 @@ class Calls(
         clear()
         tools.bell.end(last, how)
         if (why == null) return putAway()
-        val ended = last.copy(stage = Call.Ended(why, how), isCameraOn = false)
+        val ended = last.copy(stage = Call.Ended(why, how), isCameraOn = false, isShowingScreen = false)
         call = ended
         // I may want to call again or write, so that page waits for me.
         if (how != Call.Ending.NoAnswer) wait(patience.reading) { if (call?.id == ended.id) dismiss() }
@@ -444,6 +477,7 @@ class Calls(
         line = null
         topic?.let(live::leave)
         topic = null
+        myScreen = null
         media?.stop()
         media = null
         people = emptySet()

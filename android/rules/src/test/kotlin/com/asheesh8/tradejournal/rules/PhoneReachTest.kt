@@ -161,5 +161,7 @@ class PhoneReachTest {
         assertEquals("bo in Desk", PushedMessage.of(data + ("title" to "Desk"))?.title)
         assertNull(PushedMessage.of(data + ("how" to "ring")))
         assertNull(PushedMessage.of(emptyMap()))
+        assertNull(PushedRing.findRoom(data))
+        assertEquals("r", PushedRing.findRoom(data + ("how" to "ring")))
     }
 }

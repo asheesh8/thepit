@@ -13,6 +13,8 @@ data class Call(
     val isMuted: Boolean = false,
     val isLoud: Boolean = false,
     val isCameraOn: Boolean = false,
+    /** Everyone in the call sees what I do on this phone. */
+    val isShowingScreen: Boolean = false,
 ) {
     sealed interface Stage
 
@@ -60,11 +62,17 @@ interface CallTools {
 
     suspend fun mayUseCamera(): Boolean
 
+    /** The phone asks each time. Null when the trader says no. */
+    suspend fun askForScreen(): ScreenConsent?
+
     fun openMedia(routes: List<CallRoute>): CallMedia
 
     /** The phone's own ringing and its sign that a call goes on. */
     val bell: CallBell
 }
+
+/** The trader's yes to showing the screen, good for one time. */
+interface ScreenConsent
 
 /** The voices and pictures of one call. */
 interface CallMedia {
@@ -75,6 +83,14 @@ interface CallMedia {
 
     /** Turns my camera on or off. False when there isn't one. */
     fun showCamera(isOn: Boolean): Boolean
+
+    /**
+     * Starts showing my screen, and names the stream it is in. Null when it doesn't work.
+     * [stopped] is called when the phone itself ends it, as it does once it's locked.
+     */
+    fun showScreen(consent: ScreenConsent, stopped: () -> Unit): String?
+
+    fun hideScreen()
 
     /** Which of someone's streams is a screen. */
     fun markScreen(person: String, stream: String, isOn: Boolean)

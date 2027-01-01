@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import com.asheesh8.tradejournal.rules.Call
 import com.asheesh8.tradejournal.rules.Calls
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.app
+import com.asheesh8.tradejournal.rules.of
 import java.time.Duration
 import java.time.Instant
 
@@ -45,6 +47,7 @@ val Calls.isInStrip
 @Composable
 fun UnderCalls(app: @Composable () -> Unit) {
     val calls = LocalPit.current.calls
+    val emptyRoom = remember { CallPictureRoom() }
     val hasStrip = calls?.isInStrip == true
     val isCovered = calls?.isOpen == true
     Box(Modifier.fillMaxSize()) {
@@ -56,8 +59,11 @@ fun UnderCalls(app: @Composable () -> Unit) {
             if (hasStrip) CallStrip()
             val room = Modifier.weight(1f).fillMaxWidth()
             // The strip already leaves room for the clock.
-            Box(if (hasStrip) room.consumeWindowInsets(WindowInsets.statusBars) else room) { app() }
+            Box(if (hasStrip) room.consumeWindowInsets(WindowInsets.statusBars) else room) {
+                CompositionLocalProvider(LocalCallPictureRoom provides emptyRoom) { app() }
+            }
         }
+        findPictureOverApp()?.let { SmallCallPicture(it, emptyRoom) }
         if (isCovered) CallView()
     }
 }

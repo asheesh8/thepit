@@ -53,13 +53,15 @@ fun TodayPage(
             BoxWithConstraints(Modifier.weight(1f)) {
                 val height = maxHeight
                 // On a small phone the space above goes before anything has to scroll.
-                val spaceAbove = ((maxHeight - 300.dp) * 0.4f).coerceIn(6.dp, 150.dp)
+                val calmSpace = ((maxHeight - 300.dp) * 0.4f).coerceIn(6.dp, 150.dp)
+                // The small picture of a call stands under the large thing, so that moves up for it.
+                val spaceAbove = if (findPictureOverApp() == null) calmSpace else 6.dp
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).page(20.dp),
                     Arrangement.SpaceBetween,
                 ) {
-                    Column(Modifier.padding(top = spaceAbove, bottom = 16.dp)) { main(height) }
-                    aside()
+                    Column(Modifier.padding(top = spaceAbove).endsAboveCallPicture().padding(bottom = 16.dp)) { main(height) }
+                    Box(Modifier.fillMaxWidth().beginsBelowCallPicture()) { aside() }
                 }
             }
             line()

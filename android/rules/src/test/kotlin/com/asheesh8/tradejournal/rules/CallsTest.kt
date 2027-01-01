@@ -278,4 +278,56 @@ class CallsTest {
         assertNull(ann.calls.problem)
         assertIs<Call.Talking>(ann.stage)
     }
+
+    private val Phone.media
+        get() = calls.media as PretendMedia
+
+    @Test
+    fun theOtherSeesMyScreenUntilIStop() = test {
+        val ann = Phone("ann")
+        val bo = Phone("bo")
+        befriend(ann, bo)
+        ann.calls.showScreen()
+        assertNull(ann.calls.call, "Nothing to show it in")
+        connect(ann, bo)
+        ann.calls.showScreen()
+        assertEquals(true, ann.calls.call?.isShowingScreen)
+        assertEquals(true, ann.bell.shown.last().isShowingScreen)
+        waitUntil("bo sees no screen") { bo.media.screens == setOf("ann") }
+        ann.calls.hideScreen()
+        assertEquals(false, ann.calls.call?.isShowingScreen)
+        waitUntil("bo still sees it") { bo.media.screens.isEmpty() }
+        assertTrue(ann.isTalking)
+    }
+
+    @Test
+    fun thePhoneCanStopShowingMyScreen() = test {
+        val ann = Phone("ann")
+        val bo = Phone("bo")
+        befriend(ann, bo)
+        connect(ann, bo)
+        ann.calls.showScreen()
+        waitUntil("bo sees no screen") { bo.media.screens == setOf("ann") }
+        ann.media.stopScreen()
+        assertEquals(false, ann.calls.call?.isShowingScreen)
+        waitUntil("bo still sees it") { bo.media.screens.isEmpty() }
+    }
+
+    @Test
+    fun withoutAYesNothingIsShown() = test {
+        val ann = Phone("ann")
+        val bo = Phone("bo")
+        befriend(ann, bo)
+        connect(ann, bo)
+        ann.tools.isScreenAllowed = false
+        ann.calls.showScreen()
+        assertEquals(false, ann.calls.call?.isShowingScreen)
+        assertNull(ann.calls.problem)
+        ann.tools.isScreenAllowed = true
+        ann.media.isScreenWorking = false
+        ann.calls.showScreen()
+        assertEquals(false, ann.calls.call?.isShowingScreen)
+        assertTrue("screen" in ann.calls.problem.orEmpty())
+        assertTrue(bo.media.screens.isEmpty())
+    }
 }

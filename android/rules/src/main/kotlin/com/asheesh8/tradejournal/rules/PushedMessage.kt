@@ -21,3 +21,9 @@ data class PushedMessage(
         }
     }
 }
+
+/** The server says that someone is calling. Who it is, the chat itself tells: see [Calls]. */
+object PushedRing {
+    /** The chat that is being called, or null when this is something else. */
+    fun findRoom(data: Map<String, String>): String? = data["room"].takeIf { data["how"] == "ring" }
+}

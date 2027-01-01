@@ -97,8 +97,17 @@ private fun MoreOptions(call: Call, media: ShownMedia?, write: () -> Unit, close
                 media?.turnCameraAround()
                 close()
             }
-    val options = if (call.isCameraOn) arrayOf(notes, turn) else arrayOf(notes)
-    Options(*options, close = close)
+    val calls = currentCalls()
+    val pit = LocalPit.current
+    val show =
+        "Show my screen" to
+            {
+                pit.work { calls.showScreen() }
+                close()
+            }
+    val options =
+        listOfNotNull(show.takeIf { calls.canShowScreen }, notes, turn.takeIf { call.isCameraOn })
+    Options(*options.toTypedArray(), close = close)
 }
 
 // Who is in it
@@ -117,7 +126,7 @@ private fun ColumnScope.OneFace(call: Call) {
         Gap(8)
         OneLine(call.room.name, 38.dp.fixed, Modifier.semantics { heading() })
         Status(describe(calls, call), call)
-        Problem()
+        Warnings()
     }
 }
 
@@ -142,7 +151,7 @@ private fun ColumnScope.SharedScreen(call: Call, screen: CallPicture) {
             Status("Showing a screen", call)
         }
     }
-    Box(Modifier.page()) { Problem() }
+    Box(Modifier.page()) { Warnings() }
 }
 
 @Composable
@@ -187,7 +196,7 @@ private fun ColumnScope.Group(call: Call) {
         }
     }
     // Under the faces and not among them, so it can't scroll away.
-    Box(Modifier.page()) { Problem() }
+    Box(Modifier.page()) { Warnings() }
 }
 
 private class GroupMember(
@@ -253,15 +262,42 @@ private fun Status(words: String, call: Call) =
         }
     }
 
+/** What I should know while I talk. */
+@Composable
+private fun Warnings() {
+    val calls = currentCalls()
+    Column {
+        if (calls.call?.isShowingScreen == true) ScreenWarning(calls::hideScreen)
+        calls.problem?.let { Warning(it) }
+    }
+}
+
+@Composable
+private fun ScreenWarning(stop: () -> Unit) =
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Warning("They can see my whole screen. My balance too, if I open it.", Modifier.weight(1f))
+        Tap(
+            stop,
+            Modifier.border(1.dp, LocalLook.current.ink).padding(horizontal = 18.dp),
+            says = "Stop showing my screen",
+            align = Alignment.Center,
+        ) {
+            Short("Stop", 17, weight = Bold)
+        }
+    }
+
 /** A red bar stands beside it, so it isn't missed. */
 @Composable
-private fun Problem() {
-    val calls = currentCalls()
-    val problem = calls.problem ?: return
+private fun Warning(words: String, modifier: Modifier = Modifier) {
     Label(
-        problem,
+        words,
         16,
-        Modifier.padding(vertical = 8.dp)
+        modifier
+            .padding(vertical = 8.dp)
             .marked(true)
             .padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
         weight = Bold,

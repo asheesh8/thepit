@@ -55,11 +55,20 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
     override fun wait(what: String, until: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + 10_000
         while (!until()) {
-            if (SystemClock.uptimeMillis() > end) { shell("screencap -p $SHOTS/FAILED-${what.filter { it.isLetterOrDigit() }.take(40)}.png"); throw AssertionError(what) }
+            if (SystemClock.uptimeMillis() > end) {
+                shell("screencap -p $SHOTS/FAILED-${what.filter { it.isLetterOrDigit() }.take(40)}.png")
+                throw AssertionError("$what. ${describeApp()}")
+            }
             rule.waitForIdle()
             SystemClock.sleep(20)
         }
     }
+    /** What a picture of a failure doesn't show. */
+    private fun describeApp(): String {
+        val floor = app.pit?.floor ?: return "No app"
+        return "On ${floor.top}, ${floor.path.size} deep, ${floor.chats?.size} chats, problem: ${floor.problem}"
+    }
+
     override fun pass(millis: Long) = repeat((millis / 50).toInt()) { rule.mainClock.advanceTimeBy(50) }
     override fun freeze(frozen: Boolean) { rule.mainClock.autoAdvance = !frozen; if (!frozen) rule.waitForIdle() }
     override val density get() = Density(app)
