@@ -118,5 +118,6 @@ abstract class CheckInFlows {
         same("I slept under 5 hours. I’m tired. I’m bored. I argued with no one. I’m sick. I’m not trading today.", sentence)
         shot("23-not-trading"); tap("Can’t hold? Tap here to sign"); tap("Done")
         offers("Close the day")
+        tap("My plan, not trading today"); says("Wait for")
     }
 }

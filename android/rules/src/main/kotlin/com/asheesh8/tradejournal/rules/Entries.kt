@@ -42,6 +42,10 @@ data class Trade(
     val note: String = "",
     /** A chart picture is kept next to the ledger, named after the trade. */
     val hasChart: Boolean? = null,
+    /** The strategy it was a trade of. */
+    val strategy: String? = null,
+    /** Prices and risk, added afterwards. */
+    val details: TradeDetails? = null,
 ) {
     val lost get() = result < 0
 

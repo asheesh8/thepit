@@ -98,7 +98,7 @@ fun MyPlanLine() {
     val pit = LocalPit.current
     val isSigned = pit.checkIn(pit.day) != null
     if (isSigned)
-        TodayLine(Symbol.Plan, "My plan", pit.checkIn.waitingFor ?: "no trade today") { pit.open(Page.Signed(pit.day)) }
+        TodayLine(Symbol.Plan, "My plan", pit.checkIn.waitingFor ?: "not trading today") { pit.open(Page.Signed(pit.day)) }
     else NewsLine()
 }
 

@@ -33,15 +33,25 @@ data class Stop(val loss: Int, val trades: Int) {
     val label: String get() = "${loss.dollars} or ${trades.of("trade")}"
 }
 
+/** [own] is one of the trader's strategies, named in the check-in's own [Own]. */
 @Serializable
 enum class Setup(val label: String) {
     sweep("a liquidity sweep"), failedGap("a fair value gap that fails"), fourHourGap("a 4-hour gap"),
-    openingRange("an opening range break"), failedBreakout("a failed breakout"), none("nothing, no trade today");
+    openingRange("an opening range break"), failedBreakout("a failed breakout"),
+    own("my own setup"), none("nothing, no trade today");
 
     /** The setups that happen at a session high or low. */
     val needsLevel get() = this == sweep || this == failedBreakout
     val levelPrefix get() = if (this == sweep) "a sweep of" else "a failed breakout at"
+
+    companion object {
+        val builtIn = listOf(sweep, failedGap, fourHourGap, openingRange, failedBreakout)
+    }
 }
+
+/** A strategy as it was called that morning, so an old day reads the same after it is renamed or removed. */
+@Serializable
+data class Own(val id: String, val name: String)
 
 @Serializable
 enum class Level(val label: String) {
@@ -104,6 +114,7 @@ data class CheckIn(
     val stop: Stop? = null,
     val setup: Setup? = null,
     val level: Level? = null,
+    val own: Own? = null,
     val entryMinutes: Int = 5,
     val promise: Promise? = null,
     @Serializable(Time::class) val signedAt: java.time.Instant? = null,
@@ -154,7 +165,8 @@ data class CheckIn(
     fun sitOut() = copy(keptGoingAfterBody = true).answer(Setup.none)
     /** Changing the account can leave less room than the stop allows, so the stop is asked again. */
     fun answer(value: Account) = copy(account = value, stop = stop?.takeIf { it.loss <= value.room })
-    fun answer(value: Setup) = copy(setup = value, level = if (value != setup) null else level)
+    fun answer(value: Setup) = copy(setup = value, level = if (value != setup) null else level, own = null)
+    fun answer(value: Own) = answer(Setup.own).copy(own = value)
 }
 
 // The sentence
@@ -221,6 +233,8 @@ private fun CheckIn.words(step: Step): List<Phrase> = when (step) {
         val setup = setup!!
         when {
             setup == Setup.none -> listOf(app("I’m"), answer("not trading today.", step))
+            // A strategy has its own words for the entry.
+            setup == Setup.own -> listOf(app("I’m waiting for"), answer(ownName.ended, step))
             setup.needsLevel -> if (level == null) emptyList() else listOf(app("I’m waiting for"), answer(setup.levelPrefix, step))
             else -> listOf(app("I’m waiting for"), answer("${setup.label},", step), app("then a"), entry)
         }
@@ -231,13 +245,23 @@ private fun CheckIn.words(step: Step): List<Phrase> = when (step) {
 
 private val CheckIn.entry get() = answer("$entryMinutes-minute entry.", if (setup!!.needsLevel) Step.level else Step.setup)
 
-/** "a sweep of Asia high", "a 4-hour gap" */
+private val CheckIn.ownName get() = own?.name ?: Setup.own.label
+
+/** "a sweep of Asia high", "a 4-hour gap", "London sweep" */
 val CheckIn.waitingFor: String?
-    get() = setup?.takeIf { it != Setup.none }?.let { if (it.needsLevel) "${it.levelPrefix} ${level?.label ?: "a level"}" else it.label }
+    get() = when {
+        setup == null || setup == Setup.none -> null
+        setup == Setup.own -> ownName
+        setup.needsLevel -> "${setup.levelPrefix} ${level?.label ?: "a level"}"
+        else -> setup.label
+    }
 
 val CheckIn.plan: List<Phrase>
-    get() = waitingFor?.let { listOf(app("I’m waiting for"), mine("$it,"), app("then a"), mine("$entryMinutes-minute entry.")) }
-        ?: listOf(app("I planned"), mine("no trade today."))
+    get() {
+        val setupWords = waitingFor ?: return listOf(app("I planned"), mine("no trade today."))
+        if (setup == Setup.own) return listOf(app("I’m waiting for"), mine(setupWords.ended))
+        return listOf(app("I’m waiting for"), mine("$setupWords,"), app("then a"), mine("$entryMinutes-minute entry."))
+    }
 
 /** What was signed, as a name and an answer on each line: the part of it that the day is held to. */
 val CheckIn.promised: List<Pair<String, String>>
@@ -246,7 +270,13 @@ val CheckIn.promised: List<Pair<String, String>>
         stop?.let { add("Stop" to it.label) }
         promise?.let { add("Two losses" to if (it == Promise.walkAway) "walk away, 15 minutes" else it.words) }
     }
-private val CheckIn.waiting get() = waitingFor?.let { listOf("Wait for" to it, "Get in" to "off the $entryMinutes-minute") } ?: listOf("Wait for" to "no trade today")
+private val CheckIn.waiting: List<Pair<String, String>>
+    get() {
+        val line = "Wait for" to (waitingFor ?: "no trade today")
+        // A strategy says for itself when to get in.
+        val hasEntry = waitingFor != null && setup != Setup.own
+        return if (hasEntry) listOf(line, "Get in" to "off the $entryMinutes-minute") else listOf(line)
+    }
 
 /** All of it. How they slept and felt is only ever shown to them. */
 val CheckIn.answers: List<Pair<String, String>>
@@ -268,7 +298,7 @@ val CheckIn.said: List<Phrase>
         if (sleep != null && mood != null) addAll(listOf(app("I’d slept"), mine(sleep.label), app("and was"), mine("${mood.name}.")))
         val setup = waitingFor
         if (setup == null) { add(app("I said I")); add(mine("wouldn’t trade.")); return@buildList }
-        add(app("I’d wait for")); add(mine("$setup."))
+        add(app("I’d wait for")); add(mine(setup.ended))
         stop?.let { add(app("I’d stop at")); add(mine("${it.label}.")) }
         promise?.let { add(app("If I lost two in a row, I’d")); add(mine("${it.words}.")) }
     }

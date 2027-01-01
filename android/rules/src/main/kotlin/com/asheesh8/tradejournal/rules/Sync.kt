@@ -74,6 +74,9 @@ class Sync(
     /** The account changed hands while an answer was on its way. */
     private class Stopped : Exception()
 
+    /** The other parts that keep their own things on the server. */
+    var parts: List<SyncedPart> = emptyList()
+
     val website = Website(File(file.parentFile, "website.json"))
     /** Called after every change, so the screens can follow. */
     var changed: () -> Unit = {}
@@ -189,9 +192,14 @@ class Sync(
         waiting?.cancel()
         return alone {
             if (session != null) {
-                try { asking { server, session -> server.erase(session) } } catch (_: Server.Failure) { return@alone false } catch (_: Stopped) { return@alone false }
+                try {
+                    val trader = trader()
+                    for (part in parts) part.erase(trader)
+                    asking { server, session -> server.erase(session) }
+                } catch (_: Server.Failure) { return@alone false } catch (_: Stopped) { return@alone false }
                 signOut()
             }
+            for (part in parts) part.forget(phoneToo = true)
             forgetOwner()
             true
         }
@@ -203,6 +211,7 @@ class Sync(
         return alone {
             if (session == null) return@alone false
             try { asking { server, session -> server.deleteAccount(session) } } catch (_: Server.Failure) { return@alone false } catch (_: Stopped) { return@alone false }
+            for (part in parts) part.forget(phoneToo = false)
             drop()
             forgetOwner()
             true
@@ -246,6 +255,7 @@ class Sync(
         again = false
         alone {
             try {
+                val late = syncParts()
                 agree()
                 // After the journal, so an account that is in both keeps what the phone knows about it.
                 val accounts = known?.items?.keys.orEmpty().filter { it.kind == Journal.Kind.account }.mapTo(HashSet()) { it.key }
@@ -254,6 +264,7 @@ class Sync(
                     asking { server, session -> server.ask(path, null, session, "GET") }.also { if (turn != this.turn) throw Stopped() }
                 }
                 if (changes().isNotEmpty()) agree()
+                late?.let { throw it }
                 trouble = null
             } catch (_: Server.Failure.Refused) { trouble = Trouble.SignedOut
             } catch (_: Server.Failure.Unreachable) { trouble = Trouble.Offline
@@ -261,6 +272,35 @@ class Sync(
             } catch (_: Stopped) {}
         }
         if (again) { again = false; soon(0) }
+    }
+
+    /** A part that fails doesn't hold up the journal, so its failure is handed back for later. */
+    private suspend fun syncParts(): Server.Failure? {
+        val trader = trader()
+        var late: Server.Failure? = null
+        for (part in parts) {
+            try {
+                part.sync(trader)
+            } catch (refused: Server.Failure.Refused) {
+                throw refused
+            } catch (failure: Server.Failure) {
+                late = failure
+            }
+        }
+        return late
+    }
+
+    /** Asks as whoever is signed in now. Once someone else is, every answer is thrown out. */
+    private fun trader(): Trader {
+        val turn = turn
+        return Trader(known?.user ?: throw Stopped()) { request ->
+            val answer = asking { server, session ->
+                if (turn != this.turn) throw Stopped()
+                server.ask(request.path, request.body, session, request.method, request.prefer)
+            }
+            if (turn != this.turn) throw Stopped()
+            answer
+        }
     }
 
     /** One thing at a time with the account. */
@@ -342,6 +382,16 @@ class Sync(
             store.rename(name, free)
         }
     }
+
+    /** What other traders share. Null when it couldn't be reached. */
+    suspend fun findSharedStrategies(id: String? = null): List<SharedStrategy>? =
+        try {
+            if (isOn) findSharedStrategies(trader(), id) else null
+        } catch (_: Server.Failure) {
+            null
+        } catch (_: Stopped) {
+            null
+        }
 
     /** For the other parts of the app that talk to the server. */
     internal suspend fun <T> ask(what: suspend (Server, Server.Session) -> T): T = try { asking(what) } catch (_: Stopped) { throw Server.Failure.Refused() }

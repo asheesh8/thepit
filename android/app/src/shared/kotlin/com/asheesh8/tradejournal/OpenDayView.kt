@@ -41,7 +41,7 @@ fun OpenDayView(state: DayState) {
         },
         aside = {
             if (newsGoesLast)
-                Aside("My plan", pit.checkIn.waitingFor ?: "no trade today") { pit.open(Page.Signed(pit.day)) }
+                Aside("My plan", pit.checkIn.waitingFor ?: "not trading today") { pit.open(Page.Signed(pit.day)) }
             else WorthKnowing(state, news, now)
         },
     ) {

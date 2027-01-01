@@ -146,9 +146,17 @@ class Ledger(private val file: File?) {
         change { it.copy(hold = Hold(trade.day, kept, reason, promise != null, now.plusSeconds(15 * 60))) }
     }
 
-    fun writeNote(tradeId: String, note: String) = change { book ->
-        book.copy(trades = book.trades.map { if (it.id == tradeId) it.copy(note = note) else it })
+    private fun editTrade(id: String, edit: (Trade) -> Trade) = change { book ->
+        book.copy(trades = book.trades.map { if (it.id == id) edit(it) else it })
     }
+
+    fun writeNote(tradeId: String, note: String) = editTrade(tradeId) { it.copy(note = note) }
+
+    /** Says which strategy a trade was of. Null for none of them. */
+    fun linkTrade(tradeId: String, strategy: String?) = editTrade(tradeId) { it.copy(strategy = strategy) }
+
+    fun writeDetails(tradeId: String, details: TradeDetails) =
+        editTrade(tradeId) { it.copy(details = details.takeIf { !details.isEmpty }) }
 
     /** Takes a trade back out, and out of its account unless the balance was typed since. */
     fun remove(trade: Trade) {
