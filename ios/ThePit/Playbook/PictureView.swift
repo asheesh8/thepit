@@ -18,9 +18,9 @@ struct StrategyPicture: View {
             Spacer(minLength: 12)
             if let mantra = strategy.words[.mantra] {
                 Words([.mine(mantra.ended)], size: 30)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.panelInk)
                     .padding(.horizontal, 26).padding(.top, 20).padding(.bottom, 24)
-                    .background(Color.pit)
+                    .background(Color.panel)
                     .padding(.horizontal, -26)
             }
         }
@@ -28,8 +28,8 @@ struct StrategyPicture: View {
         .padding(.top, 28)
         .frame(width: width, alignment: .topLeading)
         .frame(minHeight: width * 1.25, alignment: .topLeading)
-        .foregroundStyle(Color.pit)
-        .background(.white)
+        .foregroundStyle(Color.ink)
+        .background(Color.paper)
         .environment(\.dynamicTypeSize, .large)
         .environment(\.colorScheme, .light)
     }
@@ -59,7 +59,7 @@ struct PicturePage: View {
             ScrollView {
                 if let file, let image = UIImage(contentsOfFile: file.path) {
                     Image(uiImage: image).resizable().scaledToFit()
-                        .overlay { Rectangle().strokeBorder(Color.pit, lineWidth: 1.5) }
+                        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1.5) }
                         .accessibilityLabel("A picture of this strategy")
                         .padding(.horizontal, 24).padding(.bottom, 20)
                 } else if failed {

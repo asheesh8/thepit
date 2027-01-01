@@ -91,8 +91,8 @@ struct TestingPage: View {
             }
             .fitted(to: screen.size)
         }
-        .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .background(Color.paper.ignoresSafeArea())
         .sensoryFeedback(.selection, trigger: tests.count)
     }
 
@@ -207,7 +207,7 @@ struct TestPage: View {
                 Rule(faint: true)
             }
         } else {
-            Color.white.onAppear { pit.open(.list) }
+            Color.paper.onAppear { pit.open(.list) }
         }
     }
 
@@ -290,8 +290,8 @@ struct WriteUpRow: View {
                         Words([.app(writeUp.done ? "I did it:" : "Next time I’ll"), .mine(writeUp.next.ended)], size: 30)
                     }
                     .padding(.vertical, 10).padding(.leading, 24).padding(.trailing, 20)
-                    .foregroundStyle(writeUp.done ? Color.pit : .white)
-                    .background(writeUp.done ? .white : Color.pit)
+                    .foregroundStyle(writeUp.done ? Color.ink : Color.panelInk)
+                    .background(writeUp.done ? Color.paper : Color.panel)
                     .padding(.leading, -24).padding(.trailing, -20)
                     .contentShape(Rectangle())
                 }

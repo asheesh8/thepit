@@ -123,10 +123,10 @@ struct Typing: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TextField("", text: $text, prompt: Text(label).foregroundStyle(.white.opacity(0.8)), axis: .vertical)
+            TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.panelInk.opacity(0.8)), axis: .vertical)
                 .font(.pitBold(26))
                 .lineLimit(1...4)
-                .tint(.white)
+                .tint(Color.panelMark)
                 .focused($focused)
                 .frame(minHeight: 48)
                 .accessibilityLabel(label)
@@ -138,7 +138,7 @@ struct Typing: View {
                         ForEach(ideas, id: \.self) { idea in
                             Button { text = idea } label: {
                                 Text(idea).font(.pitLabel(17)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 44)
-                                    .overlay { Rectangle().strokeBorder(.white, lineWidth: 1.5) }.contentShape(Rectangle())
+                                    .overlay { Rectangle().strokeBorder(Color.panelInk, lineWidth: 1.5) }.contentShape(Rectangle())
                             }
                             .buttonStyle(Pressed())
                         }
@@ -215,7 +215,7 @@ private struct PlaybookTrouble: View {
                 Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
                     .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12).contentShape(Rectangle())
             }
-            .foregroundStyle(.white).background(Color.pit)
+            .foregroundStyle(Color.panelInk).background(Color.panel)
         }
     }
 }
@@ -395,7 +395,7 @@ private struct StrategyPage: View {
                 Button("Share it") { pit.playbook.edit(id) { $0.shared = true } }
             } message: { Text("Anyone on \(Bundle.main.appName) can read these lines and copy them. My trades, tests and counts stay private.") }
         } else {
-            Color.white.onAppear { pit.open(.list) }
+            Color.paper.onAppear { pit.open(.list) }
         }
     }
 
