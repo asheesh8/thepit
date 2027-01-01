@@ -14,7 +14,7 @@ final class ScreensTests: XCTestCase {
 
     private func shot(_ name: String) {
         // The words have landed by then.
-        Thread.sleep(forTimeInterval: 1)
+        Thread.sleep(forTimeInterval: 1.3)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -99,20 +99,6 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(sentence.label.hasPrefix("I slept 5 to 6 hours. I’m calm. Nothing is pushing me. I argued with no one. I’m sober and well. I’m waiting for an opening range break, then a 5-minute entry."), sentence.label)
     }
 
-    private func note(_ extra: String...) throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["AGAIN"] != nil)
-        app.launchArguments = ["-uitest", "-at", friday, "-demo", "-signed"] + extra
-        app.launch()
-        lose("50", want: "my next setup"); tap("Close the day"); tap("did it"); tap("kept my limits"); tap("hard")
-        tap("Yes, $50,150"); let start = Date.now
-        let found = app.textFields["Next time"].waitForExistence(timeout: 20)
-        print("AUDIT note \(extra): \(found) after \(Date.now.timeIntervalSince(start))")
-        if !found { shot("98-no-field") }
-        XCTAssertTrue(found)
-    }
-    func testNoteOld() throws { try note("-eager") }
-    func testNoteNew() throws { try note() }
-
     /// Only the film job runs this, in slow motion.
     func testFilm() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["FILM"] != nil)
@@ -124,7 +110,11 @@ final class ScreensTests: XCTestCase {
         tap("Start the day"); Thread.sleep(forTimeInterval: 5)
         tap("Lost"); for digit in "100" { tap(String(digit)) }
         Thread.sleep(forTimeInterval: 2)
-        pick("I lost $100"); pick("MNQ"); pick("not in my plan"); pick("chased it")
+        pick("I lost $100"); pick("MNQ"); pick("not in my plan"); pick("chased it"); pick("my next setup", wait: 8)
+        pick("Close the day"); pick("mostly did it"); pick("kept my limits"); pick("a little"); pick("Yes, $50,100", wait: 9)
+        tap("Nothing to add"); Thread.sleep(forTimeInterval: 7)
+        app.descendants(matching: .any)["hold"].firstMatch.press(forDuration: 8); Thread.sleep(forTimeInterval: 7)
+        tab("Accounts"); pick("Add an account"); pick("Topstep")
     }
 
     /// One real day with nothing filled in beforehand: check in, lose twice, walk away, close, read it back.

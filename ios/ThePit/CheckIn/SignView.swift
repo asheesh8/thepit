@@ -98,7 +98,7 @@ struct SignedView: View {
                 .frame(height: 48 + 76, alignment: .bottom)
         }
         .foregroundStyle(.white)
-        .background(Color.pit.ignoresSafeArea())
+        .background { Paper(red: true) }
         .sensoryFeedback(.success, trigger: checkIn.signedAt, condition: { _, _ in true })
     }
 }

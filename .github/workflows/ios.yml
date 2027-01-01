@@ -126,19 +126,26 @@ jobs:
           data = base64.b64encode(open('day.mp4', 'rb').read()).decode()
           for i in range(0, len(data), 8000): print('VID', data[i:i + 8000])"
 
-  # Opens the note field again and again, to find out why a test once missed it.
-  again:
-    if: contains(github.event.head_commit.message, '[again')
+  # Installs the version already on a real iPhone, writes a day in it, installs this one over the top, and looks for that day.
+  upgrade:
+    if: ${{ !contains(github.event.head_commit.message, ' only]') || contains(github.event.head_commit.message, '[upgrade') }}
     runs-on: macos-26
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: ios
+    timeout-minutes: 30
+    env:
+      OLD: 595ca12d
     steps:
       - uses: actions/checkout@v4
-      - name: Open the note again and again
+        with: { fetch-depth: 0 }
+      - name: Write in the old one, read in the new one
         run: |
-          id=$(xcrun simctl create "Pit again" "iPhone 17")
+          id=$(xcrun simctl create "Pit upgrade" "iPhone 17")
           xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
-          TEST_RUNNER_AGAIN=1 xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" CODE_SIGNING_ALLOWED=NO -test-iterations 15 \
-            -only-testing:ThePitUITests/ScreensTests/testNoteOld -only-testing:ThePitUITests/ScreensTests/testNoteNew 2>&1 | grep -E "error:|Test Case.*(passed|failed)|AUDIT"
+          git worktree add ../old "$OLD"
+          cp ios/ThePitUITests/UpgradeTests.swift ../old/ios/ThePitUITests/
+          set -o pipefail
+          go() {
+            (cd "$1" && TEST_RUNNER_UPGRADE=1 xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+              -only-testing:ThePitUITests/UpgradeTests/$2 2>&1 | grep -E "error:|Test Case|TEST|AUDIT")
+          }
+          go ../old/ios testWrite
+          go ios testRead

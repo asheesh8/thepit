@@ -230,8 +230,6 @@ struct Line: View {
     var done: () -> Void = {}
     @FocusState private var focused: Bool
     @Environment(Motion.self) private var motion: Motion?
-    /// Temporary: the old way, to compare.
-    static var eager = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -246,10 +244,9 @@ struct Line: View {
                 .accessibilityLabel(label)
             Rectangle().frame(height: 2)
         }
-        .onAppear { if Self.eager { focused = true } }
         // The first keyboard takes a moment to load and holds everything up, so the page shows first.
         .task {
-            try? await Task.sleep(for: .seconds(motion?.moving == true ? Motion.length * Motion.pace : 0.05))
+            try? await Task.sleep(for: .seconds(motion?.moving == true ? 0.6 * Motion.pace : 0.05))
             focused = true
         }
     }
@@ -266,6 +263,7 @@ struct HoldPage: View {
     @State private var holding = false
     @State private var letGo = false
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(Motion.self) private var motion: Motion?
     private let seconds = 1.2 * Motion.pace
 
     var body: some View {
@@ -280,6 +278,9 @@ struct HoldPage: View {
         .animation(holding ? .linear(duration: seconds) : .easeOut(duration: 0.2), value: holding)
         .sensoryFeedback(.impact, trigger: holding) { _, now in now }
     }
+
+    /// The red has reached the top, so the next page starts from there.
+    private func filled() { motion?.panel = 0; done() }
 
     private func page(_ ink: Color, _ paper: Color, _ label: String, moves: Bool = false) -> some View {
         VStack(spacing: 0) {
@@ -301,7 +302,7 @@ struct HoldPage: View {
                 .foregroundStyle(.white)
                 .modifier(PanelBack(moves: moves))
                 .contentShape(Rectangle())
-                .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: done) { now in
+                .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: filled) { now in
                     if holding, !now { letGo = true }
                     holding = now
                 }

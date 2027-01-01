@@ -192,7 +192,7 @@ struct WeekView: View {
                    phrases: [.app("This week I mostly"), .mine((broke?.label ?? "") + ".")] + money + [.app("Next week I change one thing:"), change.isEmpty ? .blank : .mine(change)], largest: 48) {
                 Tray(question: "One thing, small enough to do every day.") {
                     Line(label: "The one change", text: $change, done: save)
-                    Main(label: "Keep it", action: save).disabled(change.trimmingCharacters(in: .whitespaces).isEmpty).padding(.vertical, 12)
+                    Main(label: "Keep it", carries: false, action: save).disabled(change.trimmingCharacters(in: .whitespaces).isEmpty).padding(.vertical, 12)
                 }
             }
         }

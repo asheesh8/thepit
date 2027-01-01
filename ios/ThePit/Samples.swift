@@ -9,7 +9,6 @@ enum Samples {
         }
         // Filmed in slow motion, then played at full speed, because a simulator draws too few pictures a second.
         if arguments.contains("-slow") { Motion.pace = 5 }
-        Line.eager = arguments.contains("-eager")
         let defaults = UserDefaults(suiteName: "uitest")!
         let file = URL.temporaryDirectory.appending(path: "uitest/ledger.json")
         if !arguments.contains("-keep") {

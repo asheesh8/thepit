@@ -183,7 +183,7 @@ struct BalanceView: View {
                    phrases: [.app("\(account.name) is at"), typed.map { .mine($0.balance) } ?? .blank], largest: 76) {
                 Tray(question: "It was at \(account.balance.balance).") {
                     Keypad(digits: $digits, minus: account.start == 0)
-                    Main(label: "It closed there") { save(true) }.disabled(typed == nil).padding(.top, 6)
+                    Main(label: "It closed there", carries: false) { save(true) }.disabled(typed == nil).padding(.top, 6)
                     Plain(label: "I’m still in the session") { save(false) }.disabled(typed == nil).frame(maxWidth: .infinity)
                 }
             }
@@ -226,8 +226,8 @@ struct RulesView: View {
         } content: {
             ScrollView {
                 VStack(spacing: 0) {
-                    row("Name", account.name) { name = account.name; editing = .name }
-                    row("The limit", account.rule.label) { editing = .rule }
+                    row("Name", account.name) { name = account.name; show(.name) }
+                    row("The limit", account.rule.label) { show(.rule) }
                     if account.rule != .unknown {
                         row("Most it can lose", account.maxLoss.dollars) { open(.maxLoss) }
                         row("It fails at", account.limit?.balance ?? "") { open(.limit) }
@@ -274,19 +274,25 @@ struct RulesView: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private func open(_ field: Field) { digits = ""; editing = field }
+    /// From the list to a question is another page. From one question to the next, the sentence carries on.
+    private func show(_ field: Field?) {
+        if editing == nil || field == nil { pit.motion.cross() } else { pit.motion.move() }
+        editing = field
+    }
+
+    private func open(_ field: Field) { digits = ""; show(field) }
 
     @ViewBuilder private func edit(_ field: Field, _ account: PropAccount) -> some View {
         switch field {
         case .name:
-            Asking(left: "Name", cancel: { editing = nil }, phrases: [.app("I call it"), name.isEmpty ? .blank : .mine(name)], largest: 76) {
+            Asking(left: "Name", cancel: { show(nil) }, phrases: [.app("I call it"), name.isEmpty ? .blank : .mine(name)], largest: 76) {
                 Tray {
                     Line(label: "Name", text: $name, limit: 30) { rename(account) }
-                    Main(label: "Keep it") { rename(account) }.padding(.vertical, 12)
+                    Main(label: "Keep it", carries: false) { rename(account) }.padding(.vertical, 12)
                 }
             }
         case .rule:
-            RuleQuestion(name: account.name, maxLoss: account.maxLoss, cancel: { editing = nil }) { rule in
+            RuleQuestion(name: account.name, maxLoss: account.maxLoss, cancel: { show(nil) }) { rule in
                 // An account known only by its room has no numbers yet.
                 if rule != .unknown, account.maxLoss == 0 {
                     left = account.room(on: pit.day)
@@ -296,7 +302,7 @@ struct RulesView: View {
                     open(.maxLoss)
                 } else {
                     pit.ledger.update(id) { $0.setRule(rule, maxLoss: $0.maxLoss, lock: $0.lock, highest: max($0.mark, $0.balance)) }
-                    editing = nil
+                    show(nil)
                 }
             }
         default:
@@ -316,10 +322,10 @@ struct RulesView: View {
         default: ("The firm stops me for the day at", "Dollars lost in one day.")
         }
         let optional = field == .lock || field == .target || field == .daily
-        return Asking(left: account.name, cancel: { editing = nil; draft = nil }, phrases: [.app(words), typed.map { .mine($0.balance) } ?? .blank], largest: 72) {
+        return Asking(left: account.name, cancel: { show(nil); draft = nil }, phrases: [.app(words), typed.map { .mine($0.balance) } ?? .blank], largest: 72) {
             Tray(question: question) {
                 Keypad(digits: $digits, minus: account.start == 0 && (field == .limit || field == .highest || field == .balance))
-                Main(label: "Keep it") { keep(field, typed, account) }.disabled(typed == nil).padding(.top, 6).padding(.bottom, optional ? 0 : 8)
+                Main(label: "Keep it", carries: false) { keep(field, typed, account) }.disabled(typed == nil).padding(.top, 6).padding(.bottom, optional ? 0 : 8)
                 if optional { Plain(label: field == .lock ? "It never stops" : "There isn’t one") { keep(field, nil, account) }.frame(maxWidth: .infinity) }
             }
         }
@@ -335,7 +341,7 @@ struct RulesView: View {
             }
             pit.store.rename(account: account.name, to: new)
         }
-        editing = nil
+        show(nil)
     }
 
     private func keep(_ field: Field, _ value: Int?, _ account: PropAccount) {
@@ -351,7 +357,7 @@ struct RulesView: View {
             case .name, .rule, .balance: break
             }
         }
-        editing = nil
+        show(nil)
     }
 
     /// The most it can lose, then where it fails, then its balance unless the room left already says it.
@@ -374,7 +380,7 @@ struct RulesView: View {
         }
         pit.ledger.update(id) { $0 = new }
         draft = nil
-        editing = nil
+        show(nil)
     }
 }
 
@@ -390,15 +396,15 @@ struct RuleQuestion: View {
                phrases: [.app("My"), .mine(name)] + (maxLoss > 0 ? [.app("can lose"), .mine(maxLoss.dollars + "."), .app("The limit"), .blank] : [.app("has a limit that"), .blank]), largest: 58) {
             Tray(question: "How does the limit move?") {
                 ForEach(LimitRule.allCases, id: \.self) { rule in
-                    Button { choose(rule) } label: {
+                    Flying(text: rule.label, across: false) { choose(rule) } words: { lifts in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(rule.label).font(.pitBold(29)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(rule.label).font(.pitBold(29)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.6).modifier(lifts)
                             if rule == .highestBalance { Text("even open profit, before I close the trade").font(.pitLabel(16)) }
                         }
                         .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
                         .contentShape(Rectangle())
+                        .modifier(Arrives())
                     }
-                    .buttonStyle(Pressed())
                 }
             }
         }

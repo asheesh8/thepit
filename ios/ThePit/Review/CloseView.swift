@@ -77,7 +77,7 @@ struct CloseView: View {
             ask(50) {
                 Tray(question: "One line to yourself for next session. You’ll see it before you check in.") {
                     Line(label: "Next time", text: $closing.note) { go(.sign) }
-                    Main(label: closing.note.isEmpty ? "Nothing to add" : "That’s it") { go(.sign) }.padding(.top, 12)
+                    Main(label: closing.note.isEmpty ? "Nothing to add" : "That’s it", carries: false) { go(.sign) }.padding(.top, 12)
                     if let goal = closing.goalNote, closing.note.isEmpty {
                         Plain(label: "Same as last time") { closing.note = goal; go(.sign) }.frame(maxWidth: .infinity)
                     } else { Color.clear.frame(height: 12) }

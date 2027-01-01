@@ -18,8 +18,11 @@ enum Page: Equatable {
 final class Pit {
     let store: Store
     let ledger: Ledger
+    @ObservationIgnored let motion = Motion()
+    /// What Today last said they can still lose, so the next number can count from it.
+    @ObservationIgnored var shown: Int?
     var tab = Tab.today
-    var page = Page.tabs
+    var page = Page.tabs { willSet { if newValue != page { motion.cross() } } }
     var day = TradingDay()
     /// The earlier week being read in Review.
     var earlier: TradingDay?
@@ -81,7 +84,6 @@ final class Pit {
 
 struct RootView: View {
     let pit: Pit
-    @State private var motion = Motion()
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -113,10 +115,9 @@ struct RootView: View {
             case .about: AboutView()
             }
         }
-        .overlay { MotionLayer(motion: motion) }
+        .overlay { MotionLayer(motion: pit.motion) }
         .environment(pit)
-        .environment(motion)
-        .onChange(of: pit.page) { motion.stop() }
+        .environment(pit.motion)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .preferredColorScheme(pit.red ? .dark : .light)
         .onChange(of: phase) { _, now in if now == .active { pit.refresh() } }
@@ -167,7 +168,7 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
                     }
                     .foregroundStyle(.white).background(Color.pit)
                 }
-                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(Arrives(part: .page))
                 Tray {
                     panel
                     TabWords()

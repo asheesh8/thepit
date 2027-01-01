@@ -9,7 +9,7 @@ struct Tray<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let question {
-                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8).modifier(Arrives()).accessibilityAddTraits(.isHeader)
+                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8).modifier(Arrives(part: .question)).id(question).accessibilityAddTraits(.isHeader)
             }
             content
         }
@@ -65,18 +65,20 @@ struct Answer: View {
 
 struct Main: View {
     let label: String
+    /// Its words go into the sentence. "That’s it" doesn't.
+    var carries = true
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
     @Environment(Motion.self) private var motion: Motion?
     @State private var id = UUID()
 
     var body: some View {
-        Button { motion?.lift(id); action() } label: {
+        Button { if carries { motion?.lift(id) }; action() } label: {
             Text(label)
                 .font(.pitButton(21))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .modifier(Lifts(id: id, text: label, leaves: false))
+                .modifier(Lifts(id: id, text: label, bare: false))
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 58)
                 .foregroundStyle(enabled ? Color.pit : .white)
