@@ -40,6 +40,12 @@ private fun waitUntil(what: String, millis: Long = 20_000, isSo: () -> Boolean) 
     }
 }
 
+/** Waits until it's done. */
+private fun runCommand(command: String) {
+    val output = instruments.uiAutomation.executeShellCommand(command)
+    ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+}
+
 /** Two traders on this one phone, with real WebRTC between them. Only the server is made up. */
 class PhoneRealCallTest {
     private val app = instruments.targetContext.applicationContext
@@ -60,8 +66,7 @@ class PhoneRealCallTest {
         return Calls(service, line, tools, scope) { me.id }
     }
 
-    private fun allow(permission: String) =
-        instruments.uiAutomation.grantRuntimePermission(app.packageName, permission)
+    private fun allow(permission: String) = runCommand("pm grant ${app.packageName} $permission")
 
     private fun connect(boCalls: Calls, cyCalls: Calls) {
         onMainThread {
@@ -127,12 +132,6 @@ class PhoneRealCallTest {
         }
     }
 
-    /** Waits until it's done. */
-    private fun runCommand(command: String) {
-        val output = instruments.uiAutomation.executeShellCommand(command)
-        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
-    }
-
     private val Calls.isTalking
         get() = call?.stage is Call.Talking
 
@@ -155,7 +154,7 @@ class PhoneBellTest {
     fun ringsGoesOnAndEnds() {
         if (Build.VERSION.SDK_INT >= 33) {
             val permission = Manifest.permission.POST_NOTIFICATIONS
-            instruments.uiAutomation.grantRuntimePermission(app.packageName, permission)
+            runCommand("pm grant ${app.packageName} $permission")
         }
         val ringing = Call(room, Call.Incoming, isMine = false)
         onMainThread { check(app.bell.canRing, "It can't ring") }

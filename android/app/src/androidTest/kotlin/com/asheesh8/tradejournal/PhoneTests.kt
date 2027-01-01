@@ -41,6 +41,7 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
     override fun quit() { running?.close(); running = null; app.pit = null }
     override fun back() {
         rule.waitForIdle()
+        waitForFocus()
         instruments.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         SystemClock.sleep(700)
         rule.waitForIdle()
@@ -63,6 +64,15 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
             SystemClock.sleep(20)
         }
     }
+    /** Android gives the Back button to whatever has the focus, and something of its own may hold it for a moment. */
+    private fun waitForFocus() {
+        var hasFocus = false
+        wait("The app doesn't have the focus") {
+            running?.onActivity { hasFocus = it.hasWindowFocus() }
+            hasFocus
+        }
+    }
+
     /** What a picture of a failure doesn't show. */
     private fun describeApp(): String {
         val floor = app.pit?.floor ?: return "No app"

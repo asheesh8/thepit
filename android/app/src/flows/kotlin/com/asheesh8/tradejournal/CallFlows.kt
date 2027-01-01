@@ -96,9 +96,11 @@ abstract class CallFlows {
         tap("Stop showing my screen")
         gone("They can see my whole screen. My balance too, if I open it.")
         tap("Keep using the app")
-        offers("Their screen")
+        // A small phone has no room for it on Today, and then it stays away.
+        says("left to lose today")
         shot("249-small-picture")
         tab("Journal")
+        offers("Their screen")
         shot("250-small-picture-journal")
         tap("Their screen")
         offers("Keep using the app")
