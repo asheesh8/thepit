@@ -15,6 +15,7 @@ struct TodayView: View {
         }
     }
 
+    /// Only while I am not trading, where there is no plan to open and I may still change my mind.
     @ViewBuilder private var signed: some View {
         if let at = pit.checkIn.signedAt {
             Button("Signed \(at.formatted(date: .omitted, time: .shortened))") { pit.page = .checkIn }.buttonStyle(Reach(.trailing))
@@ -65,7 +66,7 @@ struct TodayView: View {
         var words: [Phrase] = [.app("I didn’t trade, and I"), .mine("kept my limits.")]
         if let closing, closing.traded { words = [.app(trades.isEmpty ? "I traded and" : "I traded \(trades.count.times) and")] + closing.result + trades.outsidePlan }
         return Screen {
-            TabTitle(title: pit.day.name) { signed }
+            TabTitle(title: pit.day.name) {}
         } content: {
             page {
                 Words([.mine(pit.day.name), .app("is closed.")], size: 80)
@@ -107,26 +108,6 @@ extension CheckIn {
     }
 }
 
-/// A page that stops the day. Calm, with the one thing to read in red and little to tap.
-struct StopPage<Content: View, Panel: View>: View {
-    @ViewBuilder var content: Content
-    @ViewBuilder var panel: Panel
-    @Environment(Pit.self) private var pit
-
-    var body: some View {
-        Screen {
-            TabTitle(title: pit.day.name) {
-                if let at = pit.checkIn.signedAt { Text("Signed \(at.formatted(date: .omitted, time: .shortened))") }
-            }
-        } content: {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) { content }.padding(.leading, 24).padding(.trailing, 20)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-        } panel: { panel }
-    }
-}
-
 /// A limit was reached, or I chose to stop. Stopping went right, so it is said in ink. Only going past it is red.
 struct StoppedView: View {
     let why: DayState.Why
@@ -134,18 +115,17 @@ struct StoppedView: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        if why.isRed {
-            StopPage { content } panel: { panel }
-        } else {
-            Screen {
-                TabTitle(title: pit.day.name) {}
-            } content: {
-                ScrollView { VStack(alignment: .leading, spacing: 22) { content }.padding(.leading, 24).padding(.trailing, 20) }.scrollBounceBehavior(.basedOnSize)
-            } panel: { panel }
+        Screen {
+            TabTitle(title: pit.day.name) {}
+        } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) { content }.padding(.leading, 24).padding(.trailing, 20)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        } panel: {
+            Main(label: "Close the day") { pit.page = .close(pit.day) }.padding(.bottom, 6)
         }
     }
-
-    private var panel: some View { Main(label: "Close the day") { pit.page = .close(pit.day) }.padding(.bottom, 6) }
 
     @ViewBuilder private var content: some View {
         Words([.mine(why == .account ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today.")], size: why == .account ? 64 : 88).foregroundStyle(why == .account ? Color.mark : .ink).padding(.top, 6)

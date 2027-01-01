@@ -161,7 +161,8 @@ struct ResultRow: View {
         let layout = isLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
             : AnyLayout(HStackLayout(spacing: 12))
-        HStack(spacing: 12) {
+        // Beside one line the tile is centered. Beside three large ones it belongs to the first, the name.
+        HStack(alignment: isLarge ? .top : .center, spacing: 12) {
             if let market { MarketTile(market: market) }
             layout {
                 VStack(alignment: .leading, spacing: 1) {

@@ -11,7 +11,8 @@ struct BottomLine: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
-                if let symbol { SymbolPicture(symbol: symbol, size: 20, grows: true) }
+                // At the largest text sizes the words need its room.
+                if let symbol, !textSize.isAccessibilitySize { SymbolPicture(symbol: symbol, size: 20, grows: true) }
                 let layout = textSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                     : AnyLayout(HStackLayout(spacing: 10))
