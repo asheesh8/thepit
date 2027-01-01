@@ -86,11 +86,11 @@ struct MyPostsPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            FloorBar()
+            FloorBar(title: "My posts")
             ScrollView {
                 VStack(spacing: 12) {
                     if let refs {
-                        Shared(refs: refs)
+                        OnePersonsPosts(refs: refs)
                         if refs.isEmpty { shareOne }
                     }
                 }
@@ -143,6 +143,7 @@ struct EditMyPage: View {
             VStack(spacing: 0) {
                 BackBar(to: part == nil ? pit.floor.under(stop) : "Edit my page", back: back) {}
                     .modifier(Settles(by: 0))
+                if part == nil { PageTitle(text: "Edit my page").modifier(Settles(by: 0)).transition(.turn) }
                 Hair().modifier(Settles(by: 0))
                 ScrollView {
                     ZStack(alignment: .topLeading) {

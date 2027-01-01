@@ -1,6 +1,6 @@
 #!/bin/bash
-# SCHEMA can name another copy of schema.sql to test against.
 # Starts the throwaway server, runs the sync tests against it, and takes it down again. Needs Docker and nothing else.
+# SCHEMA can name another copy of schema.sql to test against.
 set -euo pipefail
 cd "$(dirname "$0")"
 # Keys for the throwaway server only.
@@ -10,18 +10,18 @@ token() {
   echo "$body.$(printf %s "$body" | openssl dgst -sha256 -hmac local-only-secret-that-is-long-enough-32 -binary | half)"
 }
 export ANON; ANON=$(token anon); export SERVICE; SERVICE=$(token service_role)
-trap 'docker compose down -v >/dev/null 2>&1' EXIT
+trap 'docker compose --profile pit-boss down -v >/dev/null 2>&1' EXIT
 # The app's files, minus the one thing Linux has no word for: pictures and file protection.
 rm -rf Sources && mkdir Sources
 app=../ThePit
-cp $app/Ledger/{Ledger,Entries,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift $app/Floor/{FloorItems,FloorHome}.swift Sources/
+cp $app/Ledger/{Ledger,Entries,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift $app/PitBoss/{PitBoss,Critique,PitBossServer}.swift $app/Floor/{FloorItems,FloorHome}.swift Sources/
 sed -i -e '/^import UIKit/d' -e '/MARK: Charts/,/MARK: Days/{/private func chartFile/,/^    }/!d}' Sources/Ledger.swift
 sed -i 's/\[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/.atomic/' Sources/*.swift
-sed -i '1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif' Sources/Server.swift
+for file in Server PitBossServer; do sed -i "1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif" Sources/$file.swift; done
 { echo 'import Foundation'; sed -n '/^struct Secrets/,/^    @discardableResult/p' $app/Sync/Secrets.swift; echo '}'; echo 'extension Phrase { static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) } }'
   echo 'extension URL { static var applicationSupportDirectory: URL { temporaryDirectory } }'; } > Sources/Shim.swift
 # A newer schema also has rules for pictures and for how fast anyone can post.
-swift() { docker run --rm --network host -e NEWER="${SCHEMA:+yes}" -v "$PWD":/work -w /work swift:6.2-noble swift "$@"; }
+swift() { docker run --rm --network host -e PIT_BOSS -e NEWER="${SCHEMA:+yes}" -v "$PWD":/work -w /work swift:6.2-noble swift "$@"; }
 swift build --build-tests > build.log 2>&1 & building=$!
 
 docker compose up -d --wait db >/dev/null 2>&1
@@ -44,6 +44,14 @@ sql -U postgres < owner.sql
 wait_for localhost:54321/rest/v1/ 200
 wait_for localhost:54321/functions/v1/sign-in 405
 wait_for localhost:54321/functions/v1/delete-account 405
+# Pit Boss's function comes from the website's folder. Without it, the tests that need it are skipped.
+export FUNCTIONS; FUNCTIONS=$(realpath -m "${FUNCTIONS:-../../supabase/functions}")
+if [ -f "$FUNCTIONS/pit-boss/index.ts" ]; then
+  export PIT_BOSS=1
+  sql -U postgres < "$FUNCTIONS/../../docs/supabase/function-quotas.sql"
+  docker compose --profile pit-boss up -d >/dev/null 2>&1
+  wait_for localhost:54321/functions/v1/pit-boss "401|405"
+fi
 # A newer schema makes these itself, with rules of its own.
 if [ -z "${SCHEMA:-}" ]; then
 for bucket in avatars charts; do
