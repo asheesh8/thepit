@@ -20,6 +20,7 @@ struct FloorView: View {
         }
         .overlay(alignment: .top) { Trouble() }
         .task(id: floor.home?.isOpen) { await floor.enter() }
+        .onAppear { floor.isShowingChats = chats }
     }
 
     private var pages: some View {
@@ -47,6 +48,7 @@ struct FloorView: View {
         case .people: PeoplePage()
         case .blocked: BlockedPage()
         case .me: MePage()
+        case .seen: if let me = pit.floor.me { PersonPage(id: me.id) }
         case .chat(let id): ChatView(id: id)
         case .newChat: NewChatPage()
         case .write: WritePage()
@@ -145,7 +147,7 @@ private struct FeedPage: View {
     @State private var folded = false
 
     var body: some View {
-        let floor = pit.floor, chats = floor.scope == .chats
+        let floor = pit.floor
         VStack(spacing: 0) {
             TitleBar(title: "Floor", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
                 Button { floor.open(.people) } label: { Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
@@ -156,15 +158,10 @@ private struct FeedPage: View {
             Hair()
             // The feed goes on behind the panel and never changes its own size, so no post moves when the panel does.
             ZStack(alignment: .bottom) {
-                ZStack {
-                    switch floor.scope {
-                    case .chats: ChatList()
-                    case let scope: Feed(scope: scope, folded: $folded).id(scope)
-                    }
-                }
-                .frame(maxHeight: .infinity)
+                Feed(scope: floor.scope, folded: $folded).id(floor.scope)
+                    .frame(maxHeight: .infinity)
                 FloorTray(snug: folded, room: 6) {
-                    FoldingAction(label: chats ? "New chat" : "Say something", folded: folded) { floor.open(chats ? .newChat : .write) }
+                    FoldingAction(label: "Say something", folded: folded) { floor.open(.write) }
                     Color.panelLine.frame(height: 1).opacity(folded ? 0 : 1)
                 }
             }
@@ -176,14 +173,11 @@ private struct FeedPage: View {
     private var scopes: some View {
         let floor = pit.floor
         return HStack(spacing: 22) {
-            ForEach(Floor.Scope.shown, id: \.self) { scope in
+            ForEach(Floor.Scope.allCases, id: \.self) { scope in
                 let here = floor.scope == scope
                 Button { withAnimation(.settle) { floor.scope = scope } } label: {
                     Text(scope.rawValue).font(here ? .pitBold(21) : .custom(PitFont.regular, fixedSize: 21)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7)
                         .overlay(alignment: .bottom) { if here { Color.mark.frame(height: 3).offset(y: 3).matchedGeometryEffect(id: "line", in: line) } }
-                        .overlay(alignment: .topTrailing) {
-                            if scope == .chats, !here, floor.hasNewChats { Color.mark.frame(width: 8, height: 8).offset(x: 10, y: 3).accessibilityHidden(true) }
-                        }
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .foregroundStyle(here ? Color.ink : Color.soft)
@@ -213,7 +207,7 @@ private struct ChatsPage: View {
                 }
             }
         }
-        .task { await floor.load(.chats) }
+        .task { await floor.loadChats() }
     }
 }
 
@@ -318,12 +312,9 @@ private struct NobodyYet: View {
                     if people.contains(where: \.following) { FillButton(label: "See what they’ve said", on: false) { Task { await look() } }.transition(.opacity) }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10).padding(.bottom, 20)
-                ForEach(people) { person in
-                    PersonRow(person: person) { floor.open(.person(person.id)) } side: {
-                        FillButton(label: person.following ? "Following" : "Follow", on: person.following) { withAnimation(.settle) { floor.follow(person, in: $people) } }
-                    }
+                PeopleBlock(people: people) { person in
+                    FillButton(label: person.following ? "Following" : "Follow", on: person.following, paper: .card, size: 16) { withAnimation(.settle) { floor.follow(person, in: $people) } }
                 }
-                Hair()
             }
         }
         .task {

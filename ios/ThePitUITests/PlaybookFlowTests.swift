@@ -39,10 +39,18 @@ final class PlaybookFlowTests: XCTestCase {
     private func write(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = app.descendants(matching: .any)["typing"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "Nowhere to type", file: file, line: line)
-        field.typeText(text)
-        // A slow simulator can drop everything typed while its keyboard is still coming up.
-        if XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "value CONTAINS %@", text), evaluatedWith: field)], timeout: 5) != .completed { field.typeText(text) }
-        XCTAssertTrue((field.value as? String ?? "").contains(text), file: file, line: line)
+        // The first keyboard on a new simulator is slow to come, and what is typed before it does is lost.
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 20)
+        for _ in 1...3 {
+            field.typeText(text)
+            if holds(text, field) { return }
+        }
+        XCTFail("Typed \(text), but the field says \(field.value ?? "nothing")", file: file, line: line)
+    }
+
+    private func holds(_ text: String, _ field: XCUIElement) -> Bool {
+        let typed = expectation(for: NSPredicate(format: "value CONTAINS %@", text), evaluatedWith: field)
+        return XCTWaiter().wait(for: [typed], timeout: 10) == .completed
     }
 
     private func answerTheMorning() {
@@ -82,7 +90,7 @@ final class PlaybookFlowTests: XCTestCase {
         app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 2)
         tap("Start the day")
         tap("Made"); for digit in ["8", "0"] { tap(digit) }; tap("I made $80"); tap("MNQ"); says("You were waiting for London sweep."); tap("in my plan"); tap("left it alone")
-        tap("tab Journal"); tap(starting: "I made $80"); says("Setup: London sweep"); shot("32-trade")
+        tap("tab Journal"); tap("Trades"); tap(starting: "I made $80"); says("Setup: London sweep"); shot("32-trade")
         tap(starting: "Setup: London sweep"); shot("33-link"); tap("none of them"); says("Not one of my strategies"); tap(starting: "Not one of my strategies"); tap("London sweep"); says("Setup: London sweep")
         tap("Done"); tap("Strategies"); says("1 of 1 made money"); tap(starting: "London sweep"); tap("1 trade, 3 tests"); says("+$80"); shot("34-trades-and-tests"); app.terminate()
         launch("-keep"); tap("tab Journal"); tap("Strategies"); says("1 of 1 made money")
