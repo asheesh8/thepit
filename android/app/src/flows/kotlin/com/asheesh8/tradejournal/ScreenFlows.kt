@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
 import com.asheesh8.tradejournal.rules.Account
 import com.asheesh8.tradejournal.rules.Journal
-import com.asheesh8.tradejournal.rules.Kept
 import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.of
