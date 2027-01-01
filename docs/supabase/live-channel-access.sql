@@ -25,7 +25,7 @@ begin
   v_id := right(p_topic, 36)::uuid;
 
   if p_topic like 'user-calls-%' then
-    -- Only you hear your own invites. Only people you share a DM with can send one.
+    -- Only you hear your own invites. To send one you share a DM and follow each other.
     if not p_sending then
       return v_id = auth.uid();
     end if;
@@ -34,6 +34,14 @@ begin
       where r.room_type = 'dm'
         and ((r.host_id = auth.uid() and r.dm_peer_id = v_id)
           or (r.dm_peer_id = auth.uid() and r.host_id = v_id))
+    )
+    and exists (
+      select 1 from public.follows f1
+      where f1.follower_id = auth.uid() and f1.following_id = v_id
+    )
+    and exists (
+      select 1 from public.follows f2
+      where f2.follower_id = v_id and f2.following_id = auth.uid()
     );
   end if;
 
