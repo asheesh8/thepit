@@ -70,6 +70,8 @@ struct ReviewView: View {
             else if day == pit.day { "still open" }
             else { pit.checkIn(on: day) == nil ? "nothing written" : "never closed it" }
         let broke = closing.map { !$0.keptLimits } ?? false
+        let stop: CheckIn.Stop? = broke ? pit.checkIn(on: day)?.stop : nil
+        let said: String? = stop.map { "That morning I said I’d stop at \($0.label)." }
         let written = closing != nil || pit.checkIn(on: day) != nil
         return Button { pit.page = .day(day) } label: { VStack(alignment: .leading, spacing: 0) {
             Rule().opacity(broke ? 0 : 1)
@@ -81,8 +83,8 @@ struct ReviewView: View {
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 45)
-            if broke, let stop = pit.checkIn(on: day)?.stop {
-                Text("That morning I said I’d stop at \(stop.label).").font(.pitLabel(17)).multilineTextAlignment(.leading).padding(.bottom, 12)
+            if let said {
+                Text(said).font(.pitLabel(17)).multilineTextAlignment(.leading).padding(.bottom, 12)
             }
         }
         // The day a limit broke is the one to look at, so it is the red one, edge to edge.
@@ -94,7 +96,8 @@ struct ReviewView: View {
         }
         .buttonStyle(Pressed())
         .disabled(!written)
-        .accessibilityLabel("\(day.name), \(text.isEmpty ? "not yet" : text)" + (broke ? pit.checkIn(on: day)?.stop.map { ". That morning I said I’d stop at \($0.label)." } ?? "" : ""))
+        .accessibilityLabel("\(day.name), \(text.isEmpty ? "not yet" : text)")
+        .accessibilityHint(said ?? "")
     }
 
     /// Earlier weeks, one at a time.
