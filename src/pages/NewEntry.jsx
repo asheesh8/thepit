@@ -96,7 +96,7 @@ export default function NewEntry({ session }) {
     // upload chart screenshot if provided
     if (chartFile) {
       const ext = chartFile.name.split('.').pop()
-      const path = `${session.user.id}/${Date.now()}.${ext}`
+      const path = `${session.user.id}/${crypto.randomUUID()}.${ext}`
       const { error: uploadError } = await supabase.storage
         .from('charts')
         .upload(path, chartFile)

@@ -168,7 +168,7 @@ export default function AccountSettings({ session }) {
     setSaving(true)
     setError('')
     const { error: err } = await supabase.from('profiles').update({
-      avatar_url: avatarUrl || null,
+      avatar_url: avatarUrl,
       bio: bio.trim(),
       trading_categories: markets,
       goal_text: goalText.trim(),

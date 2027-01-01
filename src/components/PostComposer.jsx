@@ -34,7 +34,7 @@ export default function PostComposer({ session, onPost }) {
 
     if (mediaFile) {
       const ext = mediaFile.name.split('.').pop()
-      const path = `posts/${session.user.id}/${Date.now()}.${ext}`
+      const path = `posts/${session.user.id}/${crypto.randomUUID()}.${ext}`
       const { error } = await supabase.storage.from('charts').upload(path, mediaFile)
       if (error) {
         setError(error.message || 'Could not upload media.')
