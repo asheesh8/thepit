@@ -77,12 +77,13 @@ struct Server {
         _ = try await ask("rest/v1/journal_items?kind=eq.\(kind.rawValue)", method: "DELETE", body: nil, session)
     }
 
-    private func ask(_ path: String, method: String = "POST", body: Data?, _ session: Session?) async throws -> Data {
+    func ask(_ path: String, method: String = "POST", body: Data?, prefer: String? = nil, _ session: Session?) async throws -> Data {
         var request = URLRequest(url: URL(string: path, relativeTo: address.appending(path: "/"))!.absoluteURL, timeoutInterval: 30)
         request.httpMethod = method
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(key, forHTTPHeaderField: "apikey")
+        if let prefer { request.setValue(prefer, forHTTPHeaderField: "Prefer") }
         if let session { request.setValue("Bearer \(session.access)", forHTTPHeaderField: "Authorization") }
         let data: Data, status: Int
         do { (data, status) = try await send(request) } catch { throw Failure.unreachable }

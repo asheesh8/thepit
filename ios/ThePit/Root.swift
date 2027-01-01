@@ -32,6 +32,7 @@ final class Pit {
         self.ledger = ledger
         self.sync = sync
         self.playbook = playbook
+        sync.companions = [playbook]
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
