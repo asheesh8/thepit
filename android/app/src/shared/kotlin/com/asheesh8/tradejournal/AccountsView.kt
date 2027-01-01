@@ -15,16 +15,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -78,23 +80,51 @@ private fun PropAccount.line(day: TradingDay): String {
     }
 }
 
+/** Where the words and numbers sit on a page that fills with red, so its edge can go between them and each one stays in a single color. */
+private class Clear {
+    var page: LayoutCoordinates? = null
+    var height by mutableStateOf(0f)
+    val spans = mutableStateMapOf<String, ClosedFloatingPointRange<Float>>()
+
+    /** How far the red rises: as far as it really has, or to the nearer side of whatever its edge would cut through. */
+    fun amount(real: Float): Float {
+        val edge = height * (1 - real)
+        val cut = spans.values.firstOrNull { edge > it.start && edge < it.endInclusive }
+        if (real <= 0f || real >= 1f || height <= 1f || cut == null) return real
+        return (1 - (if (edge - cut.start < cut.endInclusive - edge) cut.start else cut.endInclusive) / height).coerceIn(0f, 1f)
+    }
+}
+
+/** The page itself. Goes on the outside of [flooded]. */
+private fun Modifier.measures(clear: Clear) = onGloballyPositioned {
+    clear.page = it
+    if (clear.height != it.size.height.toFloat()) { clear.height = it.size.height.toFloat(); clear.spans.clear() }
+}
+
+/**
+ * Something the edge goes around. It is measured once, so the red stays still while the page scrolls.
+ * In a big number the $ and the comma reach out of their line, so it needs more room below.
+ */
+@Composable
+private fun Modifier.keptWhole(clear: Clear, called: String, big: Boolean = false): Modifier {
+    val around = with(LocalDensity.current) { 3.dp.toPx() }
+    return onGloballyPositioned {
+        val page = clear.page
+        if (called !in clear.spans && page != null && page.isAttached) {
+            val top = page.localPositionOf(it, Offset.Zero).y
+            clear.spans[called] = top - around..top + it.size.height * (if (big) 1.1f else 1f) + around
+        }
+    }
+}
+
 @Composable
 private fun Band(account: PropAccount, day: TradingDay, modifier: Modifier) {
-    /** Where the small line sits, and how tall the band is. */
-    var line by remember { mutableStateOf(0f to 0f) }
-    var height by remember { mutableStateOf(0f) }
-    val real = account.flood(day)
-    /** The edge of the red never runs through the small line, where it would be hard to read. It moves to the nearer side. */
-    fun amount(): Float {
-        val edge = height * (1 - real)
-        val (top, bottom) = line
-        return if (real <= 0f || real >= 1f || height <= 1f || edge <= top || edge >= bottom) real else 1 - (if (edge - top < bottom - edge) top else bottom) / height
-    }
-    Column(modifier.fillMaxWidth().onSizeChanged { height = it.height.toFloat() }.flooded(::amount).page().padding(bottom = 14.dp)) {
+    val clear = remember(account, day) { Clear() }
+    Column(modifier.fillMaxWidth().measures(clear).flooded { clear.amount(account.flood(day)) }.page().padding(bottom = 14.dp)) {
         Rule(faint = true)
-        Short(account.name, 20, Modifier.padding(top = 12.dp))
-        Huge(account.headline(day), 88, Modifier.padding(top = 10.dp))
-        Label(account.line(day), 18, Modifier.padding(top = 12.dp).onPlaced { line = it.positionInParent().y - 12f to it.positionInParent().y + it.size.height + 12f })
+        Short(account.name, 20, Modifier.padding(top = 12.dp).keptWhole(clear, "name"))
+        Huge(account.headline(day), 88, Modifier.padding(top = 10.dp).keptWhole(clear, "number", big = true))
+        Label(account.line(day), 18, Modifier.padding(top = 14.dp).keptWhole(clear, "line"))
     }
 }
 
@@ -109,14 +139,15 @@ fun AccountView(id: String) {
     Screen({}, {
         Main(if (unknown) "Tell me its rules" else "Update the balance", Modifier.padding(bottom = 4.dp)) { pit.page = if (unknown) Page.Rules(id) else Page.Balance(id) }
     }) {
-        Column(Modifier.fillMaxSize().flooded { account.flood(pit.day) }) {
+        val clear = remember(account, pit.day) { Clear() }
+        Column(Modifier.fillMaxSize().measures(clear).flooded { clear.amount(account.flood(pit.day)) }) {
             TopBar("Accounts", { pit.show(Tab.accounts) }) { Small("Change rules") { pit.page = Page.Rules(id) } }
             Scrolling(14) {
-                Words(listOf(app(if (account.failed || room == null) account.name else "${account.name} has")), 38)
-                Huge(account.headline(pit.day), modifier = Modifier.padding(vertical = 4.dp))
-                if (room != null && !account.failed) Words(listOf(app(if (account.rule == LimitRule.highestBalance && !account.isLocked) "left at most." else "left before it fails.")), 38)
+                Words(listOf(app(if (account.failed || room == null) account.name else "${account.name} has")), 38, Modifier.keptWhole(clear, "name"))
+                Huge(account.headline(pit.day), modifier = Modifier.padding(vertical = 4.dp).keptWhole(clear, "number", big = true))
+                if (room != null && !account.failed) Words(listOf(app(if (account.rule == LimitRule.highestBalance && !account.isLocked) "left at most." else "left before it fails.")), 38, Modifier.keptWhole(clear, "left"))
                 Gap(0)
-                Words(explain(account), 25)
+                Words(explain(account), 25, Modifier.keptWhole(clear, "why"))
                 val more = account.toTarget
                 if (more != null && !unknown && !account.failed) Words(if (more == 0) listOf(app("It’s at"), mine("the target.")) else listOf(app("I need"), mine(more.dollars), app("more to pass.")), 25)
                 account.dailyLoss?.let { Words(listOf(app("The firm stops me at"), mine(it.dollars), app("lost in one day.")), 25) }
