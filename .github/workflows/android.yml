@@ -46,10 +46,14 @@ jobs:
       # The server's own files still live on the iPhone account branch. Once that is joined in, this step can go.
       - uses: actions/checkout@v4
         with: { ref: 952cfe0fd94f857469efc4a7a14bf12611f212b2, path: server }
+      # The feed's rules are on one more branch.
+      - run: |
+          git -C server fetch -q --depth 1 origin aaa3f40b1794c0e4bb9ff4bdc3f666bfe4bb6d13
+          git -C server show aaa3f40b1794c0e4bb9ff4bdc3f666bfe4bb6d13:docs/supabase/floor.sql > server/docs/supabase/floor.sql
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: android/ci/server.sh server android/gradlew -p android :rules:test --tests '*SyncTest*' --console=plain
+      - run: android/ci/server.sh server android/gradlew -p android :rules:test --tests '*SyncTest*' --tests '*FloorTest*' --console=plain
 
   phones:
     needs: build

@@ -95,6 +95,8 @@ class Sync(
     private var turn = 0
 
     val isOn get() = session != null && known != null
+    /** Who is signed in. */
+    val user get() = session?.user
 
     init {
         if (server != null) {
@@ -340,6 +342,9 @@ class Sync(
             store.rename(name, free)
         }
     }
+
+    /** For the other parts of the app that talk to the server. */
+    internal suspend fun <T> ask(what: suspend (Server, Server.Session) -> T): T = try { asking(what) } catch (_: Stopped) { throw Server.Failure.Refused() }
 
     /** Asks with a sign-in that is still good, and renews it once if the server says it isn't. */
     private suspend fun <T> asking(ask: suspend (Server, Server.Session) -> T): T {

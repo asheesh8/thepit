@@ -65,7 +65,8 @@ data class TradingDay(val year: Int, val month: Int, val day: Int, /** Sunday is
 
 // How numbers are said
 
-val Int.dollars: String get() = "$" + String.format(Locale.US, "%,d", this)
+val Int.dollars: String get() = toLong().dollars
+val Long.dollars: String get() = "$" + String.format(Locale.US, "%,d", this)
 /** "+$220", "−$150", "$0" */
 val Int.signedDollars: String get() = if (this == 0) "$0" else (if (this > 0) "+" else "−") + abs(this).dollars
 /** Dollars that may be below zero: a funded account can start at $0 and go under. */

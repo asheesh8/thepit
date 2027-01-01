@@ -101,4 +101,7 @@ class PhoneSecretsTest {
         } finally { secrets.save(null) }
         same(null, PhoneSecrets(app).read())
     }
+
+    /** The feed needs this one, and Java on a computer doesn't have it, so only a phone can tell. */
+    @Test fun canAskForAChange() { (java.net.URL("https://localhost").openConnection() as java.net.HttpURLConnection).requestMethod = "PATCH" }
 }

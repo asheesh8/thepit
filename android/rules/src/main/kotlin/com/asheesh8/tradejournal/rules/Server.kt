@@ -22,7 +22,7 @@ class Server(
     private val key: String,
     private val send: suspend (Request) -> Answer = ::overTheNetwork,
 ) {
-    class Request(val address: String, val method: String, val headers: Map<String, String>, val body: String?)
+    class Request(val address: String, val method: String, val headers: Map<String, String>, val body: String?, /** A picture, in place of words. */ val picture: ByteArray? = null)
     class Answer(val status: Int, val body: String)
 
     @Serializable
@@ -95,9 +95,18 @@ class Server(
     /** Takes one kind of thing out of the account, and leaves it on every phone. */
     suspend fun forget(kind: Journal.Kind, session: Session) { ask("rest/v1/journal_items?kind=eq.$kind", null, session, "DELETE") }
 
-    suspend fun ask(path: String, body: String?, session: Session? = null, method: String = "POST"): String {
-        val headers = buildMap { put("Content-Type", "application/json"); put("apikey", key); session?.let { put("Authorization", "Bearer ${it.access}") } }
-        val answer = try { send(Request("${address.trimEnd('/')}/$path", method, headers, body)) } catch (stop: CancellationException) { throw stop } catch (_: Exception) { throw Failure.Unreachable() }
+    /** Where every picture on the server starts. */
+    val pictures get() = "${address.trimEnd('/')}/storage/v1/object/public/"
+
+    suspend fun upload(picture: ByteArray, path: String, session: Session) { ask(path, null, session, picture = picture) }
+
+    suspend fun ask(path: String, body: String?, session: Session? = null, method: String = "POST", prefer: String? = null, picture: ByteArray? = null): String {
+        val headers = buildMap {
+            put("Content-Type", if (picture != null) "image/jpeg" else "application/json"); put("apikey", key)
+            prefer?.let { put("Prefer", it) }
+            session?.let { put("Authorization", "Bearer ${it.access}") }
+        }
+        val answer = try { send(Request("${address.trimEnd('/')}/$path", method, headers, body, picture)) } catch (stop: CancellationException) { throw stop } catch (_: Exception) { throw Failure.Unreachable() }
         val status = answer.status
         if (status in 200..299) return answer.body
         val problem = try { json.parseToJsonElement(answer.body) as? JsonObject } catch (_: IllegalArgumentException) { null }
@@ -108,6 +117,8 @@ class Server(
             status == 400 && code == "email_not_confirmed" -> Failure.Broken(400, code)
             // Supabase answers a wrong password and an ended sign-in with 400.
             status == 400 && path.startsWith("auth/v1/token") || status == 401 || status == 403 -> Failure.Refused()
+            // The website's limits on how fast anyone can post.
+            status == 400 && "too fast" in answer.body -> Failure.Broken(429)
             status == 429 && code != null -> Failure.Broken(429, code)
             status == 408 || status == 429 || status >= 500 -> Failure.Unreachable()
             else -> Failure.Broken(status, code.orEmpty())
@@ -129,7 +140,7 @@ class Server(
                 connection.connectTimeout = 30_000
                 connection.readTimeout = 30_000
                 request.headers.forEach(connection::setRequestProperty)
-                if (request.body != null) { connection.doOutput = true; connection.outputStream.use { it.write(request.body.toByteArray()) } }
+                (request.picture ?: request.body?.toByteArray())?.let { bytes -> connection.doOutput = true; connection.outputStream.use { it.write(bytes) } }
                 val status = connection.responseCode
                 Answer(status, (if (status < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes().decodeToString() }.orEmpty())
             } finally { connection.disconnect() }

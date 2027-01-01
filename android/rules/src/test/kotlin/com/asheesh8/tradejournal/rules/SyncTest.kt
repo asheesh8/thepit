@@ -1,85 +1,23 @@
 package com.asheesh8.tradejournal.rules
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Assume
-import org.junit.Before
 import java.io.File
-import java.io.IOException
 import java.net.URI
 import java.net.URLEncoder
-import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.nio.file.Files
 import java.time.Instant
 import java.util.UUID
-import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Real sign-ins and a real database, on this machine only. Started by android/ci/server.sh, and left out without it. Every test makes its own traders. */
-class SyncTest {
-    private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-    private val scope = CoroutineScope(SupervisorJob() + main)
-    private val day = TradingDay.at()
-    private fun test(run: suspend () -> Unit) = runBlocking(main) { run() }
-
-    @Before fun onlyWithTheLocalServer() = Assume.assumeTrue(System.getenv("LOCAL_SERVER") == "yes")
-
-    private inner class Phone(private val port: Int = 54321) {
-        val folder: File = Files.createTempDirectory("phone").toFile()
-        var down = false
-        var kept: Server.Session? = null
-        var calls = 0
-        var before: (suspend () -> Unit)? = null
-        lateinit var store: Store
-        lateinit var ledger: Ledger
-        lateinit var sync: Sync
-        init { reopen() }
-
-        /** The app was closed and opened again. */
-        fun reopen() {
-            val server = Server("http://localhost:$port", "local") { request ->
-                if (down) throw IOException("No connection")
-                calls++
-                if ("sync_journal" in request.address) before?.let { before = null; it() }
-                Server.overTheNetwork(request)
-            }
-            val secrets = object : Secrets { override fun read() = kept; override fun save(session: Server.Session?) = true.also { kept = session } }
-            store = Store(File(folder, "check-ins.json")); ledger = Ledger(File(folder, "ledger.json"))
-            sync = Sync(server, File(folder, "account.json"), secrets, store, ledger, scope)
-        }
-        val trades get() = ledger.book.trades
-        suspend fun settle() = sync.now()
-        suspend fun signIn(trader: Person) { assertNull(sync.signIn(trader.email, "correct horse")); finish() }
-        /** The first copy starts by itself after signing in. */
-        suspend fun finish() { delay(50); while (sync.busy) delay(20); sync.now() }
-    }
-
-    private class Person(val email: String, val id: String, val access: String) {
-        fun rows(query: String, visitor: Boolean = false) = json.parseToJsonElement(call("rest/v1/$query", null, if (visitor) null else access, "GET")).let { it as? JsonArray }.orEmpty().map { it.jsonObject }
-        fun send(path: String, body: String?, method: String = "POST") = call(path, body, access, method)
-    }
-
-    private fun person(username: String? = null): Person {
-        val email = "${UUID.randomUUID()}@example.com"
-        val made = json.parseToJsonElement(call("auth/v1/signup", """{"email":"$email","password":"correct horse","data":{${username?.let { "\"username\":\"$it\"" }.orEmpty()}}}""", null)).jsonObject
-        return Person(email, made["user"]!!.jsonObject["id"]!!.jsonPrimitive.content, made["access_token"]!!.jsonPrimitive.content)
-    }
-
+/** Real sign-ins and a real database, on this machine only. */
+class SyncTest : LocalServer() {
     private fun account(name: String = "Topstep 50K Combine") = PropAccount.new(name, 50_000, 2_000, LimitRule.highestClose, lock = 50_000, balance = 50_200, highest = 51_500)
     private fun trade(result: Int, account: PropAccount? = null, at: Instant = Clock.now) =
         Trade(at = at, result = result, side = Side.short, market = "MNQ", account = account?.id, inPlan = false, tag = Tag.gettingBack, note = "too early")
@@ -467,14 +405,4 @@ class SyncTest {
 
     /** Opens a link from an email and says where on the website it leads. */
     private fun open(link: String) = web.send(HttpRequest.newBuilder(URI(link)).build(), HttpResponse.BodyHandlers.ofString()).headers().firstValue("Location").get()
-
-    private companion object {
-        val web: HttpClient = HttpClient.newHttpClient()
-        fun call(path: String, body: String?, access: String?, method: String = "POST"): String {
-            val request = HttpRequest.newBuilder(URI("http://localhost:54321/$path")).header("Content-Type", "application/json").header("Prefer", "return=representation")
-                .method(method, if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body))
-            if (access != null) request.header("Authorization", "Bearer $access")
-            return web.send(request.build(), HttpResponse.BodyHandlers.ofString()).body()
-        }
-    }
 }
