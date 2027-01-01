@@ -166,17 +166,13 @@ guard let file, let data = try? Data(contentsOf: file) else { book = Book(); ret
 After:
 
 ```swift
-do {
-    data = try Data(contentsOf: file)
-} catch CocoaError.fileReadNoSuchFile {
-    return // First launch. An empty book is right.
-} catch {
-    // The journal is there, but an iPhone that restarted keeps it locked until it is unlocked once.
-    // Saving now would write an empty journal over the real one.
-    isLocked = true
+guard let data = file.read() else {
+    // Missing on a first launch, or locked. `SavedFile` knows which, and won't write over a locked one.
     return
 }
 ```
+
+`SavedFile` is the only code that opens the app's own files, so no store can forget the difference.
 
 ## 6. Tests
 

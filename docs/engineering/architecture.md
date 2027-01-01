@@ -108,7 +108,7 @@ Each one says what problem it solves, what else we looked at, why this one won, 
 
 - **Problem:** keep entries safe through app updates and phones that die halfway.
 - **Also considered:** SwiftData on iPhone, Room on Android, or SQLite on both.
-- **Why this:** a trader's journal is small, and a whole file is either saved or not. It is easy to read, back up and test, and the same on both phones. A file this version can't read is set aside, not overwritten. On iPhone, check-ins still sit in the phone's settings storage (`UserDefaults`) and should move to a file too.
+- **Why this:** a trader's journal is small, and a whole file is either saved or not. It is easy to read, back up and test, and the same on both phones. A file this version can't read is set aside, not overwritten. On iPhone every one of these files goes through `SavedFile`, which refuses to write a file it couldn't open. Nothing that holds saved data is made before the phone's first unlock after a restart; `Launch` waits for that. Check-ins move from the phone's settings storage (`UserDefaults`) to a file too, because `UserDefaults` gives no error when it can't be read.
 - **The price:** every change writes the whole file, on the main thread.
 - **Change our mind if:** saving gets slow enough to drop a frame on the oldest phone we support. Nobody has measured this yet. It should be tried with a few years of made-up trades.
 

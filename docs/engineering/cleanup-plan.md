@@ -16,12 +16,13 @@ After a restart, an iPhone keeps an app's files locked until it is unlocked once
 
 Today nothing wakes the app on purpose that early. Incoming calls will: [Apple's engineers confirm](https://developer.apple.com/forums/thread/784473) that a call can start an app before the first unlock. **So this must be fixed before calls are joined.**
 
-Fix, in two parts:
+Fix, in three parts:
 
-1. Don't build the app's stores until the phone can read its files. The calls branch does this in `Launch.swift`. Then nothing starts out empty, and check-ins can stay in `UserDefaults`.
-2. As a second guard, treat "couldn't open it" and "there is none" as different answers in `Ledger`, `Playbook` and `Sync`. Never save over, or clear, a file that couldn't be opened.
+1. **One gate.** `Launch.swift` makes nothing that holds saved data until the phone can read its files. It replaces `Opening.swift`, which treats any locked phone as unreadable and would leave calls unanswered.
+2. **One way to read and write.** `SavedFile` refuses to write a file it couldn't open. `Ledger`, `Playbook`, `Sync`, `Website`, check-ins and the notification choices use it. `Sync` clears the sign-in only if its file is missing, never if it is locked.
+3. **Check-ins move to a file.** Developers report that on iOS 17 and older, `UserDefaults` [stays empty after the unlock](https://github.com/RevenueCat/purchases-ios/issues/4623) in an app that started before it. So the gate alone doesn't protect them. The old value is copied, and removed only after the file is saved.
 
-The bug and the second guard for `Ledger` were tested on Linux with a file that can't be opened. Part 1 has not been compiled on a Mac yet. Neither has been tried on a restarted iPhone.
+The bug, the guard and `SavedFile` were tested on Linux with a file that can't be opened. None of it has been tried on a restarted iPhone that gets a call, and that test decides whether calls can go live.
 
 ### 2. A payout can end up on the wrong account
 
@@ -84,7 +85,7 @@ Steps A and B can start now. The rest waits until the features are joined. Each 
 | **A. Bugs** | Fix 1 and 2, in the branches that own those files | The two new tests, then a try on a restarted iPhone |
 | **B. New code follows the rules** | Every thread writing code reads [code-rules.md](code-rules.md) | Review before joining |
 | **1. Safety net** | Save real entries from today's version as test files. Write one file of example days with the right answers, and run it on both phones | It passes on both apps before anything moves |
-| **2. Named actions** | Move data changes out of screens, one store at a time. Add `SavedFile` on iPhone. Clear 3, 4, 14, 16 and 17 | Every new action gets a test. Screen tests stay unchanged |
+| **2. Named actions** | Move data changes out of screens, one store at a time. Clear 3, 14, 16 and 17 | Every new action gets a test. Screen tests stay unchanged |
 | **3. Names** | The table above, one name per commit, nothing else in it | The compiler, and the old entries from step 1 |
 | **4. Layout** | One statement a line, 120 characters. A formatter does it in one commit per app, and a check keeps it that way. The check runs on Linux, so it doesn't use the shared Macs | No change in what the code does |
 | **5. Large files** | Split `Motion.swift` into plan, stage and page pieces. Split `Sync.swift` into sign-in and syncing. Give `PlaybookSync` typed rows. Split the large pages | Motion is looked at on a real phone. Sync runs its local server tests |
