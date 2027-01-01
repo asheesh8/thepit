@@ -175,4 +175,29 @@ final class CheckInTests: XCTestCase {
         let large = SentenceLayout(c.sentence(), in: CGSize(width: 331, height: 200), largest: 42, floor: 36)
         XCTAssertEqual(large.size, 36)
     }
+
+    /// The moving words are pictures. They have to stand exactly where the page's own words do, or they jump when they land.
+    @MainActor func testMovingWordsLookLikeThePage() throws {
+        func box(_ image: UIImage) -> [Int] {
+            let picture = image.cgImage!, w = picture.width, h = picture.height
+            var bytes = [UInt8](repeating: 0, count: w * h * 4)
+            let page = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            page.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+            var box = [w, h, 0, 0]
+            for y in 0..<h { for x in 0..<w where bytes[(y * w + x) * 4 + 3] > 100 { box = [min(box[0], x), min(box[1], y), max(box[2], x), max(box[3], y)] } }
+            return box
+        }
+        for size in SentenceLayout.steps {
+            for (text, bold) in [("slept", false), ("hours.", true), ("I’m", false)] {
+                let spare = (size * 0.3).rounded(.up)
+                let word = Ink.draw(text, bold: bold, size: size, color: UIColor.black.cgColor, at: .zero, spare: spare, scale: 3)
+                let renderer = ImageRenderer(content: Text(verbatim: text).font(.custom(bold ? PitFont.bold : PitFont.regular, fixedSize: size)).tracking(size * SentenceLayout.tracking)
+                    .fixedSize().foregroundStyle(.black).frame(width: word.size.width - spare, height: word.size.height - spare, alignment: .topLeading).padding([.top, .leading], spare))
+                renderer.scale = 3
+                let mine = box(word), page = box(try XCTUnwrap(renderer.uiImage))
+                print("INK \(size) \(text) \(mine) \(page)")
+                XCTAssertTrue(zip(mine, page).allSatisfy { abs($0 - $1) <= 2 }, "\(size) \(text) \(mine) \(page)")
+            }
+        }
+    }
 }
