@@ -65,11 +65,11 @@ private struct Band: View {
         Flooded(amount: account.flood(on: day)) {
             VStack(alignment: .leading, spacing: 0) {
                 Rule(faint: true)
-                Text(account.name).font(.pitLabel(20)).lineLimit(1).padding(.top, 12).padding(.horizontal, 24)
+                Text(account.name).font(.pitLabel(20)).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 12).padding(.horizontal, 24)
                 Huge(text: account.headline(day), largest: 88).padding(.top, 10).padding(.horizontal, 24)
-                Text(account.line(day)).font(.pitLabel(18)).multilineTextAlignment(.leading).minimumScaleFactor(0.7)
+                Text(account.line(day)).font(.pitLabel(18)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 12).padding(.horizontal, 24)
-                Spacer(minLength: 0)
+                Spacer(minLength: 14)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }

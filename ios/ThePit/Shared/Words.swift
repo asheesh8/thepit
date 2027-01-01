@@ -14,11 +14,15 @@ extension Phrase {
 /// Lines sit closer than the font's own line box, which is too open for sizes above 20.
 struct Words: View {
     let phrases: [Phrase]
-    @ScaledMetric private var size: CGFloat
+    private let base: CGFloat
+    @ScaledMetric private var scaled: CGFloat
+    /// Big words are already big, so they grow less than small ones at the largest text settings.
+    private var size: CGFloat { min(scaled, base * (base >= 42 ? 1.15 : base >= 30 ? 1.35 : 2)) }
 
     init(_ phrases: [Phrase], size: CGFloat) {
         self.phrases = phrases
-        _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
+        base = size
+        _scaled = ScaledMetric(wrappedValue: size, relativeTo: .body)
     }
 
     private struct Word: Identifiable { let id: Int; let text: String; let bold: Bool }
