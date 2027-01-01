@@ -8,91 +8,11 @@ struct TodayView: View {
         switch state.page {
         case .hold(let hold): HoldView(hold: hold)
         case .stopped(let why): StoppedView(why: why, state: state)
-        case .open: open(state)
+        case .open: OpenDayView(state: state)
         case .notCheckedIn(let started): morning(started)
         case .notTrading: resting
         case .closed: closed
         }
-    }
-
-    // MARK: Trading
-
-    private func open(_ state: DayState) -> some View {
-        Screen {
-            TabTitle(title: "Today", note: pit.day.shortName) { signed }
-        } content: {
-            // The note shows in full or not at all: smaller on a short iPhone, gone when the text is very large.
-            ViewThatFits(in: .vertical) {
-                standing(state, tight: false, note: true)
-                standing(state, tight: true, note: true)
-                ScrollView { standing(state, tight: false, note: false) }.scrollBounceBehavior(.basedOnSize)
-            }
-        } panel: {
-            Text("Just traded? Tell me how it went.").font(.pitLabel(16)).padding(.bottom, 4)
-            HStack {
-                result("Lost", .lost)
-                Spacer(minLength: 8)
-                result("Made", .made)
-                Spacer(minLength: 8)
-                result("Even", .even)
-            }
-            if state.count > 0 { Plain(label: "Close the day") { pit.page = .close(pit.day) } }
-            Rule(faint: true)
-        }
-    }
-
-    private func standing(_ state: DayState, tight: Bool, note: Bool) -> some View {
-        VStack(alignment: .leading, spacing: tight ? 10 : 18) {
-            Tally(value: state.left, largest: tight ? 124 : 176).padding(.top, tight ? 0 : 10)
-            Words(meaning(state), size: tight ? 30 : 38)
-            Rule().padding(.top, tight ? 2 : 10)
-            Words(reminder, size: tight ? 22 : 26)
-            if let account = state.account, account.rule == .unknown {
-                Button { pit.page = .rules(account.id) } label: {
-                    Words([.app("I don’t know how \(account.name)’s limit moves, so I can’t warn you before it fails."), .mine("Tell me its rules.")], size: 19)
-                }
-                .buttonStyle(Pressed())
-            } else if let warning = warning(state) { Words([.app(warning)], size: 19) }
-            if note, let last = pit.ledger.noteForToday(pit.day) {
-                Spacer(minLength: tight ? 2 : 20)
-                Text(last.day == pit.day.previous ? "Last session I told myself" : "On \(last.day.short) I told myself").font(.pitLabel(16))
-                Words([.mine(last.note.ended)], size: tight ? 27 : 38)
-            }
-        }
-        .frame(maxHeight: note ? .infinity : nil, alignment: .top)
-        .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, tight ? 14 : 20)
-    }
-
-    /// All three the same size. A loss isn't the day's main event.
-    private func result(_ label: String, _ kind: LogView.Kind) -> some View {
-        Flying(text: label) { pit.page = .log(kind) } words: { lifts in
-            Text(label).font(.pitBold(44)).tracking(-1.1).fixedSize().modifier(Arrives()).modifier(lifts).frame(minHeight: 66).contentShape(Rectangle())
-        }
-    }
-
-    private func meaning(_ state: DayState) -> [Phrase] {
-        let trades = Phrase.mine(state.tradesLeft.of("trade") + ".")
-        switch state.nearest {
-        case .stop: return [.app("is what I can still lose today, in"), trades]
-        case .account: return [.app("is all \(state.account?.name ?? "the account") has left. I have"), trades]
-        case .daily: return [.app("is left of the firm’s daily limit. I have"), trades]
-        }
-    }
-
-    /// The plan, until a loss. Then the promise.
-    private var reminder: [Phrase] {
-        let checkIn = pit.checkIn
-        if pit.ledger.lossesInARow(on: pit.day) > 0, let promise = checkIn.promise {
-            return [.app("If I lose again, I"), .mine(promise.words + ".")]
-        }
-        return checkIn.plan
-    }
-
-    private func warning(_ state: DayState) -> String? {
-        if let missing = state.missing { return missing }
-        guard let account = state.account else { return nil }
-        if account.rule == .highestBalance, !account.isLocked { return "\(account.name) counts open profit, so it may have less room than I show." }
-        return nil
     }
 
     @ViewBuilder private var signed: some View {

@@ -53,6 +53,8 @@ struct Trade: Codable, Identifiable, Equatable {
     var hasChart: Bool?
     /// The strategy it was a trade of.
     var strategy: UUID?
+    /// Prices and risk, only if I went back to add them.
+    var details: TradeDetails?
 
     var lost: Bool { result < 0 }
 }

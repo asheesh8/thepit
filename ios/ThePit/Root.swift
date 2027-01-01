@@ -8,7 +8,7 @@ enum JournalPart: String, CaseIterable { case trades = "Trades", days = "Days", 
 enum Page: Equatable {
     case tabs, checkIn
     case log(LogView.Kind?)
-    case trade(UUID)
+    case trade(UUID), details(UUID)
     case close(TradingDay)
     case week(TradingDay), day(TradingDay)
     case account(UUID), addAccount, balance(UUID), rules(UUID)
@@ -124,6 +124,7 @@ struct RootView: View {
             case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, strategies: pit.playbook.picks(pit.store.signed), leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
             case .trade(let id): TradeView(id: id)
+            case .details(let id): DetailsView(id: id)
             case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note,
                                                  written: pit.ledger.book.reopened.flatMap { $0.day == day ? $0.note : nil } ?? "")
             case .week(let week): WeekView(week: week)

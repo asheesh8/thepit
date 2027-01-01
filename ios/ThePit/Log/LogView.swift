@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 
 /// Logging a trade is finishing a sentence. After a loss it takes about ten seconds.
@@ -321,78 +320,5 @@ extension Trade {
         if let handled { words += [.app("Once in, I"), .mine(handled.label + ".")] }
         if let want { words += [.app("I wanted"), .mine(want.label + ".")] }
         return words
-    }
-}
-
-/// One trade, with room for a note.
-struct TradeView: View {
-    let id: UUID
-    @Environment(Pit.self) private var pit
-    @State private var note: String?
-    @State private var removing = false
-    @State private var picked: PhotosPickerItem?
-    @State private var chartFailed = false
-
-    var body: some View {
-        if let trade = pit.ledger.book.trades.first(where: { $0.id == id }) {
-            Screen {
-                TopBar(left: "\(trade.day.name), \(trade.at.formatted(date: .omitted, time: .shortened))") {
-                    Button("Done") { pit.page = .tabs }.buttonStyle(Reach(.trailing))
-                }
-            } content: {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Words(trade.sentence, size: 50)
-                        if !trade.note.isEmpty, note == nil { Rule(); Words([.app(trade.note)], size: 26) }
-                        if let name = pit.ledger.account(trade.account)?.name { Text("On \(name)").font(.pitLabel(16)) }
-                        StrategyOfTrade(trade: trade)
-                        if trade.hasChart == true, let image = pit.ledger.chart(trade.id) {
-                            Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("The chart for this trade")
-                        }
-                        if chartFailed { Text("That picture couldn’t be saved. Try another one.").font(.pitLabel(16)) }
-                    }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
-                }
-            } panel: {
-                if let text = note {
-                    Line(label: "What do you want to remember?", text: Binding { text } set: { note = $0 }, limit: 200) { keep(trade) }
-                    Main(label: "Keep the note") { keep(trade) }.padding(.vertical, 12)
-                } else {
-                    HStack {
-                        Plain(label: trade.note.isEmpty ? "Add a note" : "Change the note") { note = trade.note }
-                        Spacer()
-                        PhotosPicker(selection: $picked, matching: .images) {
-                            Text(trade.hasChart == true ? "New chart" : "Add a chart").font(.pitBold(20)).frame(minHeight: 50)
-                        }
-                        Spacer()
-                        Plain(label: "Remove") { removing = true }
-                    }
-                    if pit.floor.home != nil {
-                        Rule(faint: true)
-                        Plain(label: "Share on the Floor") { pit.show(.floor); pit.floor.path = [.init(.share(id))] }
-                    }
-                }
-                Rule(faint: true)
-            }
-            .task(id: picked) {
-                guard let picked else { return }
-                let data = try? await picked.loadTransferable(type: Data.self)
-                chartFailed = !pit.ledger.keep(chart: data, for: trade.id)
-                self.picked = nil
-            }
-            .confirmationDialog("Remove this trade?", isPresented: $removing, titleVisibility: .visible) {
-                Button("Remove it", role: .destructive) { pit.ledger.remove(trade); pit.page = .tabs }
-            } message: { Text("The account’s balance goes back too, unless you typed it after this trade.") }
-        } else {
-            Color.paper.onAppear { pit.page = .tabs }
-        }
-    }
-
-    private func keep(_ trade: Trade) {
-        let text = (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        pit.ledger.change { book in
-            if let i = book.trades.firstIndex(where: { $0.id == trade.id }) { book.trades[i].note = text }
-        }
-        note = nil
     }
 }

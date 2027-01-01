@@ -155,6 +155,21 @@ final class Ledger {
         change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(15 * 60)) }
     }
 
+    func write(note: String, on trade: UUID) {
+        edit(trade) { $0.note = note.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    func write(details: TradeDetails, on trade: UUID) {
+        edit(trade) { $0.details = details.isEmpty ? nil : details }
+    }
+
+    private func edit(_ trade: UUID, _ edit: (inout Trade) -> Void) {
+        change { book in
+            guard let index = book.trades.firstIndex(where: { $0.id == trade }) else { return }
+            edit(&book.trades[index])
+        }
+    }
+
     /// Takes a trade back out, and out of its account unless the balance was typed since.
     func remove(_ trade: Trade) {
         if let chart = chartFile(trade.id) { try? FileManager.default.removeItem(at: chart) }

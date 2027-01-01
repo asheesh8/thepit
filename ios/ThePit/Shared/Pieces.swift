@@ -148,6 +148,8 @@ struct BlockRow: View {
     /// The value is the thing to notice, so it is bold ink. Only beside the name; over it, it always is.
     var strong = false
     var style = Style.beside
+    /// The row is already inside a button, such as a photo picker, so it only needs the chevron.
+    var opens = false
     var action: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var type
 
@@ -174,7 +176,7 @@ struct BlockRow: View {
                     if !value.isEmpty { Text(value).font(strong ? .pitButton(17) : .pitLabel(17)).foregroundStyle(strong ? Color.ink : .soft) }
                 }
             }
-            if action != nil { Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true) }
+            if action != nil || opens { Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true) }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
