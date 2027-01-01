@@ -15,7 +15,7 @@ struct PersonPage: View {
     var body: some View {
         let floor = pit.floor, mine = id == floor.me?.id
         VStack(spacing: 0) {
-            TopBar(left: "") { Button("Done", action: leave).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }.modifier(Settles(by: 0))
+            TopBar(left: "") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 16) {
@@ -23,7 +23,7 @@ struct PersonPage: View {
                         if let person {
                             Photo(address: person.photo, size: 104)
                             Words(headline(person), size: person.name.count > 12 ? 46 : 56)
-                            if !person.bio.isEmpty { Written(text: person.bio, size: 25) }
+                            if !person.bio.isEmpty, !person.blocked { Written(text: person.bio, size: 25) }
                             if !person.blocked { Text(facts(person)).font(.pitLabel(17)).fixedSize(horizontal: false, vertical: true) }
                         }
                     }
@@ -154,7 +154,7 @@ struct PeoplePage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(left: "Find someone") { Button("Done", action: leave).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }.modifier(Settles(by: 0))
+            TopBar(left: "Find someone") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if let people, people.isEmpty {
@@ -197,7 +197,7 @@ struct BlockedPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(left: "People I blocked") { Button("Done", action: leave).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }.modifier(Settles(by: 0))
+            TopBar(left: "People I blocked") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
             ScrollView {
                 VStack(spacing: 0) {
                     if people?.isEmpty == true { Words([.app("I haven’t blocked"), .mine("anyone.")], size: 60).padding(.leading, 24).padding(.trailing, 20) }
@@ -239,15 +239,15 @@ struct MePage: View {
         let floor = pit.floor
         if let me = floor.me {
             VStack(spacing: 0) {
-                TopBar(left: "My page") { Button("Done", action: leave).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: "My page") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         Photo(address: me.photo, size: 104)
                         Words(sentence(me), size: 50)
                         if part == nil {
                             HStack(spacing: 24) {
-                                Button("See it as others do") { floor.open(.person(me.id)) }.frame(minHeight: 44)
-                                Button("People I blocked") { floor.open(.blocked) }.frame(minHeight: 44)
+                                Button("See it as others do") { floor.open(.person(me.id)) }.buttonStyle(Reach())
+                                Button("People I blocked") { floor.open(.blocked) }.buttonStyle(Reach())
                             }
                             .font(.pitButton(17))
                         }

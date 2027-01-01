@@ -28,6 +28,25 @@ extension Animation {
     static let settle = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.5)
 }
 
+/// A word that can be tapped anywhere in a finger's width around it, not just on its letters.
+struct Reach: ButtonStyle {
+    let edge: Alignment
+    init(_ edge: Alignment = .leading) { self.edge = edge }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: edge).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
+    }
+}
+
+/// The page before is gone before the words of the next one come, so two pages are never read through each other.
+private struct Clears: ViewModifier {
+    let here: Bool
+    func body(content: Content) -> some View { content.opacity(here ? 1 : 0).animation(here ? .easeOut(duration: 0.12) : .easeIn(duration: 0.16).delay(0.12), value: here) }
+}
+private struct Comes: ViewModifier {
+    let here: Bool
+    func body(content: Content) -> some View { content.opacity(here ? 1 : 0).animation(here ? .easeOut(duration: 0.3).delay(0.1) : .easeIn(duration: 0.12), value: here) }
+}
+
 /// Holds one page over the feed, and brings it in and out.
 struct Arriving<Content: View>: View {
     let stop: Floor.Stop
@@ -38,7 +57,7 @@ struct Arriving<Content: View>: View {
 
     var body: some View {
         content
-            .background { Color.white.opacity(here ? 1 : 0).ignoresSafeArea() }
+            .background { Color.white.modifier(Clears(here: here)).ignoresSafeArea() }
             .environment(\.here, here)
             .environment(\.stop, stop)
             .environment(\.leave, leave)
@@ -50,7 +69,9 @@ struct Arriving<Content: View>: View {
         guard !leaving else { return }
         leaving = true
         pit.floor.panel = stop.panel ?? pit.floor.panel
-        withAnimation(.settle) { here = false } completion: { pit.floor.path.removeAll { $0.id == stop.id } }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        withAnimation(.settle) { here = false }
+        Task { try? await Task.sleep(for: .milliseconds(500)); pit.floor.path.removeAll { $0.id == stop.id } }
     }
 }
 
@@ -75,7 +96,7 @@ struct Settles: ViewModifier {
     var by: CGFloat = 14
     @Environment(\.here) private var here
     @Environment(\.accessibilityReduceMotion) private var still
-    func body(content: Content) -> some View { content.opacity(here ? 1 : 0).offset(y: here || still ? 0 : by) }
+    func body(content: Content) -> some View { content.offset(y: here || still ? 0 : by).modifier(Comes(here: here)) }
 }
 
 /// The red panel on the Floor. It grows or shrinks from where it was on the page before, and a thin white line keeps
@@ -91,7 +112,7 @@ struct FloorTray<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) { content }.opacity(here ? 1 : 0)
+            VStack(alignment: .leading, spacing: 0) { content }.modifier(Comes(here: here))
             if tabs { TabWords() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

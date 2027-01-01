@@ -145,9 +145,9 @@ private struct FeedPage: View {
         VStack(spacing: 0) {
             HStack {
                 Button(floor.home?.isPretend == true ? "Made-up people" : floor.me?.name ?? "Me") { floor.open(.me) }
-                    .lineLimit(1).frame(minWidth: 44, minHeight: 44, alignment: .leading).accessibilityLabel("My page")
+                    .lineLimit(1).buttonStyle(Reach()).accessibilityLabel("My page")
                 Spacer()
-                Button("Find someone") { floor.open(.people) }.frame(minHeight: 44)
+                Button("Find someone") { floor.open(.people) }.buttonStyle(Reach())
             }
             .font(.pitLabel(15)).padding(.horizontal, 24)
             scopes
