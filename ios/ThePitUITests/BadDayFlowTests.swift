@@ -27,12 +27,11 @@ final class BadDayFlowTests: XCTestCase {
         tap("I lost $\(digits)"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
     }
 
-    func testReadingTheCheckInAgain() {
+    /// They promised a walk, chose to stop, and then traded anyway.
+    func testDoneThenAThirdLoss() {
         launch()
-        lose("250"); tap("tab Accounts"); shot("10-accounts-after-losing-250")
-        tap("tab Today")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Signed")).firstMatch.tap()
-        tap("Start the day"); tap("tab Accounts"); shot("11-accounts-after-reading-check-in")
+        lose("50"); lose("50"); tap("I’m done for today"); shot("10-done")
+        tap("tab Log"); tap("Log a trade"); lose("50", from: "lost money"); shot("11-done-then-lost-again")
     }
 
     func testWinningItBack() {

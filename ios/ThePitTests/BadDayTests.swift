@@ -29,6 +29,7 @@ final class BadDayTests: XCTestCase {
     /// Today, tap "Signed 9:31", read it, tap "Start the day".
     func testReadingTheCheckInAgainKeepsTheLoss() {
         let pit = pit()
+        pit.leaveCheckIn() // the first "Start the day"
         trade(pit, -100)
         XCTAssertEqual(pit.ledger.book.accounts[0].room(on: day), 600)
         pit.leaveCheckIn()
@@ -104,5 +105,32 @@ final class BadDayTests: XCTestCase {
         account.setRule(.fixed, maxLoss: 2_000, lock: nil, highest: nil)
         account.type(limit: 48_000); account.type(balance: 49_250, closed: false); account.target = 3_000
         XCTAssertNotEqual(account.toTarget, 0, "says it’s at the target")
+    }
+
+    // MARK: Second pass, on 5e983b3
+
+    /// Two losses ended the day. Trading on, then wanting the money back, must not turn that into a walk.
+    func testStoppedForTheDayStaysStopped() {
+        let pit = pit(stop: .init(loss: 300, trades: 9), promise: .stopForDay)
+        trade(pit, -50); trade(pit, -50)
+        XCTAssertEqual(pit.state.page, .stopped(.chose))
+        trade(pit, 20)
+        XCTAssertEqual(pit.state.page, .stopped(.chose))
+        trade(pit, -30, want: .moneyBack)
+        XCTAssertEqual(pit.state.page, .stopped(.chose))
+    }
+
+    func testRemovingAnotherTradeKeepsTheStop() {
+        let pit = pit(stop: .init(loss: 300, trades: 9), promise: .stopForDay)
+        trade(pit, 10); trade(pit, -50); trade(pit, -50); trade(pit, 20)
+        pit.ledger.remove(pit.ledger.book.trades[0])
+        XCTAssertEqual(pit.state.page, .stopped(.chose))
+    }
+
+    func testRemovingAnotherTradeKeepsTheAccountFailed() {
+        let pit = pit(stop: .init(loss: 700, trades: 9))
+        trade(pit, -10, minutes: 1); trade(pit, -700, minutes: 2); trade(pit, 200, minutes: 3)
+        pit.ledger.remove(pit.ledger.book.trades[0])
+        XCTAssertTrue(pit.ledger.book.accounts[0].failed, "room \(pit.ledger.book.accounts[0].room(on: day) ?? -1)")
     }
 }
