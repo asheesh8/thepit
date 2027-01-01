@@ -40,7 +40,7 @@ struct ItemPage: View {
     var body: some View {
         let floor = pit.floor, item = floor.items[ref], mine = item?.by == floor.me?.id
         VStack(spacing: 0) {
-            TopBar(left: "") { Button("Done", action: leave).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }.modifier(Settles(by: 0))
+            TopBar(left: "") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 0) {
@@ -103,8 +103,8 @@ struct ItemPage: View {
             .accessibilityHint(open == reply.id ? "Hides what I can do with it" : "Shows what I can do with it")
             if open == reply.id {
                 HStack(spacing: 24) {
-                    if reply.kind == .callout { Button("Answer") { under = reply; writing = true; open = nil } .frame(minHeight: 44) }
-                    if mine { Button("Take it back") { takeBack(reply) }.frame(minHeight: 44) } else { Button("Report") { open = nil; pit.floor.open(.report(Reported(reply))) }.frame(minHeight: 44) }
+                    if reply.kind == .callout { Button("Answer") { under = reply; writing = true; open = nil }.buttonStyle(Reach()) }
+                    if mine { Button("Take it back") { takeBack(reply) }.buttonStyle(Reach()) } else { Button("Report") { open = nil; pit.floor.open(.report(Reported(reply))) }.buttonStyle(Reach()) }
                 }
                 .font(.pitButton(17)).transition(.opacity)
             }

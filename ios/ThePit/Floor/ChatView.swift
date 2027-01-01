@@ -85,6 +85,7 @@ struct ChatView: View {
     @State private var open: UUID?
     /// One of us stopped following the other. What was said can still be read.
     @State private var closed = false
+    @State private var leaving = false
 
     /// A message keeps its own key from the moment it is sent, so it doesn't jump when the server has it.
     private struct Line: Identifiable, Equatable {
@@ -105,12 +106,18 @@ struct ChatView: View {
                     Button("Call") { call(chat) }.font(.pitButton(18)).buttonStyle(Reach(.trailing)).padding(.trailing, 14).modifier(Settles(by: 0))
                         .accessibilityLabel("Call \(chat.name)")
                 }
-                Button("Done", action: leave).font(.pitLabel(15)).frame(minWidth: 44, minHeight: 44, alignment: .trailing).modifier(Settles(by: 0))
+                Button("Done", action: leave).font(.pitLabel(15)).buttonStyle(Reach(.trailing)).modifier(Settles(by: 0))
             }
-            .padding(.leading, 24).padding(.trailing, 20).padding(.top, 4)
+            .padding(.horizontal, 24).padding(.top, 4)
             if let chat, chat.group {
-                Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).font(.pitLabel(15)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24).padding(.bottom, pit.calls.canCall ? 0 : 8).modifier(Settles(by: 0))
+                HStack(alignment: .center, spacing: 12) {
+                    Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    if !chat.mine { Button("Leave") { leaving = true }.buttonStyle(Reach(.trailing)) }
+                }
+                .font(.pitLabel(15)).padding(.horizontal, 24).padding(.bottom, pit.calls.canCall ? 0 : 4).modifier(Settles(by: 0))
+                .confirmationDialog("Leave \(chat.name)?", isPresented: $leaving, titleVisibility: .visible) {
+                    Button("Leave it", role: .destructive) { Task { if let me = floor.me, await floor.part(chat, from: me.id) { leave() } } }
+                } message: { Text("I won’t see what they write after that.") }
                 if pit.calls.canCall {
                     Button("Notes we share") { floor.open(.notes(id)) }.font(.pitButton(17)).buttonStyle(Reach()).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 24).modifier(Settles(by: 0))
@@ -141,7 +148,7 @@ struct ChatView: View {
                 } else {
                     HStack(alignment: .bottom, spacing: 14) {
                         Typing(label: chat.map { "Message \($0.name)" } ?? "Message", text: $text, limit: 2000, focus: false)
-                        Button("Send", action: send).font(.pitButton(21)).frame(minWidth: 52, minHeight: 50).disabled(text.trimmed.isEmpty).opacity(text.trimmed.isEmpty ? 0.6 : 1)
+                        Button("Send", action: send).font(.pitButton(21)).buttonStyle(Reach(.trailing)).disabled(text.trimmed.isEmpty).opacity(text.trimmed.isEmpty ? 0.6 : 1)
                     }
                     .padding(.bottom, 14)
                 }
@@ -186,7 +193,7 @@ struct ChatView: View {
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(message.body).font(.custom(PitFont.bold, size: 24, relativeTo: .body)).tracking(-0.4).multilineTextAlignment(.leading)
                             .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 10).foregroundStyle(.white).background(Color.pit)
-                        if line.state == .failed { Button("Not sent. Try again") { again(line) }.font(.pitButton(15)).frame(minHeight: 44).padding(.trailing, 20) }
+                        if line.state == .failed { Button("Not sent. Try again") { again(line) }.font(.pitButton(15)).buttonStyle(Reach()).padding(.trailing, 20) }
                     }
                 }
                 .accessibilityElement(children: line.state == .failed ? .contain : .ignore)
@@ -199,7 +206,7 @@ struct ChatView: View {
                     }
                     .buttonStyle(Pressed()).accessibilityLabel("\(message.name): \(message.body)").accessibilityHint("Shows a way to report it")
                     if open == line.id {
-                        Button("Report") { open = nil; pit.floor.open(.report(Reported(.message, message.id, by: message.by, name: message.name))) }.font(.pitButton(17)).frame(minHeight: 44).transition(.opacity)
+                        Button("Report") { open = nil; pit.floor.open(.report(Reported(.message, message.id, by: message.by, name: message.name))) }.font(.pitButton(17)).buttonStyle(Reach()).transition(.opacity)
                     }
                 }
                 .padding(.leading, 24).padding(.trailing, 64).frame(maxWidth: .infinity, alignment: .leading)

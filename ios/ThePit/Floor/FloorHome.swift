@@ -32,6 +32,8 @@ import Foundation
     func send(_ body: String, to chat: UUID) async throws -> FloorMessage
     func chat(with person: UUID) async throws -> UUID
     func group(_ title: String, _ people: [UUID]) async throws -> UUID
+    /// Takes someone out of a group: the trader themselves, or anyone in a group they made.
+    func take(_ person: UUID, outOf chat: UUID) async throws
 }
 
 enum Relation: String { case all, mutual, blocked }
@@ -151,6 +153,8 @@ enum Relation: String { case all, mutual, blocked }
     }
 
     /// Where the picture can be seen from then on.
+    func take(_ person: UUID, outOf chat: UUID) async throws { try await write("live_room_members?room_id=eq.\(chat.key)&user_id=eq.\(person.key)", method: "DELETE") }
+
     private func upload(_ picture: Data, to path: String) async throws -> String {
         try await sync.asking { server, session in
             _ = try await server.ask("storage/v1/object/\(path)", body: picture, type: "image/jpeg", session)

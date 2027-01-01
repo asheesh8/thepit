@@ -188,6 +188,19 @@ final class Floor {
 
     // MARK: Chats
 
+    /// Groups this trader is in with someone.
+    func groups(with person: UUID) -> [FloorChat] { chats?.filter { $0.group && $0.people.contains { $0.id == person } } ?? [] }
+
+    /// Leaves a group, or takes someone out of one this trader made.
+    func part(_ chat: FloorChat, from person: UUID) async -> Bool {
+        guard let home, let me else { return false }
+        guard await attempt({ try await home.take(chat.mine ? person : me.id, outOf: chat.id) }) else { return false }
+        withAnimation(.settle) {
+            if chat.mine, let i = chats?.firstIndex(where: { $0.id == chat.id }) { chats![i].people.removeAll { $0.id == person } } else { chats?.removeAll { $0.id == chat.id } }
+        }
+        return true
+    }
+
     func isNew(_ chat: FloorChat) -> Bool {
         guard let last = chat.last, last.by != me?.id else { return false }
         return last.at.timeIntervalSince1970 > read[chat.id.uuidString] ?? 0

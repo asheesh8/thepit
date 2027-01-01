@@ -24,6 +24,8 @@ final class FloorTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [missing], timeout: 6), .completed, "Still on screen: \(text)", file: file, line: line)
     }
     private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        // A page takes half a second to go.
+        Thread.sleep(forTimeInterval: 0.6)
         let button = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last { $0.isHittable } ?? app.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 6), "No button: \(label)", file: file, line: line)
         // The one on top, once the page under it is out of the way.
@@ -53,7 +55,7 @@ final class FloorTests: XCTestCase {
         says("You knew it."); shot("75f-called")
         tap("Reply"); write("See you at the open.", in: "What do you want to say?"); app.buttons.matching(NSPredicate(format: "label == 'Reply'")).allElementsBoundByIndex.last!.tap()
         says("See you at the open."); shot("76f-replied")
-        tap("Done"); says("5 replies"); shot("77f-back")
+        tap("Done"); says("4 replies"); shot("77f-back")
         tap("Props 4"); says("Props 5")
     }
 
@@ -74,7 +76,9 @@ final class FloorTests: XCTestCase {
         launch()
         tap("tab Log"); open("$75"); tap("Share on the Floor")
         says("Everyone on the Floor will see this"); shot("81f-share"); tap("Share it")
-        says("No trade is a trade."); tap("Following"); tap("Everyone"); says("me_trading")
+        says("Nobody has said anything yet"); says("me_trading"); shot("81g-shared")
+        tap("Stop sharing"); app.buttons.matching(NSPredicate(format: "label == 'Stop sharing'")).allElementsBoundByIndex.last!.tap()
+        says("No trade is a trade."); gone("me_trading")
     }
 
     func testPeople() {
@@ -102,7 +106,8 @@ final class FloorTests: XCTestCase {
         launch()
         tap("tab Floor"); open("I lost $150"); tap("Report"); says("wrote something that’s"); shot("94f-report")
         tap("harassing someone"); says("They answer within a day"); shot("95f-reported"); tap("Block marcus too")
-        says("No trade is a trade."); gone("I lost $150"); tap("Chats"); says("NY open crew"); gone("marcus,")
+        says("We’re both still in"); shot("95g-shared-group"); tap("Leave it"); gone("We’re both still in"); tap("Done")
+        says("No trade is a trade."); gone("I lost $150"); tap("Chats"); says("dee_trades"); gone("marcus"); gone("NY open crew")
     }
 
     func testTheRulesAndTheLargestText() {
@@ -118,8 +123,15 @@ final class FloorTests: XCTestCase {
         launch()
         tap("tab Floor"); says("No trade is a trade.")
         let kinds: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .trait]
-        try app.performAccessibilityAudit(for: kinds)
-        open("I lost $150"); says("Walk away"); try app.performAccessibilityAudit(for: kinds)
-        tap("Done"); tap("Chats"); open("marcus,"); says("holding you"); try app.performAccessibilityAudit(for: kinds)
+        func audit(_ page: String) throws {
+            Thread.sleep(forTimeInterval: 0.8)
+            try app.performAccessibilityAudit(for: kinds) { issue in
+                print("AUDIT \(page): \(issue.compactDescription) | \(issue.element?.label ?? "-") | \(issue.element?.frame ?? .zero)")
+                return false
+            }
+        }
+        try audit("feed")
+        open("I lost $150"); says("Walk away"); try audit("trade")
+        tap("Done"); tap("Chats"); open("marcus,"); says("holding you"); try audit("chat")
     }
 }

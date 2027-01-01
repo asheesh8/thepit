@@ -66,7 +66,7 @@ struct SharePage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(left: "Share on the Floor") { Button("Cancel", action: cancel).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "Share on the Floor") { Button("Cancel", action: cancel).buttonStyle(Reach(.trailing)) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let item {
@@ -112,6 +112,8 @@ struct SharePage: View {
                 pit.floor.scope = .everyone
                 if !on { pit.floor.drop(ref) }
                 leave()
+                // An older trade lands far down the feed, so it opens instead, the way the others see it.
+                if on { pit.floor.open(.item(ref)) }
                 await pit.floor.arrive()
             }
             working = false
@@ -128,17 +130,26 @@ struct ReportPage: View {
     @State private var working = false
 
     var body: some View {
-        Asking(left: "Report", cancel: leave, phrases: phrases, largest: 60) {
+        Group {
             if sent {
-                Tray(question: "After a block, neither of us sees what the other writes. They aren’t told.") {
-                    Main(label: "Block \(what.name) too", action: block).disabled(working).padding(.top, 8)
-                    Plain(label: "That’s enough", action: done)
+                GeometryReader { screen in
+                    VStack(spacing: 0) {
+                        TopBar(left: "Report") { Button("Done", action: done).buttonStyle(Reach(.trailing)) }
+                        SentenceView(phrases: phrases, largest: 60, ink: .pit).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
+                        Tray(question: "After a block, neither of us sees what the other writes. They aren’t told.") {
+                            Main(label: "Block \(what.name) too", action: block).disabled(working).padding(.top, 8)
+                            Plain(label: "That’s enough", action: done)
+                        }
+                        .fitted(to: screen.size)
+                    }
                 }
             } else {
-                Tray(question: "They aren’t told who reported it.") {
-                    ForEach(ReportReason.allCases, id: \.self) { reason in Answer(label: reason.label, size: 34, height: 58) { send(reason) } }
+                Asking(left: "Report", cancel: leave, phrases: phrases, largest: 60) {
+                    Tray(question: "They aren’t told who reported it.") {
+                        ForEach(ReportReason.allCases, id: \.self) { reason in Answer(label: reason.label, size: 34, height: 58) { send(reason) } }
+                    }
+                    .disabled(working)
                 }
-                .disabled(working)
             }
         }
         .modifier(Settles(by: 0))
@@ -165,7 +176,13 @@ struct ReportPage: View {
         guard let home = pit.floor.home, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await home.block(what.by, on: true) }) { pit.floor.drop(person: what.by); pit.calls.shut(out: what.by); done() }
+            if await pit.floor.attempt({ try await home.block(what.by, on: true) }) {
+                pit.floor.drop(person: what.by)
+                pit.calls.shut(out: what.by)
+                await pit.floor.load(.chats)
+                done()
+                if !pit.floor.groups(with: what.by).isEmpty { pit.floor.open(.person(what.by)) }
+            }
             working = false
         }
     }
