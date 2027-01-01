@@ -208,8 +208,8 @@ final class ScreensTests: XCTestCase {
         tap("Skip for now"); shot("90-empty-today")
         tab("Log"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Review"); shot("93-empty-review")
         tap("Settings"); shot("93b-settings")
-        tap("Add a habit question, off"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
-        tap("Learn to journal"); shot("93d-learn"); tap("Done"); tap("My data, on this iPhone"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
+        tap("Extra check-in question, Off"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
+        tap("Learn to journal"); shot("93d-learn"); tap("Done"); tap("My data, On this iPhone"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
         says("checked in")
     }
 
@@ -241,13 +241,13 @@ final class ScreensTests: XCTestCase {
         says("Signed in as"); says("Last sent"); shot("96d-account-on")
         flip("Send my check-ins too"); says("they’re taken out of my account"); shot("96e-check-ins-too")
         tap("Back to Settings"); shot("96l-settings"); tap("My rules, 2"); says("first five minutes"); shot("96h-rules")
-        tap("Back to Settings"); tap("My data, here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("96f-delete-both")
+        tap("Back to Settings"); tap("My data, Here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("96f-delete-both")
         tap("Cancel"); tap("Done")
         // What was written on the website is in the log, and the day's stop hasn't moved.
         tab("Log"); says("From the website"); shot("96i-log")
         app.buttons["−$400. Long NQ. From the website."].firstMatch.tap(); says("Written on the website"); shot("96j-website-trade")
         tap("Back to Log"); tab("Today"); says("$300"); shot("96k-stop-not-moved")
-        openAccount("Signed in"); tap("Sign out"); says("Nothing is being sent"); shot("96g-signed-out")
+        tab("Review"); tap("Settings"); tap("Sign out"); tap("My ThePit account, Signed out"); says("Nothing is being sent"); shot("96g-signed-out")
     }
 
     func testMakingAndDeletingAnAccount() {
@@ -264,7 +264,7 @@ final class ScreensTests: XCTestCase {
         app.swipeUp(); tap("Delete my account"); says("What’s on this iPhone stays here"); shot("97f-delete-account")
         hold()
         says("The journal works without it"); shot("97g-account-gone")
-        tap("Back to Settings"); tap("Done"); tab("Log"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
+        tap("Back to Settings"); tab("Log"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
     }
 
     func testTheEmptyLogOffersWebsiteTrades() {

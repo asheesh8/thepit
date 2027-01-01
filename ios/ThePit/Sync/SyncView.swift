@@ -53,11 +53,7 @@ struct SyncView: View {
             } content: {
                 ScrollView { VStack(alignment: .leading, spacing: 12) { account(sync) }.padding(.vertical, 12) }.background(Color.ground)
             } panel: {
-                HStack(spacing: 10) {
-                    PanelButton(label: "Send now") { work(nil) { await sync.now(everything: true); return true } }
-                    PanelButton(label: "Sign out", filled: false) { work(nil) { await sync.signOut(); return true } }
-                }
-                .padding(.bottom, 10)
+                PanelButton(label: "Send now") { work(nil) { await sync.now(everything: true); return true } }.padding(.bottom, 10)
                 Rule(faint: true)
             }
             .disabled(working)
