@@ -1,0 +1,24 @@
+# Taps through the same few screens 300 times and counts the taps that did nothing.
+# It has its own file so it can run without stopping the tests. Change this file to run it again.
+name: Count lost taps
+on:
+  push:
+    branches: [claude/project-thread-cmtqhq]
+    paths: [".github/workflows/taps.yml"]
+permissions: { contents: read }
+concurrency: { group: "taps-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  taps:
+    strategy: { fail-fast: false, matrix: { on: [macos-15-intel, macos-26] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    defaults: { run: { working-directory: ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          ls -d /Applications/Xcode_2*.app
+          [ "${{ matrix.on }}" = macos-26 ] || sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version; sysctl -n hw.ncpu
+          id=$(xcrun simctl create "Pit taps" "iPhone 17"); xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
+          TEST_RUNNER_TAPS=1 xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" CODE_SIGNING_ALLOWED=NO \
+            -only-testing:ThePitUITests/TapsTests 2>&1 | grep -E "error:|Test Case|TEST|TAPS"
