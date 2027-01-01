@@ -72,7 +72,7 @@ jobs:
         run: |
           set -o pipefail
           run() {
-            xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$SIM" ${{ matrix.tests }} -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|Test Case|TEST|failed|Executed|AUDIT|BROWSER CALL"
+            xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$SIM" ${{ matrix.tests }} -resultBundlePath result.xcresult -IDEBuildingContinueBuildingAfterErrors=YES CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|Test Case|TEST|failed|Executed|AUDIT|BROWSER CALL"
           }
           # A slow machine sometimes never starts the test runner, so nothing is tested. Only that gets a second go.
           run || { grep -q "failed to initialize for UI testing" build.log && ! grep -q "Test Case.*failed" build.log && { rm -rf result.xcresult; xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b >/dev/null; run; }; }

@@ -80,6 +80,7 @@ final class Floor {
         case .blocked: return "People I blocked"
         case .me, .seen: return "My page"
         case .chat(let id): return chats?.first { $0.id == id }?.name ?? "Chat"
+        case .notes: return "Notes we share"
         case .callOut, .newChat, .write, .share, .report: return base
         }
     }
