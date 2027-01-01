@@ -75,13 +75,13 @@ import Foundation
     }
 
     private func hidden(_ id: UUID) -> Bool { who.contains { $0.id == id && $0.blocked } }
-    private func check(_ words: String) throws { if words.lowercased().contains("kys") { throw Server.Failure.broken(422) } }
+    private func check(_ words: String) throws { if words.lowercased().contains("kys") { throw FloorProblem.wordNotAllowed } }
 
     func me() async throws -> FloorMe { mine }
     func sign(version: Int) async throws { mine.signed = version; defaults.set(version, forKey: "pretend.signed") }
     func save(_ me: FloorMe) async throws {
         try check(me.bio)
-        if who.contains(where: { $0.name == me.name }) { throw Server.Failure.broken(409) }
+        if who.contains(where: { $0.name == me.name }) { throw FloorProblem.alreadyTaken }
         mine = me
     }
     func save(photo: Data) async throws { mine.photo = PretendPictures.keep(photo) }

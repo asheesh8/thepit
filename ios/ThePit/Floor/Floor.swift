@@ -15,11 +15,8 @@ final class Floor {
     /// The rules a trader signs once. Raise the number when the words change, and everyone signs again.
     nonisolated static let rules = 1
 
-    enum Scope: String, CaseIterable { case everyone = "Everyone", following = "Following", chats = "Chats"
-        /// Chats leave the Floor as soon as the app has a tab for them.
-        @MainActor static var shown: [Scope] { allCases.filter { $0 != .chats || !chatsHaveTab } }
-        @MainActor static var chatsHaveTab: Bool { Tab(rawValue: "Chats") != nil }
-    }
+    /// Whose posts the feed shows.
+    enum Scope: String, CaseIterable { case everyone = "Everyone", following = "Following" }
 
     /// One page on top of the feed.
     struct Stop: Identifiable, Equatable {
@@ -53,6 +50,7 @@ final class Floor {
     @ObservationIgnored var panel: CGFloat = 0
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var loading: Set<Scope> = []
+    @ObservationIgnored private var isLoadingChats = false
 
     init(home: FloorHome?, defaults: UserDefaults = .standard) {
         self.home = home
@@ -85,9 +83,9 @@ final class Floor {
         case .callOut, .newChat, .write, .share, .report: return base
         }
     }
-    private var base: String { onChats || scope == .chats ? "Chats" : "Floor" }
-    /// The chats are in front, in a tab of their own.
-    var onChats = false
+    private var base: String { isShowingChats ? "Chats" : "Floor" }
+    /// The Chats tab is in front, not the Floor.
+    var isShowingChats = false
     /// People whose pages were opened.
     private(set) var names: [UUID: String] = [:]
     func met(_ person: FloorPerson) { names[person.id] = person.name }
@@ -104,15 +102,15 @@ final class Floor {
     }
 
     static func words(for error: Error) -> String {
-        switch error as? Server.Failure {
-        case .unreachable: "No connection. Nothing was sent."
-        case .refused: "That isn’t allowed any more."
-        case .broken(404, _): "That isn’t there any more."
-        case .broken(409, _): "Someone already has that name."
-        case .broken(422, _): "There’s a word in that we don’t allow here."
-        case .broken(423, _): "You can’t post on the Floor any more."
-        case .broken(429, _): "That was a lot at once. Wait a minute, then try again."
-        default: "Something went wrong on our side. Try again later."
+        switch FloorProblem(error) {
+        case .noConnection: "No connection. Nothing was sent."
+        case .notAllowed: "That isn’t allowed any more."
+        case .notThere: "That isn’t there any more."
+        case .alreadyTaken: "Someone already has that name."
+        case .wordNotAllowed: "There’s a word in that we don’t allow here."
+        case .bannedFromPosting: "You can’t post on the Floor any more."
+        case .tooFast: "That was a lot at once. Wait a minute, then try again."
+        case .unexpected: "Something went wrong on our side. Try again later."
         }
     }
 
@@ -152,10 +150,6 @@ final class Floor {
         guard let home, !loading.contains(scope) else { return }
         loading.insert(scope)
         defer { loading.remove(scope) }
-        if scope == .chats {
-            do { chats = try await home.chats() } catch is CancellationError {} catch { chats = chats ?? []; problem = Self.words(for: error) }
-            return
-        }
         let last = more ? lists[scope]?.last.flatMap { items[$0]?.at } : nil
         if more, last == nil || finished.contains(scope) { return }
         do {
@@ -166,6 +160,21 @@ final class Floor {
             lists[scope] = old + refs.filter { !old.contains($0) }
         } catch is CancellationError {} catch {
             if lists[scope] == nil { lists[scope] = [] }
+            problem = Self.words(for: error)
+        }
+    }
+
+    func loadChats() async {
+        guard let home, !isLoadingChats else { return }
+        isLoadingChats = true
+        defer { isLoadingChats = false }
+        do {
+            chats = try await home.chats()
+        } catch is CancellationError {
+            // The page closed before the answer came.
+        } catch {
+            // An empty list stops the waiting, and the words say why it is empty.
+            chats = chats ?? []
             problem = Self.words(for: error)
         }
     }

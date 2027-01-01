@@ -51,7 +51,7 @@ struct PersonPage: View {
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
             if let person {
                 Button("Block \(person.name)", role: .destructive) {
-                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); Task { await floor.load(.chats) } }
+                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); Task { await floor.loadChats() } }
                 }
             }
         } message: { Text("After a block, neither of you sees what the other writes. They aren’t told. You both stay in the groups you share until one of you leaves.") }
@@ -109,7 +109,7 @@ struct PersonPage: View {
             pit.floor.keep(new)
             if let found { pit.floor.met(found) }
             withAnimation(.settle) { person = found; gone = found == nil; refs = new.map(\.ref) }
-            if found?.blocked == true { await pit.floor.load(.chats) }
+            if found?.blocked == true { await pit.floor.loadChats() }
         }
     }
 
@@ -124,7 +124,7 @@ struct PersonPage: View {
 
     private func message() {
         guard let home = pit.floor.home else { return }
-        Task { await pit.floor.attempt { let chat = try await home.chat(with: id); await pit.floor.load(.chats); pit.floor.open(.chat(chat)) } }
+        Task { await pit.floor.attempt { let chat = try await home.chat(with: id); await pit.floor.loadChats(); pit.floor.open(.chat(chat)) } }
     }
 }
 
