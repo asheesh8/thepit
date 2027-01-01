@@ -77,7 +77,10 @@ struct OtherPage: View {
         .confirmationDialog("Block \(item?.trader ?? "")?", isPresented: $isBlocking, titleVisibility: .visible) {
             if let item { Button("Block \(item.trader)", role: .destructive) { block(item.owner) } }
         } message: {
-            Text("After a block, neither of you sees what the other writes. They aren’t told.")
+            Text("""
+                After a block, neither of you sees what the other writes. They aren’t told. \
+                You both stay in the groups you share until one of you leaves.
+                """)
         }
     }
 
