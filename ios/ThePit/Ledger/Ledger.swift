@@ -194,7 +194,7 @@ final class Ledger {
         if let hold = book.hold, hold.day == trade.day, hold.signed, hold.promise == .stopForDay { return }
         // They signed that two losses end the day. Wanting the money back after one only brings the walk.
         let kept = reason == .moneyBack && promise == .stopForDay ? .walkAway : promise ?? .walkAway
-        change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(15 * 60)) }
+        change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(Double(CheckIn.walkMinutes) * 60)) }
     }
 
     func write(note: String, on trade: UUID) {

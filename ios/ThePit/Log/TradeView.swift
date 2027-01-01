@@ -15,19 +15,19 @@ struct TradeView: View {
                 .confirmationDialog("Remove this trade?", isPresented: $isRemoving, titleVisibility: .visible) {
                     Button("Remove it", role: .destructive) {
                         pit.ledger.remove(trade)
-                        pit.page = .tabs
+                        pit.page = pit.beforeTrade
                     }
                 } message: {
                     Text("The account’s balance goes back too, unless you typed it after this trade.")
                 }
         } else {
-            Color.paper.onAppear { pit.page = .tabs }
+            Color.paper.onAppear { pit.page = pit.beforeTrade }
         }
     }
 
     private func page(_ trade: Trade) -> some View {
         Screen {
-            BackBar(to: pit.under) { pit.page = .tabs } trailing: {
+            BackBar(to: pit.name(of: pit.beforeTrade)) { pit.page = pit.beforeTrade } trailing: {
                 MoreMenu { Button("Remove this trade", role: .destructive) { isRemoving = true } }
             }
         } content: {

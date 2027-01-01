@@ -55,10 +55,10 @@ final class PitBossFlowTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.typeText("fomo"); tap("Keep the note"); tap("Back to Trade")
         tap("What Pit Boss said"); says("I’ve changed this since."); shot("976-changed"); tap("More"); tap("Ask again"); says("fomo"); tap("Back to Trade")
         // A closed day.
-        tap("Back to Trades"); tap("Days")
+        tap("Back to Trades"); tap("Days"); tap("This week")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
-        says("What I did"); app.swipeUp(); shot("977-day"); tap("Ask Pit Boss")
-        says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Back to Wednesday"); tap("Done")
+        says("What I did"); shot("977-day"); tap("Ask Pit Boss")
+        says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Back to Wednesday"); tap("Back to Week"); tap("Back to Days")
         // The way out.
         tap("Settings"); tap("Pit Boss, On"); shot("979-settings"); tap("Turn it off and delete its answers"); says("Pit Boss is off."); tap("Back to Settings")
         says("Pit Boss, Off")

@@ -100,13 +100,31 @@ final class ScreensTests: XCTestCase {
         shot("55-close-note"); write("wait for the sweep", in: "Next time")
         tap("That’s it"); shot("56-close-sign"); hold()
         says("Friday is closed."); shot("57-closed")
-        tab("Days"); says("4 of 5 days"); shot("58-review")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
-        says("What I said"); shot("58b-day"); tap("Done")
-        tap("Week before"); shot("58c-week-before"); tap("Back to now")
-        app.swipeUp(); shot("59-review-patterns"); tap("Finish the week"); shot("60-week")
+        readBackDays()
+        tap("This week"); tap("Finish the week"); shot("60-week")
         tap("took too many trades, 1 day"); write("two trades, then out", in: "The one change")
         shot("61-week-change"); tap("Keep it")
+    }
+
+    /// The month, the week, one day and everything that opens from it, and the way back from each.
+    private func readBackDays() {
+        tab("Days"); says("1 of 1 day"); shot("58-days")
+        tap("This week"); says("4 of 5 days"); shot("58a-week")
+        tapButton(startingWith: "Wednesday"); says("What I said"); shot("58b-day")
+        tapButton(startingWith: "4 trades"); says("My stop was"); shot("58c-day-trades")
+        tapButton(startingWith: "I lost"); tap("Back to 4 trades"); tap("Back to Wednesday")
+        tap("My check-in"); says("Signed"); shot("58d-day-check-in"); tap("Back to Wednesday")
+        tap("How I closed it"); says("It hit me"); shot("58e-day-closed"); tap("Back to Wednesday")
+        tap("Back to Week"); tap("Week before"); shot("58f-week-before"); tap("Back to now"); tap("Back to Days")
+        tap("December"); says("of 23 days"); shot("59-december")
+        tap("December in numbers"); says("closed days"); shot("59a-december-in-numbers"); tap("Back to Days")
+        tap("Back to January")
+    }
+
+    private func tapButton(startingWith words: String) {
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "No button starts with \(words)")
+        button.tap()
     }
 
     func testStopAndMorning() {
@@ -179,13 +197,14 @@ final class ScreensTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My plan")).firstMatch.tap()
         tap("How I slept and felt"); tap("Start the day"); tab("Accounts"); says("$450"); shot("66-still-lost")
         tab("Days"); tap("Close Friday"); tap("did it"); tap("kept my limits"); tap("hard"); tap("Yes, $49,950")
-        write("stop sooner", in: "Next time"); tap("That’s it"); hold(); says("4 of 5 days"); tab("Today"); says("Friday is closed.")
+        write("stop sooner", in: "Next time"); tap("That’s it"); hold(); says("1 of 1 day"); tab("Today"); says("Friday is closed.")
         tab("Trades"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
         says("traded again"); shot("67-after-the-close")
         tab("Trades"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
         says("I’ve lost $370"); shot("68-past-the-stop")
         tap("Close the day"); tap("did it"); tap("kept my limits"); says("but went past my loss"); shot("69-log-disagrees")
-        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("Friday is closed."); tab("Days"); says("3 of 5 days")
+        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("Friday is closed."); tab("Days"); says("0 of 1 day"); shot("70-a-broken-day")
+        tap("This week"); says("3 of 5 days")
     }
 
     /// An account known only by its room keeps its number until every rule is told.
@@ -349,6 +368,7 @@ final class ScreensTests: XCTestCase {
             if !app.buttons[button].wait(for: \.isSelected, toEqual: true, timeout: 3) { tab(name) }
         }
         says("$300"); try audit("today")
-        move(to: "Trades"); try audit("log"); move(to: "Accounts"); try audit("accounts"); move(to: "Days"); try audit("review")
+        move(to: "Trades"); try audit("log"); move(to: "Accounts"); try audit("accounts"); move(to: "Days"); try audit("days")
+        tap("December"); tapButton(startingWith: "Wednesday, December 30"); says("trades at most"); try audit("day")
     }
 }

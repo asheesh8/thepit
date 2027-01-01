@@ -100,12 +100,6 @@ extension DayState {
 }
 
 extension CheckIn {
-    /// "a sweep of Asia high", "a 4-hour gap"
-    var waitingFor: String? {
-        guard let setup, setup != .none else { return nil }
-        return setup.needsLevel ? "\(setup.levelPrefix) \(level?.label ?? "a level")" : setupName
-    }
-
     var plan: [Phrase] {
         guard let waitingFor else { return [.app("I planned"), .mine("no trade today.")] }
         if setup == .own { return [.app("I’m waiting for"), .mine(waitingFor.ended)] }
@@ -233,5 +227,14 @@ struct StoppedView: View {
         case .again: return [.app("I chose to stop, then"), .past("traded again.")] + result
         case .promised: return [.app("I signed this: if I lose two in a row, I"), .mine("stop for the day.")] + result
         }
+    }
+}
+
+private extension [Trade] {
+    /// "1 trade wasn’t in my plan."
+    var outsidePlan: [Phrase] {
+        let off = filter { !$0.inPlan }.count
+        guard off > 0 else { return [] }
+        return [.mine(off.of("trade")), .app(off == 1 ? "wasn’t in my plan." : "weren’t in my plan.")]
     }
 }
