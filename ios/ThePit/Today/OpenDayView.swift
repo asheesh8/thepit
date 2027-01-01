@@ -110,35 +110,10 @@ struct OpenDayView: View {
     /// The plan, until New York has closed. Then the day is ready to be closed too.
     @ViewBuilder private var lastLine: some View {
         if pit.day.newYorkHasClosed() {
-            line("Close the day") { pit.page = .close(pit.day) }
+            BottomLine(words: "Close the day") { pit.page = .close(pit.day) }
         } else {
-            line(pit.checkIn.waitingFor ?? "", under: "My plan") { pit.page = .plan }
+            BottomLine(name: "My plan", words: pit.checkIn.waitingFor ?? "") { pit.page = .plan }
         }
-    }
-
-    private func line(_ words: String, under name: String? = nil, open: @escaping () -> Void) -> some View {
-        Button(action: open) {
-            HStack(spacing: 10) {
-                let layout = textSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                    : AnyLayout(HStackLayout(spacing: 10))
-                layout {
-                    if let name {
-                        Text(name)
-                            .font(.custom(PitFont.regular, size: 19, relativeTo: .body))
-                            .foregroundStyle(Color.soft)
-                    }
-                    Text(words)
-                        .font(.pitButton(19))
-                        .lineLimit(textSize.isAccessibilitySize ? 3 : 1)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
-            }
-            .frame(minHeight: 60)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressed())
     }
 
     // MARK: Panel

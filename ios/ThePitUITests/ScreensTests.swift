@@ -88,7 +88,7 @@ final class ScreensTests: XCTestCase {
         shot("46-log-want"); tap("my next setup")
         says("$200"); says("2 more trades"); shot("47-today-after-a-loss")
         lose("50", want: "my next setup")
-        says("I signed this"); shot("48-walk-away")
+        says("I said I’d walk away"); shot("48-walk-away")
         tab("Trades"); shot("49-log")
         tap("I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup."); shot("50-trade")
         tap("Note, chart and more"); shot("50a-trade-more"); tap("Entry, exit and risk, Add"); shot("50b-details"); fill(app.textFields["Got in at"], "21450.25"); fill(app.textFields["Risked"], "100"); tap("Keep it")

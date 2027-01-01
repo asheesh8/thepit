@@ -127,63 +127,6 @@ struct StopPage<Content: View, Panel: View>: View {
     }
 }
 
-/// The promise, being kept.
-struct HoldView: View {
-    let hold: Hold
-    @Environment(Pit.self) private var pit
-
-    var body: some View {
-        if hold.promise == .oneMicro {
-            StopPage {
-                Words([.mine("One micro.")], size: 92).foregroundStyle(Color.mark).padding(.top, 6)
-                Words(why, size: 36)
-            } panel: {
-                Main(label: "I’ve dropped to one micro") { pit.motion.cross(); pit.ledger.change { $0.hold = nil } }
-                done
-            }
-        } else {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let left = max(0, Int(hold.until.timeIntervalSince(Clock.now).rounded(.up)))
-                StopPage {
-                    if left > 0 {
-                        Huge(text: String(format: "%d:%02d", left / 60, left % 60), largest: 160).foregroundStyle(Color.mark).padding(.top, 10)
-                            .accessibilityLabel("\(left / 60) minutes \(left % 60) seconds left")
-                        Words(why, size: 36)
-                    } else {
-                        Words([.mine("That’s 15 minutes.")], size: 80).padding(.top, 6)
-                        Words(pit.checkIn.signedAt == nil ? [.app("If I trade again, I check in first.")] : pit.checkIn.plan, size: 32)
-                    }
-                } panel: {
-                    if left > 0 {
-                        Text("The market will still be here.").font(.pitLabel(20)).padding(.bottom, 14)
-                        Rule(faint: true)
-                    } else {
-                        // Both are fine choices, so neither is bigger.
-                        Main(label: "Back to my plan") { pit.motion.cross(); pit.ledger.change { $0.hold = nil } }
-                        Main(label: "I’m done for today", action: stop).padding(.vertical, 10)
-                    }
-                    if left > 0 { done }
-                }
-            }
-        }
-    }
-
-    private var done: some View {
-        Plain(label: "I’m done for today", action: stop)
-    }
-
-    private func stop() { pit.motion.cross(); pit.ledger.change { $0.hold = nil; $0.doneDay = pit.day; $0.doneCount = pit.ledger.trades(on: pit.day).count } }
-
-    private var why: [Phrase] {
-        switch (hold.signed, hold.reason) {
-        case (true, .twoLosses): [.app("I signed this: if I lose two in a row, I"), .mine(hold.promise.words + ".")]
-        case (true, .moneyBack): [.app("I want"), .mine("my money back."), .app("That’s when I"), .mine(hold.promise.words + ".")]
-        case (false, .twoLosses): [.app("That’s two losses in a row, and I never checked in. I"), .mine("walk away for 15 minutes.")]
-        case (false, .moneyBack): [.app("I want"), .mine("my money back,"), .app("and I never checked in. I"), .mine("walk away for 15 minutes.")]
-        }
-    }
-}
-
 /// A limit was reached, or I chose to stop. Stopping went right, so it is said in ink. Only going past it is red.
 struct StoppedView: View {
     let why: DayState.Why

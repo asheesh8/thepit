@@ -176,6 +176,16 @@ final class Ledger {
 
     // MARK: Changes
 
+    /// I chose to stop. A trade after this is told apart by the count.
+    func stopForToday(_ day: TradingDay) {
+        let count = trades(on: day).count
+        change { book in
+            book.hold = nil
+            book.doneDay = day
+            book.doneCount = count
+        }
+    }
+
     func account(named name: String) -> PropAccount? { book.accounts.first { $0.name == name } }
     func account(_ id: UUID?) -> PropAccount? { book.accounts.first { $0.id == id } }
 
