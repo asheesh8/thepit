@@ -32,17 +32,19 @@ struct SettingsView: View {
                         BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
                         Hair()
                         BlockRow(name: "Learn to journal") { pit.page = .learn }
+                        if pit.floor.home != nil {
+                            Hair()
+                            BlockRow(name: "Ask for a feature") { pit.openCommunityNeeds() }
+                        }
                         if !pit.sync.website.rules.isEmpty { Hair(); BlockRow(name: "My rules", value: "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
                     }
                     Block {
                         if pit.sync.server != nil { AccountRow(); Hair() }
                         BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
                     }
-                    Block {
-                        BlockRow(name: "Why I trade") { pit.page = .whyITrade }
-                        Hair()
-                        BadgesRow()
-                        if pit.floor.home != nil { Hair(); BlockRow(name: "Ask for a feature") { pit.openCommunityNeeds() } }
+                    // With an account these two are on my page.
+                    if pit.floor.home?.isOpen != true {
+                        Block { WhyAndBadgesRows() }
                     }
                     if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {
                         Block {

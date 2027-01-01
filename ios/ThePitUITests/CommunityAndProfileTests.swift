@@ -83,38 +83,35 @@ final class CommunityAndProfileTests: XCTestCase {
 
     func testWritingWhyITrade() {
         launch("-signed")
-        tap("Settings")
-        tapButton(containing: "Why I trade")
-        takePicture("72n-why-empty")
+        openMyPage()
+        takePicture("72n-my-page")
+        tap("Why I trade")
+        takePicture("73n-why-empty")
         write("to be home when my daughter gets out of school", into: "to buy a house")
-        takePicture("73n-why-writing")
+        takePicture("74n-why-writing")
         tap("Keep it")
         expect("Nobody else sees it.")
-        takePicture("74n-why")
-        tap("Show it on my page")
-        expect("It’s on my page too.")
-        tap("Back to Settings")
-        expect("Learn to journal")
+        takePicture("75n-why")
+        tap("Back to My page")
+        expect("Badges")
     }
 
-    func testTheWhyOnMyPage() {
+    func testShowingMyWhyToOthers() {
         launch("-signed", "-why")
         openMyPage()
-        expect("Only I see it")
-        tapButton(containing: "Why I trade")
+        tap("Why I trade")
         tap("Show it on my page")
         expect("It’s on my page too.")
         tap("Back to My page")
-        expect("On my page")
-        takePicture("75n-my-page")
         tap("See it as others do")
-        expect("To be home when")
+        expect("Why me_trading trades")
         takePicture("76n-seen-by-others")
         tap("Back to My page")
-        tapButton(containing: "Why I trade")
+        tap("Why I trade")
         tap("Change it")
         tap("Delete it")
-        expect("Not written")
+        tap("See it as others do")
+        expectGone("Why me_trading trades")
     }
 
     func testTheWhyBeforeSigning() {
@@ -137,53 +134,54 @@ final class CommunityAndProfileTests: XCTestCase {
 
     func testBadges() {
         launch("-signed")
-        tap("Settings")
-        takePicture("60n-settings")
-        tapButton(containing: "My badges")
-        expect("Only I see them.")
-        // The bars take a moment to grow.
-        takePicture("79n-badges", after: 1.5)
-        app.swipeUp()
+        openMyPage()
+        tapButton(containing: "Badges")
+        expect("Next one")
+        takePicture("79n-badges")
+        tapButton(containing: "more to earn")
+        expect("so far")
         takePicture("80n-badges-rest")
-        app.swipeUp()
-        takePicture("81n-badges-end")
-        tap("Back to Settings")
-        expect("Learn to journal")
+        tap("Back to Badges")
+        expect("Next one")
+        tap("Back to My page")
     }
 
-    func testWhatShapedSomeoneElse() {
+    func testWhySomeoneElseTrades() {
         launch("-signed")
         openLenasPage()
-        expect("To be home when")
+        expect("Why lena_es trades")
         takePicture("82n-person")
-        tapButton(containing: "What shaped lena_es")
+        tap("Why lena_es trades")
+        expect("to be home when")
         expect("Trading in the Zone")
         takePicture("83n-links")
         tap("Report: Trading in the Zone")
         expect("wrote something that’s")
         tap("Cancel")
         tap("Back to lena_es")
-        expect("What shaped lena_es")
+        expect("Why lena_es trades")
     }
 
     func testAddingWhatShapedMe() {
         launch("-signed")
         openMyPage()
-        tapButton(containing: "What shaped me")
+        tap("Edit my page")
+        takePicture("84n-edit")
+        tap("What shaped me")
         expect("A video, a book, a teacher.")
-        takePicture("84n-links-empty")
+        takePicture("85n-links-empty")
         tap("Add something")
         XCTAssertFalse(app.buttons["Next"].firstMatch.isEnabled)
         write("youtube.com/watch?v=abc", into: "youtube.com/…")
-        takePicture("85n-address")
+        takePicture("86n-address")
         tap("Next")
         write("Marking up a chart", into: "the mentorship")
         tap("Next")
         expect("on youtube.com is")
-        takePicture("86n-category")
+        takePicture("87n-category")
         tap("a teacher")
         expect("Teacher on youtube.com")
-        takePicture("87n-my-links")
+        takePicture("88n-my-links")
         tap("Take it off: Marking up a chart")
         expect("A video, a book, a teacher.")
     }
@@ -194,16 +192,16 @@ final class CommunityAndProfileTests: XCTestCase {
         openCommunityNeeds(
             "-why", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
         )
-        takePicture("88n-large-list")
+        takePicture("89n-large-list")
         tapButton(containing: "See my trades by session")
-        takePicture("89n-large-request")
+        takePicture("90n-large-request")
         tap("Back to Community Needs")
-        tap("Back to Settings")
-        tapButton(containing: "My badges")
-        takePicture("90n-large-badges", after: 1.5)
-        tap("Back to Settings")
-        tapButton(containing: "Why I trade")
-        takePicture("91n-large-why")
+        openMyPage()
+        tapButton(containing: "Badges")
+        takePicture("91n-large-badges")
+        tap("Back to My page")
+        tap("Why I trade")
+        takePicture("92n-large-why")
     }
 
     /// Apple's own accessibility checker, on the main pages.
@@ -214,13 +212,12 @@ final class CommunityAndProfileTests: XCTestCase {
         expect("Typing twelve trades")
         try checkAccessibility(of: "request")
         tap("Back to Community Needs")
-        tap("Back to Settings")
-        tapButton(containing: "My badges")
-        expect("Only I see them.")
+        openMyPage()
+        tapButton(containing: "Badges")
+        expect("Next one")
         try checkAccessibility(of: "badges")
-        tap("Back to Settings")
         openLenasPage()
-        tapButton(containing: "What shaped lena_es")
+        tap("Why lena_es trades")
         expect("Trading in the Zone")
         try checkAccessibility(of: "links")
     }
@@ -241,6 +238,8 @@ private extension CommunityAndProfileTests {
     func openCommunityNeeds(_ extraArguments: String...) {
         launch(with: ["-signed"] + extraArguments)
         tap("Settings")
+        expect("Learn to journal")
+        takePicture("60n-settings", after: 0)
         tapButton(containing: "Ask for a feature")
         expect("See my trades by session")
     }
@@ -248,7 +247,7 @@ private extension CommunityAndProfileTests {
     func openMyPage() {
         tap("tab Floor")
         tap("My page")
-        expect("My badges")
+        expect("Badges")
     }
 
     func openLenasPage() {

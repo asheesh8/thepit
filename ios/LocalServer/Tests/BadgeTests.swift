@@ -29,6 +29,13 @@ struct BadgeTests {
         #expect(all.allSatisfy { !$0.isEarned && $0.count == 0 && $0.progress == 0 })
     }
 
+    @Test func theNextOneIsTheClosest() {
+        var book = Ledger.Book()
+        #expect(Badge.all(in: book).next?.kind == .closed1, "Before any has begun, the easiest one")
+        book.closings = tradingDays(4).map { closing($0) }
+        #expect(Badge.all(in: book).next?.kind == .keptLimits5InARow)
+    }
+
     @Test func aBadDayStartsTheRunAgain() throws {
         let days = tradingDays(9)
         var book = Ledger.Book()

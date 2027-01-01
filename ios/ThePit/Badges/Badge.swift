@@ -61,6 +61,16 @@ extension Badge.Kind {
     }
 }
 
+extension [Badge] {
+    /// The one that is closest. Before any has begun, the easiest one.
+    var next: Badge? {
+        filter { !$0.isEarned }.max { first, second in
+            if first.progress == second.progress { return first.kind.goal > second.kind.goal }
+            return first.progress < second.progress
+        }
+    }
+}
+
 // MARK: Working them out
 
 extension Badge {

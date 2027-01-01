@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The videos, books and pages that shaped how somebody trades.
+/// Why somebody trades, and the videos, books and pages that shaped how. My own why has a page to itself.
 struct ResourceLinksPage: View {
     let person: UUID
     let name: String
@@ -8,7 +8,7 @@ struct ResourceLinksPage: View {
 
     private var isMine: Bool { person == pit.floor.me?.id }
     /// Nil until they arrive.
-    private var links: [ResourceLink]? { pit.floor.profileDetails.details(of: person)?.links }
+    private var details: ProfileDetails? { pit.floor.profileDetails.details(of: person) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -17,7 +17,7 @@ struct ResourceLinksPage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Words(headline, size: 40)
                         .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 20)
-                    if let links, !links.isEmpty { list(links) }
+                    if let links = details?.links, !links.isEmpty { list(links) }
                 }
             }
             .modifier(Settles())
@@ -35,7 +35,10 @@ struct ResourceLinksPage: View {
     }
 
     private var headline: [Phrase] {
-        let isEmpty = links?.isEmpty ?? false
+        if let why = details?.why, !why.isEmpty, !isMine {
+            return [.mine(name), .app("does this"), .mine(why.ended)]
+        }
+        let isEmpty = details?.links.isEmpty ?? false
         switch (isMine, isEmpty) {
         case (true, true): return [.app("What shaped how I trade?"), .mine("A video, a book, a teacher.")]
         case (true, false): return [.app("This shaped"), .mine("how I trade.")]
@@ -46,6 +49,9 @@ struct ResourceLinksPage: View {
 
     private func list(_ links: [ResourceLink]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
+            if details?.why.isEmpty == false, !isMine {
+                BlockTitle(title: "What shaped \(name)")
+            }
             ForEach(links) { link in
                 LinkBlock(link: link, actionName: isMine ? "Take it off" : "Report") {
                     if isMine { remove(link) } else { report(link) }

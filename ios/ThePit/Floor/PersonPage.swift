@@ -416,7 +416,7 @@ struct MePage: View {
                 .padding(1)
             }
             Block {
-                MyDetailsRows(me: me)
+                WhyAndBadgesRows()
                 Hair()
                 BlockRow(name: "People I blocked") { pit.floor.open(.blocked) }
             }
@@ -448,6 +448,7 @@ struct MePage: View {
                 Text(working ? "Sending my photo" : "My photo").font(.pitBold(34)).tracking(-0.85).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading).contentShape(Rectangle())
             }
             .disabled(working)
+            Answer(label: "What shaped me", size: 34, height: 54) { pit.floor.open(.resourceLinks(of: me.id, name: me.name)) }
             Rule(faint: true)
         case .name:
             FloorTyping(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()
