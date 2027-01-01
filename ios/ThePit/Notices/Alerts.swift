@@ -122,10 +122,3 @@ final class Alerts {
         return found
     }
 }
-
-/// A phone, as the server knows it.
-struct Address: Equatable {
-    enum Kind: String { case alert, call }
-    var kind: Kind
-    var token: String
-}

@@ -28,6 +28,13 @@ struct Notice: Decodable, Identifiable, Equatable {
     }
 }
 
+/// A phone, as the server knows it.
+struct Address: Equatable {
+    enum Kind: String { case alert, call }
+    var kind: Kind
+    var token: String
+}
+
 extension Server {
     func notices(_ session: Session) async throws -> [Notice] {
         let data = try await ask("rest/v1/rpc/my_notices", body: Data("{}".utf8), session)

@@ -2,12 +2,19 @@
 # Starts the throwaway server, runs the sync tests against it, and takes it down again. Needs Docker and nothing else.
 set -euo pipefail
 cd "$(dirname "$0")"
-trap 'docker compose down -v >/dev/null 2>&1' EXIT
+# KEEP=1 leaves the server up, for looking around. Take it down with: docker compose down -v
+[ -n "${KEEP:-}" ] || trap 'docker compose down -v >/dev/null 2>&1' EXIT
 docker compose up -d --wait db >/dev/null 2>&1
 sql() { docker compose exec -T -e PGPASSWORD=local -e PGOPTIONS="-c client_min_messages=warning" db psql -qX -v ON_ERROR_STOP=1 -h localhost "$@"; }
 sql -U supabase_admin -d postgres -c "alter role authenticator password 'local'; alter role supabase_auth_admin password 'local'; create schema if not exists _realtime; alter schema _realtime owner to supabase_admin"
 docker compose up -d >/dev/null 2>&1
 for _ in $(seq 60); do curl -sf localhost:54321/auth/v1/health >/dev/null && break; sleep 1; done
+# Realtime makes its own tables when it first starts, and the access rules are about those.
+for _ in $(seq 90); do
+  curl -s -m 5 localhost:54321/realtime/v1/api/tenants/realtime-dev/health >/dev/null || true
+  [ "$(sql -U postgres -tAc "select to_regclass('realtime.messages') is not null")" = t ] && break
+  sleep 1
+done
 sql -U postgres < ../../docs/supabase/schema.sql
 # Twice, because it says it can be run again.
 for _ in 1 2; do for file in iphone-journal live-channel-access app-notifications; do sql -U postgres < ../../docs/supabase/$file.sql; done; done
@@ -21,6 +28,7 @@ sed -i -e '/^import UIKit/d' -e '/MARK: Charts/,/MARK: Days/{/private func chart
 sed -i 's/\[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/.atomic/' Sources/*.swift
 sed -i '1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif' Sources/Server.swift
 { echo 'import Foundation'; sed -n '/^struct Secrets/,/^    @discardableResult/p' $app/Sync/Secrets.swift; echo '}'; echo 'extension Phrase { static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) } }'
-  echo 'extension URL { static var applicationSupportDirectory: URL { temporaryDirectory } }'; } > Sources/Shim.swift
+  echo 'extension URL { static var applicationSupportDirectory: URL { temporaryDirectory } }'
+  echo 'extension Bundle { var appName: String { "ThePit" } }'; } > Sources/Shim.swift
 
 docker run --rm --network host -v "$PWD":/work -w /work swift:6.2-noble swift test "$@"

@@ -37,6 +37,8 @@ services:
       PGRST_DB_MAX_ROWS: 1000
   realtime:
     image: supabase/realtime:v2.69.0
+    # It only listens on IPv6, which not every test machine has.
+    entrypoint: [sh, -c, "sed -i 's/socket_opts: \\[:inet6\\]/socket_opts: [:inet]/' /app/releases/*/runtime.exs; exec /usr/bin/tini -s -g -- /app/run.sh /app/bin/server"]
     depends_on: { db: { condition: service_healthy } }
     restart: on-failure
     environment:
@@ -54,6 +56,7 @@ services:
       DNS_NODES: "''"
       RLIMIT_NOFILE: "10000"
       APP_NAME: realtime
+      GEN_RPC_SOCKET_IP: 0.0.0.0
       SEED_SELF_HOST: "true"
       RUN_JANITOR: "true"
   gate:
