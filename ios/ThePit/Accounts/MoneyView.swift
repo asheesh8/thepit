@@ -50,7 +50,7 @@ struct MoneyView: View {
                     Spacer(minLength: 0)
                     Text(item.day.short).font(.pitLabel(16))
                 }
-                .frame(minHeight: 58)
+                .padding(.vertical, 10).frame(minHeight: 58)
             }
             .contentShape(Rectangle())
         }

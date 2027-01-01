@@ -11,20 +11,16 @@ struct DayView: View {
                 TopBar(left: "\(day.name), \(day.short)") {
                     Button("Done") { pit.page = .tabs }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
                 }
-                GeometryReader { area in
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            half("What I said", said)
-                            half("What I did", did)
-                                .frame(maxHeight: .infinity, alignment: .top)
-                                .foregroundStyle(.white)
-                                .background(Color.pit)
-                        }
-                        .frame(minHeight: area.size.height)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        half("What I said", said)
+                        half("What I did", did)
+                            .foregroundStyle(.white)
+                            // Red carries on below the last word, however short the day was.
+                            .background(alignment: .top) { Color.pit.frame(height: 3000) }
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .background { VStack(spacing: 0) { Color.white; Color.pit }.ignoresSafeArea(edges: .bottom) }
                 }
+                .scrollBounceBehavior(.basedOnSize)
             }
             .fitted(to: screen.size)
         }
@@ -37,6 +33,7 @@ struct DayView: View {
             Text(title).font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
             Words(phrases, size: 38)
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 24).padding(.trailing, 20).padding(.top, 16).padding(.bottom, 26)
     }
@@ -58,6 +55,7 @@ struct DayView: View {
             if off > 0 { words += [.mine(off.of("trade")), .app(off == 1 ? "wasn’t in my plan." : "weren’t in my plan.")] }
         }
         if let hit = closing.hit { words += [.app("It hit me"), .mine(hit.label + ".")] }
+        if let note = closing.goalNote, let goal = closing.goal { words += [.app("I’d told myself"), .mine("\(note.unended),"), .app("and"), .mine(goal.label + ".")] }
         return words + next(closing)
     }
 

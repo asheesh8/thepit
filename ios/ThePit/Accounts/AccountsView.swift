@@ -60,19 +60,32 @@ extension PropAccount {
 private struct Band: View {
     let account: PropAccount
     let day: TradingDay
+    /// Where the small line sits, and how tall the band is.
+    @State private var line = CGRect.zero
+    @State private var height: CGFloat = 1
+
+    /// The edge of the red never runs through the small line, where it would be hard to read. It moves to the nearer side.
+    private var amount: Double {
+        let real = account.flood(on: day), edge = height * (1 - real), top = line.minY - 5, bottom = line.maxY + 5
+        guard real > 0, real < 1, height > 1, edge > top, edge < bottom else { return real }
+        return 1 - (edge - top < bottom - edge ? top : bottom) / height
+    }
 
     var body: some View {
-        Flooded(amount: account.flood(on: day)) {
+        Flooded(amount: amount) {
             VStack(alignment: .leading, spacing: 0) {
                 Rule(faint: true)
                 Text(account.name).font(.pitLabel(20)).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 12).padding(.horizontal, 24)
                 Huge(text: account.headline(day), largest: 88).padding(.top, 10).padding(.horizontal, 24)
                 Text(account.line(day)).font(.pitLabel(18)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("band")) } action: { line = $0 }
                     .padding(.top, 12).padding(.horizontal, 24)
                 Spacer(minLength: 14)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .coordinateSpace(.named("band"))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(account.name), \(account.headline(day)) \(account.line(day))")
         .accessibilityAddTraits(.isButton)

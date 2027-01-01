@@ -21,22 +21,11 @@ struct TodayView: View {
         Screen {
             TopBar(left: pit.day.name) { signed }
         } content: {
-            page {
-                Huge(text: state.left.dollars).padding(.top, 10)
-                Words(meaning(state), size: 38)
-                Rule().padding(.top, 10)
-                Words(reminder, size: 26)
-                if let account = state.account, account.rule == .unknown {
-                    Button { pit.page = .rules(account.id) } label: {
-                        Words([.app("I don’t know how \(account.name)’s limit moves, so I can’t warn you before it fails."), .mine("Tell me its rules.")], size: 19)
-                    }
-                    .buttonStyle(Pressed())
-                } else if let warning = warning(state) { Words([.app(warning)], size: 19) }
-                if let last = pit.ledger.noteForToday(pit.day) {
-                    Spacer(minLength: 20)
-                    Text(last.day == pit.day.previous ? "Last session I told myself" : "On \(last.day.short) I told myself").font(.pitLabel(16))
-                    Words([.mine(last.note.ended)], size: 38)
-                }
+            // The note shows in full or not at all: smaller on a short iPhone, gone when the text is very large.
+            ViewThatFits(in: .vertical) {
+                standing(state, tight: false, note: true)
+                standing(state, tight: true, note: true)
+                ScrollView { standing(state, tight: false, note: false) }.scrollBounceBehavior(.basedOnSize)
             }
         } panel: {
             Text("Just traded? Tell me how it went.").font(.pitLabel(16)).padding(.bottom, 4)
@@ -50,6 +39,28 @@ struct TodayView: View {
             if state.count > 0 { Plain(label: "Close the day") { pit.page = .close(pit.day) } }
             Rule(faint: true)
         }
+    }
+
+    private func standing(_ state: DayState, tight: Bool, note: Bool) -> some View {
+        VStack(alignment: .leading, spacing: tight ? 10 : 18) {
+            Huge(text: state.left.dollars, largest: tight ? 124 : 176).padding(.top, tight ? 0 : 10)
+            Words(meaning(state), size: tight ? 30 : 38)
+            Rule().padding(.top, tight ? 2 : 10)
+            Words(reminder, size: tight ? 22 : 26)
+            if let account = state.account, account.rule == .unknown {
+                Button { pit.page = .rules(account.id) } label: {
+                    Words([.app("I don’t know how \(account.name)’s limit moves, so I can’t warn you before it fails."), .mine("Tell me its rules.")], size: 19)
+                }
+                .buttonStyle(Pressed())
+            } else if let warning = warning(state) { Words([.app(warning)], size: 19) }
+            if note, let last = pit.ledger.noteForToday(pit.day) {
+                Spacer(minLength: tight ? 2 : 20)
+                Text(last.day == pit.day.previous ? "Last session I told myself" : "On \(last.day.short) I told myself").font(.pitLabel(16))
+                Words([.mine(last.note.ended)], size: tight ? 27 : 38)
+            }
+        }
+        .frame(maxHeight: note ? .infinity : nil, alignment: .top)
+        .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, tight ? 14 : 20)
     }
 
     /// All three the same size. A loss isn't the day's main event.

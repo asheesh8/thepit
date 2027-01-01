@@ -36,6 +36,11 @@ jobs:
         run: |
           id=$(xcrun simctl create "Pit ${{ matrix.name }}" "${{ matrix.type }}")
           echo "SIM=$id" >> "$GITHUB_ENV"
+          # The pictures are of 10:07 in New York, so the phone's own clock says so too.
+          sudo systemsetup -settimezone America/New_York >/dev/null 2>&1 || true
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" -b >/dev/null
+          xcrun simctl status_bar "$id" override --time 10:07 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
       - name: Test
         run: |
           set -o pipefail

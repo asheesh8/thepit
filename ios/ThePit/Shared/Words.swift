@@ -1,6 +1,10 @@
 import SwiftUI
 
 extension String {
+    /// The same words without their period, to carry on in a sentence.
+    var unended: String { hasSuffix(".") ? String(dropLast()) : self }
+    /// Numbers stay on the line with what they count: "4 trades", "1 of 20".
+    var glued: String { replacing(#/(\d) (?=[a-z])/#) { "\($0.1)\u{A0}" }.replacing(#/(\d\x{A0}of) (?=\d)/#) { "\($0.1)\u{A0}" } }
     /// Words a trader typed, closed with a period if they left it off.
     var ended: String { last.map { ".!?".contains($0) } ?? true ? self : self + "." }
 }
@@ -27,7 +31,7 @@ struct Words: View {
 
     private struct Word: Identifiable { let id: Int; let text: String; let bold: Bool }
     private var words: [Word] {
-        phrases.flatMap { phrase in phrase.text.split(separator: " ").map { (String($0), phrase.answers != nil) } }
+        phrases.flatMap { phrase in (base > 44 ? phrase.text : phrase.text.glued).split(separator: " ").map { (String($0), phrase.answers != nil) } }
             .enumerated().map { Word(id: $0.offset, text: $0.element.0, bold: $0.element.1) }
     }
 

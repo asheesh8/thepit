@@ -36,7 +36,7 @@ struct Pattern: Equatable, Identifiable {
             compare("loss", "When I wanted to make back a loss,", "On other days,") { $0.push == .loss },
             compare("money", "When I needed the money,", "On other days,") { $0.push == .money },
             compare("heat", "When I was angry or anxious,", "On other days,") { $0.mood == .angry || $0.mood == .anxious },
-            compare("body", "Drinking, smoking or sick,", "On other days,") { $0.body == .off },
+            compare("body", "Drinking, smoking or sick,", "On other days,") { $0.body != nil && $0.body != .fine },
         ]
         .compactMap { $0 }
         .filter { $0.gap >= 0.2 }
