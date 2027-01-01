@@ -104,6 +104,7 @@ final class MarketScreensTests: XCTestCase {
         XCTAssertTrue(app.buttons["a liquidity sweep"].isHittable)
         app.terminate()
         launch(["-demo", "-signed"] + largest, at: "2027-01-13T13:05:00Z")
-        says("CPI in 25 minutes"); shot("87m-large-today"); tap("market"); says("How fast prices"); shot("88m-large-news")
+        says("CPI in 25 minutes"); shot("87m-large-today"); tap("market"); says("New York opens in"); shot("88m-large-news")
+        app.swipeUp(); says("How fast prices"); shot("88n-large-news-below")
     }
 }

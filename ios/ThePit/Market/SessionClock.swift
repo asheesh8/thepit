@@ -5,8 +5,24 @@ import SwiftUI
 struct SessionClock: View {
     let market: Market
     let news: [Date]
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
+        VStack(spacing: 0) {
+            face
+            // The ring has no room for large words, so they go under it.
+            if type.isAccessibilitySize {
+                Text(market.short).font(.pitLabel(16)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14).padding(.bottom, 8)
+            }
+        }
+        .foregroundStyle(Color.ink)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(market.spoken)
+        .accessibilityIdentifier("session clock")
+    }
+
+    private var face: some View {
         Canvas { context, size in
             let labels = market.quarters.map { context.resolve(small($0)) }
             let widest = labels.map { $0.measure(in: size).width }.max() ?? 0
@@ -43,14 +59,12 @@ struct SessionClock: View {
         .overlay {
             VStack(spacing: 0) {
                 Text(market.clock).font(.pitBold(46)).tracking(-1.4)
-                Text(market.short).font(.custom(PitFont.medium, fixedSize: 14)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
+                if !type.isAccessibilitySize {
+                    Text(market.short).font(.custom(PitFont.medium, fixedSize: 14)).foregroundStyle(Color.soft).multilineTextAlignment(.center)
+                }
             }
             .frame(width: 140)
         }
-        .foregroundStyle(Color.ink)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(market.spoken)
-        .accessibilityIdentifier("session clock")
     }
 
     private func small(_ text: String) -> Text { Text(text).font(.custom(PitFont.medium, fixedSize: 13)).foregroundStyle(Color.ink) }
