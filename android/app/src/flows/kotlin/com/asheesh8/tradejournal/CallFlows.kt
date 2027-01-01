@@ -92,6 +92,7 @@ abstract class CallFlows {
         tap("More")
         tap("Show my screen")
         says("They can see my whole screen. My balance too, if I open it.")
+        says("We’re both showing a screen")
         shot("251-showing-my-screen")
         tap("Stop showing my screen")
         gone("They can see my whole screen. My balance too, if I open it.")
@@ -104,6 +105,27 @@ abstract class CallFlows {
         shot("250-small-picture-journal")
         tap("Their screen")
         offers("Keep using the app")
+    }
+
+    @Test
+    fun theSmallPictureHidesNoResults() = on {
+        launch("-demo", "-signed", "-floor", "-talking", "-chart")
+        tap("Keep using the app")
+        tab("Journal")
+        offers("Their screen")
+        val start = placeOf("Their screen")
+        check(start.bottom <= placeOf("Log a trade").top, "It covers the button")
+        check(start.height < 100, "It is too large for a list")
+
+        dragUp("Their screen", by = 200f)
+        val moved = placeOf("Their screen")
+        check(moved.bottom < start.bottom, "It didn't move")
+        tap("Their screen")
+        tap("Keep using the app")
+        offers("Their screen")
+        same(moved, placeOf("Their screen"))
+        tab("Accounts")
+        same(moved, placeOf("Their screen"))
     }
 
     @Test

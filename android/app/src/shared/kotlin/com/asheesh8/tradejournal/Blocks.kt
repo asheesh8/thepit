@@ -163,17 +163,17 @@ fun Segments(names: List<String>, at: Int, size: Int = 22, set: (Int) -> Unit) {
 @Composable
 fun Ground(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxSize().background(LocalLook.current.ground)) {
     Hair()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = blockEdge).padding(top = 12.dp, bottom = 20.dp), Arrangement.spacedBy(12.dp), content = content)
+    Column(Modifier.fillMaxSize().liesUnderCallPicture().verticalScroll(rememberScrollState()).padding(horizontal = blockEdge).padding(top = 12.dp, bottom = 20.dp + spaceUnderCallPicture), Arrangement.spacedBy(12.dp), content = content)
 }
 
 /** A page that says one thing at its top, with blocks under it. All of it scrolls. */
 @Composable
 fun Sheet(top: @Composable ColumnScope.() -> Unit, blocks: @Composable ColumnScope.() -> Unit) {
     val look = LocalLook.current
-    Column(Modifier.fillMaxSize().background(look.ground).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(look.ground).liesUnderCallPicture().verticalScroll(rememberScrollState())) {
         Column(Modifier.fillMaxWidth().background(look.paper).page(20.dp).padding(bottom = 14.dp), content = top)
         Hair()
-        Column(Modifier.fillMaxWidth().padding(horizontal = blockEdge).padding(top = 12.dp, bottom = 20.dp), Arrangement.spacedBy(12.dp), content = blocks)
+        Column(Modifier.fillMaxWidth().padding(horizontal = blockEdge).padding(top = 12.dp, bottom = 20.dp + spaceUnderCallPicture), Arrangement.spacedBy(12.dp), content = blocks)
     }
 }
 

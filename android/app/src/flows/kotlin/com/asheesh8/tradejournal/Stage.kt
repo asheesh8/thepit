@@ -3,6 +3,7 @@ package com.asheesh8.tradejournal
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.key
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import com.asheesh8.tradejournal.rules.said
@@ -85,6 +87,18 @@ abstract class Stage(private val nodes: SemanticsNodeInteractionsProvider) {
     fun tab(name: String) = press(nodes.onNode(hasTestTag("tab $name")), "tab $name")
     fun tapTag(tag: String) = press(nodes.onNode(hasTestTag(tag)), tag)
     fun type(digits: String) { for (digit in digits) tapTag("key $digit") }
+    /** Where a button stands on the screen, in dp. */
+    fun placeOf(label: String): Rect {
+        offers(label)
+        val pixels = button(label) { it == label }.fetchSemanticsNode().boundsInRoot
+        val scale = density.density
+        return Rect(pixels.left / scale, pixels.top / scale, pixels.right / scale, pixels.bottom / scale)
+    }
+    fun dragUp(label: String, by: Float) {
+        offers(label)
+        val way = Offset(0f, -by * density.density)
+        button(label) { it == label }.performTouchInput { swipe(center, center + way, durationMillis = 400) }
+    }
     fun sees(label: String) = button(label) { it == label }.exists
     fun offers(label: String) = wait("No button: $label") { sees(label) }
     fun cannot(label: String) { offers(label); button(label) { it == label }.assertIsNotEnabled() }

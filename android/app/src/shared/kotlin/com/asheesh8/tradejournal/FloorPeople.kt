@@ -107,7 +107,7 @@ fun PersonPage(id: String) {
             }
         }
     }) {
-        LazyColumn(Modifier.fillMaxSize().settles().background(LocalLook.current.ground), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().settles().background(LocalLook.current.ground).liesUnderCallPicture(), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp + spaceUnderCallPicture), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (gone) item { Words(listOf(app("There’s"), mine("nobody here"), app("any more.")), 50, Modifier.page(20.dp)) }
             if (person != null) item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Block(Modifier.padding(horizontal = blockEdge)) {
@@ -212,7 +212,7 @@ fun PeoplePage() {
             }
         }
     }, { FloorTray() }) {
-        LazyColumn(Modifier.fillMaxSize().settles().background(look.ground), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().settles().background(look.ground).liesUnderCallPicture(), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp + spaceUnderCallPicture), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val all = people ?: return@LazyColumn
             if (all.isEmpty()) item { Words(if (search.isBlank()) listOf(app("Nobody else is here"), mine("yet.")) else listOf(app("Nobody is called"), mine("${search.trim()}.")), 34, Modifier.page(20.dp)) }
             val (known, new) = all.partition { it.following }

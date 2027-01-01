@@ -68,8 +68,8 @@ private fun CommunityNeedsPage(top: @Composable () -> Unit) {
 @Composable
 private fun RequestList(requests: List<FeatureRequest>, section: NeedsSection) =
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        Modifier.fillMaxSize().liesUnderCallPicture(),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp + spaceUnderCallPicture),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (requests.isEmpty())

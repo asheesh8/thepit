@@ -148,7 +148,9 @@ private fun ColumnScope.SharedScreen(call: Call, screen: CallPicture) {
         Photo(name, person?.photo ?: call.room.other?.photo, 56.dp)
         Column {
             OneLine(name, 26.dp.fixed, Modifier.semantics { heading() })
-            Status("Showing a screen", call)
+            val words =
+                if (call.isShowingScreen) "We’re both showing a screen" else "Showing a screen"
+            Status(words, call)
         }
     }
     Box(Modifier.page()) { Warnings() }
@@ -247,7 +249,12 @@ private fun describe(calls: Calls, call: Call): String {
     val isGroup = call.room.isGroup
     return when (call.stage) {
         Call.Ringing -> "Calling"
-        is Call.Talking -> if (isGroup) "${calls.people.size} people" else "On a call"
+        is Call.Talking ->
+            when {
+                isGroup -> "${calls.people.size} people"
+                call.isShowingScreen -> "I’m showing my screen"
+                else -> "On a call"
+            }
         else -> if (isGroup) "Nobody else is here yet" else "Connecting"
     }
 }

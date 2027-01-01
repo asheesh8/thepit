@@ -233,7 +233,7 @@ private fun FeedPage() {
 }
 
 /** Room under a list for the panel that lies over it. */
-val underPanel @Composable get() = PaddingValues(top = 12.dp, bottom = 150.dp + bottomSpace())
+val underPanel @Composable get() = PaddingValues(top = 12.dp, bottom = 150.dp + bottomSpace() + spaceUnderCallPicture)
 
 @Composable
 private fun Feed(scope: Floor.Scope, fold: (Boolean) -> Unit) {

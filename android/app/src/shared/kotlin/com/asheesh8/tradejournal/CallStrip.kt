@@ -50,6 +50,9 @@ fun UnderCalls(app: @Composable () -> Unit) {
     val emptyRoom = remember { CallPictureRoom() }
     val hasStrip = calls?.isInStrip == true
     val isCovered = calls?.isOpen == true
+    val hasCall = calls?.call != null
+    // The next call's picture starts where the page has room again.
+    LaunchedEffect(hasCall) { if (!hasCall) emptyRoom.moved = null }
     Box(Modifier.fillMaxSize()) {
         // What lies under a call can't be read aloud or tapped.
         Column(

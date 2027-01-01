@@ -66,8 +66,9 @@ private fun TradeList(sift: Sift) {
     val days = (byDay.keys + websiteByDay.keys).sortedDescending()
     if (days.isEmpty() && !sift.isOn) return NothingLogged()
     LazyColumn(
-        Modifier.fillMaxSize().background(LocalLook.current.ground),
-        contentPadding = PaddingValues(start = blockEdge, end = blockEdge, top = 12.dp, bottom = 20.dp),
+        Modifier.fillMaxSize().background(LocalLook.current.ground).liesUnderCallPicture(),
+        contentPadding =
+            PaddingValues(start = blockEdge, end = blockEdge, top = 12.dp, bottom = 20.dp + spaceUnderCallPicture),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         if (sift.isOn) item(key = "filter") { FilterIsOn(shown, all.size) }
