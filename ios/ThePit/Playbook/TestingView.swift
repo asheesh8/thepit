@@ -72,7 +72,7 @@ struct TestingPage: View {
         let tests = pit.playbook.tests(of: id), tally = Tally(tests)
         return GeometryReader { screen in
             VStack(spacing: 0) {
-                TopBar(left: "Testing \(name)") { Button("Done") { pit.open(.strategy(id)) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: "Testing \(name)") { Button("Done") { pit.open(.strategy(id)) }.buttonStyle(WholeWord(.trailing)) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         if tests.isEmpty {
@@ -178,7 +178,7 @@ struct TestPage: View {
     var body: some View {
         if let test = pit.playbook.book.tests.first(where: { $0.id == id }) {
             Screen {
-                TopBar(left: "A test, not a real trade") { Button("Done") { leave(test) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: "A test, not a real trade") { Button("Done") { leave(test) }.buttonStyle(WholeWord(.trailing)) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
@@ -272,7 +272,7 @@ struct WriteUpRow: View {
                         Button(writeUp.shared ? "Stop sharing" : "Share") { if writeUp.shared { share(false) } else { sharing = true } }
                     }
                     Button("Remove", role: .destructive) { removing = true }
-                } label: { Text("Change").underline().frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                } label: { Text("Change").underline().frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle()) }
             }
             .font(.pitLabel(16))
             ForEach(Array(writeUp.body.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { i, part in

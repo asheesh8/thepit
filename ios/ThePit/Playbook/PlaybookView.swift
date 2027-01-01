@@ -162,7 +162,7 @@ private struct StrategyList: View {
     var body: some View {
         let strategies = pit.playbook.picks(pit.store.signed).compactMap { pit.playbook.strategy($0.id) }
         Screen {
-            TopBar(left: "Strategies") { Button("Done") { pit.show(.log) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "Strategies") { Button("Done") { pit.show(.log) }.buttonStyle(WholeWord(.trailing)) }
         } content: {
             if strategies.isEmpty {
                 VStack(alignment: .leading, spacing: 22) {
@@ -213,7 +213,7 @@ private struct PlaybookTrouble: View {
         if pit.playbook.saveFailed {
             Button { pit.playbook.save() } label: {
                 Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
-                    .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12)
+                    .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12).contentShape(Rectangle())
             }
             .foregroundStyle(.white).background(Color.pit)
         }
@@ -338,7 +338,7 @@ private struct StrategyPage: View {
             let trades = pit.ledger.book.trades.filter { $0.strategy == id }, tests = pit.playbook.tests(of: id)
             Screen {
                 TopBar(left: strategy.shared ? "Shared with other traders" : "Only I see this") {
-                    Button("Strategies") { pit.open(.list) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    Button("Strategies") { pit.open(.list) }.buttonStyle(WholeWord(.trailing))
                 }
             } content: {
                 ScrollView {

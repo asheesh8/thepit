@@ -232,7 +232,7 @@ struct LogListView: View {
     var body: some View {
         Screen {
             TopBar(left: "Log") {
-                Button("Strategies") { pit.page = .playbook(.list) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                Button("Strategies") { pit.page = .playbook(.list) }.buttonStyle(WholeWord(.trailing))
             }
         } content: {
             if days.isEmpty {
