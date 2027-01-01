@@ -68,7 +68,9 @@ private struct ChatRow: View {
 
     private var line: String {
         guard let last = chat.last else { return "Nothing written yet" }
-        return last.by == pit.floor.me?.id ? "Me: \(last.body)" : chat.group ? "\(last.name): \(last.body)" : last.body
+        let said = CallWords.short(last.body), mine = last.by == pit.floor.me?.id
+        if CallWords.isCall(last.body) { return "\(mine ? "I" : last.name) \(said)" }
+        return mine ? "Me: \(said)" : chat.group ? "\(last.name): \(said)" : said
     }
 }
 
@@ -97,6 +99,10 @@ struct ChatView: View {
                 Button { if let chat, !chat.group, let who = chat.people.first { floor.open(.person(who.id)) } } label: { ChatName(name: chat?.name ?? "").modifier(Lead()) }
                     .buttonStyle(Pressed()).disabled(chat?.group != false)
                 Spacer(minLength: 12)
+                if let chat, pit.calls.canCall {
+                    Button("Call") { call(chat) }.font(.pitButton(18)).frame(minWidth: 44, minHeight: 44).padding(.trailing, 14).modifier(Settles(by: 0))
+                        .accessibilityLabel("Call \(chat.name)")
+                }
                 Button("Done", action: leave).font(.pitLabel(15)).frame(minWidth: 44, minHeight: 44, alignment: .trailing).modifier(Settles(by: 0))
             }
             .padding(.leading, 24).padding(.trailing, 20).padding(.top, 4)
@@ -145,7 +151,22 @@ struct ChatView: View {
         let pause = after.map { message.at.timeIntervalSince($0.message.at) > 600 } ?? true
         VStack(spacing: 4) {
             if pause { Text(message.at.onTheFloor == message.at.formatted(date: .omitted, time: .shortened) ? message.at.onTheFloor : "\(message.at.onTheFloor), \(message.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(14)).padding(.vertical, 8) }
-            if mine {
+            if CallWords.isCall(message.body) {
+                // Tapping joins while it's going on, and calls back after.
+                Button { if let chat = pit.floor.chats?.first(where: { $0.id == id }) { call(chat) } } label: {
+                    Text(mine ? "I started a call" : "\(message.name) started a call").font(.pitButton(17)).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(Pressed()).disabled(!pit.calls.canCall).accessibilityHint("Joins it, or calls back")
+            } else if let notes = CallWords.notes(in: message.body) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(mine ? "My notes from the call" : "\(message.name)’s notes from the call").font(.pitButton(15))
+                    Text(notes).font(.custom(PitFont.regular, size: 22, relativeTo: .body)).tracking(-0.3).multilineTextAlignment(.leading)
+                }
+                .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .top) { Rule() }.overlay(alignment: .bottom) { Rule() }
+                .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+            } else if mine {
                 HStack(spacing: 0) {
                     Spacer(minLength: 64)
                     VStack(alignment: .trailing, spacing: 4) {
@@ -170,6 +191,11 @@ struct ChatView: View {
                 .padding(.leading, 24).padding(.trailing, 64).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private func call(_ chat: FloorChat) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Task { await pit.calls.start(Room(id: chat.id, name: chat.name, isGroup: chat.group, other: chat.group ? nil : chat.people.first?.id.key)) }
     }
 
     // MARK: Keeping up

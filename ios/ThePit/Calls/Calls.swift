@@ -36,6 +36,12 @@ final class Calls {
     private(set) var screens: Set<String> = []
     private(set) var problem: String?
     private(set) var sound: (any Sound)?
+    /// What I'm writing down during this call. Only I see it until I send it.
+    var notes = ""
+    /// Notes from calls that are over. They wait here until I send them or throw them away.
+    private(set) var unsent: [Notes] = []
+    struct Notes: Identifiable, Equatable { let id = UUID(); var room: Room; var words: String }
+    private(set) var sending = false
 
     @ObservationIgnored private let sync: Sync
     @ObservationIgnored private let tools: Tools?
@@ -43,7 +49,7 @@ final class Calls {
     @ObservationIgnored private var mine: Live.Channel?
     @ObservationIgnored private var mineOf: String?
     @ObservationIgnored private var channel: Live.Channel?
-    @ObservationIgnored private var line: Line?
+    @ObservationIgnored private var line: CallLine?
     @ObservationIgnored private var limit: Task<Void, Never>?
     @ObservationIgnored private let patience: (ring: Double, answer: Double, lost: Double, said: Double)
 
@@ -58,7 +64,14 @@ final class Calls {
         tools?.bell.hand(to: self)
     }
 
-    var canCall: Bool { sync.isOn && live != nil && tools != nil }
+    #if DEBUG
+    /// Calls with nobody on the other end, for pictures and tests.
+    var pretending = false
+    #else
+    private let pretending = false
+    #endif
+
+    var canCall: Bool { pretending || sync.isOn && live != nil && tools != nil }
     private var me: String? { sync.session?.user.key }
 
     // MARK: Being reachable
@@ -132,6 +145,11 @@ final class Calls {
         let new = Call(room: room, stage: room.isGroup ? .joining : .ringing, mine: true)
         call = new
         isOpen = true
+        if pretending {
+            try? await Task.sleep(for: .seconds(4))
+            if call?.id == new.id { call?.stage = .talking(since: Clock.now) }
+            return
+        }
         guard await enter(new) else { return }
         tools?.bell.started(new)
         do {
@@ -159,6 +177,7 @@ final class Calls {
         now.stage = .joining
         call = now
         isOpen = true
+        if pretending { call?.stage = .talking(since: Clock.now); return }
         tools?.bell.answered(now)
         guard await enter(now) else { return }
         wait(patience.lost) { [weak self] in
@@ -177,7 +196,25 @@ final class Calls {
     func hangUp() { finish(nil) }
 
     /// Puts away the page that says how a call ended.
-    func dismiss() { if isEnded { limit?.cancel(); call = nil; isOpen = false } }
+    func dismiss() { if isEnded { limit?.cancel(); call = nil; isOpen = !unsent.isEmpty } }
+
+    /// Puts the notes in the chat, or keeps them here when that didn't work.
+    func send(_ notes: Notes) async {
+        guard !sending else { return }
+        sending = true
+        problem = nil
+        do {
+            if !pretending { try await sync.asking { try await $0.send(notes: notes.words, to: notes.room, $1) } }
+            throwAway(notes)
+        } catch { problem = "They didn’t send. They’re still here." }
+        sending = false
+    }
+
+    func throwAway(_ notes: Notes) {
+        unsent.removeAll { $0.id == notes.id }
+        problem = nil
+        if unsent.isEmpty, call == nil { isOpen = false }
+    }
 
     private func enter(_ now: Call) async -> Bool {
         guard let tools, let live, let me else { finish(nil); return false }
@@ -193,7 +230,7 @@ final class Calls {
         tools.bell.use(sound)
         if channel == nil { watch(now.room) { _ in } }
         let channel = channel!
-        let line = Line(me: me, send: { [weak self] signal in
+        let line = CallLine(me: me, send: { [weak self] signal in
             guard let self, let channel = self.channel else { return }
             live.tell(channel, "signal", signal.payload)
         }, make: { sound.peer($0, $1) })
@@ -276,15 +313,17 @@ final class Calls {
 
     private func finish(_ why: String?) {
         guard var now = call, !isEnded else { return }
+        let words = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !words.isEmpty { unsent.append(Notes(room: now.room, words: words)) }
         let end: BellEnd = now.stage == .ringing ? .unanswered : why == nil ? .me : why == "Answered somewhere else." ? .elsewhere : .them
         clear()
         tools?.bell.end(now.id, end)
-        guard let why else { call = nil; isOpen = false; return }
+        guard let why else { call = nil; isOpen = !unsent.isEmpty; return }
         now.stage = .ended(why)
         now.camera = false
         call = now
         // A problem is worth reading, so the page opens for it. A call missed behind the phone's own ring isn't.
-        wait(patience.said) { [weak self] in if self?.call?.id == now.id { self?.call = nil; self?.isOpen = false } }
+        wait(patience.said) { [weak self] in if self?.call?.id == now.id { self?.dismiss() } }
     }
 
     private func clear() {
@@ -293,7 +332,7 @@ final class Calls {
         if let channel { live?.leave(channel) }
         channel = nil
         sound?.stop(); sound = nil
-        people = []; screens = []; problem = nil
+        people = []; screens = []; problem = nil; notes = ""
     }
 
     private func watch(_ room: Room, _ seen: @escaping (Set<String>) -> Void) {
@@ -308,7 +347,7 @@ final class Calls {
 
     #if DEBUG
     /// A call for pictures.
-    func pretend(_ call: Call, sound: (any Sound)? = nil) { self.call = call; self.sound = sound; isOpen = true }
+    func pretend(_ call: Call, sound: (any Sound)? = nil) { self.call = call; self.sound = sound; pretending = true; isOpen = true }
     #endif
 }
 

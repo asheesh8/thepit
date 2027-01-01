@@ -96,7 +96,7 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
       await say(a, 'took the sweep')
       assert(await until(() => apple.length === 2 && google.length === 1))
       const got = apple.find((x) => x.path.includes('/alert'))!
-      assertEquals(got.body.aps.alert, { title: '@' + (await sql`select username from public.profiles where id = ${a.id}`)[0].username, body: 'took the sweep' })
+      assertEquals(got.body.aps.alert, { title: (await sql`select username from public.profiles where id = ${a.id}`)[0].username, body: 'took the sweep' })
       assertEquals([got.headers['apns-topic'], got.headers['apns-push-type']], ['com.example.pit', 'alert'])
       const claims = await signed(got.headers.authorization.slice(7), ec.publicKey, { name: 'ECDSA', hash: 'SHA-256' })
       assertEquals(claims.iss, 'TEAM1')
@@ -104,6 +104,13 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
       assertEquals(google[0].headers.authorization, 'Bearer goog')
       await rest()
       assertEquals((await sql`select count(*)::int n from public.devices where token like 'dead%'`)[0].n, 0)
+    })
+    await t.step('notes from a call', async () => {
+      clear()
+      await say(a, '📋 CALL NOTES\n──\nprivate-ish')
+      assert(await until(() => apple.length === 1))
+      assertEquals(apple[0].body.aps.alert.body, 'sent notes from a call')
+      await until(() => google.length === 1)
     })
     await t.step('a call, and only one ring for two quick tries', async () => {
       clear()

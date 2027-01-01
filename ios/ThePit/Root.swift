@@ -59,7 +59,11 @@ final class Pit {
     func remind() { alerts.plan(today: day, closed: ledger.closing(day) != nil) }
 
     /// A notification about a chat was tapped.
-    func openRoom(_ id: UUID) {}
+    func openRoom(_ id: UUID) {
+        guard floor.home != nil else { return }
+        show(.floor)
+        floor.path = [.init(.chat(id))]
+    }
 
     func openCheckIn() {
         store.replace(accounts: ledger.rooms(on: day, last: checkIn.account?.name ?? store.previousPlan(to: day)?.account?.name))
@@ -135,6 +139,7 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { CallStrip() }
+        .overlay(alignment: .topTrailing) { CallPicture() }
         .overlay { if pit.calls.isOpen { CallView() } }
         .environment(pit)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)

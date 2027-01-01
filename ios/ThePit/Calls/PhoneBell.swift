@@ -166,7 +166,7 @@ extension PhoneBell: PKPushRegistryDelegate {
     nonisolated func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload, for type: PKPushType, completion: @escaping () -> Void) {
         let said = payload.dictionaryPayload
         MainActor.assumeIsolated {
-            let room = Room(id: (said["room"] as? String).flatMap(UUID.init) ?? UUID(), name: said["name"] as? String ?? "Someone", other: (said["from"] as? String)?.lowercased())
+            let room = Room(id: (said["room"] as? String).flatMap(UUID.init) ?? UUID(), name: (said["name"] as? String).map { $0.hasPrefix("@") ? String($0.dropFirst()) : $0 } ?? "Someone", other: (said["from"] as? String)?.lowercased())
             // The live line may have rung this already.
             if let now = calls?.call, now.room.id == room.id, known.contains(now.id) {
                 provider.reportNewIncomingCall(with: now.id, update: update(now)) { _ in completion() }

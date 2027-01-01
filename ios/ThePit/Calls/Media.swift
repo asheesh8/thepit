@@ -31,6 +31,7 @@ final class Media: Sound {
     @ObservationIgnored private var links: [String: Link] = [:]
     @ObservationIgnored private var screens: [String: Set<String>] = [:]
     @ObservationIgnored private var tone: AVAudioPlayer?
+    @ObservationIgnored private var stopped = false
     @ObservationIgnored private let stream = "pit-\(UUID().key)"
 
     init(routes: [Route]) {
@@ -133,6 +134,36 @@ final class Media: Sound {
         camera?.startCapture(with: device, format: format, fps: 24)
     }
 
+    #if DEBUG
+    /// Something to look at where there's no camera.
+    func pretend(_ picture: UIImage, mine isMine: Bool, screen: Bool = false) {
+        guard let image = picture.cgImage else { return }
+        let source = Self.factory.videoSource(), track = Self.factory.videoTrack(with: source, trackId: UUID().key), capturer = RTCVideoCapturer(delegate: source)
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, image.width, image.height, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
+        guard let buffer = made else { return }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)?
+            .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        if isMine { mine = track } else { pictures.append(Picture(person: "them", stream: track.trackId, track: track, isScreen: screen)) }
+        Task { [weak self] in
+            while self?.stopped == false {
+                let now = Int64(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+                source.capturer(capturer, didCapture: RTCVideoFrame(buffer: RTCCVPixelBuffer(pixelBuffer: buffer), rotation: ._0, timeStampNs: now))
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+    /// What has arrived from someone: WebRTC's own count.
+    func count(_ id: String, _ kind: String, _ what: String) async -> Int {
+        guard let connection = links[id]?.connection else { return 0 }
+        let report = await connection.statistics()
+        return report.statistics.values.filter { $0.type == "inbound-rtp" && $0.values["kind"] as? String == kind }.compactMap { ($0.values[what] as? NSNumber)?.intValue }.reduce(0, +)
+    }
+    #endif
+
     // MARK: Everyone else
 
     fileprivate func arrived(_ person: String, _ track: RTCVideoTrack, in stream: String) {
@@ -157,6 +188,7 @@ final class Media: Sound {
     }
 
     func stop() {
+        stopped = true
         ringing(false)
         camera?.stopCapture()
         camera = nil; mine = nil

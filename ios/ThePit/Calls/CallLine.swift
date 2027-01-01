@@ -83,7 +83,7 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
 
 /// Keeps one connection to each person in a call. The same rules as the website’s: of any two people, the one
 /// whose id comes first makes the offer, and gives way if both speak at once.
-@MainActor final class Line {
+@MainActor final class CallLine {
     let me: String
     private let send: (Signal) -> Void
     private let make: (_ id: String, _ news: @escaping @MainActor (PeerNews) -> Void) -> any Peer

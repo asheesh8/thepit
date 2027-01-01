@@ -20,7 +20,7 @@ struct NoticesView: View {
                         let new = notice.at.timeIntervalSince1970 > since
                         VStack(alignment: .leading, spacing: 6) {
                             Rule(faint: !new)
-                            Words([.mine("@" + notice.who), .app(notice.deed)], size: 26)
+                            Words([.mine(notice.who), .app(notice.deed)], size: 26)
                             if let words = notice.words, !words.isEmpty { Words([.mine("“\(words)”")], size: 20) }
                             Text(notice.at, format: .relative(presentation: .named)).font(.pitLabel(15))
                         }

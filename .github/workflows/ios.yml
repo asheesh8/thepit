@@ -20,9 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         # Each phone runs in three parts at once. A test class that isn't named here still runs, in the first part.
-        # [floor only] in a commit message runs the Floor's own tests on one iPhone, for a quick look.
+        # [floor only] or [calls only] in a commit message runs just those tests on one iPhone, for a quick look.
         include: >-
-          ${{ fromJSON(contains(github.event.head_commit.message, '[floor only]') && '[{"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
+          ${{ fromJSON(contains(github.event.head_commit.message, '[calls only]') && '[{"name": "iphone-17-calls", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/CallMediaTests -only-testing:ThePitUITests/CallScreenTests", "browser": true}]' || contains(github.event.head_commit.message, '[floor only]') && '[{"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
           {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
           {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
           {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"},
@@ -47,11 +47,17 @@ jobs:
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b >/dev/null
           xcrun simctl status_bar "$id" override --time 10:07 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+      # The phone in the simulator calls the website's own calling code in Chrome.
+      - name: Open browsers to call
+        if: ${{ !contains(matrix.tests, 'only-testing:ThePitUITests/FloorTests') && !contains(matrix.tests, 'only-testing:ThePitUITests/ScreensTests') || matrix.browser }}
+        run: BrowserCall/start.sh || { cat "$LOGS"/*.log; exit 1; }
+        env:
+          LOGS: ${{ runner.temp }}/browser
       - name: Test
         run: |
           set -o pipefail
           run() {
-            xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$SIM" ${{ matrix.tests }} -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|Test Case|TEST|failed|Executed|AUDIT"
+            xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$SIM" ${{ matrix.tests }} -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|Test Case|TEST|failed|Executed|AUDIT|BROWSER CALL"
           }
           # A slow machine sometimes never starts the test runner, so nothing is tested. Only that gets a second go.
           run || { grep -q "failed to initialize for UI testing" build.log && ! grep -q "Test Case.*failed" build.log && { rm -rf result.xcresult; xcrun simctl shutdown "$SIM"; xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b >/dev/null; run; }; }
@@ -86,7 +92,7 @@ jobs:
 
   # The version that would go to Apple, built without signing.
   release:
-    if: ${{ !contains(github.event.head_commit.message, '[floor only]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[floor only]') && !contains(github.event.head_commit.message, '[calls only]') }}
     runs-on: macos-26
     timeout-minutes: 30
     defaults:

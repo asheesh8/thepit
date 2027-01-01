@@ -108,9 +108,9 @@ language sql stable security definer set search_path = '' as $$
   )
   select d.token, d.kind, d.platform, d.app, d.is_test, d.user_id,
     case when m.is_call and m.room_type = 'dm' then 'ring' else 'tell' end,
-    m.room_id, m.user_id, '@' || s.username,
+    m.room_id, m.user_id, s.username,
     case when m.room_type = 'group' then m.room_title end,
-    case when m.is_call then 'started a call' else left(m.body, 300) end
+    case when m.is_call then 'started a call' when m.body like '📋 CALL NOTES%' then 'sent notes from a call' else left(m.body, 300) end
   from m
   join public.profiles s on s.id = m.user_id
   join people on people.id <> m.user_id

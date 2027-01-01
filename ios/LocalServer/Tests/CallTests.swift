@@ -199,7 +199,8 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
         let ear = two.calls.live!.join("messages:all", isPrivate: false, table: "live_room_messages")
         ear.onRow = { rows.append($0["body"] as? String ?? "") }
         #expect(await until { ear.joined })
-        try await Task.sleep(for: .seconds(2))
+        // On a server that has only just started, the first of these takes a few seconds to begin.
+        try await Task.sleep(for: .seconds(6))
         _ = try await Trader.call("rest/v1/live_room_messages", ["room_id": id.uuidString, "user_id": a.id.uuidString, "body": "took the sweep"], a.access)
         #expect(await until { rows == ["took the sweep"] })
     }

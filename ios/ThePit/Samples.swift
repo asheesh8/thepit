@@ -21,8 +21,10 @@ enum Samples {
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
         let account = Secrets(read: { nil }, save: { _ in true })
-        return Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger),
-                   floor: Floor(home: arguments.contains("-floor") ? PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), defaults: defaults) : nil, defaults: defaults))
+        let pit = Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger),
+                   floor: Floor(home: arguments.contains("-floor") ? PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), defaults: defaults) : nil, defaults: defaults), defaults: defaults)
+        if arguments.contains("-calls") { pretendCalls(pit, arguments) }
+        return pit
     }
 
     /// Stands in for ThePit's server in pictures. It knows one password and keeps nothing.
@@ -31,7 +33,15 @@ enum Samples {
         Server(address: URL(string: "https://example.invalid")!, key: "") { request in
             let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
             var reply: Any = [:] as [String: Any]
-            if request.url!.path.hasSuffix("token") {
+            if request.url!.path.hasSuffix("my_notices") {
+                func notice(_ kind: String, _ who: String, _ minutes: Double, _ symbol: String? = nil, _ words: String? = nil) -> [String: Any] {
+                    var row: [String: Any] = ["id": UUID().uuidString, "kind": kind, "who": who, "at": ISO8601DateFormatter().string(from: Clock.now.addingTimeInterval(-minutes * 60))]
+                    row["symbol"] = symbol; row["words"] = words
+                    return row
+                }
+                reply = [notice("comment", "marcus", 12, "MNQ", "You waited for the sweep. Good."), notice("props", "dee_trades", 40, "MNQ"),
+                         notice("callout", "kofi", 180, "MES", "That was a chase."), notice("follow", "lena_es", 1_500)]
+            } else if request.url!.path.hasSuffix("token") {
                 guard body["password"] as? String == "correct" else { return (Data(), 400) }
                 reply = ["access_token": "a", "refresh_token": "b", "expires_in": 3600, "user": ["id": UUID().uuidString, "email": body["email"]!]] as [String: Any]
             } else if let changes = body["changes"] as? [[String: Any]] {

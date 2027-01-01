@@ -3,7 +3,7 @@ import Foundation
 /// A conversation that can be called, and who it's with.
 struct Room: Equatable {
     var id: UUID
-    /// "@marco", or a group's name.
+    /// A username, or a group's name.
     var name: String
     var isGroup = false
     /// The other person in a direct message.
@@ -20,6 +20,18 @@ struct Route: Equatable {
     static let free = [Route(urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"])]
 }
 
+/// How calls show up among a chat's messages, the same on the website.
+enum CallWords {
+    static let started = "📞"
+    static let notes = "📋 CALL NOTES\n" + String(repeating: "─", count: 26) + "\n"
+
+    static func isCall(_ body: String) -> Bool { body.hasPrefix(started) }
+    /// The notes themselves, when a message is notes from a call.
+    static func notes(in body: String) -> String? { body.hasPrefix(notes) ? String(body.dropFirst(notes.count)) : nil }
+    /// One line for the list of chats.
+    static func short(_ body: String) -> String { isCall(body) ? "started a call" : notes(in: body).map { "Call notes: " + $0 } ?? body }
+}
+
 extension Server {
     /// Looks the room up instead of believing what an invitation says about it. Nil when I'm not in it.
     func room(_ id: UUID, _ session: Session) async throws -> Room? {
@@ -34,7 +46,7 @@ extension Server {
         guard row.room_type == "dm" else { return Room(id: id, name: row.title, isGroup: true) }
         let mine = row.host_id == session.user
         guard mine || row.dm_peer_id == session.user else { return nil }
-        return Room(id: id, name: "@" + ((mine ? row.peer : row.host)?.username ?? "someone"), other: (mine ? row.dm_peer_id : row.host_id)?.key)
+        return Room(id: id, name: (mine ? row.peer : row.host)?.username ?? "someone", other: (mine ? row.dm_peer_id : row.host_id)?.key)
     }
 
     func myName(_ session: Session) async throws -> String {
@@ -45,7 +57,14 @@ extension Server {
 
     /// The line in the chat that says a call started. It's also what rings a phone whose app is closed.
     func announce(_ room: Room, as name: String, _ session: Session) async throws {
-        let row = ["room_id": room.id.key, "user_id": session.user.key, "body": "📞 \(name) started a call. Tap to join."]
+        try await say("\(CallWords.started) \(name) started a call. Tap to join.", in: room, session)
+    }
+
+    /// What I wrote down during a call, in the same words the website uses.
+    func send(notes: String, to room: Room, _ session: Session) async throws { try await say(CallWords.notes + notes, in: room, session) }
+
+    private func say(_ body: String, in room: Room, _ session: Session) async throws {
+        let row = ["room_id": room.id.key, "user_id": session.user.key, "body": body]
         _ = try await ask("rest/v1/live_room_messages", body: JSONEncoder().encode(row), session)
     }
 

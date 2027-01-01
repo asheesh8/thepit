@@ -4,10 +4,18 @@ import WebRTC
 /// The call as a sentence. Faces and charts take the white page when someone shows them.
 struct CallView: View {
     @Environment(Pit.self) private var pit
+    @State private var writing = false
     private var calls: Calls { pit.calls }
 
     var body: some View {
         if let call = calls.call {
+            if writing, !isOver(call), call.stage != .incoming { NotesPage { writing = false } } else { talk(call) }
+        } else if let notes = calls.unsent.first {
+            KeptNotes(notes: notes)
+        }
+    }
+
+    private func talk(_ call: Calls.Call) -> some View {
             GeometryReader { screen in
                 VStack(spacing: 0) {
                     top(call)
@@ -18,7 +26,6 @@ struct CallView: View {
             }
             .foregroundStyle(Color.pit)
             .background(Color.white.ignoresSafeArea())
-        }
     }
 
     private func top(_ call: Calls.Call) -> some View {
@@ -43,7 +50,7 @@ struct CallView: View {
         let media = calls.sound as? Media
         let seen = media?.pictures ?? []
         if !seen.isEmpty || call.camera {
-            Pictures(seen: seen, mine: call.camera ? media?.mine : nil, front: media?.front ?? true)
+            CallPictures(seen: seen, mine: call.camera ? media?.mine : nil, front: media?.front ?? true)
                 .overlay(alignment: .topLeading) {
                     HStack(spacing: 0) { Text("\(call.room.name)  "); Elapsed(stage: call.stage) }
                         .font(.pitButton(18)).lineLimit(1)
@@ -86,18 +93,19 @@ struct CallView: View {
             toggle("Mute", on: call.muted) { calls.mute(!call.muted) }
             toggle("Speaker", on: call.loud) { calls.loud(!call.loud) }
             toggle("My camera", on: call.camera) { Task { await calls.camera(!call.camera) } }
+            toggle("Notes", on: !calls.notes.isEmpty, says: calls.notes.isEmpty ? "" : "written") { writing = true }
             if call.camera { Plain(label: "Turn the camera around") { (calls.sound as? Media)?.turnAround() } }
             Main(label: "Hang up") { calls.hangUp() }.padding(.vertical, 10)
         }
     }
 
-    private func toggle(_ label: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+    private func toggle(_ label: String, on: Bool, says: String? = nil, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(label).font(.pitBold(34)).tracking(-0.9)
                     Spacer()
-                    Text(on ? "on" : "off").font(on ? .pitButton(20) : .pitLabel(20))
+                    Text(says ?? (on ? "on" : "off")).font(on ? .pitButton(20) : .pitLabel(20))
                 }
                 .frame(minHeight: 56)
                 Rule(faint: true)
@@ -106,7 +114,7 @@ struct CallView: View {
         }
         .buttonStyle(Pressed())
         .accessibilityLabel(label)
-        .accessibilityValue(on ? "on" : "off")
+        .accessibilityValue(says ?? (on ? "on" : "off"))
     }
 }
 
@@ -125,7 +133,7 @@ private struct Elapsed: View {
 }
 
 /// A shared chart gets the whole page. Otherwise everyone shares it evenly, and I'm in the corner.
-private struct Pictures: View {
+private struct CallPictures: View {
     let seen: [Media.Picture]
     let mine: RTCVideoTrack?
     let front: Bool
@@ -176,6 +184,90 @@ struct CallStrip: View {
             }
             .buttonStyle(Pressed())
             .accessibilityIdentifier("call strip")
+        }
+    }
+}
+
+/// Where I write during the call. The call goes on.
+private struct NotesPage: View {
+    let done: () -> Void
+    @Environment(Pit.self) private var pit
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        @Bindable var calls = pit.calls
+        VStack(spacing: 0) {
+            TopBar(left: calls.call.map { "Notes, with \($0.room.name)" } ?? "Notes") { Button("Back to the call", action: done).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TextField("", text: $calls.notes, prompt: Text("What do I want to remember?").foregroundStyle(Color.pit.opacity(0.75)), axis: .vertical)
+                .font(.custom(PitFont.bold, size: 32, relativeTo: .title)).tracking(-0.8).tint(.pit)
+                .focused($focused)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
+                .accessibilityLabel("Call notes")
+                // A chat message holds 2,000, and the heading needs some of it.
+                .onChange(of: calls.notes) { _, new in if new.count > 1900 { calls.notes = String(new.prefix(1900)) } }
+            Text("Only I see this. After the call I can send it to the chat.").font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24).padding(.vertical, 14)
+        }
+        .foregroundStyle(Color.pit)
+        .background(Color.white.ignoresSafeArea())
+        .onAppear { focused = true }
+    }
+}
+
+/// After the call: the notes go to the chat or nowhere.
+private struct KeptNotes: View {
+    let notes: Calls.Notes
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        let calls = pit.calls
+        GeometryReader { screen in
+            VStack(spacing: 0) {
+                TopBar(left: "Call over") { EmptyView() }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Words([.app("While we talked I wrote"), .mine("“\(notes.words)”")], size: notes.words.count > 120 ? 32 : 52)
+                        if let problem = calls.problem { Words([.mine(problem)], size: 25) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                Tray(question: notes.room.isGroup ? "Everyone in \(notes.room.name) would see it." : "\(notes.room.name) would see it.") {
+                    Main(label: calls.sending ? "Sending" : "Send it to the chat") { Task { await calls.send(notes) } }.disabled(calls.sending)
+                    Plain(label: "Throw it away") { calls.throwAway(notes) }.padding(.vertical, 6)
+                }
+            }
+            .fitted(to: screen.size)
+        }
+        .foregroundStyle(Color.pit)
+        .background(Color.white.ignoresSafeArea())
+    }
+}
+
+/// Whoever is on camera stays in sight while I use the app. It can be dragged out of the way.
+struct CallPicture: View {
+    @Environment(Pit.self) private var pit
+    @State private var place = CGSize.zero
+    @GestureState private var pull = CGSize.zero
+
+    var body: some View {
+        if !pit.calls.isOpen, let seen = (pit.calls.sound as? Media)?.pictures, let picture = seen.first(where: \.isScreen) ?? seen.first {
+            let size = picture.isScreen ? CGSize(width: 190, height: 120) : CGSize(width: 104, height: 146)
+            Video(track: picture.track, whole: picture.isScreen)
+                .id(picture.id)
+                .frame(width: size.width, height: size.height)
+                .background(Color.pit)
+                .overlay { Rectangle().strokeBorder(Color.pit, lineWidth: 2) }
+                .contentShape(Rectangle())
+                .onTapGesture { pit.calls.isOpen = true }
+                .offset(x: place.width + pull.width, y: place.height + pull.height)
+                .gesture(DragGesture(minimumDistance: 8).updating($pull) { now, pull, _ in pull = now.translation }
+                    .onEnded { place.width += $0.translation.width; place.height += $0.translation.height })
+                .padding(.trailing, 20).padding(.top, 70)
+                .accessibilityElement().accessibilityLabel(picture.isScreen ? "Their screen" : "Their camera").accessibilityAddTraits(.isButton)
+                .accessibilityAction { pit.calls.isOpen = true }
         }
     }
 }
