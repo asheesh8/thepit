@@ -22,7 +22,7 @@ jobs:
         # Each phone runs in three parts at once. A test class that isn't named here still runs, in the first part.
         # [floor only] or [calls only] in a commit message runs just those tests on one iPhone, for a quick look.
         include: >-
-          ${{ fromJSON(contains(github.event.head_commit.message, '[calls only]') && '[{"name": "iphone-17-calls", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/CallMediaTests -only-testing:ThePitUITests/CallScreenTests", "browser": true}]' || contains(github.event.head_commit.message, '[floor only]') && '[{"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
+          ${{ fromJSON(contains(github.event.head_commit.message, '[calls only]') && '[{"name": "iphone-17-calls", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/CallMediaTests -only-testing:ThePitTests/ScreenPipeTests -only-testing:ThePitUITests/CallScreenTests", "browser": true}]' || contains(github.event.head_commit.message, '[floor only]') && '[{"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
           {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
           {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
           {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"},

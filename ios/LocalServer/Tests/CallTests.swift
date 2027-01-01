@@ -28,6 +28,7 @@ import Testing
     var onScreens: (Set<String>) -> Void = { _ in }
     func peer(_ id: String, _ news: @escaping @MainActor (PeerNews) -> Void) -> any Peer { PretendPeer(news) }
     func show(_ on: Bool) -> Bool { true }
+    func share(_ on: Bool) -> String { "screen" }
     func screen(_ id: String, _ stream: String, _ on: Bool) { onScreens(on ? [id] : []) }
     func forget(_ id: String) {}
     func audio(_ on: Bool) {}

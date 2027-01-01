@@ -34,6 +34,13 @@ import XCTest
         two.line.enter(); two.line.see(["a", "b"]); one.line.see(["a", "b"])
         await wait(20, "pictures both ways") { await one.frames(from: "b") > 3 && (await two.frames(from: "a")) > 3 }
         XCTAssertEqual(one.media.pictures.count, 1)
+        // One shares a screen, the way the recorder would hand it over.
+        one.line.share(one.media.share(true), true)
+        let picture = Samples.chart.jpegData(compressionQuality: 0.6)!, showing = Task { while !Task.isCancelled { one.media.take(screen: picture); try? await Task.sleep(for: .milliseconds(100)) } }
+        await wait(15, "the shared screen, known as one") { two.media.pictures.contains(where: \.isScreen) && two.media.pictures.count == 2 }
+        showing.cancel()
+        one.line.share(one.media.share(false), false)
+        await wait(15, "only the camera again") { two.media.pictures.map(\.isScreen) == [false] }
         two.line.leave(); two.media.stop()
         await wait(5, "the other side is gone") { one.media.pictures.isEmpty && one.line.peers.isEmpty }
         one.line.leave(); one.media.stop()

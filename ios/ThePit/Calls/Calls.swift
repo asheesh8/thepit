@@ -19,6 +19,8 @@ final class Calls {
         var muted = false
         var loud = false
         var camera = false
+        /// My screen is being shared.
+        var sharing = false
     }
 
     /// The parts that differ on a phone, in a simulator and in a test.
@@ -309,6 +311,17 @@ final class Calls {
         if on { loud(true) }
     }
 
+    /// The iPhone started or stopped recording my screen. Returns false when nobody is there to see it.
+    @discardableResult
+    func share(_ on: Bool) -> Bool {
+        guard call?.sharing != on else { return true }
+        guard let call, let sound, let line else { return false }
+        if on { guard case .talking = call.stage else { return false } }
+        self.call?.sharing = on
+        line.share(sound.share(on), on)
+        return true
+    }
+
     // MARK: Ending
 
     private func finish(_ why: String?) {
@@ -320,7 +333,7 @@ final class Calls {
         tools?.bell.end(now.id, end)
         guard let why else { call = nil; isOpen = !unsent.isEmpty; return }
         now.stage = .ended(why)
-        now.camera = false
+        now.camera = false; now.sharing = false
         call = now
         // A problem is worth reading, so the page opens for it. A call missed behind the phone's own ring isn't.
         wait(patience.said) { [weak self] in if self?.call?.id == now.id { self?.dismiss() } }
@@ -359,6 +372,8 @@ final class Calls {
     func peer(_ id: String, _ news: @escaping @MainActor (PeerNews) -> Void) -> any Peer
     /// Turns my camera on or off. False when there isn't one.
     func show(_ on: Bool) -> Bool
+    /// Adds my screen to the call or takes it out. Returns the name of its stream.
+    func share(_ on: Bool) -> String
     func screen(_ id: String, _ stream: String, _ on: Bool)
     func forget(_ id: String)
     /// The phone has given the call its audio, or taken it back.

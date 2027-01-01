@@ -5,6 +5,7 @@ import WebRTC
 struct CallView: View {
     @Environment(Pit.self) private var pit
     @State private var writing = false
+    @State private var presses = 0
     private var calls: Calls { pit.calls }
 
     var body: some View {
@@ -44,6 +45,11 @@ struct CallView: View {
         }
     }
 
+    /// Who else is in a group's call right now.
+    private func here(_ call: Calls.Call) -> [String] {
+        calls.people.subtracting([pit.sync.session?.user.key ?? ""]).map { call.room.names[$0] ?? "someone" }.sorted()
+    }
+
     private func isOver(_ call: Calls.Call) -> Bool { if case .ended = call.stage { true } else { false } }
 
     @ViewBuilder private func page(_ call: Calls.Call) -> some View {
@@ -62,6 +68,8 @@ struct CallView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     sentence(call)
                     if case .talking = call.stage { Elapsed(stage: call.stage).font(.pitBold(64)).tracking(-2).monospacedDigit() }
+                    if call.room.isGroup, case .talking = call.stage { Words([.app("With"), .mine(here(call).formatted(.list(type: .and).locale(Locale(identifier: "en_US"))) + ".")], size: 25) }
+                    if call.sharing { Words([.app("They can see"), .mine("my whole screen."), .app("My balance too, if I open it.")], size: 25) }
                     if call.muted { Words([.app("They can’t hear me.")], size: 25) }
                     if let problem = calls.problem { Words([.mine(problem)], size: 25) }
                 }
@@ -93,11 +101,17 @@ struct CallView: View {
             toggle("Mute", on: call.muted) { calls.mute(!call.muted) }
             toggle("Speaker", on: call.loud) { calls.loud(!call.loud) }
             toggle("My camera", on: call.camera) { Task { await calls.camera(!call.camera) } }
+            if pit.screenShare.isPossible, isTalking(call) {
+                toggle("My screen", on: call.sharing) { if call.sharing { pit.screenShare.stop() } else { presses += 1 } }
+                    .background(alignment: .trailing) { BroadcastButton(press: presses).frame(width: 44, height: 44) }
+            }
             toggle("Notes", on: !calls.notes.isEmpty, says: calls.notes.isEmpty ? "" : "written") { writing = true }
             if call.camera { Plain(label: "Turn the camera around") { (calls.sound as? Media)?.turnAround() } }
             Main(label: "Hang up") { calls.hangUp() }.padding(.vertical, 10)
         }
     }
+
+    private func isTalking(_ call: Calls.Call) -> Bool { if case .talking = call.stage { true } else { false } }
 
     private func toggle(_ label: String, on: Bool, says: String? = nil, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -145,9 +159,14 @@ private struct CallPictures: View {
             if shown.isEmpty, let mine {
                 Video(track: mine).scaleEffect(x: front ? -1 : 1).accessibilityLabel("My camera")
             } else {
+                let wide = shown.count > 3 ? 2 : 1
                 VStack(spacing: 2) {
-                    ForEach(shown) { picture in
-                        Video(track: picture.track, whole: picture.isScreen).accessibilityLabel(picture.isScreen ? "Their screen" : "Their camera")
+                    ForEach(0..<(shown.count + wide - 1) / wide, id: \.self) { row in
+                        HStack(spacing: 2) {
+                            ForEach(shown[(row * wide)..<min((row + 1) * wide, shown.count)]) { picture in
+                                Video(track: picture.track, whole: picture.isScreen).accessibilityLabel(picture.isScreen ? "Their screen" : "Their camera")
+                            }
+                        }
                     }
                 }
             }

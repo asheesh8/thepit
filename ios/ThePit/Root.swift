@@ -1,4 +1,5 @@
 import SwiftUI
+import WebRTC
 
 enum Tab: String, CaseIterable { case today = "Today", log = "Log", accounts = "Accounts", review = "Review", floor = "Floor" }
 
@@ -21,6 +22,8 @@ final class Pit {
     let ledger: Ledger
     let sync: Sync
     let calls: Calls
+    let screenShare: ScreenShare
+    let window = PictureWindow()
     let alerts: Alerts
     let floor: Floor
     var tab = Tab.today
@@ -35,6 +38,7 @@ final class Pit {
         self.sync = sync
         self.floor = floor
         calls = Calls(sync: sync, tools: tools)
+        screenShare = ScreenShare(calls: calls)
         alerts = Alerts(sync: sync, defaults: defaults)
         (tools?.bell as? PhoneBell)?.onAddress = { [alerts] in alerts.address(.call, $0) }
         // Here and not on a screen: a phone woken by a call shows none.
@@ -105,6 +109,12 @@ struct RootView: View {
     let pit: Pit
     @Environment(\.scenePhase) private var phase
 
+    /// What someone on the call is showing, a shared screen first.
+    private var theirs: RTCVideoTrack? {
+        let seen = (pit.calls.sound as? Media)?.pictures ?? []
+        return (seen.first(where: \.isScreen) ?? seen.first)?.track
+    }
+
     var body: some View {
         Group {
             switch pit.page {
@@ -139,6 +149,7 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { CallStrip() }
+        .background { PictureAnchor(window: pit.window, track: theirs, away: phase != .active) }
         .overlay(alignment: .topTrailing) { CallPicture() }
         .overlay { if pit.calls.isOpen { CallView() } }
         .environment(pit)

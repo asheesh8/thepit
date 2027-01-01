@@ -8,6 +8,8 @@ struct Room: Equatable {
     var isGroup = false
     /// The other person in a direct message.
     var other: String?
+    /// Who is in the chat, by id, for saying who has joined a group's call.
+    var names: [String: String] = [:]
 }
 
 /// One way to get a call through, as WebRTC wants it.

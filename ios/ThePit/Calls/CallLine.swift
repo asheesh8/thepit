@@ -97,6 +97,8 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
     private var offered: [String: Signal.Session] = [:]
     private var jobs: Task<Void, Never>?
     private var over = false
+    /// The stream my shared screen is in, told to everyone who comes in later too.
+    private var screen: String?
 
     var onState: (_ id: String, _ state: PeerState) -> Void = { _, _ in }
     var onScreen: (_ id: String, _ stream: String, _ on: Bool) -> Void = { _, _, _ in }
@@ -119,6 +121,15 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
         for peer in peers.values { peer.close() }
         peers = [:]
     }
+
+    /// Says that one of my streams is a screen, or that it's over.
+    func share(_ stream: String, _ on: Bool) {
+        screen = on ? stream : nil
+        send(Signal(from: me, on ? .screenStart(stream) : .screenStop(stream)))
+    }
+
+    /// My camera or screen came or went, so every connection gets what's missing.
+    func bring() { for peer in peers.values { peer.bring() } }
 
     /// Who is in the call, as the server sees it.
     func see(_ people: Set<String>) {
@@ -181,6 +192,7 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
         let id = signal.from
         switch signal.body {
         case .ready:
+            if let screen { send(Signal(from: me, to: id, .screenStart(screen))) }
             if let peer = peers[id], peer.state != .closed {
                 // They may have come in after my offer went out, and never heard it.
                 if !peer.settled, let session = offered[id] { send(Signal(from: me, to: id, .offer(session))) }

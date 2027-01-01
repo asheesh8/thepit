@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import SwiftUI
 import UIKit
 import WebRTC
@@ -23,6 +24,11 @@ final class Media: Sound {
     private(set) var pictures: [Picture] = []
     private(set) var mine: RTCVideoTrack?
     private(set) var front = true
+    /// My own screen, going out.
+    @ObservationIgnored private var screenTrack: RTCVideoTrack?
+    @ObservationIgnored private var screenSource: RTCVideoSource?
+    @ObservationIgnored private var screenStream = ""
+    private static let painter = DispatchQueue(label: "screen")
 
     @ObservationIgnored var onScreens: (Set<String>) -> Void = { _ in }
     @ObservationIgnored private let config: RTCConfiguration
@@ -93,6 +99,47 @@ final class Media: Sound {
         let there = Set(connection.senders.compactMap { $0.track?.trackId })
         if !there.contains(voice.trackId) { connection.add(voice, streamIds: [stream]) }
         if let mine, !there.contains(mine.trackId) { connection.add(mine, streamIds: [stream]) }
+        if let screenTrack, !there.contains(screenTrack.trackId) { connection.add(screenTrack, streamIds: [screenStream]) }
+    }
+
+    // MARK: My screen
+
+    func share(_ on: Bool) -> String {
+        if on {
+            screenStream = "screen-\(UUID().key)"
+            let source = Self.factory.videoSource(forScreenCast: true)
+            screenSource = source
+            screenTrack = Self.factory.videoTrack(with: source, trackId: screenStream)
+            for link in links.values { link.bring() }
+        } else if let track = screenTrack {
+            for link in links.values { for sender in link.connection.senders where sender.track?.trackId == track.trackId { link.connection.removeTrack(sender) } }
+            screenTrack = nil; screenSource = nil
+        }
+        return screenStream
+    }
+
+    /// One picture of my screen, as a JPEG.
+    func take(screen data: Data) {
+        guard let source = screenSource else { return }
+        Self.painter.async {
+            guard let file = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(file, 0, nil), let buffer = Self.paint(image) else { return }
+            let now = Int64(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+            source.capturer(RTCVideoCapturer(delegate: source), didCapture: RTCVideoFrame(buffer: RTCCVPixelBuffer(pixelBuffer: buffer), rotation: ._0, timeStampNs: now))
+        }
+    }
+
+    nonisolated private static func paint(_ image: CGImage) -> CVPixelBuffer? {
+        // Video wants even sides.
+        let width = image.width & ~1, height = image.height & ~1
+        var made: CVPixelBuffer?
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
+        guard let buffer = made else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+        CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: width, height: height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)?
+            .draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return buffer
     }
 
     // MARK: Cameras
@@ -131,6 +178,8 @@ final class Media: Sound {
         let formats = RTCCameraVideoCapturer.supportedFormats(for: device)
         func width(_ format: AVCaptureDevice.Format) -> Int32 { CMVideoFormatDescriptionGetDimensions(format.formatDescription).width }
         guard let format = formats.filter({ width($0) >= 640 }).min(by: { width($0) < width($1) }) ?? formats.last else { return }
+        // Keeps my camera on in the small window while I'm in another app, where the iPhone allows it.
+        if let session = camera?.captureSession, session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true }
         camera?.startCapture(with: device, format: format, fps: 24)
     }
 
@@ -139,14 +188,7 @@ final class Media: Sound {
     func pretend(_ picture: UIImage, mine isMine: Bool, screen: Bool = false) {
         guard let image = picture.cgImage else { return }
         let source = Self.factory.videoSource(), track = Self.factory.videoTrack(with: source, trackId: UUID().key), capturer = RTCVideoCapturer(delegate: source)
-        var made: CVPixelBuffer?
-        CVPixelBufferCreate(nil, image.width, image.height, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
-        guard let buffer = made else { return }
-        CVPixelBufferLockBaseAddress(buffer, [])
-        CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
-                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)?
-            .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        CVPixelBufferUnlockBaseAddress(buffer, [])
+        guard let buffer = Self.paint(image) else { return }
         if isMine { mine = track } else { pictures.append(Picture(person: "them", stream: track.trackId, track: track, isScreen: screen)) }
         Task { [weak self] in
             while self?.stopped == false {
@@ -191,7 +233,7 @@ final class Media: Sound {
         stopped = true
         ringing(false)
         camera?.stopCapture()
-        camera = nil; mine = nil
+        camera = nil; mine = nil; screenTrack = nil; screenSource = nil
         pictures = []; links = [:]
         UIDevice.current.isProximityMonitoringEnabled = false
         RTCAudioSession.sharedInstance().isAudioEnabled = false

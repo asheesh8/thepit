@@ -195,7 +195,8 @@ struct ChatView: View {
 
     private func call(_ chat: FloorChat) {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        Task { await pit.calls.start(Room(id: chat.id, name: chat.name, isGroup: chat.group, other: chat.group ? nil : chat.people.first?.id.key)) }
+        Task { await pit.calls.start(Room(id: chat.id, name: chat.name, isGroup: chat.group, other: chat.group ? nil : chat.people.first?.id.key,
+                                           names: Dictionary(chat.people.map { ($0.id.key, $0.name) }, uniquingKeysWith: { a, _ in a }))) }
     }
 
     // MARK: Keeping up
