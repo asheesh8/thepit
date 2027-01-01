@@ -81,4 +81,31 @@ final class MarketTests: XCTestCase {
         XCTAssertFalse(Releases.knows(TradingDay(date("2027-12-23T15:00:00Z"))))
         XCTAssertFalse(Releases.knows(TradingDay(date("2028-01-10T15:00:00Z"))))
     }
+
+    /// Today's row says something at any hour: the news, then the next session to open or close.
+    func testTheRowOnToday() {
+        XCTAssertEqual(plain(market("2027-01-15T15:07:00Z").row), "No big news today. London closes at 11:30 AM.")
+        XCTAssertEqual(plain(market("2027-01-12T07:20:00Z").row), "No big news today. London opens in 40 minutes.")
+        XCTAssertEqual(plain(market("2027-01-12T09:10:00Z").row), "No big news today. New York opens at 9:30 AM.")
+        XCTAssertEqual(plain(market("2027-01-12T20:50:00Z").row), "No big news today. New York closes at 4:00 PM.")
+        XCTAssertEqual(plain(market("2027-01-13T09:00:00Z").row), "CPI is at 8:30 AM. New York opens at 9:30 AM.")
+        XCTAssertEqual(plain(market("2027-01-13T13:05:00Z").row), "CPI in 25 minutes, at 8:30 AM.")
+        XCTAssertEqual(plain(market("2027-01-13T17:00:00Z").row), "Today’s big news is out. New York closes at 4:00 PM.")
+        XCTAssertEqual(plain(market("2028-01-11T17:00:00Z").row), "New York closes at 4:00 PM.", "It can’t call a day quiet without its dates")
+    }
+
+    func testSessionsInWords() {
+        let friday = market("2027-01-15T15:07:00Z")
+        XCTAssertEqual(Session.allCases.map { plain(friday.says($0).text) }, ["7:00 PM to 1:30 AM", "Open, closes 11:30 AM", "Open, closes 4:00 PM"])
+        XCTAssertEqual(Session.allCases.map { friday.says($0).open }, [false, true, true])
+        // Martin Luther King Jr. Day.
+        XCTAssertEqual(market("2027-01-18T15:07:00Z").says(.newYork).text, "Closed today")
+    }
+
+    func testTheNextBigDayHasAllOfIt() {
+        let now = date("2027-01-15T15:07:00Z")
+        let next = Releases.nextBigDay(after: TradingDay(now), now: now)
+        XCTAssertEqual(next.map(\.kind), [.fed, .fedTalk])
+        XCTAssertEqual(next.map(\.at), [date("2027-01-27T19:00:00Z"), date("2027-01-27T19:30:00Z")])
+    }
 }

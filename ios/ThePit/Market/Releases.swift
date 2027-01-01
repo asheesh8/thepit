@@ -104,4 +104,8 @@ enum Releases {
     /// The next big one still to come in this futures day.
     static func bigAhead(on day: TradingDay, now: Date) -> Release? { on(day).first { $0.kind.isBig && $0.at > now } }
     static func nextBig(after day: TradingDay, now: Date) -> Release? { all.first { $0.kind.isBig && $0.at > now && TradingDay($0.at) != day } }
+    /// Every big release of the next day that has one, such as the Fed's decision and its news conference.
+    static func nextBigDay(after day: TradingDay, now: Date) -> [Release] {
+        nextBig(after: day, now: now).map { on(TradingDay($0.at)).filter(\.kind.isBig) } ?? []
+    }
 }

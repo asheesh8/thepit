@@ -29,6 +29,23 @@ struct Market {
         return "\(next.session.rawValue) opens \(when(next.opens))."
     }
 
+    /// The row on Today: whether there's big news, then the next session to open or close.
+    var row: String {
+        if let urgent { return urgent }
+        let news = ahead ?? (Releases.on(day).contains(where: \.kind.isBig) ? "Today’s big news is out." : Releases.knows(day) ? "No big news today." : nil)
+        let opening = Session.allCases.map { (session: $0, opens: $0.next(after: now).opens) }.min { $0.opens < $1.opens }!
+        let closing = Session.allCases.compactMap { session in session.isOpen(at: now).map { (session: session, closes: $0.closes) } }.min { $0.closes < $1.closes }
+        var next = opening.opens <= now + 2 * Self.hour ? "\(opening.session.rawValue) opens in \(wait(opening.opens))." : "\(opening.session.rawValue) opens \(when(opening.opens))."
+        if let closing, closing.closes <= opening.opens { next = "\(closing.session.rawValue) closes \(when(closing.closes))." }
+        return [news, next].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// A session on the news page, in words: "Open, closes 11:30 AM", or its hours, or that it's closed today.
+    func says(_ session: Session) -> (text: String, open: Bool) {
+        if let hours = session.isOpen(at: now) { return ("Open, closes \(time(hours.closes))", true) }
+        return (session.hours(in: day).map { "\(time($0.opens)) to \(time($0.closes))" } ?? "Closed today", false)
+    }
+
     /// Big news still to come this futures day, however far off.
     var ahead: String? { Releases.bigAhead(on: day, now: now).map { "\($0.kind.name) is \(when($0.at))." } }
 
