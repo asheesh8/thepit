@@ -3,17 +3,30 @@ import { supabase } from '../lib/supabase'
 
 export default function RoomActionItems({ roomId, session, items, onRefresh, embedded = false }) {
   const [body, setBody] = useState('')
+  const [error, setError] = useState('')
 
   const add = async (event) => {
     event.preventDefault()
     if (!body.trim()) return
-    await supabase.from('live_room_action_items').insert({ room_id: roomId, user_id: session.user.id, body: body.trim() })
+    setError('')
+    const { error: addError } = await supabase.from('live_room_action_items').insert({ room_id: roomId, user_id: session.user.id, body: body.trim() })
+    if (addError) { setError(addError.message); return }
     setBody('')
     onRefresh?.({ kind: 'actions' })
   }
 
   const toggle = async (item) => {
-    await supabase.from('live_room_action_items').update({ is_done: !item.is_done, updated_at: new Date().toISOString() }).eq('id', item.id)
+    setError('')
+    const { data, error: toggleError } = await supabase
+      .from('live_room_action_items')
+      .update({ is_done: !item.is_done, updated_at: new Date().toISOString() })
+      .eq('id', item.id)
+      .select('id')
+    // No rows back means the database did not let this person change it.
+    if (toggleError || !data?.length) {
+      setError(toggleError?.message || 'Could not change that one. Only the person who added it can.')
+      return
+    }
     onRefresh?.({ kind: 'actions' })
   }
 
@@ -27,6 +40,9 @@ export default function RoomActionItems({ roomId, session, items, onRefresh, emb
           {item.is_done ? '[DONE] ' : '[ ] '} {item.body}
         </button>
       ))}
+      {error && (
+        <p role="alert" style={{ margin: '10px 0 0', fontFamily: 'Space Mono', fontSize: '9px', color: 'var(--red)', lineHeight: 1.6 }}>{error}</p>
+      )}
       <form onSubmit={add} style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
         <input value={body} onChange={event => setBody(event.target.value)} placeholder="next action..." style={{ flex: 1, background: 'var(--black)', border: '1px solid var(--border)', color: 'var(--text)', padding: '8px 10px', outline: 'none' }} />
         <button className="btn" style={{ padding: '8px 12px', fontSize: '9px' }}>ADD</button>

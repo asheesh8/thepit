@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import BacktestReflectionCard from '../components/BacktestReflectionCard'
 import BacktestReflectionComposer from '../components/BacktestReflectionComposer'
 import PinnedRulesPanel from '../components/PinnedRulesPanel'
@@ -34,8 +35,8 @@ export default function Backtesting({ session }) {
     setError('')
     const [{ data: strategyData, error: strategyError }, { data: entryData }, { data: reflectionData, error: reflectionError }] = await Promise.all([
       supabase.from('strategies').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false }),
-      supabase.from('entries').select('*, strategies(name)').eq('user_id', session.user.id).eq('trade_context', 'backtest').order('created_at', { ascending: false }),
-      supabase.from('backtest_reflections').select('*, strategies(name)').eq('user_id', session.user.id).order('created_at', { ascending: false }),
+      fetchAll(() => supabase.from('entries').select('*, strategies(name)').eq('user_id', session.user.id).eq('trade_context', 'backtest').order('created_at', { ascending: false }).order('id')),
+      fetchAll(() => supabase.from('backtest_reflections').select('*, strategies(name)').eq('user_id', session.user.id).order('created_at', { ascending: false }).order('id')),
     ])
     if (strategyError || reflectionError) setError(strategyError?.message || reflectionError?.message)
     setStrategies(strategyData || [])

@@ -54,7 +54,8 @@ import FloatingCall from './components/FloatingCall'
 import { CallProvider } from './contexts/CallContext'
 import Notifications from './pages/Notifications'
 import NewPassword from './pages/NewPassword'
-import { isPasswordReset, clearPasswordReset } from './lib/passwordReset'
+import DeadLinkNotice from './components/DeadLinkNotice'
+import { isPasswordReset, clearPasswordReset, getDeadLink } from './lib/passwordReset'
 import { primeDeviceNotificationPermission, registerDeviceNotifications } from './lib/deviceNotifications'
 
 function TransitionRoutes({ session }) {
@@ -91,7 +92,7 @@ function GuestRoutes() {
   return (
     <div key={location.pathname} className="page-enter">
       <Routes>
-        <Route path="/" element={<Landing />} />
+        <Route path="/" element={getDeadLink() ? <Navigate to="/auth" /> : <Landing />} />
         <Route path="/feed" element={<GuestFeed />} />
         <Route path="/auth" element={<Auth />} />
         <Route path="*" element={<Navigate to="/" />} />
@@ -142,6 +143,7 @@ export default function App() {
             <NotificationToast session={session} />
             <GlobalCallBanner session={session} />
             <FloatingCall />
+            <DeadLinkNotice />
             <TransitionRoutes session={session} />
           </WeeklyReviewGate>
         </DailyCheckInGate>

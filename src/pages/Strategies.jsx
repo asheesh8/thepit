@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/immutability, react-hooks/exhaustive-deps */
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import StrategyForm from '../components/StrategyForm'
 import StrategyCard from '../components/StrategyCard'
 import { EMPTY_STRATEGY } from '../lib/discipline'
@@ -24,8 +25,8 @@ export default function Strategies({ session }) {
     setError('')
     const [{ data: strategyData, error: strategyError }, { data: entryData }, { data: reflectionData }] = await Promise.all([
       supabase.from('strategies').select('*').eq('user_id', session.user.id).order('created_at', { ascending: false }),
-      supabase.from('entries').select('id, strategy_id').eq('user_id', session.user.id),
-      supabase.from('backtest_reflections').select('id, strategy_id').eq('user_id', session.user.id),
+      fetchAll(() => supabase.from('entries').select('id, strategy_id').eq('user_id', session.user.id).order('id')),
+      fetchAll(() => supabase.from('backtest_reflections').select('id, strategy_id').eq('user_id', session.user.id).order('id')),
     ])
 
     if (strategyError) setError(strategyError.message)

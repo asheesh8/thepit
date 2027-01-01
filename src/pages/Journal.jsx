@@ -7,10 +7,14 @@ import BadgeStrip from '../components/BadgeStrip'
 import { deriveBadgeKeys, persistEarnedBadges } from '../lib/discipline'
 import PinnedRulesPanel from '../components/PinnedRulesPanel'
 import { attachProfiles } from '../lib/profiles'
+import { fetchAll } from '../lib/fetchAll'
+import { withReactionCounts } from '../lib/reactions'
+import { removeUpload } from '../lib/uploads'
 
 export default function Journal({ session }) {
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [stats, setStats] = useState(null)
   const [badges, setBadges] = useState({ badgeKeys: [], currentStreak: 0 })
 
@@ -19,18 +23,24 @@ export default function Journal({ session }) {
   }, [])
 
   const loadEntries = async () => {
-    const { data } = await supabase
+    const { data, error: loadError } = await fetchAll(() => supabase
       .from('entries')
-      .select('*, strategies(name)')
+      .select('*, strategies(name), reactions(type, user_id)')
       .eq('user_id', session.user.id)
       .order('created_at', { ascending: false })
+      .order('id'))
+    if (loadError) {
+      setError(`Could not load your journal: ${loadError.message}`)
+      setLoading(false)
+      return
+    }
 
-    const all = await attachProfiles(data || [], 'id, username')
+    const all = (await attachProfiles(data, 'id, username')).map(entry => withReactionCounts(entry, session.user.id))
     setEntries(all)
 
     const [{ data: strategies }, { data: reflections }, { data: badgeRows }] = await Promise.all([
       supabase.from('strategies').select('id').eq('user_id', session.user.id),
-      supabase.from('backtest_reflections').select('*').eq('user_id', session.user.id),
+      fetchAll(() => supabase.from('backtest_reflections').select('*').eq('user_id', session.user.id).order('id')),
       supabase.from('user_badges').select('*').eq('user_id', session.user.id),
     ])
 
@@ -64,22 +74,31 @@ export default function Journal({ session }) {
       .update({ reflection: '', what_id_do_differently: '' })
       .eq('id', entry.id)
       .eq('user_id', session.user.id)
-      .select('*, strategies(name)')
+      .select('*, strategies(name), reactions(type, user_id)')
       .single()
     if (data) {
       const [entryWithProfile] = await attachProfiles([data], 'id, username')
-      setEntries(prev => prev.map(row => row.id === data.id ? entryWithProfile : row))
+      setEntries(prev => prev.map(row => row.id === data.id ? withReactionCounts(entryWithProfile, session.user.id) : row))
     }
   }
 
   const deleteEntry = async (entry) => {
     if (!window.confirm('Delete this entire journal entry? This removes the trade card, chart, comments, and reactions.')) return
-    const { error } = await supabase
+    setError('')
+    // The picture goes first. If that fails the trade is still here to try again,
+    // instead of a picture left online with nothing pointing to it.
+    const { error: fileError } = await removeUpload(entry.chart_url)
+    if (fileError) {
+      setError('Could not delete the chart picture, so the trade was kept. Try again.')
+      return
+    }
+    const { error: deleteError } = await supabase
       .from('entries')
       .delete()
       .eq('id', entry.id)
       .eq('user_id', session.user.id)
-    if (!error) loadEntries()
+    if (deleteError) setError(deleteError.message)
+    else loadEntries()
   }
 
   return (
@@ -118,9 +137,13 @@ export default function Journal({ session }) {
 
         <PinnedRulesPanel session={session} context="journal" variant="strip" />
 
+        {error && (
+          <p role="alert" style={{ marginBottom: '20px', fontFamily: 'Space Mono', fontSize: '10px', color: 'var(--red)', lineHeight: 1.6 }}>{error}</p>
+        )}
+
         {loading ? (
           <div style={{ textAlign: 'center', padding: '60px', fontFamily: 'Space Mono', fontSize: '11px', color: '#444440' }}>LOADING...</div>
-        ) : entries.length === 0 ? (
+        ) : entries.length === 0 && error ? null : entries.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px' }}>
             <div style={{ fontFamily: 'Bebas Neue', fontSize: '3rem', color: '#2a2a2a', marginBottom: '12px' }}>START THE WORK</div>
             <p style={{ fontFamily: 'Space Mono', fontSize: '11px', color: '#444440', marginBottom: '24px' }}>YOUR FIRST TRADE ENTRY CHANGES EVERYTHING</p>

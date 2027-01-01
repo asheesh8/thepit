@@ -273,7 +273,7 @@ export default function EntryCard({ entry, session, showActions = true, onDelete
 
       {/* chart image */}
       {entry.chart_url && (
-        <img src={entry.chart_url} alt="chart" style={{ width: '100%', maxHeight: '240px', objectFit: 'cover', marginBottom: '16px', border: '1px solid var(--border)' }} />
+        <img src={entry.chart_url} alt="chart" loading="lazy" style={{ width: '100%', maxHeight: '240px', objectFit: 'cover', marginBottom: '16px', border: '1px solid var(--border)' }} />
       )}
 
       {hasJournalNotes && (

@@ -1,18 +1,26 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase, functionErrorMessage } from '../lib/supabase'
 import { Link } from 'react-router-dom'
+import { clearDeadLink, getDeadLink } from '../lib/passwordReset'
+
+const DEAD_LINK_MESSAGES = {
+  reset: 'That reset link was already used or has expired. Enter your email to get a new one.',
+  other: 'That email link was already used or has expired. Try signing in.',
+}
 
 export default function Auth() {
-  const [mode, setMode] = useState('login') // login | signup | reset
+  const [mode, setMode] = useState(() => getDeadLink() === 'reset' ? 'reset' : 'login') // login | signup | reset
   const [identifier, setIdentifier] = useState('') // email or username for login
   const [email, setEmail] = useState('')           // email for signup + reset
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => DEAD_LINK_MESSAGES[getDeadLink()] || '')
   const [message, setMessage] = useState('')
   const canvasRef = useRef(null)
   const logoRef = useRef(null)
+
+  useEffect(() => clearDeadLink(), [])
 
   useEffect(() => {
     const canvas = canvasRef.current

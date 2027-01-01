@@ -1,8 +1,7 @@
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 
 export function useRealtimeNotifications(session, onNotification) {
-  const channelRef = useRef(null)
   const userId = session?.user?.id
 
   const notify = useCallback((n) => {
@@ -12,12 +11,16 @@ export function useRealtimeNotifications(session, onNotification) {
   useEffect(() => {
     if (!userId) return
 
-    const channel = supabase
-      .channel(`notifications:${userId}`)
+    // One channel each. The server turns down a whole channel when one of its
+    // tables isn't in the live list, which used to silence all three.
+    const listen = (name, event, handler) => supabase
+      .channel(`notifications:${userId}:${name}`)
+      .on('postgres_changes', event, handler)
+      .subscribe()
 
+    const channels = [
       // new DM / group message addressed to me
-      .on(
-        'postgres_changes',
+      listen('messages',
         { event: 'INSERT', schema: 'public', table: 'live_room_messages' },
         async (payload) => {
           const msg = payload.new
@@ -61,11 +64,10 @@ export function useRealtimeNotifications(session, onNotification) {
             roomId: msg.room_id,
           })
         }
-      )
+      ),
 
       // reaction on one of my entries
-      .on(
-        'postgres_changes',
+      listen('reactions',
         { event: 'INSERT', schema: 'public', table: 'reactions' },
         async (payload) => {
           const reaction = payload.new
@@ -96,11 +98,10 @@ export function useRealtimeNotifications(session, onNotification) {
             link: '/journal',
           })
         }
-      )
+      ),
 
       // someone started following me
-      .on(
-        'postgres_changes',
+      listen('follows',
         { event: 'INSERT', schema: 'public', table: 'follows' },
         async (payload) => {
           const follow = payload.new
@@ -119,14 +120,9 @@ export function useRealtimeNotifications(session, onNotification) {
             link: '/connections',
           })
         }
-      )
+      ),
+    ]
 
-      .subscribe()
-
-    channelRef.current = channel
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
+    return () => channels.forEach(channel => supabase.removeChannel(channel))
   }, [userId, notify])
 }

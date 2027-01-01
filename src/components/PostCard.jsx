@@ -3,10 +3,11 @@ import { supabase } from '../lib/supabase'
 import { Link } from 'react-router-dom'
 import Avatar from './Avatar'
 import { ensureProfile } from '../lib/ensureProfile'
+import { removeUpload } from '../lib/uploads'
 
 const haptic = (pattern = 10) => navigator.vibrate?.(pattern)
 
-export default function PostCard({ post, session }) {
+export default function PostCard({ post, session, onDeleted = null }) {
   const [comments, setComments] = useState([])
   const [showComments, setShowComments] = useState(false)
   const [commentText, setCommentText] = useState('')
@@ -51,6 +52,24 @@ export default function PostCard({ post, session }) {
     }
     if (data) setComments(prev => [...prev, data])
     setCommentText('')
+  }
+
+  const deletePost = async () => {
+    if (!window.confirm('Delete this post? This removes its comments and reactions too.')) return
+    setError('')
+    // Picture first, so a failure never leaves one online without its post.
+    const { error: fileError } = await removeUpload(post.media_url)
+    if (fileError) {
+      setError('Could not delete the picture, so the post was kept. Try again.')
+      return
+    }
+    const { error: deleteError } = await supabase
+      .from('posts')
+      .delete()
+      .eq('id', post.id)
+      .eq('user_id', session.user.id)
+    if (deleteError) setError(deleteError.message)
+    else onDeleted(post.id)
   }
 
   const handleReaction = async (type) => {
@@ -161,7 +180,20 @@ export default function PostCard({ post, session }) {
               </span>
             </div>
           </div>
-          <span className="tag" style={{ color: 'var(--dim)', fontSize: '9px', opacity: 0.5 }}>POST</span>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <span className="tag" style={{ color: 'var(--dim)', fontSize: '9px', opacity: 0.5 }}>POST</span>
+            {onDeleted && post.user_id === session.user.id && (
+              <button type="button" onClick={deletePost} className="entry-trash-btn" aria-label="Delete post" title="Delete post">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 6h18" />
+                  <path d="M8 6V4h8v2" />
+                  <path d="M6 6l1 15h10l1-15" />
+                  <path d="M10 10v7" />
+                  <path d="M14 10v7" />
+                </svg>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* body */}

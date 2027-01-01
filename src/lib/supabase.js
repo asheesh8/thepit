@@ -18,7 +18,7 @@ function createMissingBuilder() {
   ;[
     'select', 'insert', 'update', 'upsert', 'delete',
     'eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'or',
-    'order', 'limit', 'single', 'maybeSingle', 'match',
+    'order', 'limit', 'range', 'single', 'maybeSingle', 'match',
   ].forEach(method => {
     builder[method] = method === 'single' || method === 'maybeSingle' ? resolve : chain
   })

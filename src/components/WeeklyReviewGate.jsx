@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { getLocalDateKey } from '../lib/dateKeys'
 
 const GOAL_OPTIONS = [
   { key: 'pass_combine',       label: 'PASS THE COMBINE',    icon: '🎯' },
@@ -12,12 +13,12 @@ const GOAL_OPTIONS = [
 ]
 
 function getSundayKey() {
-  // Returns the ISO date string for the most recent (or current) Sunday
+  // Returns the local date of the most recent (or current) Sunday
   const d = new Date()
   // getDay() 0=Sun — today IS Sunday, use today
   const offset = d.getDay() // 0 if Sunday
   d.setDate(d.getDate() - offset)
-  return d.toISOString().slice(0, 10)
+  return getLocalDateKey(d)
 }
 
 export default function WeeklyReviewGate({ session, children }) {
@@ -39,13 +40,14 @@ export default function WeeklyReviewGate({ session, children }) {
 
   const checkReview = async () => {
     setLoading(true)
-    const { data } = await supabase
+    const { data, error: loadError } = await supabase
       .from('weekly_reviews')
       .select('id')
       .eq('user_id', session.user.id)
       .eq('week_start', weekStart)
       .maybeSingle()
-    setComplete(!!data)
+    // If reviews can't be read they can't be saved either, so let people in.
+    setComplete(!!data || !!loadError)
     setLoading(false)
   }
 
@@ -56,8 +58,9 @@ export default function WeeklyReviewGate({ session, children }) {
     setError('')
     const { error: insertError } = await supabase
       .from('weekly_reviews')
-      .upsert({ user_id: session.user.id, week_start: weekStart, goal_type: goal, intention: intention.trim() || null })
-    if (insertError) {
+      .insert({ user_id: session.user.id, week_start: weekStart, goal_type: goal, intention: intention.trim() || null })
+    // 23505: already saved this week, from another tab or device
+    if (insertError && insertError.code !== '23505') {
       setError(insertError.message)
       setSaving(false)
       return

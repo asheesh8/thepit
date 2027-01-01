@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { getMonthMatrix } from '../lib/calendar'
 import { toDateKey } from '../lib/discipline'
 
@@ -31,9 +32,9 @@ export default function ActivityCalendarWidget({ session }) {
     const end = new Date(year, month + 1, 0, 23, 59, 59).toISOString()
 
     const [{ data: entries }, { data: reflections }] = await Promise.all([
-      supabase.from('entries').select('id, symbol, pnl, created_at, is_public')
+      fetchAll(() => supabase.from('entries').select('id, symbol, pnl, created_at, is_public')
         .eq('user_id', session.user.id)
-        .gte('created_at', start).lte('created_at', end),
+        .gte('created_at', start).lte('created_at', end).order('id')),
       supabase.from('backtest_reflections').select('id, created_at, completed_follow_through')
         .eq('user_id', session.user.id)
         .gte('created_at', start).lte('created_at', end),

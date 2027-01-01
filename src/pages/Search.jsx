@@ -143,7 +143,7 @@ export default function Search({ session }) {
       return
     }
     setLoading(true)
-    const safe = clean.replace(/[,%{}()[\]]/g, ' ').replace(/\s+/g, ' ').trim()
+    const safe = clean.replace(/[,%{}()[\]\\"]/g, ' ').replace(/\s+/g, ' ').trim()
     const category = safe.split(' ')[0]
     if (!safe) {
       setResults([])

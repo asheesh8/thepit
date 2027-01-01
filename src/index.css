@@ -4385,3 +4385,31 @@ input, textarea, select {
     font-size: 18px;
   }
 }
+
+/* an emailed link that was already used, opened while signed in */
+.dead-link-notice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 9000;
+  width: min(440px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--gold);
+}
+
+.dead-link-notice p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.dead-link-notice .btn {
+  padding: 8px 14px;
+  font-size: 10px;
+}

@@ -13,6 +13,7 @@ import PinnedRulesPanel from '../components/PinnedRulesPanel'
 import ActivityCalendarWidget from '../components/ActivityCalendarWidget'
 import { usePullToRefresh } from '../hooks/usePullToRefresh'
 import { attachProfiles } from '../lib/profiles'
+import { withReactionCounts } from '../lib/reactions'
 
 const POLL_INTERVAL = 5000
 
@@ -102,12 +103,7 @@ export default function Feed({ session }) {
       return
     }
 
-    const processedEntries = entries.map(e => ({
-      ...e, _type: 'entry',
-      props_count:   e.reactions?.filter(r => r.type === 'props').length   || 0,
-      callout_count: e.reactions?.filter(r => r.type === 'callout').length || 0,
-      user_reaction: e.reactions?.find(r => r.user_id === session.user.id)?.type || null,
-    }))
+    const processedEntries = entries.map(e => ({ ...withReactionCounts(e, session.user.id), _type: 'entry' }))
 
     const processedPosts = posts.map(p => ({
       ...p, _type: 'post',
@@ -142,6 +138,10 @@ export default function Feed({ session }) {
 
   const handleNewPost = (post) => {
     setItems(prev => [{ ...post, _type: 'post', props_count: 0, callout_count: 0, user_reaction: null }, ...prev])
+  }
+
+  const handlePostDeleted = (id) => {
+    setItems(prev => prev.filter(item => item._type !== 'post' || item.id !== id))
   }
 
   const subFilters = [
@@ -259,7 +259,7 @@ export default function Feed({ session }) {
           ) : (
             items.map(item =>
               item._type === 'post'
-                ? <PostCard key={`post-${item.id}`} post={item} session={session} />
+                ? <PostCard key={`post-${item.id}`} post={item} session={session} onDeleted={handlePostDeleted} />
                 : item._type === 'backtest_reflection'
                   ? <BacktestReflectionCard key={`reflection-${item.id}`} reflection={item} session={session} showAuthor />
                   : <EntryCard key={`entry-${item.id}`} entry={item} session={session} />

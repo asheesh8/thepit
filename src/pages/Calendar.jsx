@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/immutability, react-hooks/exhaustive-deps */
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import CalendarMonth from '../components/CalendarMonth'
 import { summarizeReflectionsByDay, summarizeTradesByDay } from '../lib/calendar'
 import { toDateKey } from '../lib/discipline'
@@ -152,8 +153,8 @@ export default function Calendar({ session }) {
     setLoading(true)
     setError('')
     const [{ data: entryData, error: entryError }, { data: reflectionData, error: reflectionError }] = await Promise.all([
-      supabase.from('entries').select('*').eq('user_id', session.user.id),
-      supabase.from('backtest_reflections').select('*').eq('user_id', session.user.id),
+      fetchAll(() => supabase.from('entries').select('*').eq('user_id', session.user.id).order('id')),
+      fetchAll(() => supabase.from('backtest_reflections').select('*').eq('user_id', session.user.id).order('id')),
     ])
     if (entryError || reflectionError) setError(entryError?.message || reflectionError?.message)
     setEntries(entryData || [])
@@ -168,6 +169,7 @@ export default function Calendar({ session }) {
     setSelectedDay(null)
     setMonthDate(prev => {
       const next = new Date(prev)
+      next.setDate(1) // from the 31st, a month without one would be skipped
       next.setMonth(prev.getMonth() + delta)
       return next
     })

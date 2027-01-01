@@ -10,6 +10,8 @@ import ProfileStatsStrip from '../components/ProfileStatsStrip'
 import PublicStrategyPanel from '../components/PublicStrategyPanel'
 import MotivationVault from '../components/MotivationVault'
 import { attachProfiles } from '../lib/profiles'
+import { fetchAll } from '../lib/fetchAll'
+import { withReactionCounts } from '../lib/reactions'
 
 const CATEGORIES = ['mentorship', 'psychology', 'strategy', 'tools', 'other']
 const CATEGORY_COLORS = {
@@ -79,26 +81,21 @@ export default function Profile({ session }) {
     setFollowerCount(count || 0)
 
     // public entries
-    const { data: rawEntriesData } = await supabase
+    const { data: rawEntriesData } = await fetchAll(() => supabase
       .from('entries')
       .select('*, strategies(name), reactions(type, user_id)')
       .eq('user_id', prof.id)
       .eq('is_public', true)
       .order('created_at', { ascending: false })
+      .order('id'))
 
     const entriesData = await attachProfiles(rawEntriesData || [], 'id, username')
-    const processed = entriesData.map(entry => ({
-      ...entry,
-      props_count: entry.reactions?.filter(r => r.type === 'props').length || 0,
-      callout_count: entry.reactions?.filter(r => r.type === 'callout').length || 0,
-      user_reaction: entry.reactions?.find(r => r.user_id === session.user.id)?.type || null,
-    }))
-    setEntries(processed)
+    setEntries(entriesData.map(entry => withReactionCounts(entry, session.user.id)))
 
     const [{ data: allEntries }, { data: strategies }, { data: reflections }] = await Promise.all([
-      supabase.from('entries').select('*, strategies(name)').eq('user_id', prof.id),
+      fetchAll(() => supabase.from('entries').select('*, strategies(name)').eq('user_id', prof.id).order('id')),
       supabase.from('strategies').select('*').eq('user_id', prof.id),
-      supabase.from('backtest_reflections').select('*').eq('user_id', prof.id),
+      fetchAll(() => supabase.from('backtest_reflections').select('*').eq('user_id', prof.id).order('id')),
     ])
     setBadges(deriveBadgeKeys({ entries: allEntries || [], strategies: strategies || [], reflections: reflections || [] }))
     setProfileStats(calculateProfileStats({ entries: allEntries || [], strategies: strategies || [], reflections: reflections || [] }))
