@@ -1416,7 +1416,7 @@ create policy "Live topics can be sent to"
 -- =============================================================================
 -- SECTION 22C · CONTENT LIMITS
 -- =============================================================================
--- Usernames, picture and video links, text length and posting speed.
+-- Usernames, picture and video links, text length, posting speed and dates.
 -- Run after function-quotas.sql. Safe to re-run.
 -- Existing rows are left alone: each rule applies only to values that change.
 
@@ -1617,6 +1617,84 @@ begin
        execute function public.limit_posting_speed(%L)', r.name, r.per_minute);
   end loop;
 end $$;
+
+-- Dates ------------------------------------------------------------------------------
+
+-- The database sets when something was written. It never changes afterwards.
+-- Trades and strategies may be dated earlier, because a phone can send them later.
+-- A phone whose clock runs fast gets the current time, so its sync is not refused.
+create or replace function public.set_created_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    new.created_at := old.created_at;
+  elsif tg_argv[0] = 'earlier is fine' then
+    new.created_at := least(new.created_at, now());
+  else
+    new.created_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+-- Chats are sorted by updated_at, and empty rooms are found by last_seen.
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and (tg_op = 'INSERT' or new.updated_at is distinct from old.updated_at) then
+    new.updated_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.set_last_seen()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null then
+    new.last_seen := least(new.last_seen, now());
+  end if;
+  return new;
+end;
+$$;
+
+do $$
+declare r record;
+begin
+  for r in
+    select * from (values
+      ('posts', 'now'), ('comments', 'now'), ('post_comments', 'now'), ('callout_threads', 'now'),
+      ('callout_replies', 'now'), ('live_rooms', 'now'), ('live_room_messages', 'now'),
+      ('live_room_action_items', 'now'), ('reactions', 'now'), ('post_reactions', 'now'), ('follows', 'now'),
+      ('entries', 'earlier is fine'), ('strategies', 'earlier is fine'), ('backtest_reflections', 'earlier is fine')
+    ) as t(name, rule)
+    where to_regclass('public.' || t.name) is not null
+  loop
+    execute format('drop trigger if exists set_created_at on public.%I', r.name);
+    execute format(
+      'create trigger set_created_at before insert or update on public.%I
+       for each row execute function public.set_created_at(%L)', r.name, r.rule);
+  end loop;
+end $$;
+
+drop trigger if exists set_updated_at on public.live_rooms;
+create trigger set_updated_at before insert or update on public.live_rooms
+  for each row execute function public.set_updated_at();
+drop trigger if exists set_last_seen on public.live_room_presence;
+create trigger set_last_seen before insert or update on public.live_room_presence
+  for each row execute function public.set_last_seen();
 
 -- Cleanup is for signed-in users ---------------------------------------------
 
