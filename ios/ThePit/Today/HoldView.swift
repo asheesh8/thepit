@@ -60,9 +60,9 @@ struct HoldView: View {
             GeometryReader { area in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        Spacer(minLength: 8).frame(maxHeight: 84)
+                        Spacer(minLength: 8).frame(maxHeight: pit.calls.pictureOverApp == nil ? 84 : 8)
                         middle
-                        Spacer(minLength: 20)
+                        Spacer(minLength: 20).leavesRoomForCallPicture()
                         if pit.checkIn.signedAt != nil, let setup = pit.checkIn.waitingFor {
                             Hair()
                             BottomLine(symbol: .plan, name: "My plan", words: setup) { pit.page = .plan }
