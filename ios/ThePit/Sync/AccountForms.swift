@@ -132,7 +132,8 @@ struct SignUpView: View {
     @Environment(Pit.self) private var pit
     private enum Step { case name, rest, email }
     @State private var step = Step.name
-    @State private var name = ""
+    /// As typed. Changing it under someone's fingers loses letters, so the sentence above shows what it becomes.
+    @State private var wanted = ""
     @State private var typed = ""
     @State private var password = ""
     @State private var problem: String?
@@ -140,6 +141,7 @@ struct SignUpView: View {
     @FocusState private var focus: Place?
     private enum Place { case name, email, password }
 
+    private var name: String { Sync.username(wanted) }
     private var email: String { typed.trimmingCharacters(in: .whitespaces) }
     private var ready: Bool { email.contains("@") && !password.isEmpty && !working }
 
@@ -148,9 +150,8 @@ struct SignUpView: View {
         case .name:
             Asking(left: "New account", cancel: done, phrases: [.app("Call me"), name.isEmpty ? .blank : .mine(name)], largest: 84) {
                 Tray(question: problem ?? "Other traders see this name on the website. Letters, numbers and _.") {
-                    Field { TextField("", text: $name, prompt: hint("Username")) }
+                    Field { TextField("", text: $wanted, prompt: hint("Username")) }
                         .textContentType(.username).keyboardType(.asciiCapable).submitLabel(.next)
-                        .onChange(of: name) { _, new in name = Sync.username(new) }
                         .focused($focus, equals: .name).onSubmit(check).accessibilityLabel("Username")
                     Main(label: working ? "Checking" : name.count < 3 ? "At least 3 letters" : "Next", action: check).disabled(name.count < 3 || working).padding(.vertical, 12)
                 }
