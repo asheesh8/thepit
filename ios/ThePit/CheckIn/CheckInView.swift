@@ -61,6 +61,7 @@ struct CheckInView: View {
                         .padding(.horizontal, 24)
                         .padding(.bottom, 20)
                 }
+                if step == .setup, !choosingEntry { MarketWarning(day: checkIn.day) }
                 tray(step).environment(\.pitScale, min(1, max(0.7, screen.size.height / 780)))
                     .environment(\.pitWidth, screen.size.width - 48)
             }

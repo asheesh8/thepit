@@ -27,6 +27,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(spacing: 0) {
                         row("Add a habit question", pit.store.habit?.name.lowercased() ?? "off") { pit.page = .habit }
+                        row("Market news", "") { pit.page = .market }
                         row("Learn to journal", "") { pit.page = .learn }
                         if pit.sync.server != nil {
                             row("\(Bundle.main.appName) account", pit.sync.isOn ? "on" : pit.sync.trouble == .signedOut ? "signed out" : "off") { pit.page = .sync }

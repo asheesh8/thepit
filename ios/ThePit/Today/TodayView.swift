@@ -22,10 +22,15 @@ struct TodayView: View {
             TopBar(left: pit.day.name) { signed }
         } content: {
             // The note shows in full or not at all: smaller on a short iPhone, gone when the text is very large.
-            ViewThatFits(in: .vertical) {
-                standing(state, tight: false, note: true)
-                standing(state, tight: true, note: true)
-                ScrollView { standing(state, tight: false, note: false) }.scrollBounceBehavior(.basedOnSize)
+            // The market line goes before the note does, unless big news is close.
+            TimelineView(.periodic(from: .now, by: 20)) { _ in
+                let market = Market(day: pit.day, now: Clock.now)
+                ViewThatFits(in: .vertical) {
+                    standing(state, tight: false, note: true, market: market)
+                    standing(state, tight: true, note: true, market: market)
+                    standing(state, tight: true, note: true, market: market, onlyUrgent: true)
+                    ScrollView { standing(state, tight: false, note: false, market: market) }.scrollBounceBehavior(.basedOnSize)
+                }
             }
         } panel: {
             Text("Just traded? Tell me how it went.").font(.pitLabel(16)).padding(.bottom, 4)
@@ -41,18 +46,23 @@ struct TodayView: View {
         }
     }
 
-    private func standing(_ state: DayState, tight: Bool, note: Bool) -> some View {
+    private func standing(_ state: DayState, tight: Bool, note: Bool, market: Market, onlyUrgent: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: tight ? 10 : 18) {
             Huge(text: state.left.dollars, largest: tight ? 124 : 176).padding(.top, tight ? 0 : 10)
             Words(meaning(state), size: tight ? 30 : 38)
             Rule().padding(.top, tight ? 2 : 10)
             Words(reminder, size: tight ? 22 : 26)
-            if let account = state.account, account.rule == .unknown {
+            // One small line at most, and big news within the hour comes first.
+            if let urgent = market.urgent {
+                MarketLine(text: urgent)
+            } else if let account = state.account, account.rule == .unknown {
                 Button { pit.page = .rules(account.id) } label: {
                     Words([.app("I don’t know how \(account.name)’s limit moves, so I can’t warn you before it fails."), .mine("Tell me its rules.")], size: 19)
                 }
                 .buttonStyle(Pressed())
-            } else if let warning = warning(state) { Words([.app(warning)], size: 19) }
+            } else if let warning = warning(state) {
+                Words([.app(warning)], size: 19)
+            } else if !onlyUrgent { MarketLine(text: market.line) }
             if note, let last = pit.ledger.noteForToday(pit.day) {
                 Spacer(minLength: tight ? 2 : 20)
                 Text(last.day == pit.day.previous ? "Last session I told myself" : "On \(last.day.short) I told myself").font(.pitLabel(16))
