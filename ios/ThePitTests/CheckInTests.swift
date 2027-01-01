@@ -28,16 +28,50 @@ final class CheckInTests: XCTestCase {
     }
 
     func testWholeSentence() {
-        XCTAssertEqual(full().plainText, "I slept 5 to 6 hours. I’m tired. I want to make back a loss. I argued with someone and made it right. I’m sober and well. Topstep 50K has $700 left. I stop at $300 or 2 trades. I’m waiting for a sweep of Asia high, then a 5-minute entry. If I lose two in a row, I walk away for 15 minutes.")
+        XCTAssertEqual(full().plainText, "I slept 5 to 6 hours. I’m tired. I want to make back a loss. I argued with someone and made it right. I’m sober and well. I’m waiting for a sweep of Asia high, then a 5-minute entry. Topstep 50K has $700 left. I stop at $300 or 2 trades. If I lose two in a row, I walk away for 15 minutes.")
         XCTAssertNil(full().nextStep)
     }
 
-    func testNotTradingSkipsThePromise() {
+    func testNotTradingSkipsTheMoney() {
         var c = full()
-        c.promise = nil
+        c.account = nil; c.stop = nil; c.promise = nil
         c.answer(setup: .none)
         XCTAssertNil(c.nextStep)
-        XCTAssertTrue(c.plainText.hasSuffix("I’m not trading today."))
+        XCTAssertTrue(c.plainText.hasSuffix("I’m sober and well. I’m not trading today."))
+    }
+
+    func testNotSoberOrWellIsAnsweredBack() {
+        for body in [CheckIn.Body.drinking, .high, .sick] {
+            var c = full()
+            c.answer(body: body)
+            XCTAssertEqual(c.nextStep, .body)
+            c.keptGoingAfterBody = true
+            XCTAssertNil(c.nextStep)
+        }
+        var c = CheckIn(day: TradingDay(), sleep: .under5, mood: .tired, push: .nothing, argument: .no)
+        c.answer(body: .sick)
+        c.sitOut()
+        XCTAssertNil(c.nextStep)
+        XCTAssertTrue(c.plainText.hasSuffix("I’m sick. I’m not trading today."))
+    }
+
+    func testOneTradeADaySkipsThePromise() {
+        var c = full()
+        c.promise = nil
+        XCTAssertEqual(c.nextStep, .promise)
+        c.stop = .init(loss: 300, trades: 1)
+        XCTAssertNil(c.nextStep)
+    }
+
+    func testADayOffDoesNotReplaceTheLastPlan() {
+        let defaults = UserDefaults(suiteName: "tests")!
+        defaults.removePersistentDomain(forName: "tests")
+        let store = Store(defaults: defaults), plan = full()
+        store.sign(plan)
+        var off = CheckIn(day: TradingDay(date("2027-01-04T15:00:00Z")))
+        off.answer(setup: .none)
+        store.sign(off)
+        XCTAssertEqual(store.previousPlan(to: TradingDay(date("2027-01-05T15:00:00Z"))), plan)
     }
 
     func testSetupWithoutALevel() {
@@ -71,7 +105,7 @@ final class CheckInTests: XCTestCase {
     func testParagraphsNeverChangeTheWords() {
         let c = full(), three = c.sentence(paragraphs: true)
         XCTAssertEqual(three.spoken, c.plainText)
-        XCTAssertEqual(three.filter(\.startsParagraph).map(\.text), ["Topstep 50K has", "I’m waiting for"])
+        XCTAssertEqual(three.filter(\.startsParagraph).map(\.text), ["I’m waiting for", "Topstep 50K has"])
     }
 
     func testLessRoomAsksForTheStopAgain() {
@@ -132,11 +166,13 @@ final class CheckInTests: XCTestCase {
     func testSentenceFitsAndFontsAreInstalled() {
         for name in [PitFont.regular, PitFont.medium, PitFont.bold] { XCTAssertNotNil(UIFont(name: name, size: 20), name) }
         var c = full()
-        c.push = .missingOut; c.body = .off
+        c.push = .missingOut; c.body = .drinking; c.keptGoingAfterBody = true
         c.answer(setup: .failedBreakout); c.level = .newYorkHigh
         let area = CGSize(width: 331, height: 500)
         let layout = SentenceLayout(c.sentence(paragraphs: true), in: area, largest: 42)
         XCTAssertLessThanOrEqual(layout.height, area.height)
         XCTAssertTrue(layout.words.allSatisfy { $0.x + $0.width <= area.width + 0.5 })
+        let large = SentenceLayout(c.sentence(), in: CGSize(width: 331, height: 200), largest: 42, floor: 36)
+        XCTAssertEqual(large.size, 36)
     }
 }

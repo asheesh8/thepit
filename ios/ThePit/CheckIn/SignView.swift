@@ -6,8 +6,6 @@ struct SignView: View {
     let change: (CheckIn.Step) -> Void
     let sign: () -> Void
     @State private var holding = false
-    /// They let go early, so offer a way that needs no holding.
-    @State private var letGo = false
     @Environment(\.accessibilityReduceMotion) private var still
     private let seconds = 1.2
 
@@ -37,13 +35,10 @@ struct SignView: View {
                 .padding(.trailing, 20)
                 .padding(.top, 6)
                 .padding(.bottom, 8)
-            // Its space is always kept, so the sentence never moves.
+            // For anyone who can't hold.
             Button("Can’t hold? Tap here to sign", action: sign)
                 .font(.pitLabel(17))
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .opacity(letGo ? 1 : 0)
-                .disabled(!letGo)
-                .accessibilityHidden(!letGo)
             Text(label)
                 .font(.pitBold(30))
                 .tracking(-0.7)
@@ -53,7 +48,6 @@ struct SignView: View {
                 .background(Color.pit.ignoresSafeArea(edges: .bottom))
                 .contentShape(Rectangle())
                 .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: sign) { now in
-                    if holding, !now { letGo = true }
                     holding = now
                 }
                 .accessibilityElement()
@@ -97,7 +91,7 @@ struct SignedView: View {
                 .padding(.top, 6)
                 .padding(.bottom, 8)
             // The same height as the page they signed, so the words stay where they were.
-            Main(label: "Start the day", action: done)
+            Main(label: checkIn.notTrading ? "Done" : "Start the day", action: done)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 10)
                 .frame(height: 48 + 76, alignment: .bottom)

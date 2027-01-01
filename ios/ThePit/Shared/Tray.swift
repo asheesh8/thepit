@@ -98,30 +98,36 @@ struct Pressed: ButtonStyle {
     }
 }
 
-/// A big number with minus and plus. Hold to go faster.
+/// A big number with minus and plus. Hold to go faster, or tap the number to type it.
 struct Counter: View {
     let value: Int
     let shown: String
     let caption: String
     let step: Int
     let range: ClosedRange<Int>
+    let type: () -> Void
     let set: (Int) -> Void
     @Environment(\.pitScale) private var scale
     @Environment(\.pitWidth) private var width
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BigNumber(text: shown, size: 78 * max(scale, 0.75), width: width / 2 - 14)
+            Button(action: type) {
+                BigNumber(text: shown, size: 78 * max(scale, 0.75), width: width / 2 - 14).contentShape(Rectangle())
+            }
+            .buttonStyle(Pressed())
+            .accessibilityLabel("Type \(caption), now \(shown)")
+            .accessibilityIdentifier("type \(caption)")
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Text(caption).font(.pitLabel(16)).lineLimit(1).minimumScaleFactor(0.7)
                 // Keeps the line as tall when the caption shrinks, so both pairs of buttons stay level.
                 Text(verbatim: "\u{200B}").font(.pitLabel(16)).accessibilityHidden(true)
             }
-            HStack(spacing: 30) {
+            HStack(spacing: 8) {
                 button("minus", by: -step, "Lower")
                 button("plus", by: step, "Raise")
             }
-            .padding(.leading, -10)
+            .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
@@ -129,7 +135,10 @@ struct Counter: View {
 
     private func button(_ symbol: String, by change: Int, _ verb: String) -> some View {
         Button { set(min(max(value + change, range.lowerBound), range.upperBound)) } label: {
-            Image(systemName: symbol).font(.system(size: 25, weight: .bold)).frame(width: 48, height: 54).contentShape(Rectangle())
+            Image(systemName: symbol).font(.system(size: 25, weight: .bold))
+                .frame(maxWidth: .infinity, minHeight: max(50, 60 * scale))
+                .overlay { Rectangle().strokeBorder(.white, lineWidth: 2) }
+                .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
         .buttonRepeatBehavior(.enabled)

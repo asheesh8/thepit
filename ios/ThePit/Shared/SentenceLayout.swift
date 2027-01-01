@@ -24,10 +24,11 @@ struct SentenceLayout {
 
     static func lineHeight(_ size: CGFloat) -> CGFloat { size * (size >= 76 ? 0.95 : size >= 50 ? 0.99 : 1.03) }
 
-    init(_ phrases: [Phrase], in area: CGSize, largest: CGFloat) {
+    /// With a `floor`, the sentence stays at least that large and may be taller than the space.
+    init(_ phrases: [Phrase], in area: CGSize, largest: CGFloat, floor: CGFloat = SentenceLayout.smallest) {
         var size = largest
         var result = Self.place(phrases, width: area.width, size: size)
-        while size > Self.smallest, result.height > area.height || result.tooWide {
+        while size > Self.smallest, result.tooWide || (size > floor && result.height > area.height) {
             size -= 1
             result = Self.place(phrases, width: area.width, size: size)
         }
@@ -75,21 +76,36 @@ struct SentenceView: View {
     let phrases: [Phrase]
     let largest: CGFloat
     let ink: Color
+    /// At the largest text sizes, keep the words large and scroll the earlier ones up out of the way.
+    var scrolls = false
     var change: ((CheckIn.Step) -> Void)?
+
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GeometryReader { area in
-            let layout = SentenceLayout(phrases, in: area.size, largest: largest)
+            let floor = scrolls && textSize.isAccessibilitySize ? min(36, largest) : SentenceLayout.smallest
+            let layout = SentenceLayout(phrases, in: area.size, largest: largest, floor: floor)
+            let over = layout.height > area.size.height
+            let line = SentenceLayout.lineHeight(layout.size)
+            let tail = layout.size * 0.1
+            // Whole lines only, so no line is cut in half at the top.
+            let shown = over && scrolls ? max(1, ((area.size.height - tail) / line).rounded(.down)) * line + tail * 0.3 : area.size.height
             ScrollView {
                 ZStack(alignment: .topLeading) {
                     ForEach(layout.words) { word in
                         if word.isBlank { blank(word, layout.size) } else { text(word, layout.size) }
                     }
                 }
-                .frame(width: area.size.width, height: layout.height, alignment: .topLeading)
+                .frame(width: area.size.width, height: layout.height + (over ? tail : 0), alignment: .topLeading)
             }
-            .scrollDisabled(layout.height <= area.size.height)
+            .defaultScrollAnchor(over && scrolls ? .bottom : .top)
+            .scrollDisabled(!over)
+            .id(over ? phrases.spoken : "")
+            .frame(height: shown)
             .scrollIndicators(.hidden)
+            // The tails of g, p and y reach a little below the last line.
+            .scrollClipDisabled(!over)
         }
         .foregroundStyle(ink)
         .accessibilityElement(children: .ignore)

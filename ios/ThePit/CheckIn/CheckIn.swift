@@ -43,8 +43,15 @@ struct CheckIn: Codable, Equatable {
     }
 
     enum Body: String, Codable, CaseIterable {
-        case fine, off
-        var label: String { self == .fine ? "sober and well" : "drinking, smoking or sick" }
+        case fine, drinking, high, sick
+        var label: String {
+            switch self {
+            case .fine: "sober and well"
+            case .drinking: "hungover or drinking"
+            case .high: "high"
+            case .sick: "sick"
+            }
+        }
     }
 
     struct Stop: Codable, Equatable {
@@ -106,6 +113,8 @@ struct CheckIn: Codable, Equatable {
     /// The same, after the reply to wanting to make back a loss. Missing from check-ins saved before it existed.
     var keptGoingAfterLoss: Bool?
     var body: Body?
+    /// They read "Sit this one out" and chose to trade anyway.
+    var keptGoingAfterBody: Bool?
     /// The habit they chose to be asked about, if any.
     var habit: Habit?
     var habitAnswer: Habit.Answer?
@@ -118,7 +127,7 @@ struct CheckIn: Codable, Equatable {
     var signedAt: Date?
 
     enum Step: String, Codable, CaseIterable {
-        case sleep, mood, push, argument, body, habit, room, stop, setup, level, promise
+        case sleep, mood, push, argument, body, habit, setup, level, room, stop, promise
 
         var name: String {
             switch self {
@@ -139,13 +148,16 @@ struct CheckIn: Codable, Equatable {
 
     var notTrading: Bool { setup == CheckIn.Setup.none }
 
-    /// Questions that apply, given the answers so far.
+    /// Questions that apply, given the answers so far. The setup comes before the money, so a day with
+    /// no trade ends there.
     var steps: [Step] {
         Step.allCases.filter {
             switch $0 {
             case .habit: habit != nil
             case .level: setup?.needsLevel ?? false
-            case .promise: !notTrading
+            case .room, .stop: !notTrading
+            // With one trade allowed there is no losing two in a row.
+            case .promise: !notTrading && stop?.trades != 1
             default: true
             }
         }
@@ -157,7 +169,7 @@ struct CheckIn: Codable, Equatable {
         case .mood: mood != nil
         case .push: push != nil && !needsReply(.push)
         case .argument: argument != nil && !needsReply(.argument)
-        case .body: body != nil
+        case .body: body != nil && !needsReply(.body)
         case .habit: habitAnswer != nil
         case .room: account != nil
         case .stop: stop != nil
@@ -172,6 +184,7 @@ struct CheckIn: Codable, Equatable {
         switch step {
         case .push: push == .loss && keptGoingAfterLoss != true
         case .argument: argument == .notRight && !keptGoing
+        case .body: body != nil && body != .fine && keptGoingAfterBody != true
         default: false
         }
     }
@@ -186,6 +199,17 @@ struct CheckIn: Codable, Equatable {
     mutating func answer(argument value: Argument) {
         argument = value
         keptGoing = false
+    }
+
+    mutating func answer(body value: Body) {
+        body = value
+        keptGoingAfterBody = nil
+    }
+
+    /// They read "Sit this one out" and agreed.
+    mutating func sitOut() {
+        keptGoingAfterBody = true
+        answer(setup: .none)
     }
 
     /// Changing the account can leave less room than the stop allows, so the stop is asked again.
