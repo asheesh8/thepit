@@ -7,8 +7,8 @@ enum FloorPage: Hashable {
     case seen
     case chat(UUID), newChat
     case write, share(UUID), report(Reported)
-    case needs, need(UUID), askNeed
-    case shelf(UUID, name: String), addLink
+    case communityNeeds, featureRequest(UUID), askForFeature
+    case resourceLinks(of: UUID, name: String), addResourceLink
 }
 
 /// What the Floor shows, and where on it the trader is.
@@ -38,8 +38,9 @@ final class Floor {
     }
 
     let home: FloorHome?
-    /// Community Needs, whys and lists of links.
-    let extras: Extras
+    let communityNeeds: CommunityNeeds
+    /// Whys and links on people's pages.
+    let profileDetails: ProfileDetailsStore
     var path: [Stop] = []
     var scope = Scope.everyone
     private(set) var me: FloorMe?
@@ -60,7 +61,8 @@ final class Floor {
 
     init(home: FloorHome?, defaults: UserDefaults = .standard) {
         self.home = home
-        extras = Extras(home)
+        communityNeeds = CommunityNeeds(service: home?.communityNeeds)
+        profileDetails = ProfileDetailsStore(service: home?.profileDetails)
         self.defaults = defaults
         read = defaults.dictionary(forKey: "floor.read") as? [String: Double] ?? [:]
     }
@@ -87,10 +89,10 @@ final class Floor {
         case .blocked: return "People I blocked"
         case .me, .seen: return "My page"
         case .chat(let id): return chats?.first { $0.id == id }?.name ?? "Chat"
-        case .needs: return "Community Needs"
-        case .need: return "This request"
-        case .shelf(let id, let name): return id == me?.id ? "What shaped me" : "What shaped \(name)"
-        case .callOut, .newChat, .write, .share, .report, .askNeed, .addLink: return base
+        case .communityNeeds: return "Community Needs"
+        case .featureRequest: return "This request"
+        case .resourceLinks(let id, let name): return id == me?.id ? "What shaped me" : "What shaped \(name)"
+        case .callOut, .newChat, .write, .share, .report, .askForFeature, .addResourceLink: return base
         }
     }
     private var base: String { onChats || scope == .chats ? "Chats" : "Floor" }
@@ -132,13 +134,14 @@ final class Floor {
             let new = try await home.me()
             if let me, me.id != new.id { forget() }
             me = new
-            extras.arrived(new.id)
             away = false
         } catch is CancellationError {} catch { away = me == nil }
     }
 
     private func forget() {
-        me = nil; items = [:]; lists = [:]; finished = []; chats = nil; path = []; away = false; extras.forget()
+        me = nil; items = [:]; lists = [:]; finished = []; chats = nil; path = []; away = false
+        communityNeeds.forget()
+        profileDetails.forget()
     }
 
     func sign() async {

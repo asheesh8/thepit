@@ -6,6 +6,8 @@ import Foundation
     var isOpen: Bool { get }
     /// Everyone here is made up.
     var isPretend: Bool { get }
+    var communityNeeds: CommunityNeedsService { get }
+    var profileDetails: ProfileDetailsService { get }
 
     func me() async throws -> FloorMe
     func sign(version: Int) async throws

@@ -36,7 +36,7 @@ struct PersonPage: View {
                                 if !mine { Hair(); reaching(person) }
                             }
                         }
-                        PersonExtras(person: person)
+                        if !person.blocked { PersonDetailsBlock(person: person) }
                         if person.blocked { ForEach(floor.groups(with: id)) { group(in: $0) } } else if let refs {
                             Shared(refs: refs)
                         }
@@ -49,6 +49,8 @@ struct PersonPage: View {
             FloorTray(snug: true) {}
         }
         .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() } }
+        // Without a connection the page already says so, and without these two it only says less.
+        .task { try? await floor.profileDetails.load(id) }
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
             if let person {
                 Button("Block \(person.name)", role: .destructive) {
@@ -413,8 +415,11 @@ struct MePage: View {
                 }
                 .padding(1)
             }
-            MyBadges()
-            Block { BlockRow(name: "People I blocked") { pit.floor.open(.blocked) } }
+            Block {
+                MyDetailsRows(me: me)
+                Hair()
+                BlockRow(name: "People I blocked") { pit.floor.open(.blocked) }
+            }
             if let refs {
                 Shared(refs: refs)
                 if refs.isEmpty { FillButton(label: "Share one from my log", on: true, height: 56, wide: true, selected: false) { pit.floor.path = []; pit.show(.trades) }.padding(.horizontal, 12) }
@@ -443,7 +448,6 @@ struct MePage: View {
                 Text(working ? "Sending my photo" : "My photo").font(.pitBold(34)).tracking(-0.85).frame(maxWidth: .infinity, minHeight: 54, alignment: .leading).contentShape(Rectangle())
             }
             .disabled(working)
-            MyExtraRows()
             Rule(faint: true)
         case .name:
             FloorTyping(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()

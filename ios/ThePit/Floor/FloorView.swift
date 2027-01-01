@@ -54,17 +54,17 @@ struct FloorView: View {
         case .write: WritePage()
         case .share(let id): SharePage(id: id)
         case .report(let what): ReportPage(what: what)
-        case .needs: NeedsPage()
-        case .need(let id): NeedPage(id: id)
-        case .askNeed: AskNeedPage()
-        case .shelf(let id, let name): ShelfPage(id: id, name: name)
-        case .addLink: AddLinkPage()
+        case .communityNeeds: CommunityNeedsPage()
+        case .featureRequest(let id): FeatureRequestPage(id: id)
+        case .askForFeature: AskForFeaturePage()
+        case .resourceLinks(let id, let name): ResourceLinksPage(person: id, name: name)
+        case .addResourceLink: AddResourceLinkPage()
         }
     }
 }
 
 /// Something didn't work. It comes down from the top, says so, and goes.
-private struct Trouble: View {
+struct Trouble: View {
     @Environment(Pit.self) private var pit
     @Environment(\.accessibilityReduceMotion) private var still
 

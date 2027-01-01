@@ -16,7 +16,7 @@ enum Page: Equatable {
     case playbook(PlaybookPage)
     case settings, habit, learn, about, sync, pinned
     case websiteTrade(UUID)
-    case why, badges
+    case whyITrade, badges
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -143,7 +143,7 @@ struct RootView: View {
             case .sync: SyncView()
             case .pinned: PinnedView()
             case .websiteTrade(let id): WebsiteTradeView(id: id)
-            case .why: WhyPage()
+            case .whyITrade: WhyITradePage()
             case .badges: BadgesPage()
             }
         }

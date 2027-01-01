@@ -39,10 +39,10 @@ struct SettingsView: View {
                         BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
                     }
                     Block {
-                        BlockRow(name: "Why I trade") { pit.page = .why }
+                        BlockRow(name: "Why I trade") { pit.page = .whyITrade }
                         Hair()
-                        BlockRow(name: "My badges") { pit.page = .badges }
-                        if pit.floor.home != nil { Hair(); BlockRow(name: "Ask for a feature") { pit.floor.extras.open(from: pit) } }
+                        BadgesRow()
+                        if pit.floor.home != nil { Hair(); BlockRow(name: "Ask for a feature") { pit.openCommunityNeeds() } }
                     }
                     if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {
                         Block {
