@@ -184,7 +184,7 @@ struct TestPage: View {
                 }
             }
         } else {
-            Color.paper.onAppear { pit.open(.list) }
+            Color.paper.onAppear { pit.show(.strategies) }
         }
     }
 
@@ -193,7 +193,7 @@ struct TestPage: View {
         return [Fact(name: "Result", value: test.short), Fact(name: "Trade", value: "\(test.side.rawValue.capitalized) \(test.market)"), Fact(name: "In dollars", value: dollars ?? "–")]
     }
 
-    private func leave(_ test: TestTrade) { pit.open(test.strategy.map { .testing($0) } ?? .list) }
+    private func leave(_ test: TestTrade) { if let id = test.strategy { pit.open(.testing(id)) } else { pit.show(.strategies) } }
 }
 
 // MARK: Write-ups

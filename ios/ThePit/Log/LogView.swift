@@ -243,9 +243,7 @@ struct LogListView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Log") {
-                Button("Strategies") { pit.page = .playbook(.list) }.buttonStyle(Reach(.trailing))
-            }
+            JournalTitle()
         } content: {
             if days.isEmpty {
                 VStack(alignment: .leading, spacing: 22) {

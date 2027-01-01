@@ -8,7 +8,7 @@ struct OthersPage: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Strategies", back: { pit.open(.list) }) {}
+            BackBar(to: "Strategies", back: { pit.show(.strategies) }) {}
             PlaybookTitle(name: "Shared by others")
         } content: {
             PlaybookGround {

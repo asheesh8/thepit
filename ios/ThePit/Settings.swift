@@ -23,7 +23,7 @@ struct SettingsView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Review") { pit.show(.review) } trailing: { EmptyView() }
+            BackBar(to: pit.under) { pit.page = .tabs } trailing: { EmptyView() }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {

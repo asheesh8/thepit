@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The pages about strategies and testing. They open from Log.
+/// The pages about strategies and testing. They open from Strategies, under Journal.
 enum PlaybookPage: Equatable {
-    case list, write
+    case write
     case strategy(UUID), line(UUID, Strategy.Line), rename(UUID), lines(UUID), picture(UUID)
     /// Its real trades, and what its tests showed.
     case trades(UUID), taught(UUID)
@@ -18,7 +18,6 @@ struct PlaybookView: View {
 
     var body: some View {
         switch page {
-        case .list: StrategyListPage()
         case .trades(let id): TradesOfIt(id: id)
         case .taught(let id): TaughtPage(id: id)
         case .write: WriteStrategy()
@@ -165,17 +164,6 @@ struct Typing: View {
 
 // MARK: The list
 
-/// Opened from Log until Strategies is a name beside Trades and Days. Then only `StrategyList` and `WriteAStrategy` are needed.
-private struct StrategyListPage: View {
-    @Environment(Pit.self) private var pit
-    var body: some View {
-        Screen {
-            BackBar(to: "Log", back: { pit.show(.log) }) {}
-            PlaybookTitle(name: "Strategies")
-        } content: { StrategyList() } panel: { WriteAStrategy() }
-    }
-}
-
 struct WriteAStrategy: View {
     @Environment(Pit.self) private var pit
     var body: some View { BottomAction(label: "Write a strategy") { pit.open(.write) }; Rule(faint: true) }
@@ -262,7 +250,7 @@ private struct WriteStrategy: View {
     }
 
     var body: some View {
-        Asking(left: "New strategy", back: step == 0 ? nil : back, cancel: { pit.open(.list) }, phrases: phrases, largest: step == 0 ? 84 : 50) {
+        Asking(left: "New strategy", back: step == 0 ? nil : back, cancel: { pit.show(.strategies) }, phrases: phrases, largest: step == 0 ? 84 : 50) {
             Tray(question: line?.question ?? "A name I’ll know in the morning.") {
                 Typing(label: line == nil ? "Name" : "In my words", text: $text, ideas: line?.ideas ?? [])
                     .id(step)
@@ -361,7 +349,7 @@ private struct StrategyPage: View {
             let trades = pit.ledger.book.trades.filter { $0.strategy == id }, tests = pit.playbook.tests(of: id)
             let real = Score(trades), tested = Score(tests), taught = pit.playbook.writeUps(of: id).count
             Screen {
-                BackBar(to: "Strategies", back: { pit.open(.list) }) {
+                BackBar(to: "Strategies", back: { pit.show(.strategies) }) {
                     MoreMenu {
                         Button("Make a picture") { pit.open(.picture(id)) }
                         Button("Rename") { pit.open(.rename(id)) }
@@ -403,13 +391,13 @@ private struct StrategyPage: View {
                 .padding(.bottom, 4)
             }
             .confirmationDialog("Remove \(strategy.name)?", isPresented: $removing, titleVisibility: .visible) {
-                Button("Remove it", role: .destructive) { pit.playbook.remove(strategy: id); pit.open(.list) }
+                Button("Remove it", role: .destructive) { pit.playbook.remove(strategy: id); pit.show(.strategies) }
             } message: { Text("Its tests and write-ups go too. Real trades stay in my log.") }
             .confirmationDialog("Share \(strategy.name)?", isPresented: $sharing, titleVisibility: .visible) {
                 Button("Share these lines") { pit.playbook.edit(id) { $0.shared = true } }
             } message: { Text("Anyone on \(Bundle.main.appName) can read these lines and copy them. My trades, tests and counts stay private.") }
         } else {
-            Color.paper.onAppear { pit.open(.list) }
+            Color.paper.onAppear { pit.show(.strategies) }
         }
     }
 }

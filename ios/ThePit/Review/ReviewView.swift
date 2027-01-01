@@ -26,9 +26,7 @@ struct ReviewView: View {
         let kept = closings.filter(\.keptLimits).count
         let streak = Pattern.streak(pit.store.signed, pit.ledger.book.closings, today: pit.day)
         Screen {
-            TopBar(left: "\(week[0].short) to \(week[4].short)") {
-                Button("Settings") { pit.page = .settings }.buttonStyle(Reach(.trailing))
-            }
+            JournalTitle(note: "\(week[0].short) to \(week[4].short)")
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -212,7 +210,7 @@ struct WeekView: View {
             book.weeks.removeAll { $0.week == week }
             book.weeks.append(WeekNote(week: week, broke: broke == .kept ? nil : broke, change: text))
         }
-        pit.show(.review)
+        pit.show(.days)
     }
 }
 

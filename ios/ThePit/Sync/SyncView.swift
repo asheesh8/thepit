@@ -32,7 +32,7 @@ struct SyncView: View {
     @State private var problem: String?
     private var name: String { Bundle.main.appName }
     /// An empty journal leads here too.
-    private var to: String { pit.tab == .log ? "Log" : "Settings" }
+    private var to: String { pit.beforeAccount == .settings ? "Settings" : pit.under }
 
     var body: some View {
         let sync = pit.sync
@@ -86,7 +86,7 @@ struct SyncView: View {
             BlockRow(name: "Delete my account") { go(.delete) }
         }
         if !sync.website.trades(besides: pit.ledger.book.trades).isEmpty {
-            Text("Trades I wrote on the website are in my log too. They don’t count toward my stop.")
+            Text("Trades I wrote on the website are in my journal too. They don’t count toward my stop.")
                 .font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 26)
         }
     }
@@ -111,7 +111,7 @@ struct SyncView: View {
         }
     }
 
-    private func leave() { pit.page = pit.tab == .log ? .tabs : .settings }
+    private func leave() { pit.page = pit.beforeAccount }
 
     /// Another page takes this one's place.
     private func go(_ next: Way?) {

@@ -27,7 +27,11 @@ final class ScreensTests: XCTestCase {
         button.tap()
     }
 
-    private func tab(_ name: String) { tap("tab \(name)") }
+    /// "Trades", "Days" and "Strategies" are under Journal.
+    private func tab(_ name: String) {
+        guard ["Trades", "Days", "Strategies"].contains(name) else { return tap("tab \(name)") }
+        tap("tab Journal"); tap(name)
+    }
     private func type(_ digits: String) { for digit in digits { tap(String(digit)) } }
     private func says(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -64,7 +68,7 @@ final class ScreensTests: XCTestCase {
         says("$200"); says("If I lose again"); shot("47-today-after-a-loss")
         lose("50", want: "my next setup")
         says("I signed this"); shot("48-walk-away")
-        tab("Log"); shot("49-log")
+        tab("Trades"); shot("49-log")
         tap("I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup."); shot("50-trade")
         tap("Done"); tab("Today"); tap("I’m done for today"); says("I chose to stop"); shot("51-done")
         tap("Close the day"); shot("52a-close-goal"); tap("mostly did it"); shot("52-close-kept"); tap("kept my limits")
@@ -73,7 +77,7 @@ final class ScreensTests: XCTestCase {
         shot("55-close-note"); write("wait for the sweep", in: "Next time")
         tap("That’s it"); shot("56-close-sign"); hold()
         says("Friday is closed."); shot("57-closed")
-        tab("Review"); says("4 of 5 days"); shot("58-review")
+        tab("Days"); says("4 of 5 days"); shot("58-review")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
         says("What I said"); shot("58b-day"); tap("Done")
         tap("Week before"); shot("58c-week-before"); tap("Back to now")
@@ -137,7 +141,7 @@ final class ScreensTests: XCTestCase {
         tap("Back to my plan"); says("$110"); shot("34-day-back")
         tap("Close the day"); tap("kept my limits"); tap("hard")
         write("wait for the sweep", in: "Next time"); tap("That’s it"); shot("35-day-sign"); hold()
-        says("Friday is closed."); tab("Review"); says("1 of 1 day"); shot("36-day-review")
+        says("Friday is closed."); tab("Days"); says("1 of 1 day"); shot("36-day-review")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Friday")).firstMatch.tap()
         says("What I did"); shot("37-day-read-back"); app.terminate()
         // Nothing is lost when the app is opened again.
@@ -152,12 +156,12 @@ final class ScreensTests: XCTestCase {
         tap("Start the day"); tab("Accounts"); says("$450"); shot("66-still-lost")
         tab("Today"); tap("Close the day"); tap("did it"); tap("kept my limits"); tap("hard"); tap("Yes, $49,950")
         write("stop sooner", in: "Next time"); tap("That’s it"); hold(); says("Friday is closed.")
-        tab("Log"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
+        tab("Trades"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
         says("traded again"); shot("67-after-the-close")
-        tab("Log"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
+        tab("Trades"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
         says("I’ve lost $370"); shot("68-past-the-stop")
         tap("Close the day"); tap("did it"); tap("kept my limits"); says("but went past my loss"); shot("69-log-disagrees")
-        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("Friday is closed."); tab("Review"); says("3 of 5 days")
+        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("Friday is closed."); tab("Days"); says("3 of 5 days")
     }
 
     /// An account known only by its room keeps its number until every rule is told.
@@ -206,7 +210,7 @@ final class ScreensTests: XCTestCase {
     func testEmpty() {
         launch()
         tap("Skip for now"); shot("90-empty-today")
-        tab("Log"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Review"); shot("93-empty-review")
+        tab("Trades"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Days"); shot("93-empty-review")
         tap("Settings"); shot("93b-settings")
         tap("Extra check-in question, Off"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
         tap("Learn to journal"); shot("93d-learn"); tap("Done"); tap("My data, On this iPhone"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
@@ -227,7 +231,7 @@ final class ScreensTests: XCTestCase {
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }
 
-    private func openAccount(_ state: String) { tab("Review"); tap("Settings"); app.buttons.matching(NSPredicate(format: "label CONTAINS 'ThePit account' AND label CONTAINS %@", state)).firstMatch.tap() }
+    private func openAccount(_ state: String) { tab("Days"); tap("Settings"); app.buttons.matching(NSPredicate(format: "label CONTAINS 'ThePit account' AND label CONTAINS %@", state)).firstMatch.tap() }
 
     func testThePitAccount() {
         launch("-demo", "-signed", "-server")
@@ -244,10 +248,10 @@ final class ScreensTests: XCTestCase {
         tap("Back to Settings"); tap("My data, Here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("96f-delete-both")
         tap("Cancel"); tap("Done")
         // What was written on the website is in the log, and the day's stop hasn't moved.
-        tab("Log"); says("From the website"); shot("96i-log")
+        tab("Trades"); says("From the website"); shot("96i-log")
         app.buttons["−$400. Long NQ. From the website."].firstMatch.tap(); says("Written on the website"); shot("96j-website-trade")
-        tap("Back to Log"); tab("Today"); says("$300"); shot("96k-stop-not-moved")
-        tab("Review"); tap("Settings"); tap("Sign out"); tap("My ThePit account, Signed out"); says("Nothing is being sent"); shot("96g-signed-out")
+        tap("Back to Trades"); tab("Today"); says("$300"); shot("96k-stop-not-moved")
+        tab("Days"); tap("Settings"); tap("Sign out"); tap("My ThePit account, Signed out"); says("Nothing is being sent"); shot("96g-signed-out")
     }
 
     func testMakingAndDeletingAnAccount() {
@@ -264,14 +268,14 @@ final class ScreensTests: XCTestCase {
         app.swipeUp(); tap("Delete my account"); says("What’s on this iPhone stays here"); shot("97f-delete-account")
         hold()
         says("The journal works without it"); shot("97g-account-gone")
-        tap("Back to Settings"); tab("Log"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
+        tap("Back to Settings"); tab("Trades"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
     }
 
     func testTheEmptyLogOffersWebsiteTrades() {
         launch("-server")
-        tap("Skip for now"); tab("Log"); says("Trades I saved on the website"); shot("96m-empty-log")
+        tap("Skip for now"); tab("Trades"); says("Trades I saved on the website"); shot("96m-empty-log")
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Trades I saved'")).firstMatch.tap(); says("The journal works without it")
-        tap("Back to Log"); says("logged a trade")
+        tap("Back to Trades"); says("logged a trade")
     }
 
     /// The same pages on an iPhone that is set to dark.
@@ -279,7 +283,7 @@ final class ScreensTests: XCTestCase {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
         launch("-demo", "-signed")
-        shot("N1-today"); tab("Log"); shot("N2-log"); tab("Accounts"); shot("N3-accounts"); tab("Review"); shot("N4-review")
+        shot("N1-today"); tab("Trades"); shot("N2-log"); tab("Accounts"); shot("N3-accounts"); tab("Days"); shot("N4-review")
         launch()
         shot("N5-check-in")
     }
@@ -305,9 +309,10 @@ final class ScreensTests: XCTestCase {
         // The first tap after Apple's checker is sometimes lost, so it is repeated while the page is still the old one.
         func move(to name: String) {
             tab(name)
-            if !app.buttons["tab \(name)"].wait(for: \.isSelected, toEqual: true, timeout: 3) { tab(name) }
+            let button = ["Trades", "Days"].contains(name) ? name : "tab \(name)"
+            if !app.buttons[button].wait(for: \.isSelected, toEqual: true, timeout: 3) { tab(name) }
         }
         says("$300"); try audit("today")
-        move(to: "Log"); try audit("log"); move(to: "Accounts"); try audit("accounts"); move(to: "Review"); try audit("review")
+        move(to: "Trades"); try audit("log"); move(to: "Accounts"); try audit("accounts"); move(to: "Days"); try audit("review")
     }
 }
