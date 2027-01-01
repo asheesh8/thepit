@@ -23,7 +23,10 @@ final class ScreensTests: XCTestCase {
 
     private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[label].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "No button: \(label)", file: file, line: line)
+        let isThere = button.waitForExistence(timeout: 5)
+        // Shows whether the tap before this one counted.
+        if !isThere { shot("99z-stopped") }
+        XCTAssertTrue(isThere, "No button: \(label)", file: file, line: line)
         button.tap()
     }
 
@@ -35,7 +38,9 @@ final class ScreensTests: XCTestCase {
     private func type(_ digits: String) { for digit in digits { tap(String(digit)) } }
     private func says(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 5), "Not on screen: \(text)", file: file, line: line)
+        let isThere = found.waitForExistence(timeout: 5)
+        if !isThere { shot("99z-stopped") }
+        XCTAssertTrue(isThere, "Not on screen: \(text)", file: file, line: line)
     }
 
     /// A slow simulator can drop everything typed while its keyboard is still coming up. Only an untouched field is typed again.
