@@ -61,6 +61,7 @@ struct FloorView: View {
         case .askForFeature: AskForFeaturePage()
         case .resourceLinks(let id, let name): ResourceLinksPage(person: id, name: name)
         case .addResourceLink: AddResourceLinkPage()
+        case .strategies(let id, let name): PersonStrategiesPage(person: id, name: name)
         }
     }
 }

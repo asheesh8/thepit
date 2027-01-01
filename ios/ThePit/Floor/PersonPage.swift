@@ -10,6 +10,7 @@ struct PersonPage: View {
     @State private var gone = false
     @State private var asking = false
     @State private var working = false
+    @State private var strategyCount = 0
 
     /// My own page, to look at the way others see it.
     private var mine: Bool { id == pit.floor.me?.id }
@@ -35,7 +36,10 @@ struct PersonPage: View {
                                 if !mine { Hair(); reaching(person) }
                             }
                         }
-                        if !person.blocked { PersonDetailsBlock(person: person) }
+                        if !person.blocked {
+                            PersonDetailsBlock(person: person)
+                            if strategyCount > 0 { strategiesRow(person) }
+                        }
                         if person.blocked { ForEach(floor.groups(with: id)) { group(in: $0) } } else if let refs {
                             if !refs.isEmpty { BlockTitle(title: "Posts") }
                             OnePersonsPosts(refs: refs)
@@ -49,8 +53,9 @@ struct PersonPage: View {
             FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() } }
-        // Without a connection the page already says so, and without these two it only says less.
+        // Without a connection the page already says so, and without these it only says less.
         .task { try? await floor.profileDetails.load(id) }
+        .task { await countStrategies() }
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
             if let person {
                 Button("Block \(person.name)", role: .destructive) {
@@ -58,6 +63,14 @@ struct PersonPage: View {
                 }
             }
         } message: { Text("After a block, neither of you sees what the other writes. They aren’t told. You both stay in the groups you share until one of you leaves.") }
+    }
+
+    private func strategiesRow(_ person: FloorPerson) -> some View {
+        Block {
+            BlockRow(name: "Strategies", value: "\(strategyCount) shared") {
+                pit.floor.open(.strategies(of: id, name: person.name))
+            }
+        }
     }
 
     /// Follow and Message, always both, so it is clear that one leads to the other.
@@ -123,6 +136,13 @@ struct PersonPage: View {
             withAnimation(.settle) { person = found; gone = found == nil; refs = new.map(\.ref) }
             if found?.blocked == true { await pit.floor.loadChats() }
         }
+    }
+
+    /// Without an answer the row isn't there, and the rest of the page still reads.
+    private func countStrategies() async {
+        guard pit.sync.isOn else { return }
+        let shared = try? await Playbook.shared(by: id, pit.sync.trader)
+        withAnimation(.settle) { strategyCount = shared?.count ?? 0 }
     }
 
     private func act(_ work: @escaping (FloorHome) async throws -> Void, change: @escaping (inout FloorPerson) -> Void) {
