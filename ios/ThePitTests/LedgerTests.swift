@@ -436,4 +436,18 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(ledger.saveFailed)
         XCTAssertNotNil(ledger.book.doneDay)
     }
+
+    /// The red never cuts through a number or a line of words.
+    func testTheRedStaysClearOfTheWords() {
+        var clear = Clear()
+        clear.height = 200
+        XCTAssertEqual(clear.amount(0.5), 0.5)
+        clear.keep("name", CGRect(x: 0, y: 10, width: 100, height: 20))
+        clear.keep("number", CGRect(x: 0, y: 50, width: 100, height: 80))
+        XCTAssertEqual(clear.amount(0.7), 1 - 47.0 / 200, accuracy: 0.001)
+        XCTAssertEqual(clear.amount(0.4), 1 - 141.0 / 200, accuracy: 0.001)
+        XCTAssertEqual(clear.amount(0.1), 0.1)
+        XCTAssertEqual(clear.amount(1), 1)
+        XCTAssertEqual(clear.amount(0), 0)
+    }
 }

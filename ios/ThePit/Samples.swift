@@ -7,6 +7,8 @@ enum Samples {
         if let i = arguments.firstIndex(of: "-at"), i + 1 < arguments.count, let date = ISO8601DateFormatter().date(from: arguments[i + 1]) {
             Clock.shift = date.timeIntervalSinceNow
         }
+        // Filmed in slow motion, then played at full speed, because a simulator draws too few pictures a second.
+        if arguments.contains("-slow") { Motion.pace = 5 }
         let defaults = UserDefaults(suiteName: "uitest")!
         let file = URL.temporaryDirectory.appending(path: "uitest/ledger.json")
         if !arguments.contains("-keep") {
