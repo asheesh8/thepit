@@ -39,6 +39,25 @@ services:
     image: caddy:2-alpine
     ports: ["127.0.0.1:54321:80"]
     configs: [{ source: gate, target: /etc/caddy/Caddyfile }]
+  # Pit Boss, only when its function is there. The AI behind it is a stand-in.
+  functions:
+    profiles: [functions]
+    image: denoland/deno:2.5.6
+    command: run --allow-net --allow-env /functions/pit-boss/index.ts
+    volumes: ["${FUNCTIONS:-../../supabase/functions}:/functions:ro", "deno:/deno-dir"]
+    environment:
+      SUPABASE_URL: http://gate
+      SUPABASE_ANON_KEY: ${ANON_KEY:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_KEY:-}
+      ANTHROPIC_API_KEY: local
+      ANTHROPIC_BASE_URL: http://ai:8000
+  ai:
+    profiles: [functions]
+    image: denoland/deno:2.5.6
+    command: run --allow-net /fake-ai.ts
+    volumes: ["./fake-ai.ts:/fake-ai.ts:ro"]
+volumes:
+  deno:
 configs:
   gate:
     content: |
@@ -48,5 +67,8 @@ configs:
         }
         handle_path /rest/v1/* {
           reverse_proxy rest:3000
+        }
+        handle_path /functions/v1/pit-boss {
+          reverse_proxy functions:8000
         }
       }
