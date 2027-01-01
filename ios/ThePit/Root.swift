@@ -218,7 +218,8 @@ struct TabWords: View {
     private func label(of tab: Tab) -> some View {
         let isOpen = pit.tab == tab
         return VStack(spacing: 3) {
-            SymbolPicture(symbol: tab.symbol, size: 20, isFilled: isOpen)
+            // Three people stand wider than the other pictures, so they are drawn smaller to weigh the same.
+            SymbolPicture(symbol: tab.symbol, size: tab == .floor ? 16 : 20, isFilled: isOpen)
                 .frame(height: 26)
                 .overlay(alignment: .topTrailing) {
                     if tab == .chats, !isOpen, pit.floor.hasNewChats {
