@@ -70,7 +70,7 @@ struct TodayView: View {
             TabTitle(title: pit.day.name) {}
         } content: {
             page {
-                Words([.mine(pit.day.name), .app("is closed.")], size: 80)
+                Words([.mine("The day"), .app("is closed.")], size: 80)
                 Words(words, size: 30)
                 if let note = closing?.note, !note.isEmpty { Words([.app("Next session:"), .mine(note.ended)], size: 30) }
             }

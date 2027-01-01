@@ -99,7 +99,7 @@ final class ScreensTests: XCTestCase {
         shot("54-close-balance"); tap("Yes, $50,050")
         shot("55-close-note"); write("wait for the sweep", in: "Next time")
         tap("That’s it"); shot("56-close-sign"); hold()
-        says("Friday is closed."); shot("57-closed")
+        says("The day is closed."); shot("57-closed")
         readBackDays()
         tap("This week"); tap("Finish the week"); shot("60-week")
         tap("took too many trades, 1 day"); write("two trades, then out", in: "The one change")
@@ -217,11 +217,11 @@ final class ScreensTests: XCTestCase {
         tab("Days"); tap("Close Friday"); tap("kept my limits"); tap("hard")
         write("wait for the sweep", in: "Next time"); tap("That’s it"); shot("35-day-sign"); hold()
         // Closing it from Days goes back to Days.
-        says("1 of 1 day"); tab("Today"); says("Friday is closed."); tab("Days"); shot("36-day-review")
+        says("1 of 1 day"); tab("Today"); says("The day is closed."); tab("Days"); shot("36-day-review")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Friday")).firstMatch.tap()
         says("What I did"); shot("37-day-read-back"); app.terminate()
         // Nothing is lost when the app is opened again.
-        launch("-keep", at: "2027-01-01T16:00:00Z"); says("Friday is closed.")
+        launch("-keep", at: "2027-01-01T16:00:00Z"); says("The day is closed.")
     }
 
     /// The ways a bad day tries to get around the app.
@@ -231,13 +231,13 @@ final class ScreensTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My plan")).firstMatch.tap()
         tap("How I slept and felt"); tap("Start the day"); tab("Accounts"); says("$450"); shot("66-still-lost")
         tab("Days"); tap("Close Friday"); tap("did it"); tap("kept my limits"); tap("hard"); tap("Yes, $49,950")
-        write("stop sooner", in: "Next time"); tap("That’s it"); hold(); says("1 of 1 day"); tab("Today"); says("Friday is closed.")
+        write("stop sooner", in: "Next time"); tap("That’s it"); hold(); says("1 of 1 day"); tab("Today"); says("The day is closed.")
         tab("Trades"); tap("Log a trade"); tap("lost money"); type("20"); tap("I lost $20"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my next setup")
         says("traded again"); shot("67-after-the-close")
         tab("Trades"); tap("Log a trade"); tap("lost money"); type("100"); tap("I lost $100"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap("my money back")
         says("I’ve lost $370"); shot("68-past-the-stop")
         tap("Close the day"); tap("did it"); tap("kept my limits"); says("but went past my loss"); shot("69-log-disagrees")
-        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("Friday is closed."); tab("Days"); says("0 of 1 day"); shot("70-a-broken-day")
+        tap("very hard"); tap("Yes, $49,830"); tap("That’s it"); hold(); says("The day is closed."); tab("Days"); says("0 of 1 day"); shot("70-a-broken-day")
         tap("This week"); says("3 of 5 days")
     }
 
