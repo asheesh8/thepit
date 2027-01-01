@@ -49,7 +49,7 @@ struct OtherPage: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Shared by others", back: { pit.open(.others) }) {
+            BackBar(to: pit.othersStrategyWayBackName, back: pit.leaveOthersStrategy) {
                 if let item, pit.floor.home?.isOpen == true { menu(item) }
             }
             if let item { PlaybookTitle(name: item.strategy.name, note: "by \(item.trader)") }
@@ -99,19 +99,19 @@ struct OtherPage: View {
             guard await pit.floor.attempt({ try await home.block(trader, on: true) }) else { return }
             pit.floor.drop(person: trader)
             await pit.floor.loadChats()
-            pit.open(.others)
+            pit.leaveBlockedTradersStrategy()
         }
     }
 }
 
-/// The Floor's report page, opened from a strategy. Leaving it goes back to the strategies others share.
+/// The Floor's report page, opened from a strategy. Leaving it goes back to where the strategy was opened.
 struct ReportStrategyPage: View {
     let what: Reported
     @Environment(Pit.self) private var pit
 
     var body: some View {
         ReportPage(what: what)
-            .environment(\.leave, { pit.open(.others) })
+            .environment(\.leave, pit.leaveOthersStrategy)
             .overlay(alignment: .top) { Trouble() }
     }
 }

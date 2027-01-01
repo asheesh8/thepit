@@ -113,6 +113,24 @@ final class FloorTests: XCTestCase {
         tap("Unblock"); says("I haven’t blocked anyone."); back(); back(); back(); says("shared trades stuck to the plan")
     }
 
+    /// A strategy opened from someone's page goes back there, not to the list under Journal.
+    func testStrategiesOnAPage() {
+        launch("-server", "-in")
+        tap("tab Floor")
+        tap("Find someone")
+        open("lena_es")
+        open("Strategies")
+        says("lena_es’s strategies")
+        shot("85g-strategies")
+        open("Silver bullet")
+        says("a fair value gap between 10 and 11")
+        shot("85h-strategy")
+        back()
+        says("lena_es’s strategies")
+        back()
+        says("12 of 13")
+    }
+
     func testFollowingNobody() {
         launch("-nobody")
         tap("tab Floor"); tap("Following"); says("I don’t follow"); shot("87g-nobody")

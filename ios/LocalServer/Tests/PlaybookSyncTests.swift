@@ -128,6 +128,8 @@ import Testing
         #expect(try await Playbook.shared(s.id, asker).isEmpty)
         d.playbook.edit(s.id) { $0.shared = true }; await d.settle()
         #expect(try await Playbook.shared(nil, asker).contains { $0.id == s.id && $0.owner == trader.id })
+        #expect(try await Playbook.shared(by: trader.id, asker).map(\.id) == [s.id])
+        #expect(try await Playbook.shared(by: other.id, asker).isEmpty)
         let found = try #require(try await Playbook.shared(s.id, asker).first)
         let copy = reader.playbook.copy(found.strategy); await reader.settle()
         let row = try await other.rows("strategies?select=*&user_id=eq.\(other.id.key)")[0]

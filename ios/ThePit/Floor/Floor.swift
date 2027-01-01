@@ -9,6 +9,7 @@ enum FloorPage: Hashable {
     case write, share(UUID), report(Reported)
     case communityNeeds, featureRequest(UUID), askForFeature
     case resourceLinks(of: UUID, name: String), addResourceLink
+    case strategies(of: UUID, name: String)
 }
 
 /// What the Floor shows, and where on it the trader is.
@@ -92,6 +93,7 @@ final class Floor {
         case .featureRequest: return "This request"
         case .resourceLinks(let id, let name): return id == me?.id ? "What shaped me" : "What shaped \(name)"
         case .notes: return "Notes we share"
+        case .strategies: return "Strategies"
         case .callOut, .newChat, .write, .share, .report, .askForFeature, .addResourceLink: return base
         }
     }
