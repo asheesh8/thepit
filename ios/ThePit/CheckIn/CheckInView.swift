@@ -47,7 +47,7 @@ struct CheckInView: View {
     private func question(_ step: CheckIn.Step) -> some View {
         GeometryReader { screen in
             VStack(spacing: 0) {
-                TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).frame(minHeight: 44) }
+                TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).buttonStyle(Reach(.trailing)) }
                 SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .pit, scrolls: true, moves: true, change: change)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
@@ -195,13 +195,14 @@ struct CheckInView: View {
                     Answer(label: option.label, size: 27, height: 56) { answer { $0.level = option } }
                 }
             }
-            Rectangle().frame(height: 1).opacity(0.45).padding(.top, 8)
+            Rectangle().frame(height: 1).opacity(0.45).padding(.top, 8).modifier(Arrives())
             Button { choosingEntry = true } label: {
                 HStack {
                     Text("Entry off the \(checkIn.entryMinutes)-minute")
                     Spacer()
                     Text("Change")
                 }
+                .modifier(Arrives())
                 .font(.pitButton(17)).frame(minHeight: 48).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())

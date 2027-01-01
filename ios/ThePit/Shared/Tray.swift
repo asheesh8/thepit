@@ -112,6 +112,15 @@ struct Pressed: ButtonStyle {
     }
 }
 
+/// A word that can be tapped anywhere in a finger's width around it, not just on its letters.
+struct Reach: ButtonStyle {
+    let edge: Alignment
+    init(_ edge: Alignment = .leading) { self.edge = edge }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: edge).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
+    }
+}
+
 /// A big number with minus and plus. Hold to go faster, or tap the number to type it.
 struct Counter: View {
     let value: Int

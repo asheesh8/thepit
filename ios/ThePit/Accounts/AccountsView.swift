@@ -8,7 +8,7 @@ struct AccountsView: View {
         let accounts = pit.ledger.book.accounts
         Screen {
             TopBar(left: "Accounts") {
-                Button("Fees and payouts") { pit.page = .money }.frame(minHeight: 44)
+                Button("Fees and payouts") { pit.page = .money }.buttonStyle(Reach(.trailing))
             }
         } content: {
             if accounts.isEmpty {
@@ -143,9 +143,9 @@ struct AccountView: View {
 
     private func bar(_ account: PropAccount) -> some View {
         let red = account.flood(on: pit.day) > 0.94
-        return TopBar(left: "") { Button("Change rules") { pit.page = .rules(id) }.frame(minHeight: 44) }
+        return TopBar(left: "") { Button("Change rules") { pit.page = .rules(id) }.buttonStyle(Reach(.trailing)) }
             .overlay(alignment: .leading) {
-                Button("Accounts") { pit.show(.accounts) }.font(.pitLabel(15)).frame(minHeight: 44).padding(.leading, 24)
+                Button("Accounts") { pit.show(.accounts) }.font(.pitLabel(15)).buttonStyle(Reach(.leading)).padding(.leading, 24)
             }
             .foregroundStyle(red ? .white : Color.pit)
     }
@@ -247,7 +247,7 @@ struct RulesView: View {
 
     private func list(_ account: PropAccount) -> some View {
         Screen {
-            TopBar(left: account.name) { Button("Done") { pit.page = .account(id) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: account.name) { Button("Done") { pit.page = .account(id) }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(spacing: 0) {

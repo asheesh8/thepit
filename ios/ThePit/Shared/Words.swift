@@ -204,9 +204,9 @@ struct Asking<Answers: View>: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 HStack {
-                    if let back { Button("Back", action: back).frame(minWidth: 44, minHeight: 44, alignment: .leading) } else { Text(left) }
+                    if let back { Button("Back", action: back).buttonStyle(Reach(.leading)) } else { Text(left) }
                     Spacer()
-                    if let cancel { Button("Cancel", action: cancel).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                    if let cancel { Button("Cancel", action: cancel).buttonStyle(Reach(.trailing)) }
                 }
                 .font(.pitLabel(15))
                 .frame(minHeight: 44)
@@ -288,8 +288,8 @@ struct HoldPage: View {
         VStack(spacing: 0) {
             TopBar(left: left) {
                 HStack(spacing: 20) {
-                    if let back { Button("Back", action: back).frame(minWidth: 44, minHeight: 44) }
-                    Button("Cancel", action: cancel).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    if let back { Button("Back", action: back).buttonStyle(Reach(.leading)) }
+                    Button("Cancel", action: cancel).buttonStyle(Reach(.trailing))
                 }
             }
             SentenceView(phrases: phrases, largest: 50, ink: ink, moves: moves)

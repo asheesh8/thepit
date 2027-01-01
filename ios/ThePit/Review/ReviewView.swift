@@ -27,7 +27,7 @@ struct ReviewView: View {
         let streak = Pattern.streak(pit.store.signed, pit.ledger.book.closings, today: pit.day)
         Screen {
             TopBar(left: "\(week[0].short) to \(week[4].short)") {
-                Button("Settings") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                Button("Settings") { pit.page = .settings }.buttonStyle(Reach(.trailing))
             }
         } content: {
             ScrollView {
@@ -235,7 +235,7 @@ struct AboutView: View {
                      label: "Hold to delete", cancel: { erasing = false }, done: pit.erase)
         } else {
             Screen {
-                TopBar(left: "My data") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: "My data") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {

@@ -172,16 +172,18 @@ final class Motion {
         }
         let firstFlight = after.words.enumerated().first { flies($0.offset, $0.element) }?.offset
         var flights = 0, written = 0
-        // One or two words can slide to another line. More would run over each other, so they fade and are written there.
-        let wrapped = kept.filter { $0.value.line != after.words[$0.key].line }.count
+        // One or two words can slide to another line. More would run over each other, so from the first of them on,
+        // the sentence fades and comes back in its new lines. What stands before it stays in sight.
+        let wrapped = kept.filter { $0.value.line != after.words[$0.key].line }.keys
+        let breaks = wrapped.count < 3 ? Int.max : wrapped.min()!
         var along: CGFloat = 0
 
         steps = old.values.joined().filter { !$0.hidden }.map { Step(way: .leaves, from: $0, to: $0) }
         for (index, word) in after.words.enumerated() {
             if let from = kept[index] {
                 if from.hidden { steps.append(Step(way: .written, from: word, to: word, delay: 0.1)) }
-                else if from.line == word.line || wrapped < 3 { steps.append(Step(way: .stays, from: from, to: word)) }
-                else { steps.append(Step(way: .rewritten, from: from, to: word, delay: 0.16)) }
+                else if index < breaks { steps.append(Step(way: .stays, from: from, to: word)) }
+                else { steps.append(Step(way: .rewritten, from: from, to: word, delay: 0.14)) }
             } else if flies(index, word), let flying {
                 let size = button.first?.size ?? Self.size(of: flying)
                 var from = Word(text: word.text, bold: word.bold, x: flying.frame.minX + along, y: flying.frame.midY - size * SentenceLayout.lineBox / 2, width: 0, size: size)
@@ -230,7 +232,7 @@ final class Motion {
         case .written: return Drawn(word: step.to, shown: ease(part(time, step.delay, 0.2)))
         case .rewritten:
             if time < step.delay { return Drawn(word: step.from, opacity: 1 - part(time, 0, 0.12)) }
-            return Drawn(word: step.to, shown: ease(part(time, step.delay, 0.24)))
+            return Drawn(word: step.to, opacity: ease(part(time, step.delay, 0.24)))
         case .stays:
             let p = settle(part(time, 0.02, 0.5))
             return Drawn(word: Word(text: step.to.text, bold: step.to.bold, x: mix(step.from.x, step.to.x, p), y: mix(step.from.y, step.to.y, p),
@@ -271,7 +273,7 @@ final class Motion {
             let item = drawn(step, now)
             var word = item.word
             word.line = step.to.line
-            word.hidden = item.shown < 0.5
+            word.hidden = item.shown < 0.5 || (step.way == .rewritten && now >= step.delay && item.opacity < 0.5)
             return word
         }
         return Scene(words: words, blank: blank(now))

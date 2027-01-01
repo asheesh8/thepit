@@ -163,9 +163,10 @@ struct LogView: View {
                     Answer(label: "Other", size: 40, height: 62) { choosing = .other }
                 }
                 if let name = pit.ledger.account(account)?.name {
-                    Rule(faint: true).padding(.top, 6)
+                    Rule(faint: true).padding(.top, 6).modifier(Arrives())
                     Button { choosing = .account } label: {
                         HStack { Text("On \(name)").lineLimit(1); Spacer(); Text("Change") }
+                            .modifier(Arrives())
                             .font(.pitBold(17)).frame(minHeight: 48).contentShape(Rectangle())
                     }
                     .buttonStyle(Pressed())
@@ -323,7 +324,7 @@ struct TradeView: View {
         if let trade = pit.ledger.book.trades.first(where: { $0.id == id }) {
             Screen {
                 TopBar(left: "\(trade.day.name), \(trade.at.formatted(date: .omitted, time: .shortened))") {
-                    Button("Done") { pit.page = .tabs }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    Button("Done") { pit.page = .tabs }.buttonStyle(Reach(.trailing))
                 }
             } content: {
                 ScrollView {

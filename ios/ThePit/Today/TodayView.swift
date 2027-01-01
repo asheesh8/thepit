@@ -97,7 +97,7 @@ struct TodayView: View {
 
     @ViewBuilder private var signed: some View {
         if let at = pit.checkIn.signedAt {
-            Button("Signed \(at.formatted(date: .omitted, time: .shortened))") { pit.page = .checkIn }.frame(minHeight: 44)
+            Button("Signed \(at.formatted(date: .omitted, time: .shortened))") { pit.page = .checkIn }.buttonStyle(Reach(.trailing))
         }
     }
 
