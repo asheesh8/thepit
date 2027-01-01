@@ -9,10 +9,9 @@ export async function ensureProfile(session) {
   if (!session?.user) return
 
   const { id, email, user_metadata } = session.user
-  const fallbackUsername =
-    user_metadata?.username ||
-    email?.split('@')[0]?.replace(/[^a-z0-9_]/gi, '_').toLowerCase() ||
-    `user_${id.slice(0, 8)}`
+  const wanted = (user_metadata?.username || email?.split('@')[0] || '')
+    .toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 15)
+  const fallbackUsername = wanted.length >= 3 ? wanted : `user_${id.slice(0, 8)}`
 
   const { data: existing } = await supabase
     .from('profiles')
