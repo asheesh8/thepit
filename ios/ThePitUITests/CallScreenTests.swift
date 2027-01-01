@@ -65,6 +65,7 @@ final class CallScreenTests: XCTestCase {
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
         tap("Call marcus"); says("answer.", within: 12); shot("11c-no-answer")
         tap("Call again"); says("Calling"); says("answer.", within: 12)
+        XCTAssertTrue(app.buttons["Back to marcus"].exists, "No way back to the chat")
         tap("Message"); XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8))
     }
 
@@ -97,11 +98,23 @@ final class CallScreenTests: XCTestCase {
         launch("-talking", "-chart", "-camera")
         says("Their screen"); shot("08c-chart", after: 2)
         tap("Keep using the app"); says("On a call with marcus"); shot("09c-picture", after: 1.5)
+        let strip = app.buttons["call strip"]
+        XCTAssertTrue(strip.isHittable, "The way back to the call")
         let picture = app.buttons["Their screen"]
-        XCTAssertTrue(picture.exists, "There should be room for the picture")
+        // An iPhone SE has no room under the number, so the picture stays away there on purpose.
+        let isSmallPhone = app.frame.height < 700
+        XCTAssertTrue(picture.exists || isSmallPhone, "There should be room for the picture")
         for words in ["$300", "left to lose today", "My plan"] {
-            XCTAssertFalse(picture.frame.intersects(find(words).frame), "The picture covers: \(words)")
+            let found = find(words)
+            XCTAssertTrue(found.exists, "Not on screen: \(words)")
+            if picture.exists {
+                XCTAssertFalse(picture.frame.intersects(found.frame), "The picture covers: \(words)")
+            }
         }
+
+        strip.tap()
+        says("Showing a screen")
+        XCTAssertTrue(find("Their screen").exists, "The chart should be back on the call page")
     }
 
     func testWhatCanInterruptMeWithoutAnAccount() {
