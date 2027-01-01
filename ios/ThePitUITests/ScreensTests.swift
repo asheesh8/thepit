@@ -36,7 +36,8 @@ final class ScreensTests: XCTestCase {
     /// A slow simulator can drop everything typed while its keyboard is still coming up. Only an untouched field is typed again.
     private func write(_ text: String, in name: String, file: StaticString = #filePath, line: UInt = #line) {
         let field = app.textFields[name]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "No field: \(name)", file: file, line: line)
+        // The first keyboard after a launch can hold a busy simulator up. If it isn't that, leave a picture of where it stopped.
+        if !field.waitForExistence(timeout: 15) { shot("98-no-field"); XCTFail("No field: \(name)", file: file, line: line); return }
         let empty = field.value as? String
         field.typeText(text)
         let typed = NSPredicate(format: "value == %@", text)
