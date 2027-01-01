@@ -106,10 +106,15 @@ drop function if exists public.is_hidden(uuid);
 drop function if exists public.chat_peer(uuid);
 
 -- Someone who is banned keeps their own journal, and can't do anything another person would see.
+create or replace function private.is_banned()
+returns boolean language sql stable security definer set search_path = '' as $$ select exists (select 1 from public.floor_bans b where b.user_id = auth.uid()) $$;
+revoke all on function private.is_banned() from public;
+grant execute on function private.is_banned() to anon, authenticated;
+
 create or replace function private.guard_ban()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() is not null and exists (select 1 from public.floor_bans b where b.user_id = auth.uid()) then
+  if private.is_banned() then
     raise sqlstate 'PT423' using message = 'You can''t post here any more.';
   end if;
   return new;
@@ -126,6 +131,15 @@ end $$;
 drop trigger if exists guard_ban on public.profiles;
 create trigger guard_ban before update on public.profiles for each row
   when ((new.username, new.bio, new.avatar_url) is distinct from (old.username, old.bio, old.avatar_url)) execute function private.guard_ban();
+
+-- Live channels have their own table of rules.
+do $$
+begin
+  if to_regclass('realtime.messages') is not null then
+    drop policy if exists "Nothing live from banned people" on realtime.messages;
+    create policy "Nothing live from banned people" on realtime.messages as restrictive for insert to authenticated with check (not (select private.is_banned()));
+  end if;
+end $$;
 
 -- Taking back a callout. The website has no button for it, so there was no rule for it either.
 drop policy if exists "Users can delete own callout threads" on public.callout_threads;
