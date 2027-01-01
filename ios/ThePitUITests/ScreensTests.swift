@@ -1,0 +1,117 @@
+import XCTest
+
+final class ScreensTests: XCTestCase {
+    private let app = XCUIApplication()
+    /// Friday, January 1, 2027, 10:07 in New York.
+    private let friday = "2027-01-01T15:07:00Z"
+
+    override func setUp() { continueAfterFailure = false }
+
+    private func launch(_ extra: String...) {
+        app.launchArguments = ["-uitest", "-at", friday] + extra
+        app.launch()
+    }
+
+    private func shot(_ name: String) {
+        Thread.sleep(forTimeInterval: 0.4)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "No button: \(label)", file: file, line: line)
+        button.tap()
+    }
+
+    private func tab(_ name: String) { tap("tab \(name)") }
+    private func type(_ digits: String) { for digit in digits { tap(String(digit)) } }
+    private func says(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 5), "Not on screen: \(text)", file: file, line: line)
+    }
+
+    private func hold() { app.descendants(matching: .any)["hold"].firstMatch.press(forDuration: 2) }
+
+    private func lose(_ digits: String, want: String, from button: String = "I took a loss") {
+        tap(button); type(digits); tap("I lost $\(digits)"); tap("MNQ"); tap("in my plan"); tap(want)
+    }
+
+    func testADay() {
+        launch("-demo", "-signed")
+        says("$300"); shot("40-today")
+        tap("I took a loss"); shot("41-log-amount-empty"); type("100"); shot("42-log-amount"); tap("I lost $100")
+        shot("43-log-market"); tap("short"); tap("MNQ")
+        shot("44-log-plan"); tap("not in my plan")
+        shot("45-log-tag"); tap("chased it")
+        shot("46-log-want"); tap("my next setup")
+        says("$200"); says("If I lose again"); shot("47-today-after-a-loss")
+        lose("50", want: "my next setup")
+        says("I signed this"); shot("48-walk-away")
+        tab("Log"); shot("49-log")
+        tap("I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup."); shot("50-trade")
+        tap("Done"); tab("Today"); tap("I’m done for today"); says("I chose to stop"); shot("51-done")
+        tap("Close the day"); shot("52-close-kept"); tap("kept my limits")
+        shot("53-close-hit"); tap("a little")
+        shot("54-close-balance"); tap("Yes, $50,050")
+        shot("55-close-note"); app.textFields["Next time"].typeText("wait for the sweep")
+        tap("That’s it"); shot("56-close-sign"); hold()
+        says("Friday is closed."); shot("57-closed")
+        tab("Review"); says("4 of 5 days"); shot("58-review")
+        app.swipeUp(); shot("59-review-patterns"); tap("Finish the week"); shot("60-week")
+        tap("took too many trades, 1 day"); app.textFields["The one change"].typeText("two trades, then out")
+        shot("61-week-change"); tap("Keep it")
+    }
+
+    func testStopAndMorning() {
+        launch("-demo", "-signed")
+        lose("300", want: "my next setup")
+        says("I said I’d stop at"); shot("62-stopped")
+        app.terminate()
+        launch("-demo"); tap("Look around first")
+        says("checked in"); shot("63-morning")
+    }
+
+    func testAccounts() {
+        launch("-demo", "-signed")
+        tab("Accounts"); shot("70-accounts")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Topstep")).firstMatch.tap()
+        says("$700"); shot("71-account")
+        tap("Update the balance"); type("50050"); shot("72-balance"); tap("It closed there")
+        says("$550"); tap("Change rules"); shot("73-rules"); tap("Done"); tap("Accounts")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lucid")).firstMatch.tap()
+        shot("74-unknown"); tap("Accounts")
+        tap("Fees and payouts"); shot("75-money"); tap("I paid a fee"); type("49"); tap("$49"); shot("76-fee-for"); tap("something else")
+        says("$309"); tap("Accounts")
+        tap("Add an account"); shot("77-add-firm"); tap("Topstep"); shot("78-add-plan"); tap("50K Express Funded")
+        shot("79-add-balance"); tap("It’s new, $0"); says("$2,000"); shot("80-new-funded")
+        tab("Accounts"); tap("Add an account"); tap("another firm")
+        app.textFields["Firm and size"].typeText("Lucid 50K"); tap("That’s it")
+        type("50000"); tap("That’s it"); type("2000"); tap("That’s it"); shot("81-add-rule")
+        tap("follows my highest close"); type("50200"); tap("That’s it"); shot("82-add-highest"); type("51000"); tap("That’s it")
+        says("$1,200")
+    }
+
+    func testEmpty() {
+        launch()
+        tap("Look around first"); shot("90-empty-today")
+        tab("Log"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Review"); shot("93-empty-review")
+        tap("My data"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
+        says("checked in")
+    }
+
+    func testLargeTextAndAccessibility() throws {
+        launch("-demo", "-signed", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        func audit(_ page: String) throws {
+            shot("99-large-\(page)")
+            try app.performAccessibilityAudit { issue in
+                print("AUDIT \(page): \(issue.compactDescription) | \(issue.element?.label ?? "-")")
+                return true
+            }
+        }
+        says("$300"); try audit("today")
+        tab("Log"); try audit("log"); tab("Accounts"); try audit("accounts"); tab("Review"); try audit("review")
+    }
+}

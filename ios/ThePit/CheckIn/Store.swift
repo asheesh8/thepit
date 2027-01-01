@@ -56,4 +56,12 @@ final class Store {
     func remember(_ account: Account) {
         saved.accounts = [account] + saved.accounts.filter { $0.name != account.name }
     }
+
+    /// The accounts screen is the owner of this list; the check-in only reads it.
+    func replace(accounts: [Account]) { saved.accounts = accounts }
+
+    func erase() {
+        saved = Saved()
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.key) { defaults.removeObject(forKey: key) }
+    }
 }

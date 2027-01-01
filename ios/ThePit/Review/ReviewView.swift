@@ -1,0 +1,207 @@
+import SwiftUI
+
+/// The week in limits kept. Profit isn't on this page.
+struct ReviewView: View {
+    @Environment(Pit.self) private var pit
+
+    /// This week, or last week while this one is still empty.
+    private var week: [TradingDay] {
+        let this = pit.day.week, last = this[0].previous.week
+        func any(_ week: [TradingDay]) -> Bool { week.contains { pit.ledger.closing($0) != nil || pit.checkIn(on: $0) != nil } }
+        return !any(this) && any(last) ? last : this
+    }
+
+    /// A finished week with no note yet.
+    private var unfinished: TradingDay? {
+        let this = pit.day.week, last = this[0].previous.week
+        let done = pit.ledger.closing(this[4]) != nil ? this : last
+        guard done.contains(where: { pit.ledger.closing($0) != nil }), !pit.ledger.book.weeks.contains(where: { $0.week == done[0] }) else { return nil }
+        return done[0]
+    }
+
+    var body: some View {
+        let closings = week.compactMap { pit.ledger.closing($0) }
+        let kept = closings.filter(\.keptLimits).count
+        let streak = Pattern.streak(pit.store.signed, pit.ledger.book.closings, today: pit.day)
+        Screen {
+            TopBar(left: "\(week[0].short) to \(week[4].short)") {
+                Button("My data") { pit.page = .about }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            }
+        } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Words(closings.isEmpty ? [.app("I haven’t"), .mine("closed a day"), .app("this week.")]
+                          : [.app("I kept my limits on"), .mine("\(kept) of \(closings.count.of("day")).")], size: 62)
+                    VStack(spacing: 0) {
+                        ForEach(week, id: \.self) { day in row(day) }
+                        Rule()
+                    }
+                    if streak > 1 { Words([.app("I’ve opened and closed"), .mine("\(streak) days in a row.")], size: 27) }
+                    ForEach(mistakes, id: \.self) { text in Words([.app(text.said), .mine(text.count)], size: 27) }
+                    patterns
+                }
+                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
+            }
+        } panel: {
+            if let day = pit.unclosed {
+                Shout(label: "Close \(day.name)", size: 44) { pit.page = .close(day) }
+                Rule(faint: true)
+            } else if let unfinished {
+                Shout(label: "Finish the week", size: 44) { pit.page = .week(unfinished) }
+                Rule(faint: true)
+            }
+        }
+    }
+
+    private func row(_ day: TradingDay) -> some View {
+        let closing = pit.ledger.closing(day)
+        let text: String = if let closing { closing.traded ? closing.kept?.label ?? "" : "didn’t need a trade" }
+            else if day > pit.day { "" }
+            else if day == pit.day { "still open" }
+            else { pit.checkIn(on: day) == nil ? "nothing written" : "never closed it" }
+        return VStack(spacing: 0) {
+            Rule()
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(day.shortName).font(.pitLabel(18)).frame(minWidth: 46, alignment: .leading)
+                Text(text)
+                    .font(closing?.keptLimits == true ? .pitBold(31) : .custom(PitFont.regular, fixedSize: 31))
+                    .tracking(-1).lineLimit(1).minimumScaleFactor(0.6)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 45)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(day.name), \(text.isEmpty ? "not yet" : text)")
+    }
+
+    private struct Pair: Hashable { var said: String; var count: String }
+
+    /// What happened on trades outside the plan, once it has happened three times.
+    private var mistakes: [Pair] {
+        Trade.Tag.allCases.compactMap { tag in
+            let trades = pit.ledger.book.trades.filter { $0.tag == tag }
+            guard trades.count >= Pattern.daysNeeded else { return nil }
+            return Pair(said: "I \(tag.label) \(trades.count.times) and lost", count: "\(trades.filter(\.lost).count) of \(trades.count).")
+        }
+    }
+
+    @ViewBuilder private var patterns: some View {
+        let days = Pattern.days(pit.store.signed, pit.ledger.book.closings).count
+        let found = Pattern.find(pit.store.signed, pit.ledger.book.closings)
+        VStack(alignment: .leading, spacing: 16) {
+            Rule()
+            Text("What my check-ins say").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
+            if days < Pattern.checkInsNeeded {
+                Words([.app("Not enough yet. I start comparing after"), .mine("\(Pattern.checkInsNeeded) closed days."), .app("I have"), .mine("\(days).")], size: 27)
+            } else if found.isEmpty {
+                Words([.app("Nothing stands out. Sleep, mood and arguments haven’t lined up with broken limits.")], size: 27)
+            } else {
+                ForEach(found.prefix(3)) { pattern in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Words([.app("\(pattern.when) I broke my limits on"), .mine("\(pattern.broke) of \(pattern.days.of("day")).")], size: pattern == found.first ? 44 : 29)
+                        Words([.app(pattern.otherwise), .mine("\(pattern.otherBroke) of \(pattern.otherDays).")], size: pattern == found.first ? 44 : 29)
+                    }
+                }
+                Text("From \(days) closed days. Only this iPhone has them.").font(.pitLabel(15))
+            }
+        }
+    }
+}
+
+/// Once a week: the limit broken most, and one thing to change.
+struct WeekView: View {
+    private enum Step { case broke, change }
+    let week: TradingDay
+    @Environment(Pit.self) private var pit
+    @State private var step = Step.broke
+    @State private var broke: Closing.Kept?
+    @State private var change = ""
+
+    private var closings: [Closing] { week.week.compactMap { pit.ledger.closing($0) } }
+
+    /// Most broken first.
+    private var options: [(kept: Closing.Kept, days: Int)] {
+        Closing.Kept.allCases.filter { $0 != .kept }.map { kept in (kept, closings.filter { $0.traded && $0.kept == kept }.count) }.sorted { $0.1 > $1.1 }
+    }
+
+    var body: some View {
+        switch step {
+        case .broke:
+            Asking(left: "Week of \(week.short)", cancel: { pit.page = .tabs }, phrases: [.app("This week I mostly"), .blank], largest: 76) {
+                Tray(question: "What did you do most?") {
+                    if closings.allSatisfy(\.keptLimits) { Answer(label: "kept my limits", size: 34, height: 58) { broke = .kept; step = .change } }
+                    ForEach(options, id: \.kept) { option in
+                        Answer(label: option.kept.label + (option.days > 0 ? ", \(option.days.of("day"))" : ""), size: 32, height: 56) { broke = option.kept; step = .change }
+                    }
+                }
+            }
+        case .change:
+            Asking(left: "", back: { step = .broke }, cancel: { pit.page = .tabs },
+                   phrases: [.app("This week I mostly"), .mine((broke?.label ?? "") + ".")] + money + [.app("Next week I change one thing:"), change.isEmpty ? .blank : .mine(change)], largest: 48) {
+                Tray(question: "One thing, small enough to do every day.") {
+                    Line(label: "The one change", text: $change, done: save)
+                    Main(label: "Keep it", action: save).disabled(change.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .opacity(change.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1).padding(.vertical, 12)
+                }
+            }
+        }
+    }
+
+    /// Fees against payouts this month, if any were written down.
+    private var money: [Phrase] {
+        let items = pit.ledger.book.money.filter { $0.day.year == pit.day.year && $0.day.month == pit.day.month }
+        let fees = items.filter { $0.kind == .fee }.reduce(0) { $0 + $1.amount }, paid = items.filter { $0.kind == .payout }.reduce(0) { $0 + $1.amount }
+        return fees == 0 ? [] : [.app("This month I paid"), .mine(fees.dollars), .app("in fees and was paid"), .mine(paid.dollars + ".")]
+    }
+
+    private func save() {
+        let text = change.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        pit.ledger.change { book in
+            book.weeks.removeAll { $0.week == week }
+            book.weeks.append(WeekNote(week: week, broke: broke == .kept ? nil : broke, change: text))
+        }
+        pit.show(.review)
+    }
+}
+
+/// Where the answers live, and how to take them or delete them.
+struct AboutView: View {
+    @Environment(Pit.self) private var pit
+    @State private var erasing = false
+
+    private struct Copy: Encodable { var checkIns: [CheckIn]; var book: Ledger.Book }
+    private var copy: String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return (try? encoder.encode(Copy(checkIns: pit.store.signed, book: pit.ledger.book))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
+    var body: some View {
+        if erasing {
+            HoldPage(left: "My data", phrases: [.app("Delete"), .mine("every check-in, trade, account and note"), .app("from this iPhone. ThePit has no copy to bring back.")],
+                     label: "Hold to delete", cancel: { erasing = false }, done: pit.erase)
+        } else {
+            Screen {
+                TopBar(left: "My data") { Button("Done") { pit.show(.review) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            } content: {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        Words([.app("What I write"), .mine("stays on this iPhone.")], size: 62)
+                        Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to ThePit, and they never reach the feed. They’re in this phone’s backups if I make them.")], size: 25)
+                        Words([.app("ThePit is a journal. It places no trades and gives no advice.")], size: 25)
+                    }
+                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
+                }
+            } panel: {
+                HStack {
+                    ShareLink(item: copy) { Text("Save a copy").font(.pitBold(20)).frame(minHeight: 50) }
+                    Spacer()
+                    Plain(label: "Delete everything") { erasing = true }
+                }
+                Rule(faint: true)
+            }
+        }
+    }
+}

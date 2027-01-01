@@ -1,0 +1,169 @@
+import SwiftUI
+
+enum Tab: String, CaseIterable { case today = "Today", log = "Log", accounts = "Accounts", review = "Review" }
+
+enum Page: Equatable {
+    case tabs, checkIn
+    case log(LogView.Kind?)
+    case trade(UUID)
+    case close(TradingDay)
+    case week(TradingDay)
+    case account(UUID), addAccount, balance(UUID), rules(UUID)
+    case money, entry(Money.Kind)
+    case about
+}
+
+/// Where the trader is, and what the app knows. One per app.
+@Observable
+final class Pit {
+    let store: Store
+    let ledger: Ledger
+    var tab = Tab.today
+    var page = Page.tabs
+    var day = TradingDay()
+
+    init(store: Store, ledger: Ledger) {
+        self.store = store
+        self.ledger = ledger
+        refresh()
+        if store.today(day).signedAt == nil { openCheckIn() }
+    }
+
+    var checkIn: CheckIn { store.today(day) }
+    var state: DayState { DayState(checkIn: checkIn, ledger: ledger, day: day) }
+
+    func checkIn(on day: TradingDay) -> CheckIn? { store.signed.last { $0.day == day } }
+
+    /// The day may have changed while the app was asleep.
+    func refresh() {
+        let now = TradingDay()
+        if now != day { day = now; page = .tabs; tab = .today }
+        ledger.open(day)
+    }
+
+    func openCheckIn() {
+        store.replace(accounts: ledger.rooms(on: day, last: checkIn.account?.name ?? store.previous(to: day)?.account?.name))
+        page = .checkIn
+    }
+
+    func leaveCheckIn() {
+        if let account = checkIn.account { ledger.take(account) }
+        show(.today)
+    }
+
+    func show(_ tab: Tab) { self.tab = tab; page = .tabs }
+
+    /// A day that was traded or checked in and never closed: today, or the trading day before.
+    var unclosed: TradingDay? {
+        [day.previous, day].last { day in
+            ledger.closing(day) == nil && (checkIn(on: day) != nil || !ledger.trades(on: day).isEmpty)
+        }
+    }
+
+    /// The whole page is red, so the clock and battery turn white.
+    var red: Bool {
+        guard page == .tabs, tab == .today else { return page == .checkIn && checkIn.signedAt != nil }
+        switch state.page {
+        case .hold, .stopped: return true
+        default: return false
+        }
+    }
+
+    func erase() {
+        ledger.erase()
+        store.erase()
+        show(.today)
+    }
+}
+
+struct RootView: View {
+    let pit: Pit
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Group {
+            switch pit.page {
+            case .tabs:
+                switch pit.tab {
+                case .today: TodayView()
+                case .log: LogListView()
+                case .accounts: AccountsView()
+                case .review: ReviewView()
+                }
+            case .checkIn: CheckInView(store: pit.store, leave: pit.leaveCheckIn)
+            case .log(let kind): LogView(kind: kind)
+            case .trade(let id): TradeView(id: id)
+            case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count)
+            case .week(let week): WeekView(week: week)
+            case .account(let id): AccountView(id: id)
+            case .addAccount: AddAccountView()
+            case .balance(let id): BalanceView(id: id)
+            case .rules(let id): RulesView(id: id)
+            case .money: MoneyView()
+            case .entry(let kind): EntryView(kind: kind)
+            case .about: AboutView()
+            }
+        }
+        .environment(pit)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .preferredColorScheme(pit.red ? .dark : .light)
+        .onChange(of: phase) { _, now in if now == .active { pit.refresh() } }
+    }
+}
+
+/// The four screens, as words at the bottom of the red panel.
+struct TabWords: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Tab.allCases, id: \.self) { tab in
+                let here = pit.tab == tab
+                Button { pit.show(tab) } label: {
+                    Text(tab.rawValue)
+                        .font(here ? .pitBold(18) : .custom(PitFont.medium, fixedSize: 18))
+                        .fixedSize()
+                        .padding(.bottom, 3)
+                        .overlay(alignment: .bottom) { if here { Rectangle().frame(height: 3) } }
+                        .frame(minWidth: 44, minHeight: 50, alignment: tab == .today ? .leading : tab == .review ? .trailing : .center)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(Pressed())
+                .accessibilityAddTraits(here ? .isSelected : [])
+                .accessibilityIdentifier("tab \(tab.rawValue)")
+                if tab != .review { Spacer(minLength: 0) }
+            }
+        }
+    }
+}
+
+/// White page, red panel, four words.
+struct Screen<Top: View, Content: View, Panel: View>: View {
+    @ViewBuilder var top: Top
+    @ViewBuilder var content: Content
+    @ViewBuilder var panel: Panel
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        GeometryReader { screen in
+            VStack(spacing: 0) {
+                top
+                if pit.ledger.saveFailed {
+                    Button { pit.ledger.save() } label: {
+                        Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
+                            .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12)
+                    }
+                    .foregroundStyle(.white).background(Color.pit)
+                }
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Tray {
+                    panel
+                    TabWords()
+                }
+            }
+            .environment(\.pitScale, min(1, max(0.7, screen.size.height / 780)))
+        }
+        .foregroundStyle(Color.pit)
+        .background(Color.white.ignoresSafeArea())
+    }
+}

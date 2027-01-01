@@ -1,0 +1,133 @@
+import SwiftUI
+
+/// Closing the day, signed the same way as the morning.
+struct CloseView: View {
+    private enum Step { case traded, kept, hit, balance, note, sign }
+    let day: TradingDay
+    let count: Int
+    @Environment(Pit.self) private var pit
+    @State private var path: [Step]
+    @State private var closing: Closing
+    @State private var balance: Int?
+    @State private var digits = ""
+    @State private var fixing = false
+
+    init(day: TradingDay, count: Int) {
+        self.day = day
+        self.count = count
+        _path = State(initialValue: [count > 0 ? .kept : .traded])
+        _closing = State(initialValue: Closing(day: day, traded: count > 0))
+    }
+
+    private var step: Step { path.last! }
+    private var account: PropAccount? {
+        let name = pit.checkIn(on: day)?.account?.name
+        return pit.ledger.book.accounts.first { $0.name == name && $0.rule != .unknown }
+    }
+
+    var body: some View {
+        switch step {
+        case .traded:
+            ask(100) {
+                Tray(question: "Did you trade \(day == pit.day ? "today" : "on \(day.name)")?") {
+                    Answer(label: "didn’t trade", size: 46, height: 84) { closing.traded = false; closing.kept = nil; closing.hit = nil; go(.note) }
+                    Answer(label: "traded, and didn’t log it", size: 33, height: 72) { closing.traded = true; go(.kept) }
+                }
+            }
+        case .kept:
+            ask(84) {
+                Tray(question: keptQuestion) {
+                    ForEach(Closing.Kept.allCases, id: \.self) { option in
+                        Answer(label: option.label, size: 36, height: 60) { closing.kept = option; go(.hit) }
+                    }
+                }
+            }
+        case .hit:
+            ask(66) {
+                Tray(question: "How hard did \(day == pit.day ? "today" : day.name) hit you?") {
+                    ForEach(Closing.Hit.allCases, id: \.self) { option in
+                        Answer(label: option.label, size: 44, height: 70) { closing.hit = option; go(account == nil ? .note : .balance) }
+                    }
+                }
+            }
+        case .balance: if let account { balanceStep(account) }
+        case .note:
+            ask(50) {
+                Tray(question: "One line to yourself for next session. You’ll see it before you check in.") {
+                    Line(label: "Next time", text: $closing.note) { go(.sign) }
+                    Main(label: closing.note.isEmpty ? "Nothing to add" : "That’s it") { go(.sign) }.padding(.vertical, 12)
+                }
+            }
+        case .sign:
+            HoldPage(left: day.name, phrases: sentence, label: "Hold to close the day", back: back, cancel: cancel, done: save)
+        }
+    }
+
+    private func ask<T: View>(_ largest: CGFloat, @ViewBuilder _ tray: () -> T) -> some View {
+        Asking(left: day.name, back: path.count > 1 ? back : nil, cancel: cancel, phrases: sentence, largest: largest, answers: tray)
+    }
+
+    private func balanceStep(_ account: PropAccount) -> some View {
+        ask(56) {
+            if fixing {
+                let typed = Int(digits)
+                Tray {
+                    Keypad(digits: $digits, minus: account.start == 0)
+                    Main(label: typed.map { "It closed at \($0.balance)" } ?? "Where did it close?") { balance = typed; fixing = false; go(.note) }
+                        .disabled(typed == nil).opacity(typed == nil ? 0.5 : 1).padding(.vertical, 8)
+                }
+            } else {
+                Tray(question: "Is this where \(account.name) closed?") {
+                    BigNumber(text: account.balance.balance, largest: 110).padding(.vertical, 10)
+                    Main(label: "Yes, \(account.balance.balance)") { balance = account.balance; go(.note) }
+                    Plain(label: "No, fix it") { digits = ""; fixing = true }
+                }
+            }
+        }
+    }
+
+    /// Put what was logged next to the question. The answer is still theirs.
+    private var keptQuestion: String {
+        let question = "Did you keep your limits?"
+        guard let stop = pit.checkIn(on: day)?.stop else { return question }
+        let lost = -pit.ledger.trades(on: day).reduce(0) { $0 + $1.result }
+        if lost > stop.loss { return question + " You logged \(lost.dollars) lost against a \(stop.loss.dollars) stop." }
+        if count > stop.trades { return question + " You logged \(count.of("trade")) against a limit of \(stop.trades)." }
+        return question
+    }
+
+    private var sentence: [Phrase] {
+        if step == .traded { return [.app("I"), .blank] }
+        var words: [Phrase] = []
+        if closing.traded {
+            words = count > 0 ? [.app("I traded"), .mine(count.times), .app("and")] : [.app("I traded and")]
+            guard step != .kept, let kept = closing.kept else { return words + [.blank] }
+            words += [.mine(kept.label + "."), .app("It hit me")]
+            guard step != .hit, let hit = closing.hit else { return words + [.blank] }
+            words.append(.mine(hit.label + "."))
+            if let account {
+                words.append(.app("\(account.name) closed at"))
+                if step == .balance { return words + [fixing && Int(digits) != nil ? .mine(Int(digits)!.balance) : .blank] }
+                if let balance { words.append(.mine(balance.balance + ".")) }
+            }
+        } else {
+            words = [.app("I"), .mine("didn’t trade,"), .app("and that counts.")]
+        }
+        if step == .note { return words + [.app("Next time,")] + (closing.note.isEmpty ? [.blank] : [.mine(closing.note)]) }
+        return closing.note.isEmpty ? words : words + [.app("Next time,"), .mine(closing.note)]
+    }
+
+    private func go(_ next: Step) {
+        if next == .sign { closing.note = closing.note.trimmingCharacters(in: .whitespacesAndNewlines) }
+        path.append(next)
+    }
+    private func back() { if fixing { fixing = false } else { path.removeLast() } }
+    private func cancel() { pit.page = .tabs }
+
+    private func save() {
+        if closing.traded, let balance, let account { pit.ledger.update(account.id) { $0.type(balance: balance, closed: true) } }
+        closing.signedAt = Clock.now
+        pit.ledger.close(closing)
+        pit.page = .tabs
+    }
+}

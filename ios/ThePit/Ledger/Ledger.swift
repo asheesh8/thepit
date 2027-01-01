@@ -1,0 +1,163 @@
+import Foundation
+import Observation
+
+/// Accounts, trades and closed days, kept in one file on this iPhone. Nothing is sent anywhere.
+@Observable
+final class Ledger {
+    struct Book: Codable, Equatable {
+        var accounts: [PropAccount] = []
+        var trades: [Trade] = []
+        var closings: [Closing] = []
+        var money: [Money] = []
+        var weeks: [WeekNote] = []
+        var hold: Hold?
+        /// A day the trader stopped before reaching a limit.
+        var doneDay: TradingDay?
+    }
+
+    private(set) var book: Book
+    /// The last change did not reach the phone's storage.
+    private(set) var saveFailed = false
+    @ObservationIgnored private let file: URL?
+
+    init(file: URL? = Ledger.home) {
+        self.file = file
+        guard let file, let data = try? Data(contentsOf: file) else { book = Book(); return }
+        if let read = try? JSONDecoder().decode(Book.self, from: data) {
+            book = read
+        } else {
+            // Never write over a book this version cannot read.
+            let spare = file.deletingPathExtension().appendingPathExtension("unread-\(Int(Date.now.timeIntervalSince1970)).json")
+            try? FileManager.default.copyItem(at: file, to: spare)
+            book = Book()
+        }
+    }
+
+    static var home: URL { URL.applicationSupportDirectory.appending(path: "ledger.json") }
+
+    func change(_ edit: (inout Book) -> Void) {
+        var next = book
+        edit(&next)
+        guard next != book else { return }
+        book = next
+        save()
+    }
+
+    func save() {
+        guard let file else { return }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(book).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            saveFailed = false
+        } catch {
+            saveFailed = true
+        }
+    }
+
+    func erase() {
+        book = Book()
+        saveFailed = false
+        guard let file else { return }
+        // Also the copies kept when a book could not be read.
+        let folder = file.deletingLastPathComponent(), stem = file.deletingPathExtension().lastPathComponent
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(stem) {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
+    }
+
+    // MARK: Days
+
+    /// Move every account on to today's trading day.
+    func open(_ day: TradingDay = TradingDay()) {
+        change { book in
+            for i in book.accounts.indices { book.accounts[i].roll(to: day) }
+            if let hold = book.hold, hold.day != day { book.hold = nil }
+        }
+    }
+
+    func trades(on day: TradingDay) -> [Trade] { book.trades.filter { $0.day == day } }
+    func closing(_ day: TradingDay) -> Closing? { book.closings.first { $0.day == day } }
+
+    /// Losses since the last trade that did not lose.
+    func lossesInARow(on day: TradingDay) -> Int { trades(on: day).reversed().prefix { $0.lost }.count }
+
+    /// What last time's self wrote for today.
+    func noteForToday(_ day: TradingDay) -> (day: TradingDay, note: String)? {
+        book.closings.filter { $0.day < day }.max { $0.day < $1.day }.flatMap { $0.note.isEmpty ? nil : ($0.day, $0.note) }
+    }
+
+    // MARK: Changes
+
+    func account(named name: String) -> PropAccount? { book.accounts.first { $0.name == name } }
+    func account(_ id: UUID?) -> PropAccount? { book.accounts.first { $0.id == id } }
+
+    func add(_ trade: Trade, promise: CheckIn.Promise?, now: Date = Clock.now) {
+        open(trade.day)
+        change { book in
+            book.trades.append(trade)
+            if let i = book.accounts.firstIndex(where: { $0.id == trade.account }) { book.accounts[i].traded(trade.result) }
+        }
+        guard trade.lost else { return }
+        let reason: Hold.Reason? = lossesInARow(on: trade.day) >= 2 ? .twoLosses : trade.want == .moneyBack ? .moneyBack : nil
+        guard let reason else { return }
+        change { $0.hold = Hold(day: trade.day, promise: promise ?? .walkAway, reason: reason, signed: promise != nil, until: now.addingTimeInterval(15 * 60)) }
+    }
+
+    /// Takes a trade back out, and out of its account unless the balance was typed since.
+    func remove(_ trade: Trade) {
+        change { book in
+            book.trades.removeAll { $0.id == trade.id }
+            if let i = book.accounts.firstIndex(where: { $0.id == trade.account }), book.accounts[i].typedAt < trade.at {
+                book.accounts[i].traded(-trade.result)
+            }
+        }
+    }
+
+    func update(_ account: UUID, _ edit: (inout PropAccount) -> Void) {
+        change { book in
+            if let i = book.accounts.firstIndex(where: { $0.id == account }) { edit(&book.accounts[i]) }
+        }
+    }
+
+    func close(_ closing: Closing) {
+        change { book in
+            book.closings.removeAll { $0.day == closing.day }
+            book.closings.append(closing)
+            book.hold = nil
+        }
+    }
+
+    func add(_ money: Money) {
+        change { book in
+            book.money.append(money)
+            if money.kind == .payout, let i = book.accounts.firstIndex(where: { $0.name == money.account }) { book.accounts[i].paidOut(money.amount) }
+        }
+    }
+
+    func remove(_ money: Money) {
+        change { book in
+            book.money.removeAll { $0.id == money.id }
+            if money.kind == .payout, let i = book.accounts.firstIndex(where: { $0.name == money.account }) { book.accounts[i].traded(money.amount) }
+        }
+    }
+
+    /// The check-in asks for one account and its room. Keep both sides saying the same number.
+    func take(_ told: Account, now: Date = Clock.now) {
+        let today = TradingDay(now)
+        open(today)
+        if let known = account(named: told.name) {
+            if known.room(on: today) != told.room { update(known.id) { $0.type(room: told.room, now: now) } }
+        } else {
+            change { $0.accounts.append(PropAccount(name: told.name, told: told.room, now: now)) }
+        }
+    }
+
+    /// Accounts the check-in can fill in, the last one used first.
+    func rooms(on day: TradingDay, last: String?) -> [Account] {
+        book.accounts.compactMap { account in
+            guard !account.failed, let room = account.room(on: day), room > 0 else { return nil }
+            return Account(name: account.name, room: room)
+        }
+        .sorted { a, b in a.name == last && b.name != last }
+    }
+}

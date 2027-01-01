@@ -11,7 +11,7 @@ struct TradingDay: Codable, Equatable {
         return calendar
     }
 
-    init(_ now: Date = .now) {
+    init(_ now: Date = Clock.now) {
         let calendar = Self.newYork
         var date = now
         if calendar.component(.hour, from: now) >= 18 { date = calendar.date(byAdding: .day, value: 1, to: date)! }
