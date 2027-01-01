@@ -25,6 +25,21 @@ final class CallScreenTests: XCTestCase {
         button.tap()
     }
 
+    /// A slow simulator can drop everything typed while its keyboard is still coming up, so an empty field is typed again.
+    private func write(_ text: String, in name: String) {
+        // iOS counts a field that can hold several lines as a text view.
+        let field = app.textViews[name].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "No field: \(name)")
+        field.tap()
+        let isWritten = NSPredicate(format: "value == %@", text)
+        for _ in 0..<2 {
+            field.typeText(text)
+            if XCTWaiter().wait(for: [expectation(for: isWritten, evaluatedWith: field)], timeout: 5) == .completed { return }
+            XCTAssertNotEqual((field.value as? String)?.hasPrefix(String(text.prefix(4))), true, "Only part of it was typed")
+        }
+        XCTFail("Nothing was typed in \(name)")
+    }
+
     func testCallingFromAChat() {
         launch()
         tap("tab Chats")
@@ -34,7 +49,7 @@ final class CallScreenTests: XCTestCase {
         tap("Call marcus"); says("Calling"); shot("02c-calling")
         says("On a call, "); tap("Mute"); XCTAssertEqual(app.buttons["Mute"].firstMatch.value as? String, "on"); shot("03c-talking")
         tap("Mute"); tap("More"); XCTAssertTrue(app.buttons["Show my screen"].waitForExistence(timeout: 8)); shot("13c-more"); tap("Notes")
-        app.textViews["Call notes"].firstMatch.exists ? app.textViews["Call notes"].firstMatch.typeText("Wait for the sweep. Two trades, then out.") : app.textFields["Call notes"].firstMatch.typeText("Wait for the sweep. Two trades, then out.")
+        write("Wait for the sweep. Two trades, then out.", in: "Call notes")
         shot("04c-notes")
         tap("Back to Call"); tap("Keep using the app")
         XCTAssertTrue(app.buttons["call strip"].waitForExistence(timeout: 8)); shot("05c-strip")
