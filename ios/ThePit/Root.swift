@@ -8,6 +8,7 @@ enum JournalPart: String, CaseIterable { case trades = "Trades", days = "Days", 
 enum Page: Equatable {
     case tabs, checkIn, plan
     case log(LogView.Kind?)
+    case showOnly
     case trade(UUID), moreOfTrade(UUID), details(UUID)
     case close(TradingDay)
     /// The month in numbers, the week's days, and finishing a week.
@@ -58,6 +59,8 @@ final class Pit {
     /// Learn to journal opens from Settings and from an empty Days.
     private(set) var beforeLearn = Page.settings
     var day = TradingDay()
+    /// Which trades the Journal shows.
+    var tradeFilter = TradeFilter()
     /// The earlier week being read, and a day of the earlier month being looked at, both under Days.
     var earlier: TradingDay?
     var earlierMonth: TradingDay?
@@ -115,7 +118,7 @@ final class Pit {
     }
 
     /// What a page is called on the way back to it.
-    func name(of page: Page) -> String {
+    @MainActor func name(of page: Page) -> String {
         switch page {
         case .thisWeek: "Week"
         case .dayTrades(let day): ledger.trades(on: day).count.of("trade")
@@ -141,6 +144,11 @@ final class Pit {
     }
     func show(_ part: JournalPart) { journal = part; show(.journal) }
 
+    func showEveryTrade() {
+        tradeFilter = TradeFilter()
+        show(.trades)
+    }
+
     /// A day that was traded or checked in and never closed: today, or the trading day before.
     var unclosed: TradingDay? {
         [day.previous, day].last { day in
@@ -153,6 +161,7 @@ final class Pit {
         boss.erase()
         store.erase()
         playbook.erase()
+        tradeFilter = TradeFilter()
         show(.today)
     }
 }
@@ -179,6 +188,7 @@ struct RootView: View {
                 }
             case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, strategies: pit.playbook.picks(pit.store.signed), leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
+            case .showOnly: ShowOnlyView()
             case .trade(let id): TradeView(id: id)
             case .moreOfTrade(let id): TradeExtrasView(id: id)
             case .details(let id): DetailsView(id: id)

@@ -13,8 +13,11 @@ struct TradeListView: View {
     }
 
     private var groups: [Group] {
-        let here = Dictionary(grouping: pit.ledger.book.trades, by: \.day)
-        let there = Dictionary(grouping: pit.sync.website.trades(besides: pit.ledger.book.trades), by: \.day)
+        let trades = pit.ledger.book.trades
+        let here = Dictionary(grouping: trades.filter(pit.tradeFilter.shows), by: \.day)
+        // The website doesn't say whether a trade was in the plan, so its trades can't answer a filter.
+        let website = pit.tradeFilter.isOn ? [] : pit.sync.website.trades(besides: trades)
+        let there = Dictionary(grouping: website, by: \.day)
         return Set(here.keys).union(there.keys).sorted(by: >).map { day in
             Group(day: day, trades: (here[day] ?? []).reversed(), website: there[day] ?? [])
         }
@@ -23,13 +26,16 @@ struct TradeListView: View {
     var body: some View {
         let groups = groups
         Screen {
-            JournalTitle {}
+            JournalTitle {
+                if !pit.ledger.book.trades.isEmpty { filterButton }
+            }
         } content: {
-            if groups.isEmpty {
+            if groups.isEmpty, !pit.tradeFilter.isOn {
                 empty
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
+                        if pit.tradeFilter.isOn { showEveryTrade(isEmpty: groups.isEmpty) }
                         ForEach(groups) { group in
                             header(group.day)
                             block(group)
@@ -43,6 +49,41 @@ struct TradeListView: View {
             BottomAction(label: "Log a trade") { pit.page = .log(nil) }
             Rule(faint: true)
         }
+    }
+
+    /// A red mark says some trades are hidden.
+    private var filterButton: some View {
+        Button { pit.page = .showOnly } label: {
+            SymbolPicture(symbol: .filter, size: 20)
+                .foregroundStyle(Color.ink)
+                .overlay(alignment: .topTrailing) {
+                    if pit.tradeFilter.isOn { Color.mark.frame(width: 8, height: 8).offset(x: 5, y: -4) }
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Pressed())
+        .accessibilityLabel(pit.tradeFilter.isOn ? "Show only, on" : "Show only")
+    }
+
+    private func showEveryTrade(isEmpty: Bool) -> some View {
+        Block {
+            Button { pit.showEveryTrade() } label: {
+                HStack(spacing: 12) {
+                    Text(isEmpty ? "No trades like that." : "Some trades are hidden.")
+                        .font(.custom(PitFont.regular, size: 18, relativeTo: .body))
+                    Spacer(minLength: 0)
+                    Text("Show every trade").font(.pitButton(16)).underline()
+                }
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(Pressed())
+            .accessibilityLabel("Show every trade")
+        }
+        .padding(.top, 12)
     }
 
     private var empty: some View {

@@ -106,6 +106,17 @@ final class ScreensTests: XCTestCase {
         shot("61-week-change"); tap("Keep it")
     }
 
+    /// Only the trades outside my plan, and then all of them again.
+    func testShowOnly() {
+        launch("-demo", "-signed")
+        tab("Trades"); tap("Show only"); shot("49a-show-only")
+        tap("In the plan?, Any"); tap("Not in my plan"); tap("Account, Any"); shot("49b-show-only-accounts")
+        tapButton(startingWith: "Topstep"); tapButton(startingWith: "Show 6 trades"); tap("Show only, on")
+        says("In the plan?, Not in my plan"); shot("49c-show-only-chosen")
+        tap("Back to Trades"); shot("49d-hidden"); tap("Show every trade")
+        XCTAssertTrue(app.buttons["Show only"].waitForExistence(timeout: 5))
+    }
+
     /// The month, the week, one day and everything that opens from it, and the way back from each.
     private func readBackDays() {
         tab("Days"); says("1 of 1 day"); shot("58-days")
