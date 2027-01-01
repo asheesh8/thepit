@@ -25,12 +25,12 @@ import Testing
 }
 
 @MainActor @Suite(.serialized) struct PlaybookSyncTests {
-    private func web(_ table: String, _ id: UUID, _ change: [String: Any], _ trader: Trader) async throws {
-        _ = try await Trader.call("rest/v1/\(table)?id=eq.\(id.key)", change, trader.access, method: "PATCH")
+    private func web(_ table: String, _ id: UUID, _ change: [String: Any], _ trader: Person) async throws {
+        _ = try await Person.call("rest/v1/\(table)?id=eq.\(id.key)", change, trader.access, method: "PATCH")
     }
 
     @Test func itShowsOnTheWebsiteAndOnANewPhone() async throws {
-        let trader = try await Trader.make(), old = Desk(), new = Desk()
+        let trader = try await Person.make(), old = Desk(), new = Desk()
         let s = old.fill()
         await old.phone.signIn(trader)
         #expect(old.phone.sync.trouble == nil)
@@ -53,9 +53,9 @@ import Testing
     }
 
     @Test func whatIsAlreadyOnTheWebsiteComesDown() async throws {
-        let trader = try await Trader.make(), d = Desk(), id = UUID()
-        _ = try await Trader.call("rest/v1/strategies", ["id": id.key, "user_id": trader.id.key, "name": "Web one", "setup_conditions": "Line one\nLine two"], trader.access)
-        _ = try await Trader.call("rest/v1/entries", [["user_id": trader.id.key, "symbol": "NQ", "pnl": 12.5, "trade_context": "backtest", "strategy_id": id.key, "mindset_rating": 7],
+        let trader = try await Person.make(), d = Desk(), id = UUID()
+        _ = try await Person.call("rest/v1/strategies", ["id": id.key, "user_id": trader.id.key, "name": "Web one", "setup_conditions": "Line one\nLine two"], trader.access)
+        _ = try await Person.call("rest/v1/entries", [["user_id": trader.id.key, "symbol": "NQ", "pnl": 12.5, "trade_context": "backtest", "strategy_id": id.key, "mindset_rating": 7],
                                                       ["user_id": trader.id.key, "symbol": "ES", "pnl": 5, "trade_context": "funded", "strategy_id": id.key, "mindset_rating": 3]], trader.access)
         await d.phone.signIn(trader)
         #expect(d.playbook.book.strategies.first?.words[.setup] == "Line one\nLine two")
@@ -67,7 +67,7 @@ import Testing
     }
 
     @Test func bothSidesChangeDifferentLines() async throws {
-        let trader = try await Trader.make(), d = Desk(), s = d.fill()
+        let trader = try await Person.make(), d = Desk(), s = d.fill()
         await d.phone.signIn(trader)
         try await web("strategies", s.id, ["entry_rules": "from the web", "is_public": true], trader)
         d.playbook.edit(s.id) { $0.words[.stop] = "from the phone" }
@@ -78,10 +78,10 @@ import Testing
     }
 
     @Test func deletingOnEitherSide() async throws {
-        let trader = try await Trader.make(), one = Desk(), two = Desk(), s = one.fill()
+        let trader = try await Person.make(), one = Desk(), two = Desk(), s = one.fill()
         await one.phone.signIn(trader); await two.phone.signIn(trader)
         let first = one.playbook.book.tests[0].id
-        _ = try await Trader.call("rest/v1/entries?id=eq.\(first.key)", nil, trader.access, method: "DELETE")
+        _ = try await Person.call("rest/v1/entries?id=eq.\(first.key)", nil, trader.access, method: "DELETE")
         await one.settle()
         #expect(one.playbook.book.tests.count == 1)
         // A write-up rewritten on one phone while its strategy goes on the other can't come back without it.
@@ -93,7 +93,7 @@ import Testing
     }
 
     @Test func workWithoutAConnectionAndAPhoneThatForgets() async throws {
-        let trader = try await Trader.make(), d = Desk(), s = d.fill()
+        let trader = try await Person.make(), d = Desk(), s = d.fill()
         await d.phone.signIn(trader)
         d.phone.wire.down = true; d.playbook.log(3, for: s.id); await d.settle()
         #expect(d.phone.sync.trouble == .offline)
@@ -106,7 +106,7 @@ import Testing
     }
 
     @Test func aTradeCarriesItsStrategy() async throws {
-        let trader = try await Trader.make(), d = Desk(), s = d.fill(), other = try await Trader.make(), theirs = Desk(), t = theirs.fill()
+        let trader = try await Person.make(), d = Desk(), s = d.fill(), other = try await Person.make(), theirs = Desk(), t = theirs.fill()
         await theirs.phone.signIn(other); await d.phone.signIn(trader)
         var trade = Trade(result: 40, side: .long, market: "MNQ"); trade.strategy = s.id
         d.phone.ledger.add(trade, promise: nil); await d.settle()
@@ -122,9 +122,9 @@ import Testing
     }
 
     @Test func sharingAndCopying() async throws {
-        let trader = try await Trader.make(), other = try await Trader.make(), d = Desk(), reader = Desk(), s = d.fill()
+        let trader = try await Person.make(), other = try await Person.make(), d = Desk(), reader = Desk(), s = d.fill()
         await d.phone.signIn(trader); await reader.phone.signIn(other)
-        let asker = try #require(reader.phone.sync.trader)
+        let asker = reader.phone.sync.trader
         #expect(try await Playbook.shared(s.id, asker).isEmpty)
         d.playbook.edit(s.id) { $0.shared = true }; await d.settle()
         #expect(try await Playbook.shared(nil, asker).contains { $0.id == s.id && $0.owner == trader.id })
@@ -142,8 +142,8 @@ import Testing
     }
 
     @Test func deletingEverythingLeavesWhatWasWrittenOnTheWebsite() async throws {
-        let trader = try await Trader.make(), d = Desk()
-        _ = try await Trader.call("rest/v1/strategies", ["user_id": trader.id.key, "name": "Web one"], trader.access)
+        let trader = try await Person.make(), d = Desk()
+        _ = try await Person.call("rest/v1/strategies", ["user_id": trader.id.key, "name": "Web one"], trader.access)
         _ = d.fill(); await d.phone.signIn(trader)
         #expect(await d.phone.sync.erase()); d.phone.ledger.erase(); d.playbook.erase()
         #expect(try await trader.rows("strategies?select=name&user_id=eq.\(trader.id.key)").map { $0["name"] as? String } == ["Web one"])
@@ -152,7 +152,7 @@ import Testing
 
     /// More than the server gives in one answer.
     @Test func thousandsOfTests() async throws {
-        let trader = try await Trader.make(), one = Desk(), two = Desk(), s = one.fill()
+        let trader = try await Person.make(), one = Desk(), two = Desk(), s = one.fill()
         one.playbook.change { book in book.tests += (0..<2300).map { TestTrade(strategy: s.id, market: "ES", result: Double($0 % 5 - 2), risk: 1) } }
         await one.phone.signIn(trader); await two.phone.signIn(trader)
         #expect(one.phone.sync.trouble == nil && two.playbook.book.tests.count == 2302)

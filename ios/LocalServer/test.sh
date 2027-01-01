@@ -2,25 +2,48 @@
 # Starts the throwaway server, runs the sync tests against it, and takes it down again. Needs Docker and nothing else.
 set -euo pipefail
 cd "$(dirname "$0")"
+# Keys for the throwaway server only.
+half() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+token() {
+  local body; body="$(printf '{"alg":"HS256","typ":"JWT"}' | half).$(printf '{"role":"%s","iss":"supabase","exp":4102444800}' "$1" | half)"
+  echo "$body.$(printf %s "$body" | openssl dgst -sha256 -hmac local-only-secret-that-is-long-enough-32 -binary | half)"
+}
+export ANON; ANON=$(token anon); export SERVICE; SERVICE=$(token service_role)
 trap 'docker compose down -v >/dev/null 2>&1' EXIT
-docker compose up -d --wait db >/dev/null 2>&1
-sql() { docker compose exec -T -e PGPASSWORD=local -e PGOPTIONS="-c client_min_messages=warning" db psql -qX -v ON_ERROR_STOP=1 -h localhost "$@"; }
-sql -U supabase_admin -d postgres -c "alter role authenticator password 'local'; alter role supabase_auth_admin password 'local'"
-docker compose up -d >/dev/null 2>&1
-for _ in $(seq 60); do curl -sf localhost:54321/auth/v1/health >/dev/null && break; sleep 1; done
-sql -U postgres < ../../docs/supabase/schema.sql
-# Twice, because it says it can be run again.
-for _ in 1 2; do sql -U postgres < ../../docs/supabase/iphone-journal.sql; done
-until curl -sf localhost:54321/rest/v1/ >/dev/null; do sleep 1; done
-
 # The app's files, minus the one thing Linux has no word for: pictures and file protection.
 rm -rf Sources && mkdir Sources
 app=../ThePit
-cp $app/Ledger/{Ledger,Entries,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,TradingDay}.swift $app/Sync/{Journal,Server,Sync}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync,Companion}.swift Sources/
+cp $app/Ledger/{Ledger,Entries,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift Sources/
 sed -i -e '/^import UIKit/d' -e '/MARK: Charts/,/MARK: Days/{/private func chartFile/,/^    }/!d}' Sources/Ledger.swift
 sed -i 's/\[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/.atomic/' Sources/*.swift
 sed -i '1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif' Sources/Server.swift
 { echo 'import Foundation'; sed -n '/^struct Secrets/,/^    @discardableResult/p' $app/Sync/Secrets.swift; echo '}'; echo 'extension Phrase { static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) } }'
   echo 'extension URL { static var applicationSupportDirectory: URL { temporaryDirectory } }'; } > Sources/Shim.swift
+swift() { docker run --rm --network host -v "$PWD":/work -w /work swift:6.2-noble swift "$@"; }
+swift build --build-tests > build.log 2>&1 & building=$!
 
-docker run --rm --network host -v "$PWD":/work -w /work swift:6.2-noble swift test "$@"
+docker compose up -d --wait db >/dev/null 2>&1
+sql() { docker compose exec -T -e PGPASSWORD=local -e PGOPTIONS="-c client_min_messages=warning" db psql -qX -v ON_ERROR_STOP=1 -h localhost "$@"; }
+sql -U supabase_admin -d postgres -c "alter role authenticator password 'local'; alter role supabase_auth_admin password 'local'; alter role supabase_storage_admin password 'local'"
+wait_for() { for _ in $(seq 90); do [[ $(curl -s -o /dev/null -w '%{http_code}' "$1") =~ ^($2)$ ]] && return; sleep 1; done; echo "Never started: $1"; docker compose logs --tail 20; exit 1; }
+# One at a time where they prepare the same tables.
+docker compose up -d gate mail auth >/dev/null 2>&1
+wait_for localhost:54321/auth/v1/health 200
+docker compose up -d >/dev/null 2>&1
+wait_for localhost:54322/auth/v1/health 200
+wait_for localhost:54321/storage/v1/status 200
+sql -U postgres < ../../docs/supabase/schema.sql
+sql -U postgres < ../../docs/supabase/function-quotas.sql
+# Twice, because it says it can be run again.
+for _ in 1 2; do sql -U postgres < ../../docs/supabase/iphone-journal.sql; done
+wait_for localhost:54321/rest/v1/ 200
+wait_for localhost:54321/functions/v1/sign-in 405
+wait_for localhost:54321/functions/v1/delete-account 405
+for bucket in avatars charts; do
+  curl -sf localhost:54321/storage/v1/bucket -H "Authorization: Bearer $SERVICE" -H 'Content-Type: application/json' -d "{\"id\":\"$bucket\",\"name\":\"$bucket\",\"public\":true}" >/dev/null
+done
+# What the README tells people to set up by hand.
+sql -U supabase_admin -d postgres -c "create policy up on storage.objects for insert with check (auth.role() = 'authenticated'); create policy see on storage.objects for select using (true)"
+
+wait $building || { cat build.log; exit 1; }
+swift test "$@"

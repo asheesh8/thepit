@@ -1,6 +1,27 @@
 import Foundation
 import Observation
 
+/// The signed-in trader, and a way to ask the server for their things. Renews the sign-in by itself.
+struct Trader {
+    let id: UUID
+    fileprivate let send: (String, String, Data?, String?) async throws -> Data
+
+    /// `path` is relative to the server, such as "rest/v1/strategies?select=id".
+    func ask(_ path: String, method: String = "GET", json: Data? = nil, prefer: String? = nil) async throws -> Data {
+        try await send(path, method, json, prefer)
+    }
+}
+
+/// Something else that travels with the journal.
+@MainActor protocol Companion: AnyObject {
+    /// At the start of every sync, before the journal goes. The journal goes even if this throws.
+    func sync(_ trader: Trader) async throws
+    /// "Delete everything" while signed in. Throwing stops it, and then nothing on the phone is deleted.
+    func erase(_ trader: Trader) async throws
+    /// True: everything on the phone is deleted. False: only the account is gone, so the phone keeps its own.
+    func forget(phoneToo: Bool)
+}
+
 /// Keeps a copy of the journal in the trader’s ThePit account. The phone always works without it: everything is
 /// written here first, and sent when there is a connection.
 @MainActor @Observable
@@ -20,7 +41,13 @@ final class Sync {
     }
 
     enum Trouble: Equatable { case offline, signedOut, broken }
-    enum SignInProblem: Equatable { case wrong, offline, someoneElse(String), broken }
+    enum SignInProblem: Equatable {
+        case wrong, offline, someoneElse(String), broken
+        case unconfirmed, taken, emailTaken, easyPassword, badEmail, tooMany
+        /// Words from the server itself.
+        case said(String)
+    }
+    enum SignUp: Equatable { case signedIn, checkEmail, failed(SignInProblem) }
 
     nonisolated static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
     nonisolated static var home: URL { URL.applicationSupportDirectory.appending(path: "account.json") }
@@ -30,6 +57,8 @@ final class Sync {
     private(set) var busy = false
     private(set) var trouble: Trouble?
 
+    let website: Website
+    @ObservationIgnored var companions: [Companion] = []
     @ObservationIgnored let server: Server?
     @ObservationIgnored private let file: URL
     @ObservationIgnored private let secrets: Secrets
@@ -42,6 +71,7 @@ final class Sync {
 
     init(server: Server?, file: URL = Sync.home, secrets: Secrets, store: Store, ledger: Ledger) {
         self.server = server; self.file = file; self.secrets = secrets; self.store = store; self.ledger = ledger
+        website = Website(file: file.deletingLastPathComponent().appending(path: "website.json"))
         guard server != nil else { return }
         known = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Known.self, from: $0) }
         // iPhones keep passwords after an app is deleted. A fresh install starts signed out.
@@ -57,26 +87,72 @@ final class Sync {
 
     // MARK: Signing in and out
 
-    func signIn(email: String, password: String) async -> SignInProblem? {
+    /// With an email or a username.
+    func signIn(_ name: String, password: String) async -> SignInProblem? {
         guard let server else { return .broken }
         await free()
         busy = true
         defer { busy = false }
         do {
-            let new = try await server.signIn(email: email, password: password)
-            if let known, known.user != new.user { await server.signOut(new); return .someoneElse(known.email) }
-            guard secrets.write(new) else { await server.signOut(new); return .broken }
-            turn += 1
-            session = new
-            var next = known ?? Known(user: new.user, email: new.email)
-            next.email = new.email
-            keep(next)
-            trouble = nil
-        } catch Server.Failure.refused { return .wrong
-        } catch Server.Failure.unreachable { return .offline
-        } catch { return .broken }
+            let new = try await name.contains("@") ? server.signIn(email: name, password: password) : server.signIn(username: name, password: password)
+            return await begin(new)
+        } catch { return Self.problem(error) }
+    }
+
+    /// The website's own rule: letters, numbers and _, 3 to 15 of them.
+    nonisolated static func username(_ typed: String) -> String { String(typed.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) || $0 == "_" }.prefix(15)) }
+
+    func isTaken(_ username: String) async -> SignInProblem? {
+        do { return try await server?.isTaken(username: username) == true ? .taken : nil } catch { return Self.problem(error) }
+    }
+
+    func signUp(username: String, email: String, password: String) async -> SignUp {
+        guard let server else { return .failed(.broken) }
+        // Asked first, so no account is made that this phone then couldn't use.
+        if let known { return .failed(.someoneElse(known.email)) }
+        await free()
+        busy = true
+        defer { busy = false }
+        do {
+            guard let new = try await server.signUp(username: username, email: email, password: password) else { return .checkEmail }
+            return await begin(new).map { .failed($0) } ?? .signedIn
+        } catch { return .failed(Self.problem(error)) }
+    }
+
+    /// Says the same whether or not anyone has that email.
+    func forgot(email: String) async -> SignInProblem? {
+        do { try await server?.forgot(email: email); return nil } catch { return Self.problem(error) }
+    }
+
+    private func begin(_ new: Server.Session) async -> SignInProblem? {
+        if let known, known.user != new.user { await server?.signOut(new); return .someoneElse(known.email) }
+        guard secrets.write(new) else { await server?.signOut(new); return .broken }
+        turn += 1
+        session = new
+        var next = known ?? Known(user: new.user, email: new.email)
+        next.email = new.email
+        keep(next)
+        trouble = nil
         soon(after: 0)
         return nil
+    }
+
+    private static func problem(_ error: Error) -> SignInProblem {
+        switch error {
+        case Server.Failure.refused: .wrong
+        case Server.Failure.unreachable: .offline
+        case Server.Failure.said(let words): .said(words)
+        case Server.Failure.broken(_, let code):
+            switch code {
+            case "email_not_confirmed": .unconfirmed
+            case "weak_password": .easyPassword
+            case "user_already_exists", "email_exists": .emailTaken
+            case "email_address_invalid", "validation_failed": .badEmail
+            case "over_email_send_rate_limit", "over_request_rate_limit": .tooMany
+            default: .broken
+            }
+        default: .broken
+        }
     }
 
     /// The journal stays on this iPhone, and the copy stays in the account.
@@ -103,9 +179,27 @@ final class Sync {
             await free()
             busy = true
             defer { busy = false }
-            do { try await asking { server, session in try await server.erase(session) } } catch { return false }
+            do {
+                for companion in companions { try await companion.erase(trader) }
+                try await asking { server, session in try await server.erase(session) }
+            } catch { return false }
             await signOut()
         }
+        for companion in companions { companion.forget(phoneToo: true) }
+        forgetOwner()
+        return true
+    }
+
+    /// Deletes the account itself, and everything in it on the website. What is on this iPhone stays.
+    func deleteAccount() async -> Bool {
+        waiting?.cancel()
+        await free()
+        guard session != nil else { return false }
+        busy = true
+        defer { busy = false }
+        do { try await asking { server, session in try await server.deleteAccount(session) } } catch { return false }
+        for companion in companions { companion.forget(phoneToo: false) }
+        drop()
         forgetOwner()
         return true
     }
@@ -113,6 +207,7 @@ final class Sync {
     private func forgetOwner() {
         known = nil
         trouble = nil
+        website.forget()
         try? FileManager.default.removeItem(at: file)
     }
 
@@ -149,17 +244,23 @@ final class Sync {
     }
 
     /// Sends what changed here and takes what changed elsewhere, until both sides agree.
-    func now() async {
+    /// `everything` also brings the website's side down again, however recently that was done.
+    func now(everything: Bool = false) async {
         // A change made while one is running is picked up by the next round of it.
         guard isOn, !busy else { return }
         busy = true
         defer { busy = false }
         do {
-            for _ in 0..<50 {
-                let changes = changes()
-                try await round(Array(changes.prefix(500)))
-                if self.changes().isEmpty { break }
+            var late: Error?
+            for companion in companions {
+                do { try await companion.sync(trader) } catch Server.Failure.refused { throw Server.Failure.refused } catch { late = error }
             }
+            try await agree()
+            // After the journal, so an account that is in both keeps what the phone knows about it.
+            let accounts = known?.items.keys.filter { $0.kind == .account }.map(\.key) ?? []
+            try await website.fetch(trader, into: ledger, known: Set(accounts), now: everything)
+            if !changes().isEmpty { try await agree() }
+            if let late { throw late }
             trouble = nil
         } catch Server.Failure.refused { trouble = .signedOut
         } catch Server.Failure.unreachable { trouble = .offline
@@ -168,6 +269,21 @@ final class Sync {
     }
 
     private func free() async { while busy { try? await Task.sleep(for: .milliseconds(50)) } }
+
+    private func agree() async throws {
+        for _ in 0..<50 {
+            try await round(Array(changes().prefix(500)))
+            if changes().isEmpty { break }
+        }
+    }
+
+    /// Only worth asking while `isOn`.
+    var trader: Trader {
+        Trader(id: known?.user ?? UUID()) { [weak self] path, method, json, prefer in
+            guard let self else { throw CancellationError() }
+            return try await self.asking { server, session in try await server.ask(path, method: method, body: json, prefer: prefer, session) }
+        }
+    }
 
     private var kinds: [Journal.Kind] { Journal.Kind.allCases.filter { $0 != .checkin || known?.checkIns == true } }
     private var journal: Journal { Journal(checkIns: known?.checkIns == true ? store.signed : nil, book: ledger.book) }

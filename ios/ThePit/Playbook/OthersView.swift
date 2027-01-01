@@ -42,7 +42,7 @@ struct OthersPage: View {
 
     private func load() async {
         failed = false
-        guard let trader = pit.sync.trader, let items = try? await Playbook.shared(trader) else { failed = true; return }
+        guard pit.sync.isOn, let items = try? await Playbook.shared(nil, pit.sync.trader) else { failed = true; return }
         found = items
     }
 }
@@ -83,7 +83,7 @@ struct OtherPage: View {
             }
         }
         .task {
-            if let trader = pit.sync.trader, let found = try? await Playbook.shared(id, trader).first { item = found } else { gone = true }
+            if pit.sync.isOn, let found = try? await Playbook.shared(id, pit.sync.trader).first { item = found } else { gone = true }
         }
     }
 }

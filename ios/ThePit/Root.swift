@@ -11,7 +11,8 @@ enum Page: Equatable {
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case playbook(PlaybookPage)
-    case settings, habit, learn, about, sync
+    case settings, habit, learn, about, sync, pinned
+    case websiteTrade(UUID)
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -119,6 +120,8 @@ struct RootView: View {
             case .learn: LearnView()
             case .about: AboutView()
             case .sync: SyncView()
+            case .pinned: PinnedView()
+            case .websiteTrade(let id): WebsiteTradeView(id: id)
             }
         }
         .environment(pit)
