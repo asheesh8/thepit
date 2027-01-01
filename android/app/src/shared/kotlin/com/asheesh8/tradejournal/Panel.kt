@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -54,10 +53,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asheesh8.tradejournal.rules.dollars
 
-/** The red panel that holds the answers. It reaches under the gesture bar, or sits on top of the keyboard. */
+/** The panel that holds the answers. It reaches under the gesture bar, or sits on top of the keyboard. */
 @Composable
-fun Tray(question: String? = null, content: @Composable ColumnScope.() -> Unit) = Ink(Color.White) {
-    Column(Modifier.fillMaxWidth().background(Red).page().padding(top = 22.dp, bottom = 4.dp + bottomSpace())) {
+fun Tray(question: String? = null, content: @Composable ColumnScope.() -> Unit) = On(Look.panel) {
+    Column(Modifier.fillMaxWidth().background(Look.panel.back).page().padding(top = 22.dp, bottom = 4.dp + bottomSpace())) {
         if (question != null) Label(question, 16, Modifier.padding(bottom = 8.dp).semantics { heading() })
         content()
     }
@@ -73,9 +72,10 @@ fun Answer(label: String, size: Int, height: Int, modifier: Modifier = Modifier,
 /** The one button a page is waiting for. */
 @Composable
 fun Main(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    val look = if (enabled) Modifier.background(Color.White) else Modifier.border(2.dp, Color.White)
+    val on = LocalSurface.current
+    val look = if (enabled) Modifier.background(on.button) else Modifier.border(2.dp, on.button)
     Tap(onClick, modifier.fillMaxWidth().heightIn(min = 58.dp).then(look).padding(horizontal = 12.dp), enabled = enabled, align = Alignment.Center) {
-        Ink(if (enabled) Red else Color.White) { OneLine(label, 21.sp, tracking = 0f) }
+        Ink(if (enabled) on.buttonInk else on.button) { OneLine(label, 21.sp, tracking = 0f) }
     }
 }
 
@@ -139,7 +139,7 @@ fun Keypad(digits: String, minus: Boolean = false, set: (String) -> Unit) {
     }
 }
 
-/** One line to type on, on the red panel. */
+/** One line to type on, on the panel. */
 @Composable
 fun Line(
     label: String, text: String, limit: Int = 90, number: Boolean = false, capitals: KeyboardCapitalization = KeyboardCapitalization.Sentences,
@@ -156,17 +156,17 @@ fun Line(
             field = if (clean == new.text) new else TextFieldValue(clean, TextRange(clean.length))
             set(clean)
         },
-        Modifier.fillMaxWidth().focusRequester(asks).then(filled).semantics { contentDescription = label }, textStyle = style(size.dp.fixed, Bold, color = Color.White), singleLine = true, cursorBrush = SolidColor(Color.White),
+        Modifier.fillMaxWidth().focusRequester(asks).then(filled).semantics { contentDescription = label }, textStyle = style(size.dp.fixed, Bold), singleLine = true, cursorBrush = SolidColor(LocalInk.current),
         keyboardOptions = KeyboardOptions(if (number) KeyboardCapitalization.None else capitals, autoCorrect = !number && capitals == KeyboardCapitalization.Sentences,
             keyboardType = if (number) KeyboardType.Number else if (secret) KeyboardType.Password else if (fill != null) KeyboardType.Email else KeyboardType.Text, imeAction = if (next) ImeAction.Next else ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { done() }), visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         decorationBox = { typed ->
             Column {
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), Alignment.CenterStart) {
-                    if (text.isEmpty()) Ink(Color.White.copy(alpha = 0.8f)) { OneLine(label, size.dp.fixed, tracking = 0f) }
+                    if (text.isEmpty()) Ink(LocalInk.current.copy(alpha = Look.FAINT_WORDS)) { OneLine(label, size.dp.fixed, tracking = 0f) }
                     typed()
                 }
-                Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White))
+                Box(Modifier.fillMaxWidth().height(2.dp).background(LocalInk.current))
             }
         },
     )

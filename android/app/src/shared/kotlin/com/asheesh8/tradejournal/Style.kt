@@ -45,19 +45,24 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-val Red = Color(0xFFC92A37)
 val Regular = FontWeight.Normal
 val Medium = FontWeight.Medium
 val Bold = FontWeight.Bold
 
-/** The color words and lines are drawn in: red on white, or white on red. */
-val LocalInk = compositionLocalOf { Red }
+/** What the words being drawn are on. */
+val LocalSurface = compositionLocalOf { Look.page }
+/** The color words and lines are drawn in. */
+val LocalInk = compositionLocalOf { Look.page.ink }
 /** Answers and numbers shrink a little on short phones, but never below a 48 dp target. */
 val LocalScale = compositionLocalOf { 1f }
 /** Width inside the page margins. */
 val LocalWidth = compositionLocalOf { 327.dp }
 /** The left margin. On a wide screen it grows, so the words stay in a column as wide as a phone. */
 val LocalMargin = compositionLocalOf { 24.dp }
+
+/** Words, lines and buttons inside take their colors from this surface. */
+@Composable
+fun On(surface: Surface, content: @Composable () -> Unit) = CompositionLocalProvider(LocalSurface provides surface, LocalInk provides surface.ink, content = content)
 
 @Composable
 fun Ink(color: Color, content: @Composable () -> Unit) = CompositionLocalProvider(LocalInk provides color, content = content)
@@ -94,7 +99,7 @@ fun Modifier.shrinks(smallest: Float) = layout { measurable, constraints ->
 
 @Composable
 fun Rule(faint: Boolean = false, modifier: Modifier = Modifier) =
-    Box(modifier.fillMaxWidth().height(if (faint) 1.dp else 1.5.dp).background(LocalInk.current.copy(alpha = if (faint) 0.45f else 1f)))
+    Box(modifier.fillMaxWidth().height(if (faint) 1.dp else 1.5.dp).background(LocalInk.current.copy(alpha = if (faint) Look.FAINT_LINE else 1f)))
 
 @Composable fun Gap(height: Int) = Spacer(Modifier.height(height.dp))
 

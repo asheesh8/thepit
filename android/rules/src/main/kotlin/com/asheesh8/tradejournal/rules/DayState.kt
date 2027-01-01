@@ -14,7 +14,7 @@ enum class Why {
     reopened;
 
     /** Stopping because they felt like it isn't an alarm. */
-    val isRed get() = this != chose
+    val isLimit get() = this != chose
 }
 
 /** What today allows, worked out from the signed check-in, the trades and the account. */

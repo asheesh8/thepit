@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -55,13 +56,14 @@ fun <T> rememberDraft(serializer: KSerializer<T>, vararg keys: Any?, first: () -
 fun Root(pit: Pit, platform: Platform) {
     val density = LocalDensity.current
     CompositionLocalProvider(
-        LocalPit provides pit, LocalPlatform provides platform, LocalInk provides Red,
+        LocalPit provides pit, LocalPlatform provides platform, LocalSurface provides Look.page, LocalInk provides Look.page.ink,
         // Text grows with the phone's setting up to twice its size. Past that there is no room left for the answers.
         // The check-in fills its pages with large words already, so it stops a little sooner.
         LocalDensity provides Density(density.density, minOf(density.fontScale, if (pit.page == Page.CheckingIn) 1.6f else 2f)),
     ) {
-        platform.Bars(pit.red)
-        BoxWithConstraints(Modifier.fillMaxSize().background(if (pit.red) Red else Color.White)) {
+        val behind = pit.behind.back
+        platform.Bars(behind.luminance() < 0.5f)
+        BoxWithConstraints(Modifier.fillMaxSize().background(behind)) {
             // On tablets and unfolded phones the words keep a phone's line length, in the middle of a full page of color.
             val column = minOf(maxWidth, 480.dp)
             CompositionLocalProvider(
@@ -126,7 +128,7 @@ fun Choices(vararg buttons: Pair<String, () -> Unit>) = Row(Modifier.fillMaxWidt
     }
 }
 
-/** The four screens, as words at the bottom of the red panel. */
+/** The four screens, as words at the bottom of the panel. */
 @Composable
 fun TabWords() {
     val pit = LocalPit.current
@@ -143,14 +145,14 @@ fun TabWords() {
     }
 }
 
-/** White page, red panel, four words. */
+/** The page, the panel, four words. */
 @Composable
 fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
     val pit = LocalPit.current
-    Column(Modifier.fillMaxSize().background(Color.White).belowClock()) {
+    Column(Modifier.fillMaxSize().background(Look.page.back).belowClock()) {
         top()
-        if (pit.ledger.saveFailed || pit.store.saveFailed) Ink(Color.White) {
-            Tap({ pit.ledger.save(); pit.store.save() }, Modifier.fillMaxWidth().background(Red).page().padding(vertical = 12.dp)) {
+        if (pit.ledger.saveFailed || pit.store.saveFailed) On(Look.notice) {
+            Tap({ pit.ledger.save(); pit.store.save() }, Modifier.fillMaxWidth().background(Look.notice.back).page().padding(vertical = 12.dp)) {
                 Label("This phone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.", 16)
             }
         }
@@ -164,7 +166,7 @@ fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Uni
 fun Scrolling(gap: Int = 20, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).page(20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(gap.dp), content = content)
 
-/** A large tappable line on the red panel. */
+/** A large tappable line on the panel. */
 @Composable
 fun Shout(label: String, size: Int = 56, onClick: () -> Unit) = Answer(label, size, (size * 1.4f).toInt(), onClick = onClick)
 
@@ -174,11 +176,11 @@ private fun Modifier.wholeOrNothing() = layout { measurable, constraints ->
     layout(words.width, words.height) { if (words.height >= 56.dp.roundToPx()) words.place(0, 0) }
 }
 
-/** A question: the sentence so far on white, the answers on red. */
+/** A question: the sentence so far on the page, the answers on the panel. */
 @Composable
 fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit, back: (() -> Unit)? = null, answers: @Composable () -> Unit) {
     LocalPlatform.current.Back(true, back ?: cancel)
-    Column(Modifier.fillMaxSize().background(Color.White).belowClock()) {
+    Column(Modifier.fillMaxSize().background(Look.page.back).belowClock()) {
         TopBar(if (back != null) "Back" else left, back) { Small("Cancel", onClick = cancel) }
         SentenceView(phrases, largest.toFloat(), Modifier.weight(1f).wholeOrNothing().fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true)
         answers()

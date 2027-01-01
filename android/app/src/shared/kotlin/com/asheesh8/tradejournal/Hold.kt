@@ -40,15 +40,15 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Step
 
-/** Red rises from the bottom, and words turn white where it reaches them. Everything inside has to be drawn in one color. */
-fun Modifier.flooded(amount: () -> Float) = drawWithContent {
+/** [surface] rises from the bottom of the page, and words take its color where it reaches them. Everything inside has to be drawn in one color. */
+fun Modifier.flooded(surface: Surface, amount: () -> Float) = drawWithContent {
     val edge = size.height * (1 - amount().coerceIn(0f, 1f))
-    drawRect(Color.White)
+    drawRect(Look.page.back)
     clipRect(bottom = edge) { this@drawWithContent.drawContent() }
     if (edge < size.height) clipRect(top = edge) {
-        drawRect(Red, Offset(0f, edge), Size(size.width, size.height - edge))
+        drawRect(surface.back, Offset(0f, edge), Size(size.width, size.height - edge))
         drawIntoCanvas { canvas ->
-            canvas.saveLayer(Rect(0f, edge, size.width, size.height), Paint().apply { colorFilter = ColorFilter.tint(Color.White) })
+            canvas.saveLayer(Rect(0f, edge, size.width, size.height), Paint().apply { colorFilter = ColorFilter.tint(surface.ink) })
             this@drawWithContent.drawContent()
             canvas.restore()
         }
@@ -57,7 +57,7 @@ fun Modifier.flooded(amount: () -> Float) = drawWithContent {
 
 const val HOLD_MILLIS = 1200L
 
-/** Read it back, then hold. Red fills the page from the bottom while the finger is down. */
+/** Read it back, then hold. Color fills the page from the bottom while the finger is down. */
 @Composable
 fun HoldPage(
     phrases: List<Phrase>, largest: Float, label: String, says: String, instead: String, done: () -> Unit,
@@ -67,14 +67,14 @@ fun HoldPage(
     val feel = LocalHapticFeedback.current
     var holding by remember { mutableStateOf(false) }
     var letGo by remember { mutableStateOf(false) }
-    val red = remember { Animatable(0f) }
+    val rise = remember { Animatable(0f) }
     LaunchedEffect(holding) {
         if (holding) feel.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (!still) red.animateTo(if (holding) 1f else 0f, if (holding) tween(HOLD_MILLIS.toInt(), easing = LinearEasing) else tween(200))
+        if (!still) rise.animateTo(if (holding) 1f else 0f, if (holding) tween(HOLD_MILLIS.toInt(), easing = LinearEasing) else tween(200))
     }
     fun finish() { feel.performHapticFeedback(HapticFeedbackType.LongPress); done() }
-    Column(Modifier.fillMaxSize().background(Red)) {
-        Column(Modifier.fillMaxWidth().weight(1f).flooded { red.value }.belowClock()) {
+    Column(Modifier.fillMaxSize().background(Look.signed.back)) {
+        Column(Modifier.fillMaxWidth().weight(1f).flooded(Look.signed) { rise.value }.belowClock()) {
             top()
             SentenceView(phrases, largest, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp), scrolls = true, change = change)
             // For anyone who can't hold.
@@ -86,6 +86,6 @@ fun HoldPage(
                 .held(HOLD_MILLIS, { now -> if (holding && !now) letGo = true; holding = now }, ::finish)
                 .clearAndSetSemantics { role = Role.Button; contentDescription = says; onClick { finish(); true } },
             Alignment.Center,
-        ) { Ink(Color.White) { OneLine(if (holding) "Keep holding" else label, 30.dp.fixed) } }
+        ) { On(Look.signed) { OneLine(if (holding) "Keep holding" else label, 30.dp.fixed) } }
     }
 }

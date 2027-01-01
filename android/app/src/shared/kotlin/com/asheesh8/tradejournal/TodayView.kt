@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -195,10 +194,10 @@ private fun ClosedDay() {
 
 // Stopping
 
-/** A full red page. Reading it is the point, so there is little to tap. */
+/** A page in one color. Reading it is the point, so there is little to tap. */
 @Composable
-private fun RedPage(panel: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) = Ink(Color.White) {
-    Column(Modifier.fillMaxSize().background(Red).belowClock()) {
+private fun StopPage(panel: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) = On(Look.stopped) {
+    Column(Modifier.fillMaxSize().background(Look.stopped.back).belowClock()) {
         TopBar(LocalPit.current.day.name) { Signed(tappable = false) }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).page(20.dp).padding(top = 6.dp), Arrangement.spacedBy(22.dp), content = content)
         Column(Modifier.fillMaxWidth().page().padding(top = 8.dp, bottom = 4.dp + bottomSpace())) { panel(); TabWords() }
@@ -210,7 +209,7 @@ private fun RedPage(panel: @Composable ColumnScope.() -> Unit, content: @Composa
 private fun HoldView(hold: Hold) {
     val pit = LocalPit.current
     if (hold.promise == Promise.oneMicro) {
-        RedPage({
+        StopPage({
             Main("I’ve dropped to one micro", onClick = pit::carryOn)
             Plain("I’m done for today", onClick = pit::stop)
         }) {
@@ -223,14 +222,14 @@ private fun HoldView(hold: Hold) {
     var left by remember(hold) { mutableStateOf(left()) }
     // It waits in real time, off the screen's own clock, which tests can stop and start.
     LaunchedEffect(hold) { while (true) { left = left(); if (left == 0L) break; withContext(Dispatchers.Default) { delay(250) } } }
-    if (left > 0) RedPage({
+    if (left > 0) StopPage({
         Label("The market will still be here.", 20, Modifier.padding(bottom = 14.dp))
         Rule(faint = true)
         Plain("I’m done for today", onClick = pit::stop)
     }) {
         Huge("%d:%02d".format(left / 60, left % 60), 160, Modifier.padding(top = 4.dp), says = "${left / 60} minutes ${left % 60} seconds left")
         Words(why(hold), 36)
-    } else RedPage({
+    } else StopPage({
         // Both are fine choices, so neither is bigger.
         Main("Back to my plan", onClick = pit::carryOn)
         Main("I’m done for today", Modifier.padding(vertical = 10.dp), onClick = pit::stop)
@@ -249,7 +248,7 @@ private fun why(hold: Hold): List<Phrase> {
     }
 }
 
-/** A limit was reached, and the page stays red until the next session. Choosing to stop is a calm white page. */
+/** A limit was reached, and the page stays that way until the next session. Choosing to stop is an ordinary page. */
 @Composable
 private fun StoppedView(why: Why, state: DayState) {
     val pit = LocalPit.current
@@ -259,7 +258,7 @@ private fun StoppedView(why: Why, state: DayState) {
         Words(listOf(mine(if (why == Why.account) "$name has nothing left." else "I’m done for today.")), if (why == Why.account) 64 else 88)
         Words(reason(why, state, name, pit.checkIn.stop?.label ?: ""), 32)
     }
-    if (why.isRed) RedPage(panel, content) else Screen({ TopBar(pit.day.name) }, panel) { Scrolling(22, content = content) }
+    if (why.isLimit) StopPage(panel, content) else Screen({ TopBar(pit.day.name) }, panel) { Scrolling(22, content = content) }
 }
 
 private fun reason(why: Why, state: DayState, name: String, stop: String): List<Phrase> {

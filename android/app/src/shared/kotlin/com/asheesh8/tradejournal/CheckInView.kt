@@ -14,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -111,7 +110,7 @@ fun CheckInView(note: String?) {
         return
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White).belowClock()) {
+    Column(Modifier.fillMaxSize().background(Look.page.back).belowClock()) {
         if (step == null) {
             TopBar(checkIn.day.name) { Small("Cancel") { at = at.copy(choosing = false) } }
             SentenceView(checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true, change = { change(it) })
@@ -187,8 +186,8 @@ private fun Reply(text: String, button: String, action: () -> Unit, keepGoing: (
 }
 
 @Composable
-private fun Signed(checkIn: CheckIn, done: () -> Unit) = Ink(Color.White) {
-    Column(Modifier.fillMaxSize().background(Red).belowClock()) {
+private fun Signed(checkIn: CheckIn, done: () -> Unit) = On(Look.signed) {
+    Column(Modifier.fillMaxSize().background(Look.signed.back).belowClock()) {
         TopBar("Signed ${checkIn.day.name}, ${LocalPlatform.current.time(checkIn.signedAt!!)}")
         SentenceView(checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp), scrolls = true)
         // The same height as the page they signed, so the words stay where they were.

@@ -115,5 +115,5 @@ class Phone(private val activity: ComponentActivity) : Platform {
 
     @Composable override fun Back(enabled: Boolean, action: () -> Unit) = BackHandler(enabled, action)
 
-    @Composable override fun Bars(red: Boolean) = SideEffect { WindowCompat.getInsetsController(activity.window, activity.window.decorView).isAppearanceLightStatusBars = !red }
+    @Composable override fun Bars(dark: Boolean) = SideEffect { WindowCompat.getInsetsController(activity.window, activity.window.decorView).isAppearanceLightStatusBars = !dark }
 }

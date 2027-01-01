@@ -118,9 +118,9 @@ fun LogView(kind: Kind?) {
                 Choosing.market -> Tray("Which way, and on what?") {
                     Row(Modifier.fillMaxWidth()) {
                         for (option in Side.entries) Tap({ at = at.copy(side = option) }, Modifier.weight(1f).heightIn(min = 66.dp), chosen = at.side == option) {
-                            Column(Modifier.width(IntrinsicSize.Max).alpha(if (at.side == option) 1f else 0.8f)) {
+                            Column(Modifier.width(IntrinsicSize.Max).alpha(if (at.side == option) 1f else Look.FAINT_WORDS)) {
                                 OneLine(option.name, 44.dp.fixed)
-                                Box(Modifier.fillMaxWidth().height(5.dp).background(if (at.side == option) Color.White else Color.Transparent))
+                                Box(Modifier.fillMaxWidth().height(5.dp).background(if (at.side == option) LocalInk.current else Color.Transparent))
                             }
                         }
                     }
@@ -187,10 +187,10 @@ fun LogListView() {
     }
 }
 
-/** Trades outside the plan are red, the same as a broken limit in Review. */
+/** Trades outside the plan are marked, the same as a broken limit in Review. */
 @Composable
-private fun TradeRow(trade: Trade, open: () -> Unit) = Ink(if (trade.inPlan) Red else Color.White) {
-    Tap(open, Modifier.fillMaxWidth().background(if (trade.inPlan) Color.White else Red), says = trade.sentence.spoken) {
+private fun TradeRow(trade: Trade, open: () -> Unit) = On(if (trade.inPlan) Look.page else Look.marked) {
+    Tap(open, Modifier.fillMaxWidth().background(LocalSurface.current.back), says = trade.sentence.spoken) {
         Column(Modifier.page()) {
             Rule(modifier = Modifier.alpha(if (trade.inPlan) 1f else 0f))
             Row(Modifier.padding(top = 9.dp, bottom = 13.dp), Arrangement.spacedBy(14.dp)) {

@@ -115,11 +115,16 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     val unclosed: TradingDay?
         get() = listOf(day.previous, day).lastOrNull { ledger.closing(it) == null && (checkIn(it) != null || ledger.trades(it).isNotEmpty()) }
 
-    /** The whole page is red, so the clock and battery turn white. */
-    val red: Boolean
+    /** What the whole page is, also behind the clock and battery. */
+    val behind: Surface
         get() {
-            if (page != Page.Tabs || tab != Tab.today) return page == Page.CheckingIn && checkIn.signedAt != null
-            return when (val at = state.page) { is DayState.Page.Holding -> true; is DayState.Page.Stopped -> at.why.isRed; else -> false }
+            if (page == Page.CheckingIn) return if (checkIn.signedAt != null) Look.signed else Look.page
+            if (page != Page.Tabs || tab != Tab.today) return Look.page
+            return when (val at = state.page) {
+                is DayState.Page.Holding -> Look.stopped
+                is DayState.Page.Stopped -> if (at.why.isLimit) Look.stopped else Look.page
+                else -> Look.page
+            }
         }
 
     fun erase() { ledger.erase(); store.erase(); show(Tab.today) }
