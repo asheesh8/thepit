@@ -1375,12 +1375,53 @@ create policy "Live topics can be sent to"
 -- =============================================================================
 -- SECTION 22C · CONTENT LIMITS
 -- =============================================================================
--- Usernames, picture links, text length and posting speed.
+-- Usernames, picture and video links, text length and posting speed.
 -- Run after function-quotas.sql. Safe to re-run.
 -- Existing rows are left alone: each rule applies only to values that change.
 
 
 -- Usernames and picture links ------------------------------------------------
+
+-- Pictures and videos must be files uploaded here. The project's own address
+-- comes from the signed-in person's token, so nothing needs to be filled in.
+create or replace function public.is_uploaded_file(p_url text)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(p_url, '') = '' or auth.uid() is null or coalesce(
+    length(p_url) <= 1000
+    and p_url ~ '^https?://[^[:space:]"''()<>\\]+$'
+    and starts_with(p_url, substring(auth.jwt()->>'iss' from '^https?://[^/]+') || '/storage/v1/object/public/'),
+    false);
+$$;
+
+create or replace function public.check_file_link()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_new text := to_jsonb(new)->>tg_argv[0];
+begin
+  if (tg_op = 'INSERT' or v_new is distinct from to_jsonb(old)->>tg_argv[0])
+    and not public.is_uploaded_file(v_new) then
+    raise exception 'Pictures and videos have to be uploaded here.' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists check_file_link on public.profiles;
+create trigger check_file_link before insert or update on public.profiles
+  for each row execute function public.check_file_link('avatar_url');
+drop trigger if exists check_file_link on public.posts;
+create trigger check_file_link before insert or update on public.posts
+  for each row execute function public.check_file_link('media_url');
+drop trigger if exists check_file_link on public.entries;
+create trigger check_file_link before insert or update on public.entries
+  for each row execute function public.check_file_link('chart_url');
 
 create or replace function public.check_profile_fields()
 returns trigger
@@ -1398,12 +1439,6 @@ begin
       where lower(p.username) = new.username and p.id <> new.id
     ) then
       raise exception 'Username already taken' using errcode = '23505';
-    end if;
-  end if;
-  if tg_op = 'INSERT' or new.avatar_url is distinct from old.avatar_url then
-    if coalesce(new.avatar_url, '') <> ''
-      and (length(new.avatar_url) > 1000 or new.avatar_url !~ '^https?://[^[:space:]"''()<>\\]+$') then
-      raise exception 'That picture link is not valid.' using errcode = '23514';
     end if;
   end if;
   return new;

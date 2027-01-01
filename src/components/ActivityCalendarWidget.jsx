@@ -34,7 +34,7 @@ export default function ActivityCalendarWidget({ session }) {
       supabase.from('entries').select('id, symbol, pnl, created_at, is_public')
         .eq('user_id', session.user.id)
         .gte('created_at', start).lte('created_at', end),
-      supabase.from('backtest_reflections').select('id, symbol, created_at, completed_follow_through')
+      supabase.from('backtest_reflections').select('id, created_at, completed_follow_through')
         .eq('user_id', session.user.id)
         .gte('created_at', start).lte('created_at', end),
     ])
@@ -188,7 +188,7 @@ export default function ActivityCalendarWidget({ session }) {
               onMouseLeave={e => e.currentTarget.style.opacity = '1'}
             >
               <div>
-                <div style={{ fontFamily: 'Space Mono', fontSize: '8px', color: 'var(--text)' }}>{r.symbol || 'BACKTEST'}</div>
+                <div style={{ fontFamily: 'Space Mono', fontSize: '8px', color: 'var(--text)' }}>BACKTEST</div>
                 <div style={{ fontFamily: 'Space Mono', fontSize: '7px', color: 'var(--muted)' }}>REFLECTION</div>
               </div>
               <div style={{ fontFamily: 'Space Mono', fontSize: '7px', color: r.completed_follow_through ? 'var(--green)' : 'var(--gold)' }}>

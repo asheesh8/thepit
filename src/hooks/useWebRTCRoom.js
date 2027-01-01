@@ -266,7 +266,11 @@ export default function useWebRTCRoom({ userId, participants, sendSignal }) {
       // (from THEIR participants effect or peer-ready handler).
       const existing = peersRef.current.get(signal.from)
       if (existing && !['failed', 'closed'].includes(existing.connectionState)) {
-        // Connection already in progress or established — don't disturb it
+        // Connection already in progress or established — don't disturb it.
+        // If our offer went out before they had joined the call, send it again.
+        if (existing.signalingState === 'have-local-offer' && !existing.remoteDescription) {
+          sendSignal(makePeerSignal({ kind: 'offer', from: userId, to: signal.from, data: existing.localDescription }))
+        }
         return
       }
       _closePeer(signal.from)
