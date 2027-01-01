@@ -3,7 +3,7 @@ import Foundation
 
 /// Made-up days for pictures and tests. Nothing here belongs to a real trader.
 enum Samples {
-    static func pit(_ arguments: [String]) -> Pit {
+    @MainActor static func pit(_ arguments: [String]) -> Pit {
         if let i = arguments.firstIndex(of: "-at"), i + 1 < arguments.count, let date = ISO8601DateFormatter().date(from: arguments[i + 1]) {
             Clock.shift = date.timeIntervalSinceNow
         }
@@ -22,7 +22,43 @@ enum Samples {
         if arguments.contains("-demo") { demo(store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
-        return Pit(store: store, ledger: ledger)
+        let account = Secrets(read: { nil }, save: { _ in true })
+        return Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger))
+    }
+
+    /// Stands in for ThePit's server in pictures. It knows one password and one taken name, and keeps nothing.
+    /// The real thing is tested in ios/LocalServer.
+    private static var pretend: Server {
+        Server(address: URL(string: "https://example.invalid")!, key: "") { request in
+            let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+            let query = request.url!.query() ?? "", new = ["access_token": "a", "refresh_token": "b", "expires_in": 3600,
+                                                           "user": ["id": UUID().uuidString, "email": body["email"] ?? "trader@example.com"]] as [String: Any]
+            var reply: Any = [:] as [String: Any]
+            switch request.url!.lastPathComponent {
+            case "token":
+                guard query.contains("refresh_token") || body["password"] as? String == "correct" else { return (Data(), 400) }
+                reply = new
+            case "sign-in":
+                guard body["password"] as? String == "correct" else { return (Data(#"{"error":"Wrong username or password. You can also sign in with your email."}"#.utf8), 400) }
+                reply = new
+            case "signup": reply = new
+            case "profiles": reply = query.contains("eq.taken") ? [["id": UUID().uuidString]] : []
+            case "entries":
+                func trade(_ n: Int, _ symbol: String, _ side: String, _ pnl: Double?, _ text: String, hoursAgo: Double) -> [String: Any] {
+                    ["id": "00000000-0000-0000-0000-00000000000\(n)", "symbol": symbol, "direction": side, "pnl": pnl.map { $0 as Any } ?? NSNull(), "reflection": text,
+                     "created_at": Clock.now.addingTimeInterval(-hoursAgo * 3600).ISO8601Format()]
+                }
+                reply = [trade(1, "NQ", "long", -400, "Practice account. Entered before London high was swept.", hoursAgo: 1), trade(2, "ES", "short", nil, "", hoursAgo: 25)]
+            case "pinned_rules": reply = [["id": UUID().uuidString, "body": "No trades in the first five minutes."], ["id": UUID().uuidString, "body": "Two losses and I’m done."]]
+            case "prop_accounts": reply = []
+            default:
+                if let changes = body["changes"] as? [[String: Any]] {
+                    let items = changes.enumerated().map { i, change in change.merging(["rev": i + 1]) { $1 } }
+                    reply = ["rev": items.count, "items": items] as [String: Any]
+                }
+            }
+            return (try JSONSerialization.data(withJSONObject: reply), 200)
+        }
     }
 
     private static func checkIn(_ day: TradingDay, at date: Date? = nil, sleep: CheckIn.Sleep = .sixToSeven, push: CheckIn.Push = .nothing,

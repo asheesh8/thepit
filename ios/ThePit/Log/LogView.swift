@@ -228,8 +228,15 @@ struct LogView: View {
 struct LogListView: View {
     @Environment(Pit.self) private var pit
 
-    private var days: [(day: TradingDay, trades: [Trade])] {
-        Dictionary(grouping: pit.ledger.book.trades, by: \.day).sorted { $0.key > $1.key }.map { ($0.key, $0.value.reversed()) }
+    /// Trades written on the website sit under the ones logged here on the same day.
+    private var days: [(day: TradingDay, trades: [Trade], website: [Website.Entry])] {
+        let here = Dictionary(grouping: pit.ledger.book.trades, by: \.day)
+        let there = Dictionary(grouping: pit.sync.website.trades(besides: pit.ledger.book.trades), by: \.day)
+        return Set(here.keys).union(there.keys).sorted(by: >).map { ($0, (here[$0] ?? []).reversed(), there[$0] ?? []) }
+    }
+
+    private func count(_ trades: Int, _ website: Int) -> String {
+        [trades > 0 || website == 0 ? trades.of("trade") : nil, website > 0 ? "\(website) from the website" : nil].compactMap { $0 }.joined(separator: ", ")
     }
 
     var body: some View {
@@ -240,6 +247,7 @@ struct LogListView: View {
                 VStack(alignment: .leading, spacing: 22) {
                     Words([.app("I haven’t"), .mine("logged a trade"), .app("yet.")], size: 72)
                     Words([.app("It takes about ten seconds: how much, which way, and whether it was in my plan.")], size: 26)
+                    BringWebsiteTrades().padding(.horizontal, -12)
                 }
                 .padding(.leading, 24).padding(.trailing, 20)
             } else {
@@ -249,11 +257,12 @@ struct LogListView: View {
                             HStack {
                                 Text(name(group.day))
                                 Spacer()
-                                Text(group.trades.count.of("trade"))
+                                Text(count(group.trades.count, group.website.count))
                             }
                             .font(.pitLabel(16)).foregroundStyle(Color.soft).padding(.top, 14).padding(.bottom, 8).padding(.horizontal, 24)
                             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                             ForEach(group.trades) { trade in row(trade) }
+                            ForEach(group.website) { entry in WebsiteRow(entry: entry) { pit.page = .websiteTrade(entry.id) } }
                         }
                     }
                     .padding(.bottom, 20)

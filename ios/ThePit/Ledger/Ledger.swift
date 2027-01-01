@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import UIKit
 
-/// Accounts, trades and closed days, kept in one file on this iPhone. Nothing is sent anywhere.
+/// Accounts, trades and closed days, kept in one file on this iPhone. Only `Sync` sends any of it, once the trader signs in.
 @Observable
 final class Ledger {
     struct Book: Codable, Equatable {
@@ -27,6 +27,8 @@ final class Ledger {
     private(set) var book: Book
     /// The last change did not reach the phone's storage.
     private(set) var saveFailed = false
+    /// There was no book to open, or this version couldn't read it. An empty book then says nothing about what was deleted.
+    @ObservationIgnored private(set) var unread = true
     @ObservationIgnored private let file: URL?
 
     init(file: URL? = Ledger.home) {
@@ -34,6 +36,7 @@ final class Ledger {
         guard let file, let data = try? Data(contentsOf: file) else { book = Book(); return }
         if let read = try? JSONDecoder().decode(Book.self, from: data) {
             book = read
+            unread = false
         } else {
             // Never write over a book this version cannot read.
             let spare = file.deletingPathExtension().appendingPathExtension("unread-\(Int(Date.now.timeIntervalSince1970)).json")
