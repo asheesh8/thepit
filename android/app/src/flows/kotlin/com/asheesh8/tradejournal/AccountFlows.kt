@@ -34,7 +34,7 @@ abstract class AccountFlows {
         toTheAccount("off"); tap("Sign in"); tap("I forgot it")
         write("trader@example.com", into = "Email"); shot("93-forgot")
         tap("Send me a link"); says("a link is on its way"); shot("93b-link-sent")
-        tap("Back to signing in"); back(); tap("Make an account")
+        tap("Back to signing in"); tap("Cancel"); tap("Make an account")
         write("Taken", into = "Username", becomes = "taken"); tap("Next"); says("already has that name"); shot("94-taken")
         write("Asia High", into = "Username", becomes = "asiahigh"); shot("95-name")
         tap("Next"); write("trader@example.com", into = "Email"); write("correct", into = "New password"); shot("96-email-password")

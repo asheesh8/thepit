@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -167,13 +168,19 @@ fun Scrolling(gap: Int = 20, modifier: Modifier = Modifier, content: @Composable
 @Composable
 fun Shout(label: String, size: Int = 56, onClick: () -> Unit) = Answer(label, size, (size * 1.4f).toInt(), onClick = onClick)
 
+/** With a keyboard, the largest text and a small phone there can be no room left for a line. Half of one is worse than none. */
+private fun Modifier.wholeOrNothing() = layout { measurable, constraints ->
+    val words = measurable.measure(constraints)
+    layout(words.width, words.height) { if (words.height >= 56.dp.roundToPx()) words.place(0, 0) }
+}
+
 /** A question: the sentence so far on white, the answers on red. */
 @Composable
 fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit, back: (() -> Unit)? = null, answers: @Composable () -> Unit) {
     LocalPlatform.current.Back(true, back ?: cancel)
     Column(Modifier.fillMaxSize().background(Color.White).belowClock()) {
         TopBar(if (back != null) "Back" else left, back) { Small("Cancel", onClick = cancel) }
-        SentenceView(phrases, largest.toFloat(), Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true)
+        SentenceView(phrases, largest.toFloat(), Modifier.weight(1f).wholeOrNothing().fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true)
         answers()
     }
 }
