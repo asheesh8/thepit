@@ -7,6 +7,7 @@ struct BossPage<Trailing: View, Content: View, Panel: View>: View {
     var note = ""
     /// None when there is nothing to put in a headline.
     var title: String?
+    var titleSize: CGFloat = 34
     /// False while an answer that just came in is still arriving.
     var isTitleShown = true
     @ViewBuilder var trailing: Trailing
@@ -36,10 +37,7 @@ struct BossPage<Trailing: View, Content: View, Panel: View>: View {
             if !note.isEmpty {
                 Text(note).font(.pitLabel(15)).foregroundStyle(Color.soft)
             }
-            Text(title)
-                .font(.pitBold(34))
-                .tracking(-1)
-                .fixedSize(horizontal: false, vertical: true)
+            Words([.mine(title)], size: titleSize)
                 .opacity(isTitleShown ? 1 : 0)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -71,17 +69,21 @@ extension BossPage where Trailing == EmptyView {
 /// Words in a block, with a bold label over them when they need one.
 struct BossText: View {
     var label: String?
+    var size: CGFloat
     let text: String
 
-    init(_ text: String, label: String? = nil) {
+    init(_ text: String, label: String? = nil, size: CGFloat = 18) {
         self.text = text
         self.label = label
+        self.size = size
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let label { Text(label).font(.pitButton(15)).accessibilityAddTraits(.isHeader) }
-            Text(text).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).lineSpacing(4)
+            if let label {
+                Text(label).font(.pitLabel(15)).foregroundStyle(Color.soft).accessibilityAddTraits(.isHeader)
+            }
+            Text(text).font(.custom(PitFont.regular, size: size, relativeTo: .body)).lineSpacing(4)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)

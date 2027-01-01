@@ -47,7 +47,7 @@ import Testing
     @Test func praiseIsLeftOutWhenThereIsNone() async throws {
         let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
         #expect(await boss.ask(about: trade, words: "nothing to praise") == nil)
-        #expect(boss.critique(of: trade)?.parts?.labeled.count == 2)
+        #expect(boss.critique(of: trade)?.parts?.reasons.count == 1)
     }
 
     @Test func aSignInTheServerNoLongerTakesIsRenewed() async throws {

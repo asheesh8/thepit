@@ -44,13 +44,16 @@ final class PitBossFlowTests: XCTestCase {
         tap("Send these words"); shot("973-reading", after: 0.2)
         says("You had a plan."); says("An AI wrote this"); shot("974-reply", after: 2.5)
         XCUIDevice.shared.appearance = .dark; shot("974n-reply-night", after: 1); XCUIDevice.shared.appearance = .light
-        tap("What it read"); says("I said I’d wait for a sweep of Asia high"); shot("975-what-it-read"); tap("Back to Pit Boss")
+        tap("What happened"); says("This trade had neither."); shot("974b-what-happened"); tap("Back to Pit Boss")
+        tap("What you did right"); says("You logged it straight away"); tap("Back to Pit Boss")
+        tap("More"); shot("974c-more"); tap("What it read"); says("I said I’d wait for a sweep of Asia high")
+        shot("975-what-it-read"); tap("Back to Pit Boss")
         // Written down since, so it can be asked again.
         tap("Back to Trade"); tap("What Pit Boss said"); says("You had a plan."); tap("Back to Trade")
         tap("Add a note")
         let field = app.textFields["What do you want to remember?"]
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.typeText("fomo"); tap("Keep the note")
-        tap("What Pit Boss said"); says("I’ve changed this since."); shot("976-changed"); tap("Ask again"); says("fomo"); tap("Back to Trade")
+        tap("What Pit Boss said"); says("I’ve changed this since."); shot("976-changed"); tap("More"); tap("Ask again"); says("fomo"); tap("Back to Trade")
         // A closed day.
         tap("Done"); tap("Days")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
@@ -71,7 +74,7 @@ final class PitBossFlowTests: XCTestCase {
         // Someone who needs help gets words and people to call, and no critique.
         launch("-server", "-in", "-boss-help"); chase(); tap("Ask Pit Boss"); tap("I agree, show me the words"); tap("Send these words")
         says("This matters more"); shot("982-help")
-        XCTAssertFalse(app.staticTexts["What happened"].exists || app.buttons["What it read"].exists || app.buttons["Ask again"].exists)
+        XCTAssertFalse(app.buttons["What happened"].exists || app.buttons["More"].exists)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Call or text 988")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Call"].waitForExistence(timeout: 5) && app.buttons["Text"].exists); app.terminate()
         // Without a server there is nothing to ask, so there is no button.

@@ -1,9 +1,28 @@
 import SwiftUI
 
-/// What Pit Boss said. What it read is one tap away.
+/// What Pit Boss said.
 struct BossReply: View {
+    /// A page that opens from the answer.
+    private enum Detail {
+        case reason(PitBoss.Reason)
+        case whatItRead
+
+        var title: String {
+            switch self {
+            case .reason(let reason): reason.label
+            case .whatItRead: "What it read"
+            }
+        }
+
+        func text(in critique: PitBoss.Critique) -> String {
+            switch self {
+            case .reason(let reason): reason.text
+            case .whatItRead: critique.words
+            }
+        }
+    }
+
     let critique: PitBoss.Critique
-    let about: String
     let backTo: String
     /// It came in while this page was open, so its parts arrive one after another.
     let isNew: Bool
@@ -15,16 +34,16 @@ struct BossReply: View {
 
     @Environment(Pit.self) private var pit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// How many pieces are on the page: the verdict first, then each part.
+    /// How many pieces are on the page: the verdict, then next time, then the reasons.
     @State private var shownCount = 0
     @State private var isConfirmingDelete = false
-    @State private var isShowingWhatItRead = false
+    @State private var openDetail: Detail?
 
     var body: some View {
-        // A stack, not a group, so a look at what it read doesn't start the answer over.
+        // A stack, not a group, so opening a reason doesn't start the answer over.
         ZStack {
-            if isShowingWhatItRead {
-                whatItRead
+            if let openDetail {
+                detailPage(openDetail)
             } else if let parts = critique.parts {
                 critiquePage(parts)
             } else {
@@ -37,28 +56,36 @@ struct BossReply: View {
         .task { await bringInParts() }
     }
 
+    /// The advice first. The reasons open, and everything else is under the three squares.
     private func critiquePage(_ parts: PitBoss.Parts) -> some View {
-        BossPage(to: backTo, back: back, note: about, title: parts.verdict, isTitleShown: shownCount > 0) {
-            Button("What it read") { showWhatItRead(true) }.buttonStyle(Reach(.trailing))
-        } content: {
-            Block {
-                ForEach(Array(parts.labeled.enumerated()), id: \.offset) { index, part in
-                    if index > 0 { Hair() }
-                    BossText(part.text, label: part.label).opacity(shownCount > index + 1 ? 1 : 0)
-                }
+        BossPage(
+            to: backTo, back: back, note: "Pit Boss", title: parts.verdict,
+            titleSize: 50, isTitleShown: shownCount > 0
+        ) {
+            MoreMenu {
+                if isOutOfDate { Button("Ask again", action: askAgain) }
+                Button("What it read") { open(.whatItRead) }
+                Button("Delete it", role: .destructive) { isConfirmingDelete = true }
             }
+        } content: {
+            Block { BossText(parts.nextTime, label: "Next time", size: 22) }
+                .opacity(shownCount > 1 ? 1 : 0)
+            reasonRows(parts.reasons)
+                .opacity(shownCount > 2 ? 1 : 0)
             if isOutOfDate { BossNote("I’ve changed this since.") }
-            BossNote(
-                "An AI wrote this from my words alone. It can be wrong, and it isn’t financial advice. "
-                    + "Other traders can’t see it."
-            )
+            BossNote("An AI wrote this. It can be wrong, and it isn’t financial advice.")
             notSavedNote
         } panel: {
-            HStack(spacing: 10) {
-                if isOutOfDate { PanelButton(label: "Ask again", action: askAgain) }
-                deleteButton
+            EmptyView()
+        }
+    }
+
+    private func reasonRows(_ reasons: [PitBoss.Reason]) -> some View {
+        Block {
+            ForEach(Array(reasons.enumerated()), id: \.offset) { index, reason in
+                if index > 0 { Hair() }
+                BlockRow(name: reason.label) { open(.reason(reason)) }
             }
-            .padding(.bottom, 8)
         }
     }
 
@@ -70,38 +97,34 @@ struct BossReply: View {
             BossNote("Pit Boss is an AI. Nobody at \(Bundle.main.appName) has read this.")
             notSavedNote
         } panel: {
-            deleteButton.padding(.bottom, 8)
+            PanelButton(label: "Delete it", filled: false) { isConfirmingDelete = true }.padding(.bottom, 8)
         }
     }
 
-    private var whatItRead: some View {
-        BossPage(to: "Pit Boss", back: { showWhatItRead(false) }, title: "What it read") {
-            Block { BossText(critique.words) }
+    private func detailPage(_ detail: Detail) -> some View {
+        BossPage(to: "Pit Boss", back: { open(nil) }, title: detail.title) {
+            Block { BossText(detail.text(in: critique), size: 22) }
         } panel: {
             EmptyView()
         }
-    }
-
-    private var deleteButton: some View {
-        PanelButton(label: "Delete it", filled: false) { isConfirmingDelete = true }
     }
 
     @ViewBuilder private var notSavedNote: some View {
         if pit.boss.saveFailed { BossNote("This iPhone is full or locked, so this answer isn’t saved.") }
     }
 
-    private func showWhatItRead(_ show: Bool) {
+    private func open(_ detail: Detail?) {
         pit.motion.cross()
-        isShowingWhatItRead = show
+        openDetail = detail
     }
 
-    /// The words stay where they are and come up one part at a time.
+    /// The words stay where they are and come up one after another: the verdict, next time, the reasons.
     private func bringInParts() async {
-        guard isNew, !reduceMotion, let parts = critique.parts else {
+        guard isNew, !reduceMotion, critique.parts != nil else {
             shownCount = .max
             return
         }
-        for count in 1...(parts.labeled.count + 1) {
+        for count in 1...3 {
             withAnimation(.easeOut(duration: 0.3)) { shownCount = count }
             // Sleep only fails when the page is closed, and then nobody is looking.
             try? await Task.sleep(for: .milliseconds(450))

@@ -50,18 +50,20 @@ extension PitBoss {
         var right: String?
         var next: String
 
-        /// What goes under the verdict. A part with nothing in it is left out.
-        var labeled: [LabeledPart] {
+        /// The one thing to do differently, as plain text.
+        var nextTime: String { next.onOneLine }
+
+        /// Why it says so. Each opens on its own page. One with nothing in it is left out.
+        var reasons: [Reason] {
             let all = [
-                LabeledPart(label: "What happened", text: happened.onOneLine),
-                LabeledPart(label: "What you did right", text: (right ?? "").onOneLine),
-                LabeledPart(label: "One thing for next time", text: next.onOneLine),
+                Reason(label: "What happened", text: happened.onOneLine),
+                Reason(label: "What you did right", text: (right ?? "").onOneLine),
             ]
             return all.filter { !$0.text.isEmpty }
         }
     }
 
-    struct LabeledPart: Equatable {
+    struct Reason: Equatable {
         let label: String
         let text: String
     }

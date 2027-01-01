@@ -60,7 +60,6 @@ struct BossView: View {
     private func reply(_ critique: PitBoss.Critique) -> some View {
         BossReply(
             critique: critique,
-            about: about,
             backTo: backTo,
             isNew: hasNewAnswer,
             isOutOfDate: words.spoken != critique.words,

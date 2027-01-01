@@ -71,7 +71,7 @@ import Testing
         let critique = desk.boss.critique(of: trade)
         #expect(critique?.words == "I lost $100." && critique?.parts?.verdict == "You chased it.")
         // Nothing to praise, so there is no line about it.
-        #expect(critique?.parts?.labeled.map(\.label) == ["What happened", "One thing for next time"])
+        #expect(critique?.parts?.reasons.map(\.label) == ["What happened"])
         desk.reopen()
         #expect(desk.boss.hasAgreed && desk.boss.critique(of: trade) == critique && desk.asked.count == 1)
     }
