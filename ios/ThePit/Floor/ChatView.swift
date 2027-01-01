@@ -108,7 +108,11 @@ struct ChatView: View {
             .padding(.leading, 24).padding(.trailing, 20).padding(.top, 4)
             if let chat, chat.group {
                 Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).font(.pitLabel(15)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24).padding(.bottom, 8).modifier(Settles(by: 0))
+                    .padding(.horizontal, 24).padding(.bottom, pit.calls.canCall ? 0 : 8).modifier(Settles(by: 0))
+                if pit.calls.canCall {
+                    Button("Notes we share") { floor.open(.notes(id)) }.font(.pitButton(17)).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 24).modifier(Settles(by: 0))
+                }
             }
             Rule().modifier(Settles(by: 0))
             ScrollViewReader { scroll in

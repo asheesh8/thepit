@@ -201,6 +201,20 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
         if case .ended(let why)? = one.calls.call?.stage { #expect(why.contains("follow each other")) } else { Issue.record("The call went on") }
     }
 
+    @Test func aGroupKeepsNotesTogether() async throws {
+        let (a, b, _) = try await friends()
+        let stranger = try await Trader.make(), group = UUID()
+        _ = try await Trader.call("rest/v1/live_rooms", ["id": group.uuidString, "host_id": a.id.uuidString, "title": "Night desk", "room_type": "group", "is_public": false] as [String: Any], a.access)
+        _ = try await Trader.call("rest/v1/live_room_members", [a, b].map { ["room_id": group.uuidString, "user_id": $0.id.uuidString] }, a.access)
+        let one = await Caller(a), two = await Caller(b), three = await Caller(stranger)
+        #expect(try await one.phone.sync.asking { try await $0.save(sharedNotes: "Asia low", over: "", in: group, $1) } == nil)
+        // The other one had them open since before.
+        #expect(try await two.phone.sync.asking { try await $0.save(sharedNotes: "London high", over: "", in: group, $1) } == "Asia low")
+        #expect(try await two.phone.sync.asking { try await $0.save(sharedNotes: "Asia low, London high", over: "Asia low", in: group, $1) } == nil)
+        #expect(try await one.phone.sync.asking { try await $0.sharedNotes(group, $1) } == "Asia low, London high")
+        await #expect(throws: Server.Failure.self) { try await three.phone.sync.asking { try await $0.sharedNotes(group, $1) } }
+    }
+
     @Test func newMessagesArriveLive() async throws {
         let (a, b, id) = try await friends()
         let two = await Caller(b)

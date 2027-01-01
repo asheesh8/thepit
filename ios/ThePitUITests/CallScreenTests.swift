@@ -43,6 +43,14 @@ final class CallScreenTests: XCTestCase {
         tap("Send it to the chat"); says("Call marcus")
     }
 
+    func testAGroup() {
+        launch()
+        tap("tab Floor"); tap("Chats")
+        let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'NY open crew'")).firstMatch
+        XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
+        tap("Notes we share"); says("Nobody trades the first five minutes"); shot("10c-shared-notes")
+    }
+
     func testRinging() {
         launch("-ringing")
         says("is calling."); shot("07c-ringing")

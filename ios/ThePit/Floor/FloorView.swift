@@ -47,6 +47,7 @@ struct FloorView: View {
         case .me: MePage()
         case .chat(let id): ChatView(id: id)
         case .newChat: NewChatPage()
+        case .notes(let id): SharedNotesPage(id: id)
         case .write: WritePage()
         case .share(let id): SharePage(id: id)
         case .report(let what): ReportPage(what: what)

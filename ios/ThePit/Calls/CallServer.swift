@@ -78,6 +78,24 @@ extension Server {
         _ = try await ask("rest/v1/live_room_messages", body: JSONEncoder().encode(row), session)
     }
 
+    /// The notes a chat keeps together. The website keeps them in the same place.
+    func sharedNotes(_ room: UUID, _ session: Session) async throws -> String {
+        struct Row: Decodable { var notes: String }
+        let data = try await ask("rest/v1/live_rooms?id=eq.\(room.key)&select=notes", method: "GET", body: nil, session)
+        guard let row = (try? JSONDecoder().decode([Row].self, from: data))?.first else { throw Failure.broken(404) }
+        return row.notes
+    }
+
+    /// Saves them, unless someone else did since I opened them. Then nothing is saved, and theirs comes back.
+    func save(sharedNotes new: String, over old: String, in room: UUID, _ session: Session) async throws -> String? {
+        let now = try await sharedNotes(room, session)
+        guard now == old else { return now }
+        _ = try await ask("rest/v1/live_rooms?id=eq.\(room.key)", method: "PATCH", body: JSONEncoder().encode(["notes": new]), session)
+        // The database leaves the row alone without a word when I'm not allowed.
+        guard try await sharedNotes(room, session) == new else { throw Failure.refused }
+        return nil
+    }
+
     /// Rings someone who has the website or the app open.
     func ring(_ person: String, _ room: Room, as name: String, _ session: Session) async throws {
         let invite = ["kind": "call-invite", "from": session.user.key, "callerName": name, "title": name, "roomId": room.id.key,

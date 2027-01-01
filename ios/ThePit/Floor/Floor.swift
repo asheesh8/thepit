@@ -3,7 +3,7 @@ import SwiftUI
 enum FloorPage: Hashable {
     case item(FloorItem.Ref), callOut(trade: UUID, name: String)
     case person(UUID), people, blocked, me
-    case chat(UUID), newChat
+    case chat(UUID), newChat, notes(UUID)
     case write, share(UUID), report(Reported)
 }
 

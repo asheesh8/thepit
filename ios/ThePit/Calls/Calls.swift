@@ -73,6 +73,7 @@ final class Calls {
     private let pretending = false
     #endif
 
+    var pretends: Bool { pretending }
     var canCall: Bool { pretending || sync.isOn && live != nil && tools != nil }
     private var me: String? { sync.session?.user.key }
 
