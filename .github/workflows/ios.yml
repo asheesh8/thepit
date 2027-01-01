@@ -147,7 +147,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     env:
-      OLD: 595ca12e3565583795ac39a4de8cfd614fb87bf1
+      OLD: 7acf063d5f8fac40a1c51cd2897f9ac68d02e2f9
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
