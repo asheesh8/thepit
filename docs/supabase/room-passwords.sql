@@ -1,5 +1,6 @@
 -- Room passwords are checked in the database.
 -- Run after function-quotas.sql and group-chat-access.sql. Safe to re-run.
+-- If you run group-chat-access.sql again later, run this again after it.
 --
 -- live_rooms.room_password only says whether a room is locked: '' or '********'.
 
@@ -95,6 +96,33 @@ as $$
         )
       )
   );
+$$;
+
+-- A locked room stays out of sight until the password is right.
+drop policy if exists "Users can read visible rooms" on public.live_rooms;
+create policy "Users can read visible rooms"
+  on public.live_rooms for select
+  using (
+    auth.uid() = host_id
+    or auth.uid() = dm_peer_id
+    or (room_type not in ('dm', 'group') and room_password = '')
+    or public.can_enter_live_room(id)
+  );
+
+-- Lets the website show the password form. Says nothing about groups and DMs.
+create or replace function public.live_room_is_locked(p_room_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.live_rooms r
+    where r.id = p_room_id
+      and r.room_type not in ('dm', 'group')
+      and r.room_password <> ''
+  ) and not public.can_enter_live_room(p_room_id);
 $$;
 
 -- Returns true and remembers the caller when the password is right.

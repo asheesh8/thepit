@@ -20,14 +20,14 @@ export default function LiveRoom({ session }) {
   const [activeTool, setActiveTool] = useState('chat')
   const [passwordInput, setPasswordInput] = useState('')
   const [passwordError, setPasswordError] = useState('')
-  const [roomUnlocked, setRoomUnlocked] = useState(false)
+  const [needsPassword, setNeedsPassword] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [dmThreads, setDmThreads] = useState([])
 
   const [pendingSignals, setPendingSignals] = useState([])
   const { participants, connected, sendSignal, broadcastRefresh } = useRoomRealtime({
-    roomId: id,
+    roomId: room?.id,
     userId: session.user.id,
     onSignal: signal => setPendingSignals(prev => [...prev, signal]),
     onRefresh: () => loadRoom(),
@@ -38,7 +38,6 @@ export default function LiveRoom({ session }) {
   const isDm = room?.room_type === 'dm'
   const dmPeer = isDm ? (room.host_id === session.user.id ? room.dm_peer : room.profiles) : null
   const isDmMember = isDm && (room.host_id === session.user.id || room.dm_peer_id === session.user.id)
-  const needsPassword = !isDm && !!room?.room_password && !isHost && !roomUnlocked
   const tools = [
     { key: 'chat', label: 'CHAT' },
     { key: 'notes', label: 'NOTES' },
@@ -52,7 +51,7 @@ export default function LiveRoom({ session }) {
   }, [id])
 
   useEffect(() => {
-    if (!room || needsPassword) return
+    if (!room) return
 
     const markPresence = async () => {
       try {
@@ -73,7 +72,7 @@ export default function LiveRoom({ session }) {
       clearInterval(interval)
       supabase.from('live_room_presence').delete().eq('room_id', room.id).eq('user_id', session.user.id)
     }
-  }, [room?.id, needsPassword, session.user.id])
+  }, [room?.id, session.user.id])
 
   useEffect(() => {
     if (pendingSignals.length === 0) return
@@ -90,7 +89,7 @@ export default function LiveRoom({ session }) {
         .from('live_rooms')
         .select('*, profiles!live_rooms_host_id_profiles_fkey(id, username, avatar_url, bio), dm_peer:profiles!live_rooms_dm_peer_id_profiles_fkey(id, username, avatar_url, bio)')
         .eq('id', id)
-        .single(),
+        .maybeSingle(),
       supabase
         .from('live_room_messages')
         .select('*, profiles(username, avatar_url)')
@@ -103,10 +102,10 @@ export default function LiveRoom({ session }) {
         .order('created_at', { ascending: true }),
     ])
     if (roomError) setError(roomError.message)
-    if (roomData?.room_password) {
-      const { data: canEnter } = await supabase.rpc('can_enter_live_room', { p_room_id: id })
-      setRoomUnlocked(canEnter === true)
-    }
+    const { data: locked } = !roomData && !roomError
+      ? await supabase.rpc('live_room_is_locked', { p_room_id: id })
+      : { data: false }
+    setNeedsPassword(locked === true)
     setRoom(roomData)
     setMessages(messageData || [])
     setActions(actionData || [])
@@ -144,7 +143,7 @@ export default function LiveRoom({ session }) {
     event.preventDefault()
     setPasswordError('')
     const { data: unlocked, error: unlockError } = await supabase
-      .rpc('unlock_live_room', { p_room_id: room.id, p_password: passwordInput })
+      .rpc('unlock_live_room', { p_room_id: id, p_password: passwordInput })
     if (unlocked) {
       await loadRoom()
       return
@@ -153,9 +152,6 @@ export default function LiveRoom({ session }) {
   }
 
   if (loading) return <div style={{ paddingTop: '100px', textAlign: 'center', fontFamily: 'Space Mono', fontSize: '11px', color: 'var(--dim)' }}>LOADING ROOM...</div>
-  if (error || !room) return <div style={{ paddingTop: '100px', textAlign: 'center', fontFamily: 'Space Mono', fontSize: '11px', color: 'var(--red)' }}>{error || 'ROOM NOT FOUND'}</div>
-  if (isDm && !isDmMember) return <div style={{ paddingTop: '100px', textAlign: 'center', fontFamily: 'Space Mono', fontSize: '11px', color: 'var(--red)' }}>DM NOT AVAILABLE</div>
-
   if (needsPassword) {
     return (
       <div style={{ paddingTop: 'calc(56px + env(safe-area-inset-top, 0px))', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '80px 24px' }}>
@@ -178,6 +174,8 @@ export default function LiveRoom({ session }) {
       </div>
     )
   }
+  if (error || !room) return <div style={{ paddingTop: '100px', textAlign: 'center', fontFamily: 'Space Mono', fontSize: '11px', color: 'var(--red)' }}>{error || 'ROOM NOT FOUND'}</div>
+  if (isDm && !isDmMember) return <div style={{ paddingTop: '100px', textAlign: 'center', fontFamily: 'Space Mono', fontSize: '11px', color: 'var(--red)' }}>DM NOT AVAILABLE</div>
 
   if (isDm) {
     return (
