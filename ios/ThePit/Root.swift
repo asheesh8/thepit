@@ -10,7 +10,8 @@ enum Page: Equatable {
     case week(TradingDay), day(TradingDay)
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
-    case settings, habit, learn, about
+    case settings, habit, learn, about, sync, pinned
+    case websiteTrade(UUID)
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -18,6 +19,7 @@ enum Page: Equatable {
 final class Pit {
     let store: Store
     let ledger: Ledger
+    let sync: Sync
     @ObservationIgnored let motion = Motion()
     /// What Today last said they can still lose, so the next number can count from it.
     @ObservationIgnored var shown: Int?
@@ -27,9 +29,10 @@ final class Pit {
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    init(store: Store, ledger: Ledger) {
+    init(store: Store, ledger: Ledger, sync: Sync) {
         self.store = store
         self.ledger = ledger
+        self.sync = sync
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -113,6 +116,9 @@ struct RootView: View {
             case .habit: HabitView()
             case .learn: LearnView()
             case .about: AboutView()
+            case .sync: SyncView()
+            case .pinned: PinnedView()
+            case .websiteTrade(let id): WebsiteTradeView(id: id)
             }
         }
         .overlay { MotionLayer(motion: pit.motion) }
@@ -120,7 +126,13 @@ struct RootView: View {
         .environment(pit.motion)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .preferredColorScheme(pit.red ? .dark : .light)
-        .onChange(of: phase) { _, now in if now == .active { pit.refresh() } }
+        .onChange(of: phase) { _, now in
+            if now == .active { pit.refresh() }
+            // On the way out too, in case something was just written.
+            if now != .inactive { pit.sync.soon(after: 0) }
+        }
+        .onChange(of: pit.ledger.book) { pit.sync.soon() }
+        .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
 }
 
