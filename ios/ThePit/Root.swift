@@ -47,13 +47,8 @@ final class Pit {
         screenShare = ScreenShare(calls: calls)
         alerts = Alerts(sync: sync, defaults: defaults)
         notices = NoticeBook(sync: sync, defaults: defaults)
-        if let bell = tools?.bell as? PhoneBell {
-            bell.onAddress = { [alerts] in alerts.address(.call, $0) }
-            alerts.onReach = { bell.reach($0) }
-            bell.reach(sync.isOn)
-        }
         // Here and not on a screen: a phone woken by a call shows none.
-        calls.listen()
+        calls.startListening(alerts: alerts, isSignedIn: sync.isOn)
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }

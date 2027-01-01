@@ -53,7 +53,7 @@ final class Calls {
     private(set) var sending = false
 
     @ObservationIgnored private let sync: Sync
-    @ObservationIgnored private let tools: Tools?
+    @ObservationIgnored let tools: Tools?
     @ObservationIgnored let live: Live?
     @ObservationIgnored private var mine: Live.Channel?
     @ObservationIgnored private var mineOf: String?

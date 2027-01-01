@@ -181,7 +181,17 @@ extension PhoneBell: PKPushRegistryDelegate {
             known.insert(call.id)
             provider.reportNewIncomingCall(with: call.id, update: update(call)) { [weak self] error in
                 MainActor.assumeIsolated {
-                    if error == nil { self?.calls?.woken(by: call) } else { self?.known.remove(call.id) }
+                    guard let self else { return }
+                    if error != nil {
+                        known.remove(call.id)
+                    } else if let calls {
+                        calls.woken(by: call)
+                    } else {
+                        // The iPhone restarted and hasn't been unlocked, so the sign-in can't be read and nobody
+                        // could answer. It had to ring, because Apple stops an app that doesn't.
+                        known.remove(call.id)
+                        provider.reportCall(with: call.id, endedAt: nil, reason: .failed)
+                    }
                 }
                 completion()
             }
@@ -206,6 +216,18 @@ extension PhoneBell: PKPushRegistryDelegate {
         sound.audio(true)
     }
     func end(_ id: UUID, _ why: BellEnd) { sound?.audio(false); try? AVAudioSession.sharedInstance().setActive(false) }
+}
+
+extension Calls {
+    /// Listens for calls, and lets the server know where this phone can be rung.
+    func startListening(alerts: Alerts, isSignedIn: Bool) {
+        if let bell = tools?.bell as? PhoneBell {
+            bell.onAddress = { [alerts] address in alerts.address(.call, address) }
+            alerts.onReach = { isReachable in bell.reach(isReachable) }
+            bell.reach(isSignedIn)
+        }
+        listen()
+    }
 }
 
 extension Calls.Tools {

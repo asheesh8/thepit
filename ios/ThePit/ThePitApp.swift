@@ -3,13 +3,20 @@ import SwiftUI
 @main
 struct ThePitApp: App {
     @UIApplicationDelegateAdaptor private var phone: PhoneDelegate
-    @State private var pit = ThePitApp.make()
+    @State private var launch = Launch(callTools: .phone, makePit: ThePitApp.makePit)
 
     var body: some Scene {
-        WindowGroup { RootView(pit: pit).onAppear { phone.attach(pit) } }
+        WindowGroup {
+            if let pit = launch.pit {
+                RootView(pit: pit).onAppear { phone.attach(pit) }
+            } else {
+                // A screen is showing, so the iPhone is unlocked. Only the news of it hasn't come yet.
+                Color.paper.ignoresSafeArea().onAppear { launch.buildIfReadable() }
+            }
+        }
     }
 
-    private static func make() -> Pit {
+    private static func makePit(callTools: Calls.Tools) -> Pit {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-uitest") { return Samples.pit(arguments) }
@@ -21,6 +28,6 @@ struct ThePitApp: App {
         // Until there is a server, a build from Xcode shows the Floor with made-up people.
         if home == nil { home = PretendFloor(ledger: ledger) }
         #endif
-        return Pit(store: store, ledger: ledger, sync: sync, floor: Floor(home: home), tools: .phone)
+        return Pit(store: store, ledger: ledger, sync: sync, floor: Floor(home: home), tools: callTools)
     }
 }
