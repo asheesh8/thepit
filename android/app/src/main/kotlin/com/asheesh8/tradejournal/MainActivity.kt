@@ -75,7 +75,7 @@ class PitApp : Application() {
     private fun makeCalls(sync: Sync, home: FloorHome?): Calls? {
         val server = Home.server
         if (home !is LiveFloor || server == null) return pretendCalls(home, scope)
-        val live = LiveLine(server, scope) { sync.ask { _, session -> session.access } }
+        val live = LiveLine(server, scope, findToken = sync::findAccess)
         val tools = PhoneCallTools(this, bell, scope)
         return Calls(LiveCalls(sync, home), live, tools, scope) { sync.user }.also { bell.calls = it }
     }

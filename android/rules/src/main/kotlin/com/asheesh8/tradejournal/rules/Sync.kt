@@ -409,6 +409,9 @@ class Sync(
     /** For the other parts of the app that talk to the server. */
     internal suspend fun <T> ask(what: suspend (Server, Server.Session) -> T): T = try { asking(what) } catch (_: Stopped) { throw Server.Failure.Refused() }
 
+    /** What the live line shows to be let in. */
+    suspend fun findAccess(): String = ask { _, session -> session.access }
+
     /** Asks with a sign-in that is still good, and renews it once if the server says it isn't. */
     private suspend fun <T> asking(ask: suspend (Server, Server.Session) -> T): T {
         val server = server ?: throw Server.Failure.Refused()
