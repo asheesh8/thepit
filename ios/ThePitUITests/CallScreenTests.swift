@@ -65,6 +65,7 @@ final class CallScreenTests: XCTestCase {
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
         tap("Call marcus"); says("answer.", within: 12); shot("11c-no-answer")
         tap("Call again"); says("Calling"); says("answer.", within: 12)
+        XCTAssertTrue(app.buttons["Back to marcus"].exists, "No way back to the chat")
         tap("Message"); XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8))
     }
 
