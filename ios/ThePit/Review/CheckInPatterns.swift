@@ -24,7 +24,7 @@ struct CheckInPatterns: View {
             }
         }
         if closedDays >= Pattern.checkInsNeeded {
-            Text("From \(closedDays) closed days. They’re worked out on this iPhone.")
+            Text("From all my closed days, \(closedDays) so far. They’re worked out on this iPhone.")
                 .font(.pitLabel(15)).foregroundStyle(Color.soft)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 26)

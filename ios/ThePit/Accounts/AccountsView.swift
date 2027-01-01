@@ -15,7 +15,7 @@ struct AccountsView: View {
                     ForEach(accounts) { account in
                         Block {
                             if account.room(on: pit.day) == nil, !account.failed {
-                                BlockRow(name: account.name, value: "Add its rules") { pit.page = .account(account.id) }
+                                withoutRules(account)
                             } else {
                                 WhatIsLeft(account: account, day: pit.day) { pit.page = .account(account.id) }
                             }
@@ -34,6 +34,13 @@ struct AccountsView: View {
             BottomAction(label: "Add an account") { pit.page = .addAccount }
             Rule(faint: true)
         }
+    }
+
+    private func withoutRules(_ account: PropAccount) -> some View {
+        BlockRow(name: account.nameBesideSize, accountSize: account.sizeLabel, value: "Add its rules") {
+            pit.page = .account(account.id)
+        }
+        .accessibilityLabel("\(account.name), Add its rules")
     }
 
     private var empty: some View {
@@ -57,6 +64,13 @@ extension PropAccount {
     var sizeLabel: String? {
         if start >= 1_000 { return AccountTile.shortSize(start) }
         return name.firstMatch(of: #/\d+K/#).map { String($0.output) }
+    }
+
+    /// "Topstep Combine" for "Topstep 50K Combine", because the tile beside it already says the size.
+    var nameBesideSize: String {
+        guard let sizeLabel else { return name }
+        let words = name.split(separator: " ").filter { $0.uppercased() != sizeLabel }
+        return words.isEmpty ? name : words.joined(separator: " ")
     }
 
     /// The big words: dollars, or that it has failed.
@@ -86,7 +100,7 @@ private struct WhatIsLeft: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     if let size = account.sizeLabel { AccountTile(label: size) }
-                    Text(account.name).font(.pitButton(17)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(account.nameBesideSize).font(.pitButton(17)).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 12)
                     Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
                 }

@@ -153,15 +153,16 @@ struct StoppedView: View {
     }
 
     private var reason: [Phrase] {
-        let stop = pit.checkIn.stop?.label ?? "", missing: [Phrase] = state.missing.map { [.app($0)] } ?? []
-        let result: [Phrase] = state.net < 0
-            ? [.app("I’ve lost"), .mine(abs(state.net).dollars), .app("in"), .mine(state.count.of("trade") + ".")]
-            : [.app("I’ve taken"), .mine(state.count.of("trade") + ".")]
+        let stop = pit.checkIn.stop?.label ?? ""
+        let missing: [Phrase] = state.missing.map { [.app($0)] } ?? []
+        let result = lostAndTaken
         switch why {
         case .loss where state.nearest == .daily:
             return [.app("\(state.account?.name ?? "The account") reached"), .mine("the firm’s daily limit."), .app("It opens again next session.")] + result + missing
         case .loss where state.net > state.low:
-            return [.app("I said I’d stop at"), .mine(stop + "."), .app("I was down"), .mine(abs(state.low).dollars + ","), .app("and winning some back doesn’t reopen the day.")]
+            return [.app("I said I’d stop at"), .mine(stop + "."), .app("I was down"),
+                    Phrase(text: abs(state.low).dollars + ",", answers: .setup, warns: broken == .pastLoss),
+                    .app("and winning some back doesn’t reopen the day.")]
         case .loss, .trades: return [.app("I said I’d stop at"), .mine(stop + ".")] + result + missing
         case .reopened: return [.app("I closed the day, then"), .past("traded again.")] + result
         case .noTrade: return [.app("I said I"), .mine("wouldn’t trade today.")] + result
@@ -170,6 +171,20 @@ struct StoppedView: View {
         case .again: return [.app("I chose to stop, then"), .past("traded again.")] + result
         case .promised: return [.app("I signed this: if I lose two in a row, I"), .mine("stop for the day.")] + result
         }
+    }
+
+    /// Which limit today's trades went past. Stopping right at it is not past it.
+    private var broken: Closing.Kept? {
+        Closing.broken(pit.ledger.trades(on: pit.day), stop: pit.checkIn.stop)
+    }
+
+    /// "I've lost $370 in 3 trades." Only the part that went past what I signed is red.
+    private var lostAndTaken: [Phrase] {
+        let trades = Phrase(text: state.count.of("trade") + ".", answers: .setup, warns: broken == .tooMany)
+        guard state.net < 0 else { return [.app("I’ve taken"), trades] }
+
+        let lost = Phrase(text: "lost \(abs(state.net).dollars)", answers: .setup, warns: broken == .pastLoss)
+        return [.app("I’ve"), lost, .app("in"), trades]
     }
 }
 

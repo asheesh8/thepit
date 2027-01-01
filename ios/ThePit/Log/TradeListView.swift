@@ -51,14 +51,11 @@ struct TradeListView: View {
         }
     }
 
-    /// A red mark says some trades are hidden.
+    /// The line above the trades already says when some are hidden, so the button looks the same.
     private var filterButton: some View {
         Button { pit.page = .showOnly } label: {
             SymbolPicture(symbol: .filter, size: 20)
                 .foregroundStyle(Color.ink)
-                .overlay(alignment: .topTrailing) {
-                    if pit.tradeFilter.isOn { Color.mark.frame(width: 8, height: 8).offset(x: 5, y: -4) }
-                }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

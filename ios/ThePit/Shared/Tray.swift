@@ -44,6 +44,8 @@ struct Answer: View {
     let label: String
     let size: CGFloat
     let height: CGFloat
+    /// Puts this market's tile in front. Only the words lift off into the sentence, never the tile.
+    var market: String?
     let action: () -> Void
     @Environment(\.pitScale) private var scale
     @Environment(Motion.self) private var motion: Motion?
@@ -51,17 +53,24 @@ struct Answer: View {
 
     var body: some View {
         Button { motion?.lift(id); action() } label: {
-            Text(label)
-                .font(.pitBold(size * max(scale, 0.8)))
-                .tracking(-0.025 * size)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .modifier(Arrives())
-                .modifier(Lifts(id: id, text: label))
-                .frame(maxWidth: .infinity, minHeight: max(44, height * scale), alignment: .leading)
-                .contentShape(Rectangle())
+            HStack(spacing: 10) {
+                if let market { MarketTile(market: market, size: 32).modifier(Arrives()) }
+                words
+            }
+            .frame(maxWidth: .infinity, minHeight: max(44, height * scale), alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
+    }
+
+    private var words: some View {
+        Text(label)
+            .font(.pitBold(size * max(scale, 0.8)))
+            .tracking(-0.025 * size)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .modifier(Arrives())
+            .modifier(Lifts(id: id, text: label))
     }
 }
 

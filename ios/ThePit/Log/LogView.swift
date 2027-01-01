@@ -28,7 +28,7 @@ struct LogView: View {
     @State private var account: UUID?
     @State private var choosing = Choosing.market
     @State private var typed = ""
-    private enum Choosing { case market, other, account }
+    private enum Choosing { case market, others, typed, account }
 
     init(kind: Kind?) {
         _kind = State(initialValue: kind)
@@ -163,8 +163,10 @@ struct LogView: View {
                 }
                 Rule(faint: true).padding(.top, 6)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
-                    ForEach(markets, id: \.self) { name in Answer(label: name, size: 40, height: 62) { market = name; go(.plan) } }
-                    Answer(label: "Other", size: 40, height: 62) { choosing = .other }
+                    ForEach(markets, id: \.self) { name in 
+                        Answer(label: name, size: 40, height: 62, market: name) { use(name) }
+                    }
+                    Answer(label: "Other", size: 40, height: 62) { choosing = .others }
                 }
                 if let name = pit.ledger.account(account)?.name {
                     Rule(faint: true).padding(.top, 6).modifier(Arrives())
@@ -176,7 +178,8 @@ struct LogView: View {
                     .buttonStyle(Pressed())
                 }
             }
-        case .other:
+        case .others: otherMarkets
+        case .typed:
             Tray(question: "Which market?") {
                 Line(label: "Symbol", text: $typed, limit: 8) { useTyped() }.textInputAutocapitalization(.characters).autocorrectionDisabled()
                 Main(label: "Use \(typed.isEmpty ? "it" : typed.uppercased())", action: useTyped)
@@ -197,10 +200,51 @@ struct LogView: View {
         }
     }
 
+    /// The micros of every market not offered yet, then a place to type any other.
+    private var otherMarkets: some View {
+        let offered = Set(markets.compactMap(MarketFamily.init(market:)))
+        let others = MarketFamily.allCases.filter { !offered.contains($0) }.map { $0.codes[0] }
+        return Tray(question: "Which market?") {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(others, id: \.self) { code in
+                        otherMarket(code)
+                        Rule(faint: true)
+                    }
+                    Answer(label: "Another one", size: 30, height: 58) { choosing = .typed }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: 380).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Its name and its code. The code is what goes into the sentence.
+    private func otherMarket(_ code: String) -> some View {
+        Flying(text: code, across: false) { use(code) } words: { lifts in
+            HStack(spacing: 12) {
+                MarketTile(market: code, size: 32)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(MarketFamily.fullName(of: code) ?? code).font(.pitButton(20))
+                    Text(code).font(.pitLabel(15)).modifier(lifts)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .contentShape(Rectangle())
+            .modifier(Arrives())
+        }
+    }
+
     private func useTyped() {
         let name = typed.trimmingCharacters(in: .whitespaces).uppercased()
         guard !name.isEmpty else { return }
-        market = name; choosing = .market; go(.plan)
+        use(name)
+    }
+
+    private func use(_ name: String) {
+        market = name
+        choosing = .market
+        go(.plan)
     }
 
     // MARK: Moving
@@ -208,7 +252,13 @@ struct LogView: View {
     private func go(_ step: Step) { motion?.move(); path.append(step) }
 
     private func back() {
-        if choosing != .market { choosing = .market } else { motion?.move(); path.removeLast() }
+        switch choosing {
+        case .typed: choosing = .others
+        case .others, .account: choosing = .market
+        case .market:
+            motion?.move()
+            path.removeLast()
+        }
     }
 
     private func next() { if kind == .lost { go(.want) } else { save() } }
