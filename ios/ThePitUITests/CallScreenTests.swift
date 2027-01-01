@@ -27,8 +27,13 @@ final class CallScreenTests: XCTestCase {
 
     /// A slow simulator can drop everything typed while its keyboard is still coming up, so an empty field is typed again.
     private func write(_ text: String, in name: String) {
-        // iOS counts a field that can hold several lines as a text view.
-        let field = app.textViews[name].firstMatch
+        // A field that can hold several lines is a text view on some versions of iOS and a text field on others.
+        let isField = NSPredicate(
+            format: "label == %@ AND elementType IN %@",
+            name,
+            [XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue]
+        )
+        let field = app.descendants(matching: .any).matching(isField).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15), "No field: \(name)")
         field.tap()
         let isWritten = NSPredicate(format: "value == %@", text)
