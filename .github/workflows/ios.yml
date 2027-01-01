@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: ${{ matrix.on || 'macos-26' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -23,7 +23,7 @@ jobs:
         # [accounts] in a commit message runs only the account screens on one iPhone, to leave GitHub's few Macs free.
         include: >-
           ${{ fromJSON(contains(github.event.head_commit.message, '[accounts]') && '[
-            {"name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount"}
+            {"on": "macos-15", "name": "iphone-se-accounts", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests/testThePitAccount -only-testing:ThePitUITests/ScreensTests/testMakingAndDeletingAnAccount"}
           ]' || '[
             {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests"},
             {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
@@ -37,6 +37,9 @@ jobs:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      # The newest Macs are often all taken. The one before has the same Xcode family, just not as its first choice.
+      - if: matrix.on == 'macos-15'
+        run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - name: Make the simulator
         run: |
           id=$(xcrun simctl create "Pit ${{ matrix.name }}" "${{ matrix.type }}")

@@ -20,6 +20,13 @@ extension Sync.SignInProblem {
     }
 }
 
+/// A word at the right edge that can be tapped anywhere in a finger's width around it, not just on its letters.
+struct Roomy: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
+    }
+}
+
 /// One line to type in, on red.
 private struct Field<Input: View>: View {
     @ViewBuilder let input: Input
@@ -58,7 +65,7 @@ struct SignInView: View {
                         SecureField("", text: $password, prompt: hint("Password"))
                             .font(.pitBold(26)).tint(.white).textContentType(.password).submitLabel(.go)
                             .focused($focus, equals: .password).onSubmit(signIn).accessibilityLabel("Password")
-                        Button("I forgot it") { forgot = true }.font(.pitLabel(16)).frame(minWidth: 44, minHeight: 52)
+                        Button("I forgot it") { forgot = true }.font(.pitLabel(16)).buttonStyle(Roomy())
                     }
                     .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
                     Main(label: working ? "Signing in" : "Sign in", action: signIn).disabled(!ready).padding(.vertical, 12)
