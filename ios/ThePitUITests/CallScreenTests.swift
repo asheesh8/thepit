@@ -25,6 +25,21 @@ final class CallScreenTests: XCTestCase {
         button.tap()
     }
 
+    /// A slow simulator can drop everything typed while its keyboard is still coming up, so an empty field is typed again.
+    private func write(_ text: String, in name: String) {
+        // iOS counts a field that can hold several lines as a text view.
+        let field = app.textViews[name].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "No field: \(name)")
+        field.tap()
+        let isWritten = NSPredicate(format: "value == %@", text)
+        for _ in 0..<2 {
+            field.typeText(text)
+            if XCTWaiter().wait(for: [expectation(for: isWritten, evaluatedWith: field)], timeout: 5) == .completed { return }
+            XCTAssertNotEqual((field.value as? String)?.hasPrefix(String(text.prefix(4))), true, "Only part of it was typed")
+        }
+        XCTFail("Nothing was typed in \(name)")
+    }
+
     func testCallingFromAChat() {
         launch()
         tap("tab Chats")
@@ -34,7 +49,7 @@ final class CallScreenTests: XCTestCase {
         tap("Call marcus"); says("Calling"); shot("02c-calling")
         says("On a call, "); tap("Mute"); XCTAssertEqual(app.buttons["Mute"].firstMatch.value as? String, "on"); shot("03c-talking")
         tap("Mute"); tap("More"); XCTAssertTrue(app.buttons["Show my screen"].waitForExistence(timeout: 8)); shot("13c-more"); tap("Notes")
-        app.textViews["Call notes"].firstMatch.exists ? app.textViews["Call notes"].firstMatch.typeText("Wait for the sweep. Two trades, then out.") : app.textFields["Call notes"].firstMatch.typeText("Wait for the sweep. Two trades, then out.")
+        write("Wait for the sweep. Two trades, then out.", in: "Call notes")
         shot("04c-notes")
         tap("Back to Call"); tap("Keep using the app")
         XCTAssertTrue(app.buttons["call strip"].waitForExistence(timeout: 8)); shot("05c-strip")
@@ -50,6 +65,7 @@ final class CallScreenTests: XCTestCase {
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
         tap("Call marcus"); says("answer.", within: 12); shot("11c-no-answer")
         tap("Call again"); says("Calling"); says("answer.", within: 12)
+        XCTAssertTrue(app.buttons["Back to marcus"].exists, "No way back to the chat")
         tap("Message"); XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8))
     }
 
@@ -82,11 +98,23 @@ final class CallScreenTests: XCTestCase {
         launch("-talking", "-chart", "-camera")
         says("Their screen"); shot("08c-chart", after: 2)
         tap("Keep using the app"); says("On a call with marcus"); shot("09c-picture", after: 1.5)
+        let strip = app.buttons["call strip"]
+        XCTAssertTrue(strip.isHittable, "The way back to the call")
         let picture = app.buttons["Their screen"]
-        XCTAssertTrue(picture.exists, "There should be room for the picture")
+        // An iPhone SE has no room under the number, so the picture stays away there on purpose.
+        let isSmallPhone = app.frame.height < 700
+        XCTAssertTrue(picture.exists || isSmallPhone, "There should be room for the picture")
         for words in ["$300", "left to lose today", "My plan"] {
-            XCTAssertFalse(picture.frame.intersects(find(words).frame), "The picture covers: \(words)")
+            let found = find(words)
+            XCTAssertTrue(found.exists, "Not on screen: \(words)")
+            if picture.exists {
+                XCTAssertFalse(picture.frame.intersects(found.frame), "The picture covers: \(words)")
+            }
         }
+
+        strip.tap()
+        says("Showing a screen")
+        XCTAssertTrue(find("Their screen").exists, "The chart should be back on the call page")
     }
 
     func testWhatCanInterruptMeWithoutAnAccount() {

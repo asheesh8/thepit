@@ -81,7 +81,7 @@ final class PitBossFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Call"].waitForExistence(timeout: 5) && app.buttons["Text"].exists); app.terminate()
         // Without a server there is nothing to ask, so there is no button.
         launch(); chase()
-        XCTAssertTrue(app.buttons["Add a note"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Note, chart and more"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Ask Pit Boss"].exists)
     }
 

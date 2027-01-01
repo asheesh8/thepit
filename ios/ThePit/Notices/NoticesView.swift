@@ -122,19 +122,17 @@ struct AlertsView: View {
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if alerts.allowed != .yes { notAllowedYet }
                     Block {
                         if signedIn {
-                            row("Calls", "Rings like a phone call.", choices.calls, asks: false) { $0.calls.toggle() }; Hair()
+                            row("Calls", "Rings like a phone call.", choices.calls, needsPermission: false) { $0.calls.toggle() }; Hair()
                             row("Direct messages", "From people who follow me back.", choices.messages) { $0.messages.toggle() }; Hair()
                             row("Group chats", "Every message in my groups.", choices.groups) { $0.groups.toggle() }; Hair()
                         }
                         row("Close the day", "4:15 PM New York, if it’s still open.", choices.close) { $0.close.toggle() }
                     }
                     if signedIn { quiet("Props, replies and follows never interrupt. They wait under the bell.") }
-                    if alerts.allowed == .no {
-                        quiet("Notifications are off for \(Bundle.main.appName) on this iPhone.")
-                        Block { BlockRow(name: "Turn them on in Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) } } }
-                    } else if signedIn, alerts.allowed == .yes, !alerts.reachable {
+                    if signedIn, alerts.allowed == .yes, !alerts.reachable {
                         quiet("This test version only hears about calls and messages while it’s open.")
                     }
                 }
@@ -147,15 +145,39 @@ struct AlertsView: View {
         .task { await alerts.look() }
     }
 
+    /// The switches keep what I chose, so this says why most of them do nothing for now. Calls are different: they
+    /// come through the iPhone's own phone screen, which needs no permission.
+    @ViewBuilder private var notAllowedYet: some View {
+        let callsCanRing = pit.sync.isOn && pit.alerts.choices.calls
+        quiet(callsCanRing
+            ? "Only calls can interrupt me yet. My iPhone has to allow the rest first."
+            : "Nothing can interrupt me yet. My iPhone has to allow it first.")
+        if pit.alerts.allowed == .no {
+            Block { BlockRow(name: "Allow it in the iPhone’s Settings", action: openPhoneSettings) }
+        }
+    }
+
+    private func openPhoneSettings() {
+        guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
+
     private func quiet(_ words: String) -> some View {
         Text(words).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26)
     }
 
-    private func row(_ label: String, _ about: String, _ on: Bool, asks: Bool = true, _ change: @escaping (inout Alerts.Choices) -> Void) -> some View {
-        Button {
+    private func row(
+        _ label: String,
+        _ about: String,
+        _ on: Bool,
+        needsPermission: Bool = true,
+        _ change: @escaping (inout Alerts.Choices) -> Void
+    ) -> some View {
+        let isWaiting = needsPermission && pit.alerts.allowed != .yes
+        return Button {
             pit.alerts.set(change)
             pit.remind()
-            if asks, !on, pit.alerts.allowed == .unasked { Task { await pit.alerts.ask() } }
+            if needsPermission, !on, pit.alerts.allowed == .unasked { Task { await pit.alerts.ask() } }
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -165,12 +187,14 @@ struct AlertsView: View {
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 0) { half("Off", !on); half("On", on) }.overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1) }
+                    .opacity(isWaiting ? 0.4 : 1)
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
-        .accessibilityLabel(label).accessibilityValue(on ? "on" : "off").accessibilityHint(about)
+        .accessibilityLabel(label).accessibilityValue(on ? "on" : "off")
+        .accessibilityHint(isWaiting ? "\(about) Waits until my iPhone allows it." : about)
     }
 
     private func half(_ word: String, _ chosen: Bool) -> some View {

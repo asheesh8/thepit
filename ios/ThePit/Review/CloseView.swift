@@ -147,10 +147,10 @@ struct CloseView: View {
             words += closing.result + [.app("It hit me")]
             guard step != .hit, let hit = closing.hit else { return words + [.blank] }
             words.append(.mine(hit.label + "."))
-            if let account {
-                words.append(.app("\(account.name) closed at"))
-                if step == .balance { return words + [fixing && Int(digits) != nil ? .mine(Int(digits)!.balance) : .blank] }
-                if let balance { words.append(.mine(balance.balance + ".")) }
+            // Only while it is asked for. What I read before signing is about me, not the account.
+            if let account, step == .balance {
+                let typed = fixing ? Int(digits) : nil
+                return words + [.app("\(account.name) closed at"), typed.map { .mine($0.balance) } ?? .blank]
             }
         } else {
             words += [.app("I"), .mine("didn’t trade,"), .app("and that counts.")]

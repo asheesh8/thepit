@@ -258,7 +258,7 @@ struct CheckInView: View {
 
     private func sign() {
         motion?.stop()
-        checkIn.signedAt = .now
+        checkIn.signedAt = Clock.now
         store.sign(checkIn)
     }
 }

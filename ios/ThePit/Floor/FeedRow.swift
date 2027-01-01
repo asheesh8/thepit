@@ -153,16 +153,20 @@ private struct FloorTradeRow: View {
     }
 
     var body: some View {
-        // Side by side, the largest text sizes would leave a few letters on each line.
-        let layout = type.isAccessibilitySize
+        // Side by side, the largest text sizes would leave a few letters on each line. There the result goes below.
+        let isLarge = type.isAccessibilitySize
+        let layout = isLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 12))
         VStack(spacing: 0) {
             Hair()
-            layout {
+            // The tile stays beside the words at every size, as in my own trades.
+            HStack(alignment: isLarge ? .top : .center, spacing: 12) {
                 if let market = item.symbol, !market.isEmpty { MarketTile(market: market) }
-                trade.frame(maxWidth: .infinity, alignment: .leading)
-                if let result { Text(result).font(.pitButton(20)).tracking(-0.3).monospacedDigit() }
+                layout {
+                    trade.frame(maxWidth: .infinity, alignment: .leading)
+                    if let result { Text(result).font(.pitButton(20)).tracking(-0.3).monospacedDigit() }
+                }
             }
             .padding(.horizontal, 14).padding(.vertical, 11)
             if hasWordsUnderIt { Hair() }

@@ -33,30 +33,39 @@ struct OpenDayView: View {
         }
     }
 
-    /// A short page, as on an iPhone SE, has room for the ruler or a line of words, not both.
+    /// A short page, as on an iPhone SE, has room for the ruler or one more line, not both.
     /// With the largest text the page scrolls, so my own note goes last: what has to be seen stays in sight.
     private func page(isShort: Bool, aside: Aside?) -> some View {
         let noteGoesLast = textSize.isAccessibilitySize && aside?.isNote == true
         // The small picture of a call stands under the number, so the page makes room for it there.
         let hasCallPicture = pit.calls.pictureOverApp != nil
+        let isFull = aside != nil || hasClosed
         return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 8).frame(maxHeight: hasCallPicture ? 8 : 84)
             // A smaller number leaves room for the whole plan. It is still the biggest thing on the page.
             Tally(value: state.left, largest: isShort && textSize.isAccessibilitySize ? 108 : 158)
             Words(meaning, size: 25).padding(.top, 20)
-            if let stop = pit.checkIn.stop, hasMoved, !textSize.isAccessibilitySize, !isShort || aside == nil, !hasCallPicture {
+            let hasRoomForRuler = !isShort || !isFull
+            if let stop = pit.checkIn.stop, hasMoved, hasRoomForRuler, !textSize.isAccessibilitySize, !hasCallPicture {
                 LimitRuler(stop: stop.loss, left: state.left).padding(.top, 22)
             }
             Spacer(minLength: 20).leavesRoomForCallPicture()
             if let aside, !noteGoesLast { asideWords(aside) }
+            if hasClosed {
+                Hair()
+                BottomLine(words: "Close the day") { pit.page = .close(pit.day) }
+            }
             Hair()
-            lastLine
+            BottomLine(symbol: .plan, name: "My plan", words: pit.checkIn.waitingFor ?? "") { pit.page = .plan }
             if let aside, noteGoesLast { asideWords(aside).padding(.top, 8) }
         }
     }
 
     /// Until something is lost or made, a ruler would only repeat the number.
     private var hasMoved: Bool { state.count > 0 || state.unlogged != 0 }
+
+    /// New York is done, so the day can be closed from here. What I signed stays one tap away all the same.
+    private var hasClosed: Bool { pit.day.newYorkHasClosed() }
 
     private var meaning: [Phrase] {
         let trades = Phrase.mine(state.tradesLeft.of("more trade") + ".")
@@ -78,7 +87,7 @@ struct OpenDayView: View {
     }
 
     /// At most one: why the number may be wrong, then big news that is close, then what I told myself, until my
-    /// first trade.
+    /// first trade or until New York closes.
     private func aside(news: String?) -> Aside? {
         if let account = state.account, account.rule == .unknown {
             return Aside(name: "I can’t warn you before \(account.name) fails", value: "Tell me how its limit moves") {
@@ -87,7 +96,7 @@ struct OpenDayView: View {
         }
         if let missing = state.missing { return Aside(name: "Why it’s lower than my log", value: missing) }
         if let news { return Aside(value: news) { pit.page = .market } }
-        guard state.count == 0, let last = pit.ledger.noteForToday(pit.day) else { return nil }
+        guard state.count == 0, !hasClosed, let last = pit.ledger.noteForToday(pit.day) else { return nil }
         let when = last.day == pit.day.previous ? "Last session" : "On \(last.day.short)"
         return Aside(name: "\(when) I told myself", value: last.note, isNote: true)
     }
@@ -106,17 +115,6 @@ struct OpenDayView: View {
                 .accessibilityIdentifier(aside.name == nil ? "market" : "aside")
         } else {
             words.accessibilityElement(children: .combine)
-        }
-    }
-
-    // MARK: The line above the panel
-
-    /// The plan, until New York has closed. Then the day is ready to be closed too.
-    @ViewBuilder private var lastLine: some View {
-        if pit.day.newYorkHasClosed() {
-            BottomLine(words: "Close the day") { pit.page = .close(pit.day) }
-        } else {
-            BottomLine(symbol: .plan, name: "My plan", words: pit.checkIn.waitingFor ?? "") { pit.page = .plan }
         }
     }
 

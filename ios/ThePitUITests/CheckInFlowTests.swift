@@ -6,7 +6,7 @@ final class CheckInFlowTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func launch(_ extra: String...) {
-        app.launchArguments = ["-uitest"] + extra
+        app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z"] + extra
         app.launch()
     }
 

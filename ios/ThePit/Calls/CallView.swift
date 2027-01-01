@@ -66,13 +66,16 @@ private struct Ended: View {
     var body: some View {
         if why == Calls.unanswered {
             CallPage {
-                Person(call: call, phrases: [.mine(call.room.name), .app("didn’t answer.")])
+                VStack(spacing: 0) {
+                    BackBar(to: pit.under, back: { pit.calls.dismiss() }) { EmptyView() }
+                    Person(call: call, phrases: [.mine(call.room.name), .app("didn’t answer.")])
+                }
             } panel: {
                 HStack(spacing: 10) {
                     PanelButton(label: "Call again") { Task { await pit.calls.start(call.room) } }
                     PanelButton(label: "Message", filled: false) { pit.calls.dismiss(); pit.openRoom(call.room.id) }
                 }
-                Button { pit.calls.dismiss() } label: { Text("Done").underline().font(.pitButton(17)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle()) }.buttonStyle(Pressed())
+                .padding(.vertical, 8)
             }
         } else {
             CallPage {
@@ -172,11 +175,16 @@ private struct Talking: View {
     private var alone: some View {
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { room in
-                let side = min(room.size.width, room.size.height)
                 Group {
                     if let picture = media?.pictures.first {
                         Video(track: picture.track).id(picture.id).frame(width: room.size.width, height: room.size.height).accessibilityLabel("Their camera")
-                    } else { Photo(name: call.room.name, address: call.room.photo, size: side) }
+                    } else {
+                        // Photos are square. It fills the space down to the name, so its sides may be cut.
+                        let side = max(room.size.width, room.size.height)
+                        Photo(name: call.room.name, address: call.room.photo, size: side)
+                            .frame(width: room.size.width, height: room.size.height)
+                            .clipped()
+                    }
                 }
                 .overlay(alignment: .topTrailing) { me.padding(10) }
             }

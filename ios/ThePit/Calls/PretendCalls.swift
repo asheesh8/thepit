@@ -1,4 +1,5 @@
 #if DEBUG
+import SwiftUI
 import UIKit
 
 /// Made-up calls for pictures and tests. Nobody is on the other end.
@@ -51,8 +52,8 @@ extension Samples {
     /// What a camera on a desk might see, without being anyone.
     static var desk: UIImage {
         draw(CGSize(width: 480, height: 640)) { c in
-            UIColor(red: 0.78, green: 0.74, blue: 0.69, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 480, height: 640))
-            UIColor(red: 0.35, green: 0.3, blue: 0.28, alpha: 1).setFill(); c.fillEllipse(in: CGRect(x: 150, y: 170, width: 180, height: 220))
+            UIColor(Color.line).setFill(); c.fill(CGRect(x: 0, y: 0, width: 480, height: 640))
+            UIColor(Color.soft).setFill(); c.fillEllipse(in: CGRect(x: 150, y: 170, width: 180, height: 220))
             c.fillEllipse(in: CGRect(x: 60, y: 400, width: 360, height: 420))
         }
     }
