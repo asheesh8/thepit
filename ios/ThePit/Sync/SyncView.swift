@@ -3,7 +3,8 @@ import SwiftUI
 /// The trader's ThePit account: what goes there, and how to stop it.
 struct SyncView: View {
     @Environment(Pit.self) private var pit
-    @State private var signingIn = false
+    private enum Way { case signIn, signUp, delete }
+    @State private var way: Way?
     @State private var working = false
     /// Said once, when something the trader tapped didn't work.
     @State private var problem: String?
@@ -11,9 +12,16 @@ struct SyncView: View {
 
     var body: some View {
         let sync = pit.sync
-        if signingIn {
-            SignInView { signingIn = false }
-        } else {
+        switch way {
+        case .signIn: SignInView { way = nil }
+        case .signUp: SignUpView { way = nil }
+        case .delete:
+            HoldPage(left: "\(name) account", phrases: [.app("Delete"), .mine("my \(name) account"), .app("and everything in it on the website: my trades, posts and pictures. What’s on this iPhone stays here.")],
+                     label: "Hold to delete", cancel: { way = nil }) {
+                work("Couldn’t reach \(name). My account is still there.") { let gone = await sync.deleteAccount(); way = nil; return gone }
+            }
+            .disabled(working)
+        case nil:
             Screen {
                 TopBar(left: "\(name) account") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
             } content: {
@@ -31,12 +39,14 @@ struct SyncView: View {
                     }
                     Rule(faint: true)
                     HStack {
-                        Plain(label: "Send now") { work(nil) { await sync.now(); return true } }
+                        Plain(label: "Send now") { work(nil) { await sync.now(everything: true); return true } }
                         Spacer()
                         Plain(label: "Sign out") { work(nil) { await sync.signOut(); return true } }
                     }
                 } else {
-                    Main(label: "Sign in") { signingIn = true }.padding(.vertical, 8)
+                    Main(label: "Sign in") { way = .signIn }.padding(.vertical, 8)
+                    // This iPhone already holds someone's journal when they are only signed out.
+                    if sync.known == nil { Plain(label: "Make an account") { way = .signUp } }
                 }
                 Rule(faint: true)
             }
@@ -51,6 +61,11 @@ struct SyncView: View {
         Words(sync.known?.checkIns == true
               ? [.app("My check-ins go too: sleep, mood, arguments, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here.")]
               : [.app("My check-ins stay on this iPhone. They say how I slept, how I felt, and whether I was drinking, high or sick."), .mine("If I lose this iPhone, I lose them.")], size: 25)
+        if !sync.website.trades(besides: pit.ledger.book.trades).isEmpty {
+            Words([.app("Trades I wrote on the website are in my log too. They don’t count toward my stop.")], size: 25)
+        }
+        Rule()
+        Plain(label: "Delete my account") { way = .delete }
     }
 
     @ViewBuilder private func off(_ sync: Sync) -> some View {
@@ -59,7 +74,7 @@ struct SyncView: View {
         } else {
             Words([.app("Keep a copy"), .mine("in my \(name) account.")], size: 56)
         }
-        Words([.app("My trades show in my journal on the website, where only I see them until I share one. My accounts, fees and notes are kept too, so a new iPhone gets everything back.")], size: 25)
+        Words([.app("My trades show in my journal on the website, where only I see them until I share one. A new iPhone gets everything back.")], size: 25)
         Words([.app("Check-ins and chart pictures stay on this iPhone."), .mine("If I lose it, I lose them."), .app("I can choose to send the check-ins too.")], size: 25)
         Words([.app("Other traders can’t see any of it. The people who run \(name)’s server could.")], size: 25)
     }
@@ -83,57 +98,6 @@ struct SyncView: View {
         problem = nil
         Task {
             if await !job() { problem = failed }
-            working = false
-        }
-    }
-}
-
-private struct SignInView: View {
-    let done: () -> Void
-    @Environment(Pit.self) private var pit
-    @State private var email = ""
-    @State private var password = ""
-    @State private var problem: String?
-    @State private var working = false
-    @FocusState private var focus: Field?
-    private enum Field { case email, password }
-
-    private var ready: Bool { email.contains("@") && !password.isEmpty && !working }
-
-    var body: some View {
-        Asking(left: "Sign in", cancel: done, phrases: [.app("I’m"), email.isEmpty ? .blank : .mine(email.trimmingCharacters(in: .whitespaces))], largest: 64) {
-            Tray(question: problem ?? "The email and password I use on the website.") {
-                field { TextField("", text: $email, prompt: prompt("Email")) }
-                    .textContentType(.username).keyboardType(.emailAddress).submitLabel(.next)
-                    .focused($focus, equals: .email).onSubmit { focus = .password }.accessibilityLabel("Email")
-                field { SecureField("", text: $password, prompt: prompt("Password")) }
-                    .textContentType(.password).submitLabel(.go)
-                    .focused($focus, equals: .password).onSubmit(signIn).accessibilityLabel("Password")
-                Main(label: working ? "Signing in" : "Sign in", action: signIn).disabled(!ready).padding(.vertical, 12)
-            }
-        }
-        .onAppear { focus = .email }
-    }
-
-    private func prompt(_ text: String) -> Text { Text(text).foregroundStyle(.white.opacity(0.8)) }
-
-    private func field<F: View>(@ViewBuilder _ field: () -> F) -> some View {
-        field().font(.pitBold(26)).tint(.white).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
-            .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
-    }
-
-    private func signIn() {
-        guard ready else { return }
-        working = true
-        problem = nil
-        Task {
-            switch await pit.sync.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password) {
-            case nil: done()
-            case .wrong: password = ""; problem = "That email and password don’t match."
-            case .offline: problem = "Couldn’t reach \(Bundle.main.appName). Try again when there’s a connection."
-            case .someoneElse(let other): problem = "This iPhone holds the journal of \(other). Delete it under My data before signing in as someone else."
-            case .broken: problem = "Something went wrong on \(Bundle.main.appName)’s side. Try again later."
-            }
             working = false
         }
     }

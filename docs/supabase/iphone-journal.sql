@@ -45,8 +45,10 @@ create trigger stamp_journal_item before insert or update on public.journal_item
   for each row execute function public.stamp_journal_item();
 
 -- Trades on the website. Runs as the trader, so the rules on entries still apply.
+-- It runs as its owner because deleting an account reaches it too, and the sign-in service can't touch entries itself.
+-- The user_id it works with comes from the row, which only its trader can write.
 create or replace function public.show_phone_trade()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   b jsonb;
   account text;
@@ -77,7 +79,7 @@ begin
         and (symbol, direction, pnl) is distinct from (b->>'market', b->>'side', (b->>'result')::numeric);
   else
     insert into public.entries (id, user_id, symbol, direction, pnl, tags, reflection, trade_context, is_public, created_at)
-    values (new.key::uuid, new.user_id, b->>'market', b->>'side', (b->>'result')::numeric, marks, coalesce(b->>'note', ''),
+    values (new.key::uuid, new.user_id, b->>'market', b->>'side', (b->>'result')::numeric, marks, left(coalesce(b->>'note', ''), 20000),
             place, false, to_timestamp((b->>'at')::numeric / 1000))
     on conflict (id) do nothing;
   end if;

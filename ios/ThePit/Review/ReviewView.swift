@@ -232,7 +232,7 @@ struct AboutView: View {
 
     private var what: [Phrase] {
         let all: [Phrase] = [.app("Delete"), .mine("every check-in, trade, account and note")]
-        if pit.sync.isOn { return all + [.app("from this iPhone and from my \(Bundle.main.appName) account. Trades I shared stay on the website until I delete them there.")] }
+        if pit.sync.isOn { return all + [.app("from this iPhone and from my \(Bundle.main.appName) account. What I shared or wrote on the website stays there until I delete it there.")] }
         if pit.sync.known != nil { return all + [.app("from this iPhone. I’m signed out, so the copy in my account stays.")] }
         return all + [.app("from this iPhone. \(Bundle.main.appName) has no copy to bring back.")]
     }
