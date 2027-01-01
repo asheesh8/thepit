@@ -12,18 +12,19 @@ final class Launch {
 
     @ObservationIgnored private let storage: SavedData
     /// Made even while nothing can be read: Apple stops an app that is woken for a call and doesn't ring.
-    @ObservationIgnored private let callTools: Calls.Tools
-    @ObservationIgnored private let makePit: (Calls.Tools) -> Pit
+    /// Nil when there is no server, because then nobody can call.
+    @ObservationIgnored private let callTools: Calls.Tools?
+    @ObservationIgnored private let makePit: (Calls.Tools?) -> Pit
     @ObservationIgnored private var unlockObserver: (any NSObjectProtocol)?
 
-    init(storage: SavedData = SavedData(), callTools: Calls.Tools, makePit: @escaping (Calls.Tools) -> Pit) {
+    init(storage: SavedData = SavedData(), callTools: Calls.Tools?, makePit: @escaping (Calls.Tools?) -> Pit) {
         self.storage = storage
         self.callTools = callTools
         self.makePit = makePit
         buildIfReadable()
         guard pit == nil else { return }
 
-        (callTools.bell as? PhoneBell)?.reach(true)
+        (callTools?.bell as? PhoneBell)?.reach(true)
         unlockObserver = NotificationCenter.default.addObserver(
             forName: UIApplication.protectedDataDidBecomeAvailableNotification,
             object: nil,

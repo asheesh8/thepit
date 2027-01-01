@@ -5,7 +5,11 @@ import SwiftUI
 struct ThePitApp: App {
     @UIApplicationDelegateAdaptor private var phone: PhoneDelegate
     @Environment(\.scenePhase) private var phase
-    @State private var launch = Launch(callTools: .phone, makePit: ThePitApp.makePit)
+    // Without a server nobody can call, so the iPhone isn't asked for anything to do with calls.
+    @State private var launch = Launch(
+        callTools: Home.server == nil ? nil : Calls.Tools.phone,
+        makePit: ThePitApp.makePit
+    )
 
     var body: some Scene {
         WindowGroup {
@@ -22,7 +26,7 @@ struct ThePitApp: App {
         }
     }
 
-    private static func makePit(callTools: Calls.Tools) -> Pit {
+    private static func makePit(callTools: Calls.Tools?) -> Pit {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-uitest") { return Samples.pit(arguments) }

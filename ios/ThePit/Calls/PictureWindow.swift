@@ -4,8 +4,9 @@ import WebRTC
 
 /// The small window that keeps a face or a shared chart in sight while I'm in another app.
 @MainActor final class PictureWindow: NSObject, AVPictureInPictureControllerDelegate {
-    private let content = AVPictureInPictureVideoCallViewController()
-    private let frames = FrameView()
+    /// Made for the first picture of a call, because the app itself is made before iOS is ready for views.
+    private lazy var content = AVPictureInPictureVideoCallViewController()
+    private lazy var frames = FrameView()
     private var controller: AVPictureInPictureController?
     private var track: RTCVideoTrack?
     private weak var anchor: UIView?
@@ -38,7 +39,10 @@ import WebRTC
     }
 
     /// Frames are only drawn while there's a window to see them in.
-    func away(_ away: Bool) { frames.isWanted = away || controller?.isPictureInPictureActive == true }
+    func away(_ away: Bool) {
+        guard track != nil else { return }
+        frames.isWanted = away || controller?.isPictureInPictureActive == true
+    }
     nonisolated func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) { MainActor.assumeIsolated { frames.isWanted = true } }
     nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) { MainActor.assumeIsolated { frames.isWanted = false } }
 }
