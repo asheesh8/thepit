@@ -20,13 +20,6 @@ extension Sync.SignInProblem {
     }
 }
 
-/// A word at the right edge that can be tapped anywhere in a finger's width around it, not just on its letters.
-struct Roomy: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
-    }
-}
-
 /// One line to type in, on red.
 private struct Field<Input: View>: View {
     @ViewBuilder let input: Input
@@ -37,6 +30,11 @@ private struct Field<Input: View>: View {
 }
 
 private func hint(_ text: String) -> Text { Text(text).foregroundStyle(Color.panelInk.opacity(0.8)) }
+
+/// The first keyboard takes a moment to load and holds everything up, so the page shows first.
+@MainActor private func keyboard(_ motion: Motion) async {
+    try? await Task.sleep(for: .seconds(motion.moving ? 0.6 * Motion.pace : 0.05))
+}
 
 struct SignInView: View {
     let done: () -> Void
@@ -54,7 +52,7 @@ struct SignInView: View {
 
     var body: some View {
         if forgot {
-            ForgotView(email: name.contains("@") ? name : "", back: { forgot = false }, cancel: done)
+            ForgotView(email: name.contains("@") ? name : "", back: { pit.motion.move(); forgot = false }, cancel: done)
         } else {
             Asking(left: "Sign in", cancel: done, phrases: [.app("I’m"), name.isEmpty ? .blank : .mine(name)], largest: 64) {
                 Tray(question: problem ?? "The same as on the website.") {
@@ -65,13 +63,13 @@ struct SignInView: View {
                         SecureField("", text: $password, prompt: hint("Password"))
                             .font(.pitBold(26)).tint(Color.panelMark).textContentType(.password).submitLabel(.go)
                             .focused($focus, equals: .password).onSubmit(signIn).accessibilityLabel("Password")
-                        Button("I forgot it") { forgot = true }.font(.pitLabel(16)).buttonStyle(Roomy())
+                        Button("I forgot it") { pit.motion.move(); forgot = true }.font(.pitLabel(16)).buttonStyle(Reach(.trailing))
                     }
                     .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
-                    Main(label: working ? "Signing in" : "Sign in", action: signIn).disabled(!ready).padding(.vertical, 12)
+                    Main(label: working ? "Signing in" : "Sign in", carries: false, action: signIn).disabled(!ready).padding(.vertical, 12)
                 }
             }
-            .onAppear { focus = .name }
+            .task { await keyboard(pit.motion); if focus == nil { focus = .name } }
         }
     }
 
@@ -106,7 +104,7 @@ private struct ForgotView: View {
     var body: some View {
         if sent {
             Asking(left: "Sign in", cancel: cancel, phrases: [.app("If"), .mine(address), .app("has an account, a link is on its way. It opens the website, where I choose a new password.")], largest: 50) {
-                Tray(question: "Then I sign in here with the new one.") { Main(label: "Back to signing in", action: back).padding(.vertical, 12) }
+                Tray(question: "Then I sign in here with the new one.") { Main(label: "Back to signing in", carries: false, action: back).padding(.vertical, 12) }
             }
         } else {
             Asking(left: "Sign in", back: back, cancel: cancel, phrases: [.app("I forgot"), .mine("my password.")], largest: 64) {
@@ -114,10 +112,10 @@ private struct ForgotView: View {
                     Field { TextField("", text: $email, prompt: hint("Email")) }
                         .textContentType(.username).keyboardType(.emailAddress).submitLabel(.send)
                         .focused($focused).onSubmit(send).accessibilityLabel("Email")
-                    Main(label: working ? "Sending" : "Send me a link", action: send).disabled(!ready).padding(.vertical, 12)
+                    Main(label: working ? "Sending" : "Send me a link", carries: false, action: send).disabled(!ready).padding(.vertical, 12)
                 }
             }
-            .onAppear { focused = true }
+            .task { await keyboard(pit.motion); focused = true }
         }
     }
 
@@ -127,7 +125,7 @@ private struct ForgotView: View {
         problem = nil
         Task {
             problem = await pit.sync.forgot(email: address)?.words
-            sent = problem == nil
+            if problem == nil { pit.motion.move(); sent = true }
             working = false
         }
     }
@@ -161,12 +159,12 @@ struct SignUpView: View {
                         .textContentType(.username).keyboardType(.asciiCapable).submitLabel(.next)
                         .onChange(of: wanted) { problem = nil }
                         .focused($focus, equals: .name).onSubmit(check).accessibilityLabel("Username")
-                    Main(label: working ? "Checking" : name.count < 3 ? "At least 3 letters" : "Next", action: check).disabled(name.count < 3 || working).padding(.vertical, 12)
+                    Main(label: working ? "Checking" : name.count < 3 ? "At least 3 letters" : "Next", carries: false, action: check).disabled(name.count < 3 || working).padding(.vertical, 12)
                 }
             }
-            .onAppear { focus = .name }
+            .task { await keyboard(pit.motion); if focus == nil { focus = .name } }
         case .rest:
-            Asking(left: "New account", back: { problem = nil; step = .name }, cancel: done, phrases: [.app("I’m"), .mine(name + ".")], largest: 64) {
+            Asking(left: "New account", back: { problem = nil; pit.motion.move(); step = .name }, cancel: done, phrases: [.app("I’m"), .mine(name + ".")], largest: 64) {
                 Tray(question: problem ?? "How I’ll sign in, here and on the website.") {
                     Field { TextField("", text: $typed, prompt: hint("Email")) }
                         .textContentType(.emailAddress).keyboardType(.emailAddress).submitLabel(.next)
@@ -174,13 +172,13 @@ struct SignUpView: View {
                     Field { SecureField("", text: $password, prompt: hint("New password")) }
                         .textContentType(Self.suggesting ? .newPassword : nil).submitLabel(.go)
                         .focused($focus, equals: .password).onSubmit(make).accessibilityLabel("New password")
-                    Main(label: working ? "Making it" : "Make my account", action: make).disabled(!ready).padding(.vertical, 12)
+                    Main(label: working ? "Making it" : "Make my account", carries: false, action: make).disabled(!ready).padding(.vertical, 12)
                 }
             }
-            .onAppear { focus = .email }
+            .task { await keyboard(pit.motion); if focus == nil { focus = .email } }
         case .email:
             Asking(left: "New account", cancel: done, phrases: [.app("One more thing: I open the link sent to"), .mine(email + ".")], largest: 50) {
-                Tray(question: "Then I sign in here.") { Main(label: "Done", action: done).padding(.vertical, 12) }
+                Tray(question: "Then I sign in here.") { Main(label: "Done", carries: false, action: done).padding(.vertical, 12) }
             }
         }
     }
@@ -200,7 +198,7 @@ struct SignUpView: View {
         problem = nil
         Task {
             problem = await pit.sync.isTaken(name)?.words
-            if problem == nil { step = .rest }
+            if problem == nil { pit.motion.move(); step = .rest }
             working = false
         }
     }
@@ -212,7 +210,7 @@ struct SignUpView: View {
         Task {
             switch await pit.sync.signUp(username: name, email: email, password: password) {
             case .signedIn: done()
-            case .checkEmail: step = .email
+            case .checkEmail: pit.motion.move(); step = .email
             case .failed(let why): problem = why.words
             }
             working = false
