@@ -46,7 +46,7 @@ struct PersonPage: View {
                 .modifier(Settles())
             }
             .modifier(Grounded())
-            FloorTray(snug: true) {}
+            FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() } }
         // Without a connection the page already says so, and without these two it only says less.
@@ -54,7 +54,7 @@ struct PersonPage: View {
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
             if let person {
                 Button("Block \(person.name)", role: .destructive) {
-                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); Task { await floor.load(.chats) } }
+                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); Task { await floor.loadChats() } }
                 }
             }
         } message: { Text("After a block, neither of you sees what the other writes. They aren’t told. You both stay in the groups you share until one of you leaves.") }
@@ -112,7 +112,7 @@ struct PersonPage: View {
             pit.floor.keep(new)
             if let found { pit.floor.met(found) }
             withAnimation(.settle) { person = found; gone = found == nil; refs = new.map(\.ref) }
-            if found?.blocked == true { await pit.floor.load(.chats) }
+            if found?.blocked == true { await pit.floor.loadChats() }
         }
     }
 
@@ -127,7 +127,7 @@ struct PersonPage: View {
 
     private func message() {
         guard let home = pit.floor.home else { return }
-        Task { await pit.floor.attempt { let chat = try await home.chat(with: id); await pit.floor.load(.chats); pit.floor.open(.chat(chat)) } }
+        Task { await pit.floor.attempt { let chat = try await home.chat(with: id); await pit.floor.loadChats(); pit.floor.open(.chat(chat)) } }
     }
 }
 
@@ -145,7 +145,8 @@ private struct Face: View {
                 let about = [bio, markets.isEmpty ? "" : "Trades \(markets.formatted(.list(type: .and)))."].filter { !$0.isEmpty }.joined(separator: " ")
                 if !about.isEmpty { Text(about).font(.pitLabel(16)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
             }
-            Spacer(minLength: 0)
+            // Takes all the width there is. Beside a Spacer a long name got half of it, and shrank.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14)
     }
@@ -286,7 +287,7 @@ struct PeoplePage: View {
             }
             .modifier(Grounded())
             .scrollDismissesKeyboard(.immediately)
-            FloorTray(snug: true) {}
+            FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: [search, "\(pit.floor.path.last?.page == .people)"]) {
             // Waits for a pause in the typing.
@@ -336,7 +337,7 @@ struct BlockedPage: View {
                 .modifier(Settles())
             }
             .modifier(Grounded())
-            FloorTray(snug: true) {}
+            FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: pit.floor.path.last?.page) {
             guard pit.floor.path.last?.page == .blocked, let home = pit.floor.home else { return }
@@ -384,7 +385,7 @@ struct MePage: View {
                 }
                 .modifier(Settles())
                 .background { Color.ground.opacity(editing ? 0 : 1).modifier(Settles(by: 0)) }
-                FloorTray(tabs: part == nil, snug: !editing) {
+                FloorTray(tabs: part == nil, room: editing ? TrayRoom.standard : TrayRoom.tabsAlone) {
                     if editing { VStack(alignment: .leading, spacing: 0) { answers(me) }.id(step).transition(.turn) }
                 }
             }
@@ -449,6 +450,7 @@ struct MePage: View {
             }
             .disabled(working)
             Answer(label: "What shaped me", size: 34, height: 54) { pit.floor.open(.resourceLinks(of: me.id, name: me.name)) }
+            .padding(.bottom, 8)
             Rule(faint: true)
         case .name:
             FloorTyping(label: "My name", text: $text, limit: 30).textInputAutocapitalization(.never).autocorrectionDisabled()

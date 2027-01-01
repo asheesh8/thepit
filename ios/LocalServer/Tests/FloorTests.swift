@@ -31,13 +31,13 @@ import Testing
         try await b.floor.follow(a.id, on: true)
     }
 
-    private func says(_ status: Int, _ work: () async throws -> Void) async {
+    private func says(_ problem: FloorProblem, _ work: () async throws -> Void) async {
         do { try await work(); Issue.record("It was allowed") } catch {
-            guard case .broken(status, _)? = error as? Server.Failure else { Issue.record("\(error), not \(status)"); return }
+            #expect(error as? FloorProblem == problem)
         }
     }
     private func refused(_ work: () async throws -> Void) async {
-        do { try await work(); Issue.record("It was allowed") } catch { #expect(error as? Server.Failure == .refused) }
+        do { try await work(); Issue.record("It was allowed") } catch { #expect(error as? FloorProblem == .notAllowed) }
     }
 
     @Test func aTradeIsSharedAndTakenBack() async throws {
@@ -105,7 +105,7 @@ import Testing
         try await ann.floor.save(me)
         var taken = try await bo.floor.me()
         taken.name = me.name
-        await says(409) { try await bo.floor.save(taken) }
+        await says(.alreadyTaken) { try await bo.floor.save(taken) }
         try await bo.floor.follow(ann.id, on: true)
         try await bo.floor.follow(ann.id, on: true)
         let seen = try #require(try await bo.floor.person(ann.id))
@@ -209,14 +209,14 @@ import Testing
         try await friends(ann, bo)
         let chat = try await ann.floor.chat(with: bo.id)
         for words in ["go kill yourself", "k.y.s? no: KYS", "K1ll   y0urself!!"] {
-            await says(422) { try await ann.floor.post(words, picture: nil) }
-            await says(422) { _ = try await ann.floor.send(words, to: chat) }
+            await says(.wordNotAllowed) { try await ann.floor.post(words, picture: nil) }
+            await says(.wordNotAllowed) { _ = try await ann.floor.send(words, to: chat) }
             var me = try await ann.floor.me()
             me.bio = words
-            await says(422) { try await ann.floor.save(me) }
+            await says(.wordNotAllowed) { try await ann.floor.save(me) }
         }
         // A group's title and notes reach everyone in it too.
-        await says(422) { _ = try await ann.floor.group("kys", [bo.id]) }
+        await says(.wordNotAllowed) { _ = try await ann.floor.group("kys", [bo.id]) }
         let group = try await ann.floor.group("Fine", [bo.id])
         for row in [["title": "kys"], ["notes": "kys"]] {
             let answer = try await Person.call("rest/v1/live_rooms?id=eq.\(group.key)", row, ann.trader.access, method: "PATCH")
@@ -226,7 +226,7 @@ import Testing
         // A private note is the trader's own business. Sharing it isn't.
         let trade = await ann.log(-50, note: "kys")
         #expect(try await ann.trader.rows("entries?id=eq.\(trade.id.key)").count == 1)
-        await says(422) { try await ann.floor.share(trade: trade.id, on: true) }
+        await says(.wordNotAllowed) { try await ann.floor.share(trade: trade.id, on: true) }
     }
 
     @Test func reportsAndBans() async throws {
@@ -240,7 +240,7 @@ import Testing
         #expect(try await ann.trader.rows("reports?select=copy").isEmpty)
         #expect(try await bo.trader.rows("reports?select=kind").isEmpty)
         let hidden = await cy.log(-5, note: "private")
-        await says(404) { try await ann.floor.report(Reported(.trade, hidden.id, by: cy.id, name: ""), .other) }
+        await says(.notThere) { try await ann.floor.report(Reported(.trade, hidden.id, by: cy.id, name: ""), .other) }
         let blocked = try await Person.call("rest/v1/rpc/handle_report", ["report": UUID().key], ann.trader.access)
         #expect(String(decoding: blocked, as: UTF8.self).contains("42501"))
         #expect(try await ann.trader.rows("floor_bans").isEmpty)
@@ -301,6 +301,6 @@ import Testing
     @Test(.enabled(if: newer)) func postingTooFast() async throws {
         let a = try await Member("cal")
         for i in 1...10 { try await a.floor.post("Post \(i)", picture: nil) }
-        await says(429) { try await a.floor.post("One more", picture: nil) }
+        await says(.tooFast) { try await a.floor.post("One more", picture: nil) }
     }
 }

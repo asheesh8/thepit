@@ -4,15 +4,13 @@ import Testing
 
 // Checks for what the server says no to, shared by the tests of Community Needs and of profiles.
 
-/// The database refused with this status.
-@MainActor func expectStatus(_ status: Int, _ work: () async throws -> Void) async {
+/// The server refused, and the app knows why.
+@MainActor func expect(_ problem: FloorProblem, _ work: () async throws -> Void) async {
     do {
         try await work()
         Issue.record("It was allowed")
-    } catch Server.Failure.broken(let found, _) {
-        #expect(found == status)
     } catch {
-        Issue.record("\(error), not \(status)")
+        #expect(error as? FloorProblem == problem)
     }
 }
 

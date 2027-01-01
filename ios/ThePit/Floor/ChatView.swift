@@ -28,12 +28,12 @@ struct ChatList: View {
         }
         .background(Color.ground)
         .contentMargins(.bottom, 130, for: .scrollContent)
-        .refreshable { await floor.load(.chats) }
+        .refreshable { await floor.loadChats() }
         // Keeps up while it is being looked at.
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10))
-                if !Task.isCancelled, floor.path.isEmpty { await floor.load(.chats) }
+                if !Task.isCancelled, floor.path.isEmpty { await floor.loadChats() }
             }
         }
         .transition(.opacity)
@@ -188,7 +188,7 @@ struct ChatView: View {
             if let person = try? await floor.home?.person(other.id) { closed = !person.canWrite }
         }
         .task {
-            if floor.chats?.contains(where: { $0.id == id }) != true { await floor.load(.chats) }
+            if floor.chats?.contains(where: { $0.id == id }) != true { await floor.loadChats() }
             while !Task.isCancelled {
                 if floor.path.last?.page == .chat(id) { await load() }
                 try? await Task.sleep(for: .seconds(3))
@@ -283,7 +283,7 @@ struct ChatView: View {
         Task {
             var sent: FloorMessage?
             await pit.floor.attempt {
-                do { sent = try await home.send(line.message.body, to: id) } catch Server.Failure.refused where pit.floor.chats?.first(where: { $0.id == id })?.group == false { closed = true }
+                do { sent = try await home.send(line.message.body, to: id) } catch FloorProblem.notAllowed where pit.floor.chats?.first(where: { $0.id == id })?.group == false { closed = true }
             }
             guard let i = lines?.firstIndex(where: { $0.id == line.id }) else { return }
             if let sent {
@@ -358,8 +358,7 @@ struct NewChatPage: View {
         Task {
             await pit.floor.attempt {
                 let chat = chosen.count > 1 ? try await home.group(title.trimmed, chosen.map(\.id)) : try await home.chat(with: first.id)
-                await pit.floor.load(.chats)
-                if !Floor.Scope.chatsHaveTab { pit.floor.scope = .chats }
+                await pit.floor.loadChats()
                 leave()
                 pit.floor.open(.chat(chat))
             }

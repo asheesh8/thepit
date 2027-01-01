@@ -50,7 +50,7 @@ import Testing
 
     @Test func aRudeWhyIsRefused() async throws {
         let ann = try await Member("ann")
-        await expectStatus(422) { try await ann.floor.showWhy("to kys") }
+        await expect(.wordNotAllowed) { try await ann.floor.showWhy("to kys") }
     }
 
     // MARK: Links
@@ -102,7 +102,7 @@ import Testing
         let fifty = (1...50).map { ["user_id": ann.id.key, "title": "\($0)", "url": "https://example.com"] }
         _ = try await rawAnswer("resources", fifty, as: ann)
         #expect(try await links(of: ann, seenBy: ann).count == 50)
-        await expectStatus(412) { try await addLink("One more", by: ann) }
+        await expect(.tooMany) { try await addLink("One more", by: ann) }
     }
 
     // MARK: Blocks and reports

@@ -97,7 +97,7 @@ import Foundation
 enum MadeUpWordFilter {
     static func check(_ texts: String...) throws {
         let isRude = texts.contains { $0.lowercased().contains("kys") }
-        if isRude { throw Server.Failure.broken(422) }
+        if isRude { throw FloorProblem.wordNotAllowed }
     }
 }
 #endif

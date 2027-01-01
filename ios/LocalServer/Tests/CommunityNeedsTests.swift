@@ -100,11 +100,11 @@ import Testing
 
     @Test func rudeEmptyAndLongRequestsAreRefused() async throws {
         let ann = try await Member("ann")
-        await expectStatus(422) { try await ann.floor.ask(for: "kys", because: "") }
-        await expectStatus(422) { try await ann.floor.ask(for: "Fine", because: "k.y.s? no: KYS") }
-        await expectStatus(400) { try await ann.floor.ask(for: "   ", because: "") }
+        await expect(.wordNotAllowed) { try await ann.floor.ask(for: "kys", because: "") }
+        await expect(.wordNotAllowed) { try await ann.floor.ask(for: "Fine", because: "k.y.s? no: KYS") }
+        await expect(.unexpected) { try await ann.floor.ask(for: "   ", because: "") }
         let tooLong = String(repeating: "a", count: FeatureRequest.longestTitle + 1)
-        await expectStatus(400) { try await ann.floor.ask(for: tooLong, because: "") }
+        await expect(.unexpected) { try await ann.floor.ask(for: tooLong, because: "") }
     }
 
     /// Sent at the same moment, because that is how people get past a limit that only counts.
@@ -123,13 +123,13 @@ import Testing
             }
         }
         #expect(try await ann.trader.rows("feature_requests?user_id=eq.\(id)").count == 10)
-        await expectStatus(412) { try await ann.floor.ask(for: "One more", because: "") }
+        await expect(.tooMany) { try await ann.floor.ask(for: "One more", because: "") }
     }
 
     @Test(.enabled(if: hasNewerSchema)) func askingTooFastIsRefused() async throws {
         let ann = try await Member("ann")
         for number in 1...5 { try await ann.floor.ask(for: "Ask \(number)", because: "") }
-        await expectStatus(429) { try await ann.floor.ask(for: "One more", because: "") }
+        await expect(.tooFast) { try await ann.floor.ask(for: "One more", because: "") }
     }
 
     @Test func aBlockHidesRequests() async throws {
@@ -147,7 +147,7 @@ import Testing
         try await bo.floor.report(Reported(.need, id, by: ann.id, name: ""), .selling)
         #expect(try await request(id, seenBy: bo) == nil)
         #expect(try await request(id, seenBy: cy) != nil)
-        await expectStatus(404) {
+        await expect(.notThere) {
             try await bo.floor.report(Reported(.need, UUID(), by: ann.id, name: ""), .other)
         }
     }
