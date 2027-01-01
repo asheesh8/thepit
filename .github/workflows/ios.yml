@@ -56,6 +56,8 @@ jobs:
           sudo systemsetup -settimezone America/New_York >/dev/null 2>&1 || true
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b >/dev/null
+          # A test can't turn a new simulator dark until its look has been changed once from outside.
+          xcrun simctl ui "$id" appearance dark; sleep 2; xcrun simctl ui "$id" appearance light
           xcrun simctl status_bar "$id" override --time 10:07 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
       - name: Test
         run: |
