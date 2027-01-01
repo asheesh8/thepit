@@ -51,6 +51,9 @@ final class FloorTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 6), "No field: \(name)", file: file, line: line)
         field.tap()
         field.typeText(text)
+        // A new simulator puts an introduction over its keyboard once, and it gets in the way of the next page.
+        let introduction = app.buttons["Continue"]
+        if introduction.exists { introduction.tap() }
     }
 
     func testReadingAndReplying() {
@@ -67,7 +70,7 @@ final class FloorTests: XCTestCase {
         tap("Call it out"); says("I call this"); shot("73f-call-out")
         tap("a good loss"); write("You knew it.", in: "Because"); shot("74f-because"); tap("Say it")
         says("You knew it."); shot("75f-called")
-        tap("Reply"); write("See you at the open.", in: "What do you want to say?"); app.buttons.matching(NSPredicate(format: "label == 'Reply'")).allElementsBoundByIndex.last!.tap()
+        tap("Reply"); write("See you at the open.", in: "What do you want to say?"); shot("75g-reply-typed"); tap("Reply")
         says("See you at the open."); shot("76f-replied")
         back(); says("4 replies"); shot("77f-back")
         tap("Props, 4"); says("Props, 5, given"); shot("77g-props")
@@ -117,7 +120,7 @@ final class FloorTests: XCTestCase {
     func testMyPageOverToday() {
         launch("-my-page")
         says("shared trades stuck to the plan")
-        XCTAssertTrue(app.buttons["tab Today"].isSelected, "It stays on the tab it was opened from")
+        XCTAssertTrue(app.buttons["tab Today"].firstMatch.isSelected, "It stays on the tab it was opened from")
         tap("My posts")
         says("Waited for the London high")
         back()
