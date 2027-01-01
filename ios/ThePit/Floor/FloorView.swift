@@ -33,8 +33,8 @@ struct FloorView: View {
                 .allowsHitTesting(top)
             }
         }
-        .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .background(Color.paper.ignoresSafeArea())
     }
 
     @ViewBuilder private func page(_ page: FloorPage) -> some View {
@@ -66,9 +66,9 @@ private struct Trouble: View {
                 Button { pit.floor.problem = nil } label: {
                     Text(problem).font(.pitButton(18)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 24).padding(.vertical, 14)
-                        .foregroundStyle(.white)
-                        .background(Color.pit.ignoresSafeArea(edges: .top))
-                        .overlay(alignment: .bottom) { Color.white.frame(height: 1.5) }
+                        .foregroundStyle(Color.panelInk)
+                        .background(Color.panel.ignoresSafeArea(edges: .top))
+                        .overlay(alignment: .bottom) { Color.paper.frame(height: 1.5) }
                 }
                 .buttonStyle(Pressed())
                 .transition(still ? .opacity : .move(edge: .top))
@@ -257,8 +257,8 @@ struct FloorRow: View {
     @Environment(Pit.self) private var pit
     @State private var top: CGFloat = 0
 
-    private var ink: Color { item.inPlan == false ? .white : .pit }
-    private var paper: Color { item.inPlan == false ? .pit : .white }
+    private var ink: Color { item.inPlan == false ? .brokeInk : .ink }
+    private var paper: Color { item.inPlan == false ? .broke : .paper }
     private var key: AnyHashable { AnyHashable(item.ref) }
 
     var body: some View {
@@ -322,7 +322,7 @@ struct Byline: View {
     var photo: String?
     let at: Date
     var size: CGFloat = 36
-    var ink = Color.pit, paper = Color.white
+    var ink = Color.ink, paper = Color.paper
     var body: some View {
         HStack(spacing: 10) {
             Photo(name: name, address: photo, size: size, ink: ink, paper: paper)

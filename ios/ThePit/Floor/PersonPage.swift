@@ -41,7 +41,7 @@ struct PersonPage: View {
                     } else {
                         HStack(spacing: 12) {
                             if person.canWrite { Main(label: "Message", action: message).transition(.opacity) }
-                            FillButton(label: person.following ? "Following" : person.followsMe ? "Follow back" : "Follow", on: !person.following, ink: .white, paper: .pit, size: 21, height: 58, wide: true, selected: person.following) {
+                            FillButton(label: person.following ? "Following" : person.followsMe ? "Follow back" : "Follow", on: !person.following, ink: .panelInk, paper: .panel, size: 21, height: 58, wide: true, selected: person.following) {
                                 let on = !person.following
                                 act { try await $0.follow(id, on: on) } change: { $0.following = on; $0.followers = ($0.followers ?? 0) + (on ? 1 : -1) }
                             }

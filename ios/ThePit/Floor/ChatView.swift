@@ -174,7 +174,7 @@ struct ChatView: View {
                     Spacer(minLength: 64)
                     VStack(alignment: .trailing, spacing: 4) {
                         Text(message.body).font(.custom(PitFont.bold, size: 24, relativeTo: .body)).tracking(-0.4).multilineTextAlignment(.leading)
-                            .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 10).foregroundStyle(.white).background(Color.pit)
+                            .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 10).foregroundStyle(Color.saidInk).background(Color.said)
                         if line.state == .failed { Button("Not sent. Try again") { again(line) }.font(.pitButton(15)).buttonStyle(Reach()).padding(.trailing, 20) }
                     }
                 }
@@ -307,7 +307,7 @@ struct NewChatPage: View {
         let on = chosen.contains { $0.id == person.id }
         return Button { if on { chosen.removeAll { $0.id == person.id } } else { chosen.append(person) } } label: {
             HStack(spacing: 12) {
-                Photo(name: person.name, address: person.photo, size: 40, ink: .white, paper: .pit)
+                Photo(name: person.name, address: person.photo, size: 40, ink: .panelInk, paper: .panel)
                 Text(person.name).font(on ? .pitBold(36) : .custom(PitFont.regular, fixedSize: 36)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
                 if on { Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true) }

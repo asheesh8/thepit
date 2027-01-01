@@ -43,7 +43,7 @@ struct Photo: View {
     let name: String
     let address: String?
     let size: CGFloat
-    var ink = Color.pit, paper = Color.white
+    var ink = Color.ink, paper = Color.paper
 
     var body: some View {
         ZStack {
@@ -52,7 +52,7 @@ struct Photo: View {
             if let url = Pictures.url(address) {
                 Loaded(url: url, side: size * 3) { image in
                     // White where the picture is light, red where it is dark.
-                    ZStack { Color.pit; image.resizable().scaledToFill().grayscale(1).contrast(1.15).blendMode(.screen) }.compositingGroup()
+                    ZStack { Color.shade; image.resizable().scaledToFill().grayscale(1).contrast(1.15).blendMode(.screen) }.compositingGroup()
                 } waiting: { Color.clear }
             }
         }
@@ -64,7 +64,7 @@ struct Photo: View {
 struct Chart: View {
     let url: URL
     let name: String
-    var ink = Color.pit
+    var ink = Color.ink
     /// A tall screenshot would push everything else off the feed.
     var tallest: CGFloat?
 

@@ -10,9 +10,9 @@ struct Typing: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(label).foregroundStyle(.white.opacity(0.8)), axis: .vertical)
+        TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.panelInk.opacity(0.8)), axis: .vertical)
             .lineLimit(1...4)
-            .font(.pitBold(size)).tint(.white)
+            .font(.pitBold(size)).tint(.panelInk)
             .focused($focused)
             .onChange(of: text) { _, new in if new.count > limit { text = String(new.prefix(limit)) } }
             .frame(minHeight: 50)
@@ -79,7 +79,7 @@ struct ItemPage: View {
                 } else if let item, !gone {
                     HStack(spacing: 12) {
                         Main(label: "Reply") { under = nil; writing = true }
-                        if item.kind == .trade, !mine { FillButton(label: "Call it out", on: false, ink: .white, paper: .pit, size: 21, height: 58, wide: true) { floor.open(.callOut(trade: item.id, name: item.name)) } }
+                        if item.kind == .trade, !mine { FillButton(label: "Call it out", on: false, ink: .panelInk, paper: .panel, size: 21, height: 58, wide: true) { floor.open(.callOut(trade: item.id, name: item.name)) } }
                     }
                     .padding(.bottom, 10)
                     Rule(faint: true)
@@ -112,7 +112,7 @@ struct ItemPage: View {
         }
         .padding(.leading, reply.under == nil ? 24 : 48).padding(.trailing, 20).padding(.bottom, 14)
         .overlay(alignment: .top) { Rule(faint: reply.under != nil).padding(.leading, reply.under == nil ? 0 : 48) }
-        .foregroundStyle(Color.pit)
+        .foregroundStyle(Color.ink)
     }
 
     private func load() async {

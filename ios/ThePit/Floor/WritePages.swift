@@ -22,8 +22,8 @@ struct WritePage: View {
             TopBar(left: "To everyone on the Floor") { Button("Cancel", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    TextField("", text: $text, prompt: Text("What happened?").foregroundStyle(Color.pit.opacity(0.6)), axis: .vertical)
-                        .font(.pitBold(size)).tint(.pit)
+                    TextField("", text: $text, prompt: Text("What happened?").foregroundStyle(Color.ink.opacity(0.6)), axis: .vertical)
+                        .font(.pitBold(size)).tint(.ink)
                         .focused($typing)
                         .onChange(of: text) { _, new in if new.count > Self.most { text = String(new.prefix(Self.most)) } }
                         .frame(minHeight: 76, alignment: .topLeading)
@@ -155,7 +155,7 @@ struct ReportPage: View {
                 GeometryReader { screen in
                     VStack(spacing: 0) {
                         TopBar(left: "Report") { Button("Done", action: done).buttonStyle(Reach(.trailing)) }
-                        SentenceView(phrases: phrases, largest: 60, ink: .pit).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
+                        SentenceView(phrases: phrases, largest: 60, ink: .ink).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
                         Tray(question: "After a block, neither of us sees what the other writes. They aren’t told.") {
                             Main(label: "Block \(what.name) too", action: block).disabled(working).padding(.top, 8)
                             Plain(label: "That’s enough", action: done)

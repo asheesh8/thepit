@@ -62,7 +62,7 @@ struct Arriving<Content: View>: View {
 
     var body: some View {
         content
-            .background { Color.white.modifier(Clears(here: here)).ignoresSafeArea() }
+            .background { Color.paper.modifier(Clears(here: here)).ignoresSafeArea() }
             .environment(\.here, here)
             .environment(\.stop, stop)
             .environment(\.leave, leave)
@@ -139,10 +139,10 @@ struct FloorTray<Content: View>: View {
         .padding(.horizontal, 24)
         .padding(.top, 18)
         .padding(.bottom, scale < 0.9 ? 12 : 4)
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.panelInk)
         .background(alignment: .bottom) {
-            Color.pit
-                .overlay(alignment: .top) { Color.white.frame(height: 1.5) }
+            Color.panel
+                .overlay(alignment: .top) { Color.paper.frame(height: 1.5) }
                 .padding(.top, here ? 0 : inset)
                 .ignoresSafeArea(edges: .bottom)
         }
@@ -168,7 +168,7 @@ struct Filling: Shape {
 struct FillButton: View {
     let label: String
     let on: Bool
-    var ink = Color.pit, paper = Color.white
+    var ink = Color.ink, paper = Color.paper
     var size: CGFloat = 17
     var height: CGFloat = 44
     var wide = false
