@@ -48,8 +48,14 @@ final class UpgradeTests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
     }
 
-    func testRead() {
+    /// Today changes after New York closes, so the new version always opens as if it were morning.
+    private func launchInTheMorning() {
+        app.launchArguments = ["-morning"]
         app.launch()
+    }
+
+    func testRead() {
+        launchInTheMorning()
         says("$150")
         tap("tab Journal"); tap("Trades"); says("I lost $50"); says("MNQ")
         tap("tab Accounts"); says("Apex 50K")
@@ -81,7 +87,7 @@ final class UpgradeTests: XCTestCase {
     }
 
     func testReadAClosedDay() {
-        app.launch()
+        launchInTheMorning()
         says("is closed.")
         checkTheAccount()
         // What was read has to be what is saved, so it is read again.

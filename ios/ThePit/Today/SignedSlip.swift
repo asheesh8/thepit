@@ -50,6 +50,8 @@ struct SignedSlip: View {
             lines.append(.init(name: "Wait for", value: waitingFor))
             // My own strategy says for itself when I get in.
             if checkIn.setup != .own { lines.append(.init(name: "Get in", value: "off the \(checkIn.entryMinutes)-minute")) }
+        } else {
+            lines.append(.init(name: "Today", value: "not trading"))
         }
         if let stop = checkIn.stop { lines.append(.init(name: "Stop", value: stop.label)) }
         if let promise = checkIn.promise { lines.append(.init(name: "Two losses", value: promise.words)) }

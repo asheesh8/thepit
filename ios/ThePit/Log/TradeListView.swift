@@ -124,7 +124,7 @@ struct TradeListView: View {
     }
 }
 
-/// One trade in a block: its market, which way, the reason when it wasn't in the plan, and the result.
+/// One trade in a block: its market, which way, and the result. It only says more when it wasn't in the plan.
 struct TradeRow: View {
     let trade: Trade
     let open: () -> Void
@@ -134,7 +134,7 @@ struct TradeRow: View {
             ResultRow(
                 market: trade.market,
                 name: trade.name,
-                note: trade.inPlan ? "In my plan" : (trade.tag?.label ?? "not in my plan").capitalizedFirst,
+                note: trade.inPlan ? nil : (trade.tag?.label ?? "not in my plan").capitalizedFirst,
                 warns: !trade.inPlan,
                 result: trade.result.signedDollars
             )
@@ -151,7 +151,8 @@ struct ResultRow: View {
     /// Shows this market's tile. Leave it out for a fee or a payout.
     var market: String?
     let name: String
-    let note: String
+    /// Under the name. Without one the name stands alone beside the tile, and the row keeps its height.
+    var note: String?
     var warns = false
     let result: String
     @Environment(\.dynamicTypeSize) private var textSize
@@ -167,7 +168,9 @@ struct ResultRow: View {
             layout {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.pitButton(18)).lineLimit(isLarge ? 2 : 1).minimumScaleFactor(0.8)
-                    Text(note).font(.pitLabel(15)).foregroundStyle(warns ? Color.mark : .soft)
+                    if let note {
+                        Text(note).font(.pitLabel(15)).foregroundStyle(warns ? Color.mark : .soft)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
