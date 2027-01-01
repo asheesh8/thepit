@@ -12,6 +12,14 @@ adb shell settings put global hide_error_dialogs 1
 adb shell rm -rf /data/local/tmp/shots; adb shell mkdir -p /data/local/tmp/shots
 adb install -r app-debug.apk && adb install -r app-debug-androidTest.apk || exit 1
 adb logcat -c
+# Opened the way a person would, closed with Back, and opened again.
+for time in first again; do
+  adb shell am start -W -n com.asheesh8.tradejournal/.MainActivity; sleep 3
+  adb shell screencap -p /data/local/tmp/shots/00-opened-$time.png
+  adb shell dumpsys window windows | grep -E "StatusBar|MainActivity|mSystemUi|sysuiVis|vsysui" | head -20
+  adb shell input keyevent BACK; sleep 2
+done
+adb shell screencap -p /data/local/tmp/shots/00-home.png
 timeout 1500 adb shell am instrument -w -r com.asheesh8.tradejournal.test/androidx.test.runner.AndroidJUnitRunner > result.txt
 adb logcat -d "AndroidRuntime:E" "*:S" > crash.txt
 adb pull /data/local/tmp/shots shots >/dev/null

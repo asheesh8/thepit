@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -68,9 +69,10 @@ fun Modifier.page(right: Dp = 24.dp) = padding(start = LocalMargin.current, end 
 /** A size that ignores the phone's text size setting, for words that already fill the page. */
 val Dp.fixed: TextUnit @Composable get() = with(LocalDensity.current) { this@fixed.toSp() }
 
+// "Animated" places letters at exact widths. Without it older and less sharp phones round each one, and the spaces close up.
 @Composable
 fun style(size: TextUnit, weight: FontWeight, tracking: Float = 0f, color: Color = LocalInk.current) =
-    TextStyle(color = color, fontFamily = Familjen, fontWeight = weight, fontSize = size, letterSpacing = tracking.em)
+    TextStyle(color = color, fontFamily = Familjen, fontWeight = weight, fontSize = size, letterSpacing = tracking.em, textMotion = TextMotion.Animated)
 
 /** Small labels, which grow with the phone's text size. */
 @Composable

@@ -61,10 +61,9 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
 
 private fun play(rule: ComposeTestRule, largeText: Boolean, play: Stage.() -> Unit) {
     shell("mkdir -p ${PhoneStage.SHOTS}")
-    shell("settings put system font_scale ${if (largeText) "2.0" else "1.0"}")
-    SystemClock.sleep(if (largeText) 1500 else 200)
+    if (largeText) { shell("settings put system font_scale 2.0"); SystemClock.sleep(1500) }
     val stage = PhoneStage(rule)
-    try { stage.play() } finally { stage.quit(); if (largeText) shell("settings put system font_scale 1.0") }
+    try { stage.play() } finally { stage.quit(); if (largeText) { shell("settings put system font_scale 1.0"); SystemClock.sleep(1500) } }
 }
 
 class PhoneCheckInTest : CheckInFlows() {
