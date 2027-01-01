@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { findOrCreateDm } from '../lib/directMessages'
 import EntryCard from '../components/EntryCard'
 import BadgeStrip from '../components/BadgeStrip'
 import { deriveBadgeKeys } from '../lib/discipline'
@@ -130,32 +131,8 @@ export default function Profile({ session }) {
 
   const openDm = async () => {
     if (!profile?.id) return
-    const title = `DM:${[session.user.id, profile.id].sort().join(':')}`
-    const { data: existing } = await supabase
-      .from('live_rooms')
-      .select('id')
-      .eq('title', title)
-      .eq('room_type', 'dm')
-      .maybeSingle()
-    if (existing) {
-      navigate(`/rooms/${existing.id}`)
-      return
-    }
-    const { data } = await supabase
-      .from('live_rooms')
-      .insert({
-        title,
-        room_type: 'dm',
-        is_public: false,
-        room_password: '',
-        host_id: session.user.id,
-        dm_peer_id: profile.id,
-        status: 'live',
-        agenda: `Direct message with @${profile.username}`,
-      })
-      .select('id')
-      .single()
-    if (data) navigate(`/rooms/${data.id}`)
+    const { id } = await findOrCreateDm(session.user.id, profile)
+    if (id) navigate(`/rooms/${id}`)
   }
 
   const addResource = async (e) => {

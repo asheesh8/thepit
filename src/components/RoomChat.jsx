@@ -24,7 +24,7 @@ export default function RoomChat({ roomId, session, messages, onRefresh, embedde
       .select('*, profiles(username, avatar_url)')
       .single()
     if (insertError) {
-      setError(insertError.message)
+      setError(insertError.code === '42501' ? 'You can\'t send messages in this chat.' : insertError.message)
       setSaving(false)
       return
     }

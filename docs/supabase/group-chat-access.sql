@@ -27,6 +27,32 @@ as $$
   );
 $$;
 
+create or replace function public.follow_each_other(p_one uuid, p_other uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.follows f where f.follower_id = p_one and f.following_id = p_other)
+     and exists (select 1 from public.follows f where f.follower_id = p_other and f.following_id = p_one);
+$$;
+
+-- Who can add to a room. After an unfollow, a DM can still be read but not added to.
+create or replace function public.can_post_in_live_room(p_room_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.can_enter_live_room(p_room_id) and exists (
+    select 1 from public.live_rooms r
+    where r.id = p_room_id
+      and (r.room_type <> 'dm' or public.follow_each_other(r.host_id, r.dm_peer_id))
+  );
+$$;
+
 -- A function, so that members and rooms do not check each other in a loop.
 create or replace function public.is_live_room_host(p_room_id uuid)
 returns boolean
@@ -70,16 +96,7 @@ create policy "Hosts can add members"
     and (
       user_id = auth.uid()
       -- same rule as the website: you add people who follow you back
-      or (
-        exists (
-          select 1 from public.follows f1
-          where f1.follower_id = auth.uid() and f1.following_id = user_id
-        )
-        and exists (
-          select 1 from public.follows f2
-          where f2.follower_id = user_id and f2.following_id = auth.uid()
-        )
-      )
+      or public.follow_each_other(auth.uid(), user_id)
     )
   );
 
@@ -109,14 +126,7 @@ create policy "Users can create own rooms"
       or (
         room_type = 'dm'
         and dm_peer_id is not null
-        and exists (
-          select 1 from public.follows f1
-          where f1.follower_id = auth.uid() and f1.following_id = dm_peer_id
-        )
-        and exists (
-          select 1 from public.follows f2
-          where f2.follower_id = dm_peer_id and f2.following_id = auth.uid()
-        )
+        and public.follow_each_other(auth.uid(), dm_peer_id)
       )
     )
   );
@@ -124,13 +134,48 @@ create policy "Users can create own rooms"
 create policy "Room participants can update rooms"
   on public.live_rooms for update
   using (
-    auth.uid() = host_id
-    or auth.uid() = dm_peer_id
-    or exists (
-      select 1 from public.live_room_members m
-      where m.room_id = live_rooms.id and m.user_id = auth.uid()
+    (room_type <> 'dm' or public.follow_each_other(host_id, dm_peer_id))
+    and (
+      auth.uid() = host_id
+      or auth.uid() = dm_peer_id
+      or exists (
+        select 1 from public.live_room_members m
+        where m.room_id = live_rooms.id and m.user_id = auth.uid()
+      )
     )
   );
+
+-- Two people share one DM, even if both open it at the same moment.
+-- A trigger rather than a unique index, so older duplicates can stay as they are.
+create or replace function public.keep_one_dm_per_pair()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and auth.uid() <> new.host_id then
+    return new; -- the insert policy refuses it
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(
+    'dm:' || least(new.host_id, new.dm_peer_id) || ':' || greatest(new.host_id, new.dm_peer_id), 0));
+  if exists (
+    select 1 from public.live_rooms r
+    where r.room_type = 'dm'
+      and ((r.host_id = new.host_id and r.dm_peer_id = new.dm_peer_id)
+        or (r.host_id = new.dm_peer_id and r.dm_peer_id = new.host_id))
+  ) then
+    raise exception 'You already have a chat with this person.' using errcode = '23505';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists keep_one_dm_per_pair on public.live_rooms;
+create trigger keep_one_dm_per_pair
+  before insert on public.live_rooms
+  for each row when (new.room_type = 'dm' and new.dm_peer_id is not null)
+  execute function public.keep_one_dm_per_pair();
 
 -- Participants share notes and music. Visibility and password are up to the host.
 -- What kind of room it is, and whose, is settled when it is created.
@@ -167,7 +212,7 @@ create policy "Room participants can read messages"
 
 create policy "Room participants can send messages"
   on public.live_room_messages for insert
-  with check (auth.uid() = user_id and public.can_enter_live_room(room_id));
+  with check (auth.uid() = user_id and public.can_post_in_live_room(room_id));
 
 -- Action items
 create policy "Room participants can read action items"
@@ -176,12 +221,12 @@ create policy "Room participants can read action items"
 
 create policy "Room participants can add action items"
   on public.live_room_action_items for insert
-  with check (auth.uid() = user_id and public.can_enter_live_room(room_id));
+  with check (auth.uid() = user_id and public.can_post_in_live_room(room_id));
 
 create policy "Users can update own action items"
   on public.live_room_action_items for update
   using (auth.uid() = user_id)
-  with check (auth.uid() = user_id and public.can_enter_live_room(room_id));
+  with check (auth.uid() = user_id and public.can_post_in_live_room(room_id));
 
 -- Presence
 create policy "Room participants can read presence"
