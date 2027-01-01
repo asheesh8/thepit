@@ -18,42 +18,39 @@ enum Home {
 
 struct SettingsView: View {
     @Environment(Pit.self) private var pit
-    @Environment(\.openURL) private var openURL
     @State private var leaving = false
 
     var body: some View {
         Screen {
-            BackBar(to: pit.under) { pit.page = .tabs } trailing: { EmptyView() }
+            OpenedTop(title: "Settings", to: pit.under) { pit.page = .tabs }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Settings").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
                     Block {
-                        BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
-                        Hair()
-                        BlockRow(name: "News and sessions") { pit.page = .market }
-                        Hair()
-                        BlockRow(name: "Learn to journal") { pit.page = .learn }
-                        if !pit.sync.website.rules.isEmpty { Hair(); BlockRow(name: "My rules", value: "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
-                    }
-                    Block {
+                        BlockRow(name: "Extra check-in question", symbol: .habit) { pit.page = .habit }
+                        if !pit.sync.website.rules.isEmpty {
+                            Hair()
+                            // Moves to My plan once that page is built.
+                            BlockRow(name: "My rules", symbol: .plan) { pit.page = .pinned }
+                        }
                         if pit.sync.server != nil {
-                            AccountRow()
                             Hair()
-                            BlockRow(name: "Pit Boss", value: pit.boss.hasAgreed ? "On" : "Off") { pit.page = .bossSettings }
+                            BlockRow(name: "Pit Boss", symbol: .pitBoss) { pit.page = .bossSettings }
+                        }
+                    }
+                    Block {
+                        BlockRow(name: "My account and data", symbol: .person) { pit.page = .accountAndData }
+                        if Links.privacy != nil || Links.contact != nil {
                             Hair()
+                            BlockRow(name: "Privacy and help", symbol: .privacy) { pit.page = .privacyAndHelp }
                         }
-                        BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
+                        Hair()
+                        BlockRow(name: "News and sessions", symbol: .news) { pit.page = .market }
+                        Hair()
+                        BlockRow(name: "Learn to journal", symbol: .learn) { pit.page = .learn }
                     }
-                    if pit.floor.home?.isOpen == true {
-                        Block { BlockRow(name: "People I blocked") { pit.page = .blocked } }
-                    }
-                    if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {
-                        Block {
-                            if let privacy = Links.privacy { BlockRow(name: "Privacy") { openURL(privacy) }; Hair() }
-                            if let contact = Links.contact { BlockRow(name: "Get help") { openURL(contact) }; Hair() }
-                            if pit.sync.isOn { signOut }
-                        }
+                    if pit.sync.isOn {
+                        Block { signOut }
                     }
                 }
                 .padding(.vertical, 12)
@@ -68,8 +65,61 @@ struct SettingsView: View {
             guard !leaving else { return }
             leaving = true
             Task { await pit.sync.signOut(); leaving = false }
-        } label: { BlockRow(name: "Sign out") }
+        } label: { BlockRow(name: "Sign out", symbol: .signOut) }
             .buttonStyle(Pressed())
+    }
+}
+
+/// What is kept about the trader: their ThePit account, and what is on this iPhone.
+struct AccountAndDataView: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        Screen {
+            OpenedTop(title: "My account and data", to: "Settings") { pit.page = .settings }
+        } content: {
+            ScrollView {
+                Block {
+                    if pit.sync.server != nil {
+                        AccountRow()
+                        Hair()
+                    }
+                    BlockRow(name: "My data") { pit.page = .about }
+                    if pit.floor.home?.isOpen == true {
+                        Hair()
+                        BlockRow(name: "People I blocked") { pit.page = .blocked }
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+            .background(Color.ground)
+        } panel: {}
+    }
+}
+
+/// Links that open outside the app.
+struct PrivacyAndHelpView: View {
+    @Environment(Pit.self) private var pit
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Screen {
+            OpenedTop(title: "Privacy and help", to: "Settings") { pit.page = .settings }
+        } content: {
+            ScrollView {
+                Block {
+                    if let privacy = Links.privacy {
+                        BlockRow(name: "Privacy") { openURL(privacy) }
+                    }
+                    if Links.privacy != nil, Links.contact != nil { Hair() }
+                    if let contact = Links.contact {
+                        BlockRow(name: "Get help") { openURL(contact) }
+                    }
+                }
+                .padding(.vertical, 12)
+            }
+            .background(Color.ground)
+        } panel: {}
     }
 }
 
@@ -131,7 +181,7 @@ struct LearnView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Learn to journal") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
+            TopBar(left: "Learn to journal") { Button("Done") { pit.page = pit.beforeLearn }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {

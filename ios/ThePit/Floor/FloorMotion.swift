@@ -110,7 +110,7 @@ struct FloorBar<Choices: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             BackBar(to: pit.floor.under(stop), back: leave) { if more { MoreMenu { choices } } }
-            if let title { PageTitle(text: title) }
+            if let title { FloorTitle(text: title) }
             Hair()
         }
         .modifier(Settles(by: 0))
@@ -121,8 +121,8 @@ extension FloorBar where Choices == EmptyView {
     init(title: String? = nil) { self.init(title: title, more: false) { EmptyView() } }
 }
 
-/// The name of an opened page, under the way back.
-struct PageTitle: View {
+/// The name of an opened page on the Floor, under the way back. A name can be long, so it takes the lines it needs.
+struct FloorTitle: View {
     let text: String
 
     var body: some View {

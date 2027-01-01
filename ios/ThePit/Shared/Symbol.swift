@@ -14,7 +14,7 @@ enum Symbol: CaseIterable {
     // A trade and the plan.
     case share, pitBoss, plan, chart, fees
     // Settings.
-    case habit, person, privacy, learn, idea, signOut
+    case habit, news, person, privacy, learn, idea, signOut
 
     /// The outline of this picture, which is how it normally looks.
     var outline: Picture {
@@ -40,6 +40,7 @@ enum Symbol: CaseIterable {
         case .chart: .apple("chart.xyaxis.line")
         case .fees: .apple("dollarsign.circle")
         case .habit: .apple("dumbbell")
+        case .news: .apple("newspaper")
         case .person: .apple("person.crop.circle")
         case .privacy: .apple("checkmark.shield")
         case .learn: .apple("graduationcap")
@@ -92,7 +93,7 @@ struct SymbolPicture: View {
             Image(systemName: name).font(.system(size: points, weight: .medium))
         case .ours(let name):
             // Apple draws its symbols a little larger than their letters, and ours have to match them.
-            Image(name).resizable().scaledToFit().frame(width: points * 1.25, height: points * 1.25)
+            Image(name).resizable().scaledToFit().frame(width: points * 1.35, height: points * 1.35)
         }
     }
 }

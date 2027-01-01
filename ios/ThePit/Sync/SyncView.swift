@@ -34,7 +34,7 @@ struct SyncView: View {
     /// An empty journal and Pit Boss lead here too.
     private var to: String {
         switch pit.beforeAccount {
-        case .settings: "Settings"
+        case .accountAndData: "My account and data"
         case .boss: "Pit Boss"
         default: pit.under
         }
@@ -46,8 +46,7 @@ struct SyncView: View {
             // Signing in again starts at the account's own page, not where it was left.
             SignInView(to: to, back: leave).onAppear { way = nil }
         } else if way == .delete {
-            HoldPage(left: "\(name) account", phrases: [.app("Delete"), .mine("my \(name) account"), .app("and everything in it on the website: my trades, posts and pictures. What’s on this iPhone stays here.")],
-                     label: "Hold to delete", cancel: { go(nil) }) {
+            DeletePage(title: "Delete my \(name) account", goes: "Everything in it on the website: my trades, posts and pictures.", stays: "What’s on this iPhone.", cancel: { go(nil) }) {
                 work("Couldn’t reach \(name). My account is still there.") { let gone = await sync.deleteAccount(); go(nil); return gone }
             }
             .disabled(working)
@@ -55,7 +54,7 @@ struct SyncView: View {
             WhatIsSent(to: "My \(name) account") { go(nil) }
         } else {
             Screen {
-                BackBar(to: to, back: leave) { EmptyView() }
+                OpenedTop(title: "My \(name) account", to: to, back: leave)
             } content: {
                 ScrollView { VStack(alignment: .leading, spacing: 12) { account(sync) }.padding(.vertical, 12) }.background(Color.ground)
             } panel: {
@@ -67,7 +66,6 @@ struct SyncView: View {
     }
 
     @ViewBuilder private func account(_ sync: Sync) -> some View {
-        Text("My \(name) account").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
         if let problem { Block { said(problem) } }
         Block {
             BlockRow(name: "Signed in as", value: sync.known?.email ?? "", style: .over)
@@ -88,13 +86,12 @@ struct SyncView: View {
         }
         Block {
             BlockRow(name: "What gets sent") { go(.sent) }
-            Hair()
-            BlockRow(name: "Delete my account") { go(.delete) }
         }
         if !sync.website.trades(besides: pit.ledger.book.trades).isEmpty {
             Text("Trades I wrote on the website are in my journal too. They don’t count toward my stop.")
                 .font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 26)
         }
+        Block { BlockRow(name: "Delete my account") { go(.delete) } }
     }
 
     private func said(_ text: String) -> some View {

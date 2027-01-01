@@ -70,10 +70,15 @@ struct Marked: ViewModifier {
     }
 }
 
-/// How much of an account's room is gone.
+/// How much of an account's room is left.
 struct RoomBar: View {
-    let used: Double
+    /// From 0 to 1.
+    let left: Double
+
     var body: some View {
-        Color.line.overlay { Color.mark.scaleEffect(x: min(1, max(0, used)), anchor: .leading) }.frame(height: 6).accessibilityHidden(true)
+        Color.line
+            .overlay { Color.ink.scaleEffect(x: min(1, max(0, left)), anchor: .leading) }
+            .frame(height: 6)
+            .accessibilityHidden(true)
     }
 }

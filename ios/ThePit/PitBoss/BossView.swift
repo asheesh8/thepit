@@ -19,7 +19,7 @@ struct BossButton: View {
 
     var body: some View {
         if canAsk {
-            PanelButton(label: label) { pit.page = .boss(subject) }.padding(.bottom, 8)
+            PanelButton(label: label, symbol: .pitBoss) { pit.page = .boss(subject) }.padding(.bottom, 8)
         }
     }
 }

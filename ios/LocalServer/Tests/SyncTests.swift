@@ -29,7 +29,8 @@ import Testing
             wire.paths.append(request.url!.path); if request.url!.path.contains("sync_journal"), let after = wire.after { wire.after = nil; await after() }
             return answer
         }
-        let store = Store(defaults: defaults), ledger = Ledger(file: folder.appending(path: "ledger.json"))
+        let store = Store(file: folder.appending(path: "check-ins.json"), defaults: defaults)
+        let ledger = Ledger(file: folder.appending(path: "ledger.json"))
         let secrets = Secrets(read: { wire.kept }, save: { wire.kept = $0; return true })
         return (store, ledger, Sync(server: server, file: folder.appending(path: "account.json"), secrets: secrets, store: store, ledger: ledger))
     }
@@ -276,12 +277,36 @@ struct Person {
         _ = full(phone); await phone.signIn(trader)
         #expect(await phone.sync.send(checkIns: true)); await phone.finish()
         try Data("not a book".utf8).write(to: phone.folder.appending(path: "ledger.json"))
-        phone.defaults.removeObject(forKey: "check-in")
+        try FileManager.default.removeItem(at: phone.folder.appending(path: "check-ins.json"))
         phone.reopen()
         #expect(phone.ledger.book.trades.isEmpty && phone.store.signed.isEmpty)
         await phone.settle()
         #expect(phone.ledger.book.trades.count == 1 && phone.ledger.book.accounts.count == 1 && phone.store.signed.count == 1)
         #expect(try await trader.rows("entries?select=id&user_id=eq.\(trader.id)").count == 1)
+    }
+
+    /// One file is locked and the rest are open. What it holds must not look deleted.
+    @Test(arguments: ["ledger.json", "check-ins.json"])
+    func nothingIsSentWhileAFileIsLocked(name: String) async throws {
+        let trader = try await Person.make()
+        let phone = Phone()
+        _ = full(phone)
+        await phone.signIn(trader)
+        #expect(await phone.sync.send(checkIns: true))
+        await phone.finish()
+        let before = try await trader.rows("journal_items?body=not.is.null").count
+        let calls = phone.wire.calls
+
+        let lock = try LockedFile(phone.folder.appending(path: name))
+        phone.reopen()
+        await phone.settle()
+        #expect(phone.sync.isOn && phone.wire.calls == calls)
+
+        try lock.unlock()
+        phone.reopen()
+        await phone.settle()
+        #expect(phone.ledger.book.trades.count == 1 && phone.store.signed.count == 1)
+        #expect(try await trader.rows("journal_items?body=not.is.null").count == before)
     }
 
     @Test func deletingEverythingEmptiesTheAccountAndTheOtherPhone() async throws {

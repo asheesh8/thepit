@@ -11,9 +11,10 @@ struct TitleBar<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).font(.pitBold(34)).tracking(-1).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
-                if let note { Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1) }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { words }
+                // The largest text sizes leave no room beside the title.
+                VStack(alignment: .leading, spacing: 0) { words }
             }
             Spacer(minLength: 0)
             trailing
@@ -21,6 +22,18 @@ struct TitleBar<Trailing: View>: View {
         .foregroundStyle(Color.ink)
         .frame(minHeight: 52)
         .padding(.horizontal, 24)
+    }
+
+    @ViewBuilder private var words: some View {
+        Text(title)
+            .font(.pitBold(34))
+            .tracking(-1)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityAddTraits(.isHeader)
+        if let note {
+            Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1)
+        }
     }
 }
 
@@ -46,6 +59,30 @@ struct BackBar<Trailing: View>: View {
         .foregroundStyle(Color.ink)
         .frame(minHeight: 44)
         .padding(.leading, 18).padding(.trailing, 24)
+    }
+}
+
+/// The name of an opened page, under its way back.
+struct PageTitle: View {
+    let text: String
+    /// Something short beside it, or under it when there is no room.
+    var note: String?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) { words }
+            VStack(alignment: .leading, spacing: 2) { words }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24).padding(.top, 4).padding(.bottom, 12)
+        .overlay(alignment: .bottom) { Hair() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var words: some View {
+        Text(text).font(.pitBold(30)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
+        if let note { Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1) }
     }
 }
 
@@ -152,6 +189,8 @@ struct BlockRow: View {
     /// The value is the thing to notice, so it is bold ink. Only beside the name; over it, it always is.
     var strong = false
     var style = Style.beside
+    /// The row is already inside a button, such as a photo picker, so it only needs the chevron.
+    var opens = false
     var action: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var type
 
@@ -166,7 +205,7 @@ struct BlockRow: View {
     private var row: some View {
         HStack(spacing: 10) {
             if let symbol {
-                SymbolPicture(symbol: symbol, size: 20, grows: true).frame(minWidth: 28, alignment: .leading)
+                SymbolPicture(symbol: symbol, size: 20, grows: true).frame(minWidth: 32)
             }
             if style == .over {
                 VStack(alignment: .leading, spacing: 1) {
@@ -183,7 +222,7 @@ struct BlockRow: View {
             }
             if let endSymbol {
                 SymbolPicture(symbol: endSymbol, size: 20, grows: true)
-            } else if action != nil {
+            } else if action != nil || opens {
                 Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
             }
         }

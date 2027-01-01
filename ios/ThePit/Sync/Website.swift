@@ -27,12 +27,13 @@ final class Website {
     }
 
     private var kept: Kept
-    @ObservationIgnored private let file: URL
+    @ObservationIgnored private let file: SavedFile
     @ObservationIgnored private var fetched: Date?
 
     init(file: URL) {
-        self.file = file
-        kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
+        self.file = SavedFile(file)
+        // Only a copy of what the website has. If it can't be read, the next fetch brings it again.
+        kept = self.file.read().flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept()
     }
 
     var rules: [Rule] { kept.rules }
@@ -46,7 +47,7 @@ final class Website {
     func forget() {
         kept = Kept()
         fetched = nil
-        try? FileManager.default.removeItem(at: file)
+        file.erase()
     }
 
     // MARK: Fetching
@@ -81,8 +82,7 @@ final class Website {
         fetched = .now
         guard next != kept else { return }
         kept = next
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(next).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? file.write(JSONEncoder().encode(next))
     }
 
     /// The Vault doesn't know how a limit moves, so the phone asks before it says how much room is left.

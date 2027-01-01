@@ -98,7 +98,7 @@ final class PitBoss {
     /// Deletes the answers about trades and days the trader has deleted.
     func forgetDeletedSubjects() {
         // A journal that couldn't be read says nothing about what was deleted.
-        guard !ledger.unread else { return }
+        guard !ledger.hasNoReadableBook else { return }
         let remaining = saved.critiques.filter { stillExists($0.key) }
         guard remaining.count != saved.critiques.count else { return }
         saved.critiques = remaining
