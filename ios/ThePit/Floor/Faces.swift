@@ -52,7 +52,7 @@ struct Photo: View {
             if let url = Pictures.url(address) {
                 Loaded(url: url, side: size * 3) { image in
                     // White where the picture is light, red where it is dark.
-                    ZStack { Color.shade; image.resizable().scaledToFill().grayscale(1).contrast(1.15).blendMode(.screen) }.compositingGroup()
+                    ZStack { Color.pit; image.resizable().scaledToFill().grayscale(1).contrast(1.15).blendMode(.screen) }.compositingGroup()
                 } waiting: { Color.clear }
             }
         }
