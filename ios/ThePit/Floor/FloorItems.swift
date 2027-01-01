@@ -1,5 +1,16 @@
 import Foundation
 
+/// Only pictures kept on our own server are loaded. An old post can hold a link to anywhere, and loading it would tell
+/// that place who is looking.
+enum Pictures {
+    /// Set once, when the app starts.
+    nonisolated(unsafe) static var server: URL?
+    static func url(_ address: String?) -> URL? {
+        guard let address, let server, address.hasPrefix(server.appending(path: "storage/v1/object/public/").absoluteString), !address.contains("..") else { return nil }
+        return URL(string: address)
+    }
+}
+
 /// What traders put on the Floor: a shared trade, or something they said.
 struct FloorItem: Codable, Identifiable, Equatable {
     enum Kind: String, Codable { case trade, post }
@@ -29,7 +40,7 @@ struct FloorItem: Codable, Identifiable, Equatable {
     var replies = 0
 
     var ref: Ref { Ref(kind: kind, id: id) }
-    var chart: URL? { picture.flatMap { $0.hasPrefix("https://") ? URL(string: $0) : nil } }
+    var chart: URL? { Pictures.url(picture) }
 
     private static let off: Set = ["unplanned", "fomo", "revenge", "chased", "boredom"]
     /// Nil when the trader didn't say either way.

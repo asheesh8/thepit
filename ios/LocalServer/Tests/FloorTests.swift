@@ -232,7 +232,14 @@ import Testing
         #expect(try await URLSession.shared.data(from: #require(URL(string: photo))).0 == jpeg)
         try await a.floor.post("", picture: jpeg)
         let post = try #require(try await b.floor.feed(of: a.id, following: false, before: nil).first)
-        #expect(try await URLSession.shared.data(from: #require(post.picture.flatMap(URL.init(string:)))).0 == jpeg)
+        #expect(try await URLSession.shared.data(from: #require(post.chart)).0 == jpeg)
+    }
+
+    @Test func onlyOurOwnPicturesLoad() {
+        Pictures.server = URL(string: "https://pit.example")
+        defer { Pictures.server = Phone().sync.server?.address }
+        #expect(Pictures.url("https://pit.example/storage/v1/object/public/avatars/a.jpg") != nil)
+        for other in ["https://elsewhere.example/a.jpg", "https://pit.example.evil.example/storage/v1/object/public/a.jpg", "https://pit.example/storage/v1/object/public/../../x", "", nil] { #expect(Pictures.url(other) == nil) }
     }
 
     @Test(.enabled(if: newer)) func postingTooFast() async throws {
