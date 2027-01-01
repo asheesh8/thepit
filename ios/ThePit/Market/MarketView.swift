@@ -13,7 +13,7 @@ struct MarketView: View {
     var body: some View {
         Screen {
             VStack(spacing: 0) {
-                BackBar(to: pit.tab.rawValue, back: goBack) { EmptyView() }
+                BackBar(to: pit.under, back: goBack) { EmptyView() }
                 TitleBar(title: "News and sessions") { EmptyView() }
                 Hair()
             }

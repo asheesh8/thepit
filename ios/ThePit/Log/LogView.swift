@@ -217,8 +217,10 @@ struct LogView: View {
     /// Saved at once. Today takes over as soon as the last answer has landed in the sentence.
     private func save() {
         let result = kind == .lost ? -amount : kind == .made ? amount : 0
-        let trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
+        var trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
                           inPlan: inPlan ?? true, tag: tag, handled: handled, want: want)
+        // Waiting for a strategy and trading the plan is a trade of that strategy.
+        if inPlan == true, pit.checkIn.signedAt != nil, let own = pit.checkIn.own, pit.playbook.strategy(own.id) != nil { trade.strategy = own.id }
         pit.ledger.add(trade, promise: pit.checkIn.signedAt == nil ? nil : pit.checkIn.promise)
         go(.logged)
     }
@@ -241,12 +243,13 @@ struct LogListView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Log") { EmptyView() }
+            JournalTitle()
         } content: {
             if days.isEmpty {
                 VStack(alignment: .leading, spacing: 22) {
                     Words([.app("I haven’t"), .mine("logged a trade"), .app("yet.")], size: 72)
                     Words([.app("It takes about ten seconds: how much, which way, and whether it was in my plan.")], size: 26)
+                    BringWebsiteTrades().padding(.horizontal, -12)
                 }
                 .padding(.leading, 24).padding(.trailing, 20)
             } else {
@@ -342,6 +345,7 @@ struct TradeView: View {
                         Words(trade.sentence, size: 50)
                         if !trade.note.isEmpty, note == nil { Rule(); Words([.app(trade.note)], size: 26) }
                         if let name = pit.ledger.account(trade.account)?.name { Text("On \(name)").font(.pitLabel(16)) }
+                        StrategyOfTrade(trade: trade)
                         if trade.hasChart == true, let image = pit.ledger.chart(trade.id) {
                             Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("The chart for this trade")
                         }
@@ -362,6 +366,10 @@ struct TradeView: View {
                         }
                         Spacer()
                         Plain(label: "Remove") { removing = true }
+                    }
+                    if pit.floor.home != nil {
+                        Rule(faint: true)
+                        Plain(label: "Share on the Floor") { pit.show(.floor); pit.floor.path = [.init(.share(id))] }
                     }
                 }
                 Rule(faint: true)

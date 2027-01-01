@@ -4,6 +4,8 @@ struct CheckInView: View {
     let store: Store
     /// The line they left themselves at the last close, shown on the first page.
     let note: String?
+    /// The trader's strategies, the last one used first.
+    let strategies: [CheckIn.Own]
     let leave: () -> Void
     @State private var checkIn: CheckIn
     /// An earlier answer being changed.
@@ -12,9 +14,10 @@ struct CheckInView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(Motion.self) private var motion: Motion?
 
-    init(store: Store, note: String? = nil, leave: @escaping () -> Void) {
+    init(store: Store, note: String? = nil, strategies: [CheckIn.Own] = [], leave: @escaping () -> Void) {
         self.store = store
         self.note = note
+        self.strategies = strategies
         self.leave = leave
         _checkIn = State(initialValue: store.today())
     }
@@ -145,11 +148,9 @@ struct CheckInView: View {
                     answer { $0.stop = stop }
                 }
             case .setup:
-                Tray(question: "What setup are you waiting for?" + note(previous?.setup != nil, "first")) {
-                    ForEach(CheckIn.Setup.allCases.starting(with: previous?.setup), id: \.self) { option in
-                        Answer(label: option.label, size: 28, height: 46) { answer { $0.answer(setup: option) } }
-                    }
-                }
+                SetupTray(strategies: strategies, previous: previous, note: { note($0, "first") }) { own in
+                    answer { $0.answer(own: own) }
+                } setup: { option in answer { $0.answer(setup: option) } }
             case .level: level
             case .promise:
                 Tray(question: "What will you do?" + note(previous?.promise != nil, "first")) {

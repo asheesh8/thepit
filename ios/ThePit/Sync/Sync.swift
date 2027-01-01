@@ -277,7 +277,8 @@ final class Sync {
         }
     }
 
-    private var trader: Trader {
+    /// Only worth asking while `isOn`.
+    var trader: Trader {
         Trader(id: known?.user ?? UUID()) { [weak self] path, method, json, prefer in
             guard let self else { throw CancellationError() }
             return try await self.asking { server, session in try await server.ask(path, method: method, body: json, prefer: prefer, session) }
@@ -339,7 +340,7 @@ final class Sync {
     }
 
     /// Asks with a sign-in that is still good, and renews it once if the server says it isn’t.
-    private func asking<T>(_ ask: (Server, Server.Session) async throws -> T) async throws -> T {
+    func asking<T>(_ ask: (Server, Server.Session) async throws -> T) async throws -> T {
         guard let server, var session else { throw Server.Failure.refused }
         if session.until < Date.now.addingTimeInterval(60) { session = try await renew() }
         do { return try await ask(server, session) } catch Server.Failure.refused { return try await ask(server, renew()) }

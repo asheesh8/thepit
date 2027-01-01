@@ -50,21 +50,21 @@ struct WebsiteTradeView: View {
     var body: some View {
         if let entry = pit.sync.website.trades(besides: pit.ledger.book.trades).first(where: { $0.id == id }) {
             Screen {
-                TopBar(left: "\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))") {
-                    Button("Done") { pit.page = .tabs }.buttonStyle(Roomy())
+                BackBar(to: pit.under) { pit.page = .tabs } trailing: {
+                    Text("\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(15)).foregroundStyle(Color.soft)
                 }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Words([.mine(entry.amount + (entry.result == nil ? "." : "")), .app(entry.what)], size: 50)
                         if !entry.reflection.isEmpty { Rule(); Text(entry.reflection).font(.custom(PitFont.regular, size: 24, relativeTo: .body)).textSelection(.enabled) }
-                        Text("Written on the website, so it’s changed there. It doesn’t count toward my stop or my patterns here.").font(.pitLabel(16))
+                        Text("Written on the website, so it’s changed there. It doesn’t count toward my stop or my patterns here.").font(.pitLabel(16)).foregroundStyle(Color.soft)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                 }
             } panel: {}
         } else {
-            Color.white.onAppear { pit.page = .tabs }
+            Color.paper.onAppear { pit.page = .tabs }
         }
     }
 }
@@ -75,16 +75,17 @@ struct PinnedView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "My rules") { Button("Done") { pit.page = .settings }.buttonStyle(Roomy()) }
+            BackBar(to: "Settings") { pit.page = .settings } trailing: { EmptyView() }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    Text("My rules").font(.pitButton(34)).tracking(-1).accessibilityAddTraits(.isHeader)
                     ForEach(pit.sync.website.rules) { rule in
                         Rule()
                         Words([.mine(rule.body)], size: 32)
                     }
                     Rule()
-                    Text("Pinned on the website, and changed there.").font(.pitLabel(16))
+                    Text("Pinned on the website, and changed there.").font(.pitLabel(16)).foregroundStyle(Color.soft)
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
