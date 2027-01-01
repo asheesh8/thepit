@@ -15,13 +15,6 @@ struct TodayView: View {
         }
     }
 
-    /// Only while I am not trading, where there is no plan to open and I may still change my mind.
-    @ViewBuilder private var signed: some View {
-        if let at = pit.checkIn.signedAt {
-            Button("Signed \(at.formatted(date: .omitted, time: .shortened))") { pit.page = .checkIn }.buttonStyle(Reach(.trailing))
-        }
-    }
-
     // MARK: Not trading
 
     private func morning(_ started: Bool) -> some View {
@@ -48,11 +41,19 @@ struct TodayView: View {
 
     private var resting: some View {
         Screen {
-            TabTitle(title: pit.day.name) { signed }
+            TabTitle(title: pit.day.name) {}
         } content: {
-            page {
-                Words([.app("I’m"), .mine("not trading"), .app("today.")], size: 80)
-                Words([.app("Sitting out counts as a day I kept my limits.")], size: 28)
+            VStack(spacing: 0) {
+                page {
+                    Words([.app("I’m"), .mine("not trading"), .app("today.")], size: 80)
+                    Words([.app("Sitting out counts as a day I kept my limits.")], size: 28)
+                }
+                // The way back to the check-in, for when I change my mind.
+                VStack(spacing: 0) {
+                    Hair()
+                    BottomLine(symbol: .plan, name: "My plan", words: "not trading today") { pit.page = .plan }
+                }
+                .padding(.horizontal, 24)
             }
         } panel: {
             Shout(label: "Close the day", size: 44) { pit.page = .close(pit.day) }
