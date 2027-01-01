@@ -31,10 +31,9 @@ struct DeletePage: View {
         VStack(spacing: 0) {
             HStack { Spacer(); Button("Cancel", action: cancel).font(.pitButton(17)).buttonStyle(Reach(.trailing)) }
                 .padding(.horizontal, 24).modifier(Arrives(part: .bar))
-            ScrollView {
+            ScrollUnderBar {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text(title).font(.pitButton(44)).tracking(-1.4).fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
+                    PageTitle(text: title, size: 44).padding(.horizontal, 24)
                     Block {
                         Explained(name: "What goes", rest: goes)
                         Hair()
