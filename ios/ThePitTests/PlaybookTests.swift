@@ -130,5 +130,11 @@ final class PlaybookTests: XCTestCase {
         let image = try XCTUnwrap(UIImage(contentsOfFile: url.path))
         XCTAssertEqual(image.size.width * image.scale, 1080); XCTAssertGreaterThanOrEqual(image.size.height * image.scale, 1350)
         XCTAssertEqual(url.lastPathComponent, "London sweep.png")
+        // The name is there, in red, above the first line of the strategy.
+        let top = try XCTUnwrap(image.cgImage?.cropping(to: CGRect(x: 78, y: 84, width: 924, height: 200)))
+        var dots = [UInt8](repeating: 0, count: 924 * 200 * 4)
+        let paper = try XCTUnwrap(CGContext(data: &dots, width: 924, height: 200, bitsPerComponent: 8, bytesPerRow: 924 * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        paper.draw(top, in: CGRect(x: 0, y: 0, width: 924, height: 200))
+        XCTAssertGreaterThan(stride(from: 1, to: dots.count, by: 4).filter { dots[$0] < 100 }.count, 5_000)
     }
 }

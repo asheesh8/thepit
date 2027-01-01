@@ -77,7 +77,7 @@ final class PlaybookFlowTests: XCTestCase {
         let name = app.textFields["Account name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("Apex 50K")
         let room = app.textFields["Dollars left"]; room.tap(); room.typeText("1250"); tap("$1,250 left"); shot("31-after-setup")
-        tap(starting: "Stop at"); if app.buttons["I walk away for 15 minutes"].waitForExistence(timeout: 2) { tap("I walk away for 15 minutes") }
+        tap("plus most trades"); tap("plus most trades"); for _ in 1...6 { tap("plus most you can lose") }; tap("Stop at $300 or 2 trades"); if app.buttons["I walk away for 15 minutes"].waitForExistence(timeout: 2) { tap("I walk away for 15 minutes") }
         app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 2)
         tap("Start the day")
         tap("Made"); for digit in ["8", "0"] { tap(digit) }; tap("I made $80"); tap("MNQ"); says("You were waiting for London sweep."); tap("in my plan"); tap("left it alone")

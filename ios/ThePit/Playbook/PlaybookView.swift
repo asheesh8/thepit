@@ -358,7 +358,7 @@ private struct StrategyPage: View {
                                 .buttonStyle(Pressed())
                                 .accessibilityHint("Changes this line")
                             }
-                            Rule()
+                            if pit.playbook.writeUps(of: id).isEmpty { Rule() }
                         }
                         ForEach(pit.playbook.writeUps(of: id)) { WriteUpRow(writeUp: $0) }
                         if !trades.isEmpty { linked(trades) }
@@ -373,6 +373,7 @@ private struct StrategyPage: View {
                             }
                             Plain(label: "Remove") { removing = true }
                         }
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                 }
@@ -384,6 +385,7 @@ private struct StrategyPage: View {
                     Spacer()
                     if strategy.written.count < Strategy.Line.allCases.count { Plain(label: "Add a line") { pit.open(.lines(id)) } }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 Rule(faint: true)
             }
             .confirmationDialog("Remove \(strategy.name)?", isPresented: $removing, titleVisibility: .visible) {

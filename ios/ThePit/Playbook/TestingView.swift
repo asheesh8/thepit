@@ -77,7 +77,7 @@ struct TestingPage: View {
                     VStack(alignment: .leading, spacing: 18) {
                         if tests.isEmpty {
                             Words([.app("I scroll back, find"), .mine("the setup,"), .app("and tap what it did.")], size: 54)
-                            Words([.app("Every one I find counts, the losers too. None of this touches my accounts.")], size: 25)
+                            Words([.app("The losers count too.")], size: 25)
                         } else {
                             Words([.mine("\(tally.all.of("test"))."), .app("I won"), .mine("\(tally.won)."), .app("I’m"), .mine("\(tally.net).")], size: 62)
                             if tally.all < Tally.enough { Words([.app("Under \(Tally.enough), luck does most of the talking.")], size: 25) }
@@ -144,6 +144,7 @@ struct TestingPage: View {
                 Spacer()
                 Plain(label: "Write it up") { pit.open(.writeUp(id)) }.disabled(tests.isEmpty).opacity(tests.isEmpty ? 0.5 : 1)
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 
@@ -201,6 +202,7 @@ struct TestPage: View {
                         Spacer()
                         Plain(label: "Remove") { leave(test); pit.playbook.remove(test: id) }
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 Rule(faint: true)
             }

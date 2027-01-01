@@ -9,9 +9,8 @@ struct StrategyPicture: View {
         let inside = width - 52
         let name = SentenceLayout([.mine(strategy.name)], in: CGSize(width: inside, height: 190), largest: 76)
         VStack(alignment: .leading, spacing: 0) {
-            SentenceView(phrases: [.mine(strategy.name)], largest: name.size, ink: .pit)
-                .frame(width: inside, height: name.height)
-                .padding(.bottom, 18)
+            // The app's own sentence fades in, and a picture is taken before it has.
+            Words([.mine(strategy.name)], size: name.size).padding(.bottom, 18)
             ForEach(strategy.written.filter { $0 != .mantra && $0 != .notes }, id: \.self) { line in
                 Rule()
                 StrategyLine(strategy: strategy, line: line, size: 21).padding(.top, 9).padding(.bottom, 13)
