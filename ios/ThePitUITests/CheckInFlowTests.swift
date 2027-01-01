@@ -114,14 +114,23 @@ final class CheckInFlowTests: XCTestCase {
             // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
             do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
         }
+        // Apple's checker resizes text while it runs, and a slow simulator can drop the tap that follows it.
+        // The tap is repeated only if the page is still the same. Every other test taps once.
+        func tap(_ label: String, to next: String) {
+            self.tap(label)
+            let arrived = app.buttons[next].firstMatch
+            if !arrived.waitForExistence(timeout: 5), app.buttons[label].exists { self.tap(label) }
+            XCTAssertTrue(arrived.waitForExistence(timeout: 10), "\(label) did not lead to \(next)")
+        }
         XCTAssertTrue(app.buttons["5 to 6 hours"].waitForExistence(timeout: 10))
-        try audit("sleep"); tap("5 to 6 hours"); tap("tired"); tap("I’m scared of missing out")
-        tap("Yes, and it’s not right yet"); try audit("reply"); tap("Keep going anyway")
-        tap("hungover or drinking"); try audit("body-reply"); tap("Keep going anyway")
-        try audit("setup"); tap("a failed breakout")
-        try audit("level"); tap("New York high")
-        try audit("room"); tap("Yes, $700 left")
-        try audit("stop"); tap("Stop at $300 or 2 trades"); tap("I walk away for 15 minutes")
+        try audit("sleep"); tap("5 to 6 hours", to: "tired"); self.tap("tired"); self.tap("I’m scared of missing out")
+        self.tap("Yes, and it’s not right yet"); try audit("reply"); tap("Keep going anyway", to: "hungover or drinking")
+        tap("hungover or drinking", to: "I’ll sit out today"); try audit("body-reply"); tap("Keep going anyway", to: "a failed breakout")
+        try audit("setup"); tap("a failed breakout", to: "New York high")
+        try audit("level"); tap("New York high", to: "Yes, $700 left")
+        try audit("room"); tap("Yes, $700 left", to: "Stop at $300 or 2 trades")
+        try audit("stop"); tap("Stop at $300 or 2 trades", to: "I walk away for 15 minutes")
+        self.tap("I walk away for 15 minutes")
         try audit("read-back")
     }
 
