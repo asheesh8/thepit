@@ -196,8 +196,8 @@ private fun ClosedDay() {
 
 /** A page in one color. Reading it is the point, so there is little to tap. */
 @Composable
-private fun StopPage(panel: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) = On(Look.stopped) {
-    Column(Modifier.fillMaxSize().background(Look.stopped.back).belowClock()) {
+private fun StopPage(panel: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) = On(Look.onMark) {
+    Column(Modifier.fillMaxSize().background(Look.onMark.back).belowClock()) {
         TopBar(LocalPit.current.day.name) { Signed(tappable = false) }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).page(20.dp).padding(top = 6.dp), Arrangement.spacedBy(22.dp), content = content)
         Column(Modifier.fillMaxWidth().page().padding(top = 8.dp, bottom = 4.dp + bottomSpace())) { panel(); TabWords() }

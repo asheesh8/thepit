@@ -2,7 +2,7 @@
 <resources>
     <color name="icon_edge">#E63946</color>
     <style name="Pit" parent="android:Theme.Material.Light.NoActionBar">
-        <!-- The same as Look.page.back and its words, which Android needs before the app has started. -->
+        <!-- The same as Look.paper and its words, which Android needs before the app has started. -->
         <item name="android:windowBackground">@android:color/white</item>
         <item name="android:colorAccent">#C92A37</item>
     </style>

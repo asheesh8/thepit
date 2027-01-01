@@ -50,9 +50,9 @@ val Medium = FontWeight.Medium
 val Bold = FontWeight.Bold
 
 /** What the words being drawn are on. */
-val LocalSurface = compositionLocalOf { Look.page }
+val LocalSurface = compositionLocalOf { Look.onPaper }
 /** The color words and lines are drawn in. */
-val LocalInk = compositionLocalOf { Look.page.ink }
+val LocalInk = compositionLocalOf { Look.onPaper.ink }
 /** Answers and numbers shrink a little on short phones, but never below a 48 dp target. */
 val LocalScale = compositionLocalOf { 1f }
 /** Width inside the page margins. */
@@ -82,7 +82,7 @@ fun style(size: TextUnit, weight: FontWeight, tracking: Float = 0f, color: Color
 /** Small labels, which grow with the phone's text size. */
 @Composable
 fun Label(text: String, size: Int, modifier: Modifier = Modifier, weight: FontWeight = Medium, lines: Int = Int.MAX_VALUE, align: TextAlign = TextAlign.Start) =
-    BasicText(text, modifier, style(size.sp, weight).copy(textAlign = align, lineHeight = 1.2.em), maxLines = lines, overflow = TextOverflow.Ellipsis)
+    BasicText(text, modifier, style(size.sp, weight, color = LocalSurface.current.soft).copy(textAlign = align, lineHeight = 1.2.em), maxLines = lines, overflow = TextOverflow.Ellipsis)
 
 /** One line that is drawn smaller when it doesn't fit, down to [smallest] of its size. */
 @Composable
@@ -99,7 +99,7 @@ fun Modifier.shrinks(smallest: Float) = layout { measurable, constraints ->
 
 @Composable
 fun Rule(faint: Boolean = false, modifier: Modifier = Modifier) =
-    Box(modifier.fillMaxWidth().height(if (faint) 1.dp else 1.5.dp).background(LocalInk.current.copy(alpha = if (faint) Look.FAINT_LINE else 1f)))
+    Box(modifier.fillMaxWidth().height(if (faint) 1.dp else 1.5.dp).background(LocalSurface.current.let { if (faint) it.faintLine else it.line }))
 
 @Composable fun Gap(height: Int) = Spacer(Modifier.height(height.dp))
 
@@ -136,7 +136,7 @@ fun Plain(label: String, modifier: Modifier = Modifier, enabled: Boolean = true,
 @Composable
 fun TopBar(left: String, onLeft: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) =
     Row(Modifier.fillMaxWidth().page().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).padding(end = 12.dp)) { if (onLeft != null) Small(left, Alignment.CenterStart, onLeft) else Short(left, 15) }
+        Box(Modifier.weight(1f).padding(end = 12.dp)) { if (onLeft != null) Small(left, Alignment.CenterStart, onLeft) else Ink(LocalSurface.current.soft) { Short(left, 15) } }
         trailing()
     }
 

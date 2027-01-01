@@ -118,9 +118,9 @@ fun LogView(kind: Kind?) {
                 Choosing.market -> Tray("Which way, and on what?") {
                     Row(Modifier.fillMaxWidth()) {
                         for (option in Side.entries) Tap({ at = at.copy(side = option) }, Modifier.weight(1f).heightIn(min = 66.dp), chosen = at.side == option) {
-                            Column(Modifier.width(IntrinsicSize.Max).alpha(if (at.side == option) 1f else Look.FAINT_WORDS)) {
+                            Column(Modifier.width(IntrinsicSize.Max).alpha(if (at.side == option) 1f else Look.FAINT)) {
                                 OneLine(option.name, 44.dp.fixed)
-                                Box(Modifier.fillMaxWidth().height(5.dp).background(if (at.side == option) LocalInk.current else Color.Transparent))
+                                Box(Modifier.fillMaxWidth().height(5.dp).background(if (at.side == option) LocalSurface.current.mark else Color.Transparent))
                             }
                         }
                     }
@@ -189,14 +189,14 @@ fun LogListView() {
 
 /** Trades outside the plan are marked, the same as a broken limit in Review. */
 @Composable
-private fun TradeRow(trade: Trade, open: () -> Unit) = On(if (trade.inPlan) Look.page else Look.marked) {
+private fun TradeRow(trade: Trade, open: () -> Unit) = On(if (trade.inPlan) Look.onPaper else Look.onBroke) {
     Tap(open, Modifier.fillMaxWidth().background(LocalSurface.current.back), says = trade.sentence.spoken) {
         Column(Modifier.page()) {
             Rule(modifier = Modifier.alpha(if (trade.inPlan) 1f else 0f))
             Row(Modifier.padding(top = 9.dp, bottom = 13.dp), Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.width(124.dp).height(38.dp), Alignment.CenterStart) { OneLine(trade.result.signedDollars, 36.dp.fixed, tracking = -0.045f, smallest = 0.5f) }
                 Column(Modifier.weight(1f).padding(top = 8.dp), Arrangement.spacedBy(2.dp)) {
-                    Words(trade.short, 19)
+                    Words(trade.short, 19, stands = if (trade.inPlan) null else trade.short.firstOrNull { it.bold })
                     if (trade.note.isNotEmpty()) Label(trade.note, 15)
                 }
             }

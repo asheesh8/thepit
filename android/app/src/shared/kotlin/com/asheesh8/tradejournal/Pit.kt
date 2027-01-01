@@ -118,12 +118,12 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     /** What the whole page is, also behind the clock and battery. */
     val behind: Surface
         get() {
-            if (page == Page.CheckingIn) return if (checkIn.signedAt != null) Look.signed else Look.page
-            if (page != Page.Tabs || tab != Tab.today) return Look.page
+            if (page == Page.CheckingIn) return if (checkIn.signedAt != null) Look.onMark else Look.onPaper
+            if (page != Page.Tabs || tab != Tab.today) return Look.onPaper
             return when (val at = state.page) {
-                is DayState.Page.Holding -> Look.stopped
-                is DayState.Page.Stopped -> if (at.why.isLimit) Look.stopped else Look.page
-                else -> Look.page
+                is DayState.Page.Holding -> Look.onMark
+                is DayState.Page.Stopped -> if (at.why.isLimit) Look.onMark else Look.onPaper
+                else -> Look.onPaper
             }
         }
 

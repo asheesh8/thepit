@@ -120,7 +120,7 @@ private fun Modifier.keptWhole(clear: Clear, called: String, big: Boolean = fals
 @Composable
 private fun Band(account: PropAccount, day: TradingDay, modifier: Modifier) {
     val clear = remember(account, day) { Clear() }
-    Column(modifier.fillMaxWidth().measures(clear).flooded(Look.used) { clear.amount(account.flood(day)) }.page().padding(bottom = 14.dp)) {
+    Column(modifier.fillMaxWidth().measures(clear).flooded(Look.onMark) { clear.amount(account.flood(day)) }.page().padding(bottom = 14.dp)) {
         Rule(faint = true)
         Short(account.name, 20, Modifier.padding(top = 12.dp).keptWhole(clear, "name"))
         Huge(account.headline(day), 88, Modifier.padding(top = 10.dp).keptWhole(clear, "number", big = true))
@@ -140,7 +140,7 @@ fun AccountView(id: String) {
         Main(if (unknown) "Tell me its rules" else "Update the balance", Modifier.padding(bottom = 4.dp)) { pit.page = if (unknown) Page.Rules(id) else Page.Balance(id) }
     }) {
         val clear = remember(account, pit.day) { Clear() }
-        Column(Modifier.fillMaxSize().measures(clear).flooded(Look.used) { clear.amount(account.flood(pit.day)) }) {
+        Column(Modifier.fillMaxSize().measures(clear).flooded(Look.onMark) { clear.amount(account.flood(pit.day)) }) {
             TopBar("Accounts", { pit.show(Tab.accounts) }) { Small("Change rules") { pit.page = Page.Rules(id) } }
             Scrolling(14) {
                 Words(listOf(app(if (account.failed || room == null) account.name else "${account.name} has")), 38, Modifier.keptWhole(clear, "name"))

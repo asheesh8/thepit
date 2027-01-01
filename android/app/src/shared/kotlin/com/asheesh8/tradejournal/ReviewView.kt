@@ -93,7 +93,7 @@ fun ReviewView() {
                 // Straight after the week's own last line, a second line would only double it.
                 Patterns(pit, line = habit != null || mistakes.isNotEmpty() || streak > 1 || pit.earlier != null || before)
                 pit.unfinishedWeek()?.let { unfinished ->
-                    Tap({ pit.page = Page.Week(unfinished) }, Modifier.fillMaxWidth().heightIn(min = 58.dp).background(Look.notice.back), align = Alignment.Center) { On(Look.notice) { OneLine("Finish the week", 21.dp.fixed, tracking = 0f) } }
+                    Tap({ pit.page = Page.Week(unfinished) }, Modifier.fillMaxWidth().heightIn(min = 58.dp).background(Look.on), align = Alignment.Center) { Ink(Look.onInk) { OneLine("Finish the week", 21.dp.fixed, tracking = 0f) } }
                 }
             }
         }
@@ -113,13 +113,13 @@ private fun DayRow(pit: Pit, day: TradingDay) {
     val broke = closing != null && !closing.keptLimits
     val said = if (broke) morning?.stop?.let { "That morning I said I’d stop at ${it.label}." } else null
     // The day a limit broke is the one to look at, so it is the marked one, edge to edge.
-    On(if (broke) Look.marked else Look.page) {
+    On(if (broke) Look.onBroke else Look.onPaper) {
         Tap({ pit.page = Page.Day(day) }, Modifier.fillMaxWidth().background(LocalSurface.current.back), says = "${day.name}, ${text.ifEmpty { "not yet" }}${if (said == null) "" else ". $said"}", enabled = closing != null || morning != null) {
             Column(Modifier.page(20.dp)) {
                 Rule(modifier = Modifier.alpha(if (broke) 0f else 1f))
                 Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Label(day.shortName, 18, Modifier.widthIn(min = 46.dp))
-                    OneLine(text, 31.dp.fixed, weight = if (closing != null) Bold else Regular, tracking = -0.032f)
+                    Ink(if (broke) LocalSurface.current.mark else LocalInk.current) { OneLine(text, 31.dp.fixed, weight = if (closing != null) Bold else Regular, tracking = -0.032f) }
                 }
                 if (said != null) Label(said, 17, Modifier.padding(bottom = 12.dp))
             }

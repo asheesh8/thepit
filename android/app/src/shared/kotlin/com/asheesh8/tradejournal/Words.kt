@@ -110,7 +110,7 @@ class SentenceLayout private constructor(val size: Float, val words: List<Word>,
 @Composable
 fun SentenceView(phrases: List<Phrase>, largest: Float, modifier: Modifier = Modifier, scrolls: Boolean = false, change: ((Step) -> Unit)? = null) {
     val ruler = rememberRuler()
-    val ink = LocalInk.current
+    val mark = LocalSurface.current.mark
     val answered = Step.entries.filter { step -> phrases.any { it.answers == step } }
     BoxWithConstraints(modifier.testTag("sentence").clearAndSetSemantics {
         contentDescription = phrases.spoken
@@ -141,7 +141,7 @@ fun SentenceView(phrases: List<Phrase>, largest: Float, modifier: Modifier = Mod
                         if (word.phrase.isBlank) {
                             // A blank alone on its line sits up close to the words it finishes.
                             val lift = if (word.x == 0f && word.y > 0) size * 0.3f else 0f
-                            Box(Modifier.offset(word.x.dp, (word.y + box + size * 1.025f - 1 - lift).dp).size(word.width.dp, 4.dp).background(ink))
+                            Box(Modifier.offset(word.x.dp, (word.y + box + size * 1.025f - 1 - lift).dp).size(word.width.dp, 4.dp).background(mark))
                         } else {
                             BasicText(
                                 word.text, Modifier.offset(word.x.dp, (word.y + box).dp).wrapContentSize(Alignment.TopStart, unbounded = true),
@@ -172,12 +172,14 @@ fun Statement(text: String, size: Float) {
  * Lines sit closer than the font's own line box, which is too open for sizes above 20.
  */
 @Composable
-fun Words(phrases: List<Phrase>, size: Int, modifier: Modifier = Modifier, heading: Boolean = false) {
+fun Words(phrases: List<Phrase>, size: Int, modifier: Modifier = Modifier, heading: Boolean = false, /** The words that say what went wrong. */ stands: Phrase? = null) {
     // Big words are already big, so they grow less than small ones at the largest text settings.
     val scaled = minOf(size * LocalDensity.current.fontScale, size * (if (size >= 42) 1.15f else if (size >= 30) 1.35f else 2f))
-    val words = remember(phrases, size) { phrases.flatMap { phrase -> (if (size > 44) phrase.text else phrase.text.glued).split(" ").filter { it.isNotEmpty() }.map { it to phrase.bold } } }
+    val mark = LocalSurface.current.mark
+    val ink = LocalInk.current
+    val words = remember(phrases, size, stands, ink, mark) { phrases.flatMap { phrase -> (if (size > 44) phrase.text else phrase.text.glued).split(" ").filter { it.isNotEmpty() }.map { Triple(it, phrase.bold, if (phrase == stands) mark else ink) } } }
     Layout({
-        for ((word, bold) in words) OneLine(word, scaled.dp.fixed, weight = if (bold) Bold else Regular, tracking = if (scaled > 24) TRACKING else -0.01f, smallest = 0.5f)
+        for ((word, bold, color) in words) Ink(color) { OneLine(word, scaled.dp.fixed, weight = if (bold) Bold else Regular, tracking = if (scaled > 24) TRACKING else -0.01f, smallest = 0.5f) }
     }, modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = phrases.spoken }) { measurables, constraints ->
         val line = (scaled * 1.08f).dp.toPx()
         val space = (scaled * 0.2f).dp.toPx()

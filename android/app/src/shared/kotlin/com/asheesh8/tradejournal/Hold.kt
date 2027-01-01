@@ -43,7 +43,7 @@ import com.asheesh8.tradejournal.rules.Step
 /** [surface] rises from the bottom of the page, and words take its color where it reaches them. Everything inside has to be drawn in one color. */
 fun Modifier.flooded(surface: Surface, amount: () -> Float) = drawWithContent {
     val edge = size.height * (1 - amount().coerceIn(0f, 1f))
-    drawRect(Look.page.back)
+    drawRect(Look.onPaper.back)
     clipRect(bottom = edge) { this@drawWithContent.drawContent() }
     if (edge < size.height) clipRect(top = edge) {
         drawRect(surface.back, Offset(0f, edge), Size(size.width, size.height - edge))
@@ -73,8 +73,8 @@ fun HoldPage(
         if (!still) rise.animateTo(if (holding) 1f else 0f, if (holding) tween(HOLD_MILLIS.toInt(), easing = LinearEasing) else tween(200))
     }
     fun finish() { feel.performHapticFeedback(HapticFeedbackType.LongPress); done() }
-    Column(Modifier.fillMaxSize().background(Look.signed.back)) {
-        Column(Modifier.fillMaxWidth().weight(1f).flooded(Look.signed) { rise.value }.belowClock()) {
+    Column(Modifier.fillMaxSize().background(Look.onMark.back)) {
+        Column(Modifier.fillMaxWidth().weight(1f).flooded(Look.onMark) { rise.value }.belowClock()) {
             top()
             SentenceView(phrases, largest, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp), scrolls = true, change = change)
             // For anyone who can't hold.
@@ -86,6 +86,6 @@ fun HoldPage(
                 .held(HOLD_MILLIS, { now -> if (holding && !now) letGo = true; holding = now }, ::finish)
                 .clearAndSetSemantics { role = Role.Button; contentDescription = says; onClick { finish(); true } },
             Alignment.Center,
-        ) { On(Look.signed) { OneLine(if (holding) "Keep holding" else label, 30.dp.fixed) } }
+        ) { On(Look.onMark) { OneLine(if (holding) "Keep holding" else label, 30.dp.fixed) } }
     }
 }

@@ -178,14 +178,14 @@ fun CloseView(day: TradingDay) {
 fun DayView(day: TradingDay) {
     val pit = LocalPit.current
     LocalPlatform.current.Back(true) { pit.page = Page.Tabs }
-    Column(Modifier.fillMaxSize().background(Look.page.back).belowClock()) {
+    Column(Modifier.fillMaxSize().background(Look.onPaper.back).belowClock()) {
         TopBar("${day.name}, ${day.short}") { Small("Done") { pit.page = Page.Tabs } }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val tall = maxHeight
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Half("What I said", pit.checkIn(day)?.said ?: listOf(app("I"), mine("didn’t check in.")))
                 // The color carries on to the bottom, however short the day was.
-                On(Look.marked) { Half("What I did", did(pit, day), Modifier.background(Look.marked.back).heightIn(min = tall).padding(bottom = bottomSpace())) }
+                On(Look.onBroke) { Half("What I did", did(pit, day), Modifier.background(Look.onBroke.back).heightIn(min = tall).padding(bottom = bottomSpace())) }
             }
         }
     }

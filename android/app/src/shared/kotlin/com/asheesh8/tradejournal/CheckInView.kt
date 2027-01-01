@@ -110,7 +110,7 @@ fun CheckInView(note: String?) {
         return
     }
 
-    Column(Modifier.fillMaxSize().background(Look.page.back).belowClock()) {
+    Column(Modifier.fillMaxSize().background(Look.onPaper.back).belowClock()) {
         if (step == null) {
             TopBar(checkIn.day.name) { Small("Cancel") { at = at.copy(choosing = false) } }
             SentenceView(checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true, change = { change(it) })
@@ -186,8 +186,8 @@ private fun Reply(text: String, button: String, action: () -> Unit, keepGoing: (
 }
 
 @Composable
-private fun Signed(checkIn: CheckIn, done: () -> Unit) = On(Look.signed) {
-    Column(Modifier.fillMaxSize().background(Look.signed.back).belowClock()) {
+private fun Signed(checkIn: CheckIn, done: () -> Unit) = On(Look.onMark) {
+    Column(Modifier.fillMaxSize().background(Look.onMark.back).belowClock()) {
         TopBar("Signed ${checkIn.day.name}, ${LocalPlatform.current.time(checkIn.signedAt!!)}")
         SentenceView(checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp), scrolls = true)
         // The same height as the page they signed, so the words stay where they were.
