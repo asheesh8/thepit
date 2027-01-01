@@ -143,7 +143,7 @@ struct TodayView: View {
     private var closed: some View {
         let closing = pit.ledger.closing(pit.day), trades = pit.ledger.trades(on: pit.day)
         var words: [Phrase] = [.app("I didn’t trade, and I"), .mine("kept my limits.")]
-        if let closing, closing.traded { words = [.app("I traded \(max(1, trades.count).times) and")] + closing.result + trades.outsidePlan }
+        if let closing, closing.traded { words = [.app(trades.isEmpty ? "I traded and" : "I traded \(trades.count.times) and")] + closing.result + trades.outsidePlan }
         return Screen {
             TopBar(left: pit.day.name) { signed }
         } content: {
@@ -298,6 +298,8 @@ struct StoppedView: View {
             ? [.app("I’ve lost"), .mine(abs(state.net).dollars), .app("in"), .mine(state.count.of("trade") + ".")]
             : [.app("I’ve taken"), .mine(state.count.of("trade") + ".")]
         switch why {
+        case .loss where state.nearest == .daily:
+            return [.app("\(state.account?.name ?? "The account") reached"), .mine("the firm’s daily limit."), .app("It opens again next session.")] + result
         case .loss where state.net > state.low:
             return [.app("I said I’d stop at"), .mine(stop + "."), .app("I was down"), .mine(abs(state.low).dollars + ","), .app("and winning some back doesn’t reopen the day.")]
         case .loss, .trades: return [.app("I said I’d stop at"), .mine(stop + ".")] + result
