@@ -27,9 +27,9 @@ struct MyPage: View {
                             if let person { Hair(); MyPlanCount(person: person) }
                         }
                         Block {
-                            WhyAndBadgesRows()
-                            Hair()
                             BlockRow(name: "My posts") { pit.floor.open(.myPosts) }
+                            Hair()
+                            WhyAndBadgesRows()
                         }
                     }
                 }
