@@ -1,7 +1,8 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { findOrCreateDm } from '../lib/directMessages'
 import useRoomRealtime from '../hooks/useRoomRealtime'
 import useRingtone from '../hooks/useRingtone'
 import { useCall } from '../contexts/CallContext'
@@ -33,10 +34,6 @@ function GroupIcon({ size = 38 }) {
       flexShrink: 0, fontFamily: 'Bebas Neue', fontSize: `${Math.round(size * 0.42)}px`, color: 'var(--red)',
     }}>#</div>
   )
-}
-
-function dmTitleFor(a, b) {
-  return `DM:${[a, b].sort().join(':')}`
 }
 
 function uniqueIds(ids) {
@@ -77,7 +74,8 @@ export default function Rooms({ session }) {
     dialingRoomId === selectedId
   )
 
-  useRingtone(!!incomingCall && !callActive, incomingCall ? `incoming:${incomingCall.roomId || selectedId}` : 'incoming-room')
+  const isRinging = !!incomingCall && incomingCall.roomId === selectedId && !callActive
+  useRingtone(isRinging, isRinging ? `incoming:${selectedId}` : 'incoming-room')
   useRingtone(isCalling, selectedId ? `outgoing:${selectedId}` : 'outgoing-room')
 
   useEffect(() => {
@@ -85,15 +83,16 @@ export default function Rooms({ session }) {
     setDialingRoomId(null)
   }, [rtc.remoteStreams.length])
 
+  const incomingTitleRef = useRef('Someone is calling')
   const { participants, sendSignal, broadcastRefresh } = useRoomRealtime({
     roomId: selectedId,
     userId: session.user.id,
     onSignal: signal => {
       if (signal?.kind === 'call-invite' && signal.from !== session.user.id) {
-        setIncomingCall(signal)
+        setIncomingCall({ roomId: selectedId })
         showDeviceNotification({
-          title: `${signal.callerName || 'Someone'} is calling`,
-          body: signal.title || 'Tap to join the call',
+          title: incomingTitleRef.current,
+          body: 'Tap to join the call',
           tag: `call-${selectedId}`,
           url: `/rooms/${selectedId}`,
           type: 'call',
@@ -114,6 +113,9 @@ export default function Rooms({ session }) {
     ? (selectedRoom.room_type === 'dm' ? `@${dmPeer?.username || 'trader'}` : (selectedRoom.title || 'Group'))
     : (selectedThread?.room_type === 'dm' ? `@${selectedThread?.other?.username || '...'}` : (selectedThread?.title || '...'))
   const isDm = (selectedRoom ?? selectedThread)?.room_type === 'dm'
+  // Names come from our own records, never from the invite itself.
+  const incomingTitle = isDm ? `${chatTitle} is calling` : `Call in ${chatTitle}`
+  useEffect(() => { incomingTitleRef.current = incomingTitle }, [incomingTitle])
 
   useEffect(() => {
     const openId = location.state?.openId
@@ -330,25 +332,11 @@ export default function Rooms({ session }) {
 
   const openDm = async (peer) => {
     if (!peer?.id) return
-    const title = dmTitleFor(session.user.id, peer.id)
     setError('')
-    const { data: existing, error: existingError } = await supabase.from('live_rooms').select('id').eq('title', title).eq('room_type', 'dm').maybeSingle()
-    if (existingError) {
-      setError(existingError.message)
+    const { id, error: dmError } = await findOrCreateDm(session.user.id, peer)
+    if (dmError) {
+      setError(dmError.message)
       return
-    }
-    let id = existing?.id
-    if (!id) {
-      const { data, error: insertError } = await supabase.from('live_rooms').insert({
-        title, room_type: 'dm', is_public: false, room_password: '',
-        host_id: session.user.id, dm_peer_id: peer.id, status: 'live',
-        agenda: `Direct message with @${peer.username}`,
-      }).select('id').single()
-      if (insertError) {
-        setError(insertError.message)
-        return
-      }
-      id = data?.id
     }
     if (id) { await loadAll(); selectThread(id) }
     setShowNewDm(false)
@@ -392,12 +380,10 @@ export default function Rooms({ session }) {
       : []  // group peer IDs would require a separate query; handled by DB message notification
     for (const peerId of peerIds) {
       try {
-        const peerCh = supabase.channel(`user-calls-${peerId}`)
-        await new Promise(resolve => {
-          const t = setTimeout(resolve, 3000)
-          peerCh.subscribe(status => { if (status === 'SUBSCRIBED') { clearTimeout(t); resolve() } })
-        })
-        await peerCh.send({ type: 'broadcast', event: 'call-invite', payload: invitePayload })
+        // Sent without joining: only the peer can listen on their own channel.
+        const peerCh = supabase.channel(`user-calls-${peerId}`, { config: { private: true } })
+        const sent = await peerCh.httpSend('call-invite', invitePayload)
+        if (!sent.success) console.warn('Could not send peer call notification', sent.error)
         supabase.removeChannel(peerCh)
       } catch (e) {
         console.warn('Could not send peer call notification', e)
@@ -597,12 +583,12 @@ export default function Rooms({ session }) {
         )}
       </main>
 
-      {incomingCall && !callActive && (
+      {isRinging && (
         <div className="incoming-call-banner">
           <div>
             <div className="incoming-call-kicker">INCOMING CALL</div>
-            <div className="incoming-call-title">{incomingCall.callerName || 'Someone'} is calling</div>
-            <div className="incoming-call-room">{incomingCall.title || chatTitle}</div>
+            <div className="incoming-call-title">{incomingTitle}</div>
+            <div className="incoming-call-room">{chatTitle}</div>
           </div>
           <div className="incoming-call-actions">
             <button className="btn" onClick={() => setIncomingCall(null)}>DECLINE</button>

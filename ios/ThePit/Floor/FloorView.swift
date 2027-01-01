@@ -20,47 +20,21 @@ struct FloorView: View {
         }
         .overlay(alignment: .top) { Trouble() }
         .task(id: floor.home?.isOpen) { await floor.enter() }
-        .onAppear { floor.isShowingChats = chats }
     }
 
     private var pages: some View {
         let path = pit.floor.path
         return ZStack {
             GeometryReader { screen in Group { if chats { ChatsPage() } else { FeedPage() } }.fitted(to: screen.size) }.accessibilityHidden(!path.isEmpty).allowsHitTesting(path.isEmpty)
-            ForEach(path) { stop in
-                let top = stop.id == path.last?.id
-                Arriving(stop: stop) {
-                    GeometryReader { screen in page(stop.page).fitted(to: screen.size) }
-                }
-                .accessibilityHidden(!top)
-                .allowsHitTesting(top)
-            }
+            FloorStops(path: path)
         }
         .foregroundStyle(Color.ink)
         .background(Color.paper.ignoresSafeArea())
     }
-
-    @ViewBuilder private func page(_ page: FloorPage) -> some View {
-        switch page {
-        case .item(let ref): ItemPage(ref: ref)
-        case .callOut(let trade, let name): CallOutPage(trade: trade, name: name)
-        case .person(let id): PersonPage(id: id)
-        case .people: PeoplePage()
-        case .me: MyPage()
-        case .editMe: EditMyPage()
-        case .myPosts: MyPostsPage()
-        case .seen: if let me = pit.floor.me { PersonPage(id: me.id) }
-        case .chat(let id): ChatView(id: id)
-        case .newChat: NewChatPage()
-        case .write: WritePage()
-        case .share(let id): SharePage(id: id)
-        case .report(let what): ReportPage(what: what)
-        }
-    }
 }
 
 /// Something didn't work. It comes down from the top, says so, and goes.
-private struct Trouble: View {
+struct Trouble: View {
     @Environment(Pit.self) private var pit
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -129,7 +103,7 @@ private struct Waiting: View {
 }
 
 /// Signed once, the same way as the morning check-in.
-private struct RulesPage: View {
+struct RulesPage: View {
     @Environment(Pit.self) private var pit
     var body: some View {
         HoldPage(left: "The Floor", phrases: [
@@ -151,8 +125,9 @@ private struct FeedPage: View {
         let floor = pit.floor
         VStack(spacing: 0) {
             TitleBar(title: "Floor", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
-                Button { floor.open(.people) } label: { Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                Button { floor.open(.people) } label: { SymbolPicture(symbol: .find).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(Pressed()).accessibilityLabel("Find someone")
+                NoticesBell()
                 MyPhoto()
             }
             scopes
@@ -198,7 +173,10 @@ private struct ChatsPage: View {
     var body: some View {
         let floor = pit.floor
         VStack(spacing: 0) {
-            TitleBar(title: "Chats", note: floor.home?.isPretend == true ? "Made-up people" : nil) { MyPhoto() }
+            TitleBar(title: "Chats", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
+                NoticesBell()
+                MyPhoto()
+            }
             Hair()
             ZStack(alignment: .bottom) {
                 ChatList().frame(maxHeight: .infinity)

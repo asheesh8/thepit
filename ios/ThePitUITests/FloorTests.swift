@@ -51,6 +51,9 @@ final class FloorTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 6), "No field: \(name)", file: file, line: line)
         field.tap()
         field.typeText(text)
+        // A new simulator puts an introduction over its keyboard once, and it gets in the way of the next page.
+        let introduction = app.buttons["Continue"]
+        if introduction.exists { introduction.tap() }
     }
 
     func testReadingAndReplying() {
@@ -67,10 +70,10 @@ final class FloorTests: XCTestCase {
         tap("Call it out"); says("I call this"); shot("73f-call-out")
         tap("a good loss"); write("You knew it.", in: "Because"); shot("74f-because"); tap("Say it")
         says("You knew it."); shot("75f-called")
-        tap("Reply"); write("See you at the open.", in: "What do you want to say?"); app.buttons.matching(NSPredicate(format: "label == 'Reply'")).allElementsBoundByIndex.last!.tap()
+        tap("Reply"); write("See you at the open.", in: "What do you want to say?"); shot("75g-reply-typed"); tap("Reply")
         says("See you at the open."); shot("76f-replied")
         back(); says("4 replies"); shot("77f-back")
-        tap("Props 4"); says("Props 5")
+        tap("Props, 4"); says("Props, 5, given"); shot("77g-props")
     }
 
     func testPosting() {
@@ -88,7 +91,7 @@ final class FloorTests: XCTestCase {
 
     func testSharingATrade() {
         launch()
-        tap("tab Journal"); tap("Trades"); open("$75"); tap("Share on the Floor")
+        tap("tab Journal"); tap("Trades"); open("$75"); tap("Share it")
         says("Everyone on the Floor will see this"); shot("81f-share"); tap("Share it")
         says("No replies yet"); says("I lost $75"); shot("81g-shared")
         more("Stop sharing"); tap("Stop sharing")
@@ -99,17 +102,66 @@ final class FloorTests: XCTestCase {
         launch()
         tap("tab Floor"); tap("Find someone"); says("lena_es"); shot("82f-people")
         open("lena_es"); says("12 of 13"); shot("83f-person")
+        tap("Message"); says("Once I follow back, we can chat"); shot("83g-why-not")
         tap("Follow back"); says("Following"); says("Message"); shot("84f-followed")
         more("Block"); tap("Block lena_es"); says("is blocked"); shot("85f-blocked")
         back(); gone("lena_es"); back(); gone("lena_es")
         tap("My page"); says("shared trades stuck to the plan"); shot("86f-me")
-        tap("My posts"); says("Waited for the London high"); shot("86i-my-posts"); back()
-        open("me_trading, "); says("What I trade"); shot("86g-edit")
-        tap("See it as others do"); says("2 of 3 stuck to the plan"); shot("86h-as-others"); back()
+        tap("My posts"); says("Shared a trade"); says("Waited for the London high"); shot("86i-my-posts"); back()
+        open("me_trading, "); says("Edit my page"); says("What I trade"); shot("86g-edit")
+        tap("See it as others do"); says("How others see my page"); says("2 of 3 stuck to the plan"); shot("86h-as-others"); back()
         open("About me"); write("Sweeps only.", in: "How I trade, in a line or two"); shot("87f-about")
         tap("Keep it"); says("Sweeps only."); back(); says("shared trades stuck to the plan")
         tap("Settings"); tap("My account and data"); tap("People I blocked"); says("lena_es"); shot("86j-blocked")
         tap("Unblock"); says("I haven’t blocked anyone."); back(); back(); back(); says("shared trades stuck to the plan")
+    }
+
+    /// My page opens over any tab and goes back to it.
+    func testMyPageOverToday() {
+        launch("-my-page")
+        says("shared trades stuck to the plan")
+        XCTAssertTrue(app.buttons["tab Today"].firstMatch.isSelected, "It stays on the tab it was opened from")
+        tap("My posts")
+        says("Waited for the London high")
+        back()
+        open("Badges")
+        tap("Back to My page")
+        tap("Settings")
+        tap("Back to My page")
+        shot("86k-me-over-today")
+        tap("Back to Today")
+        gone("stuck to the plan")
+    }
+
+    func testMyPageSignedOut() {
+        app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed", "-server", "-my-page"]
+        app.launch()
+        says("My ThePit account")
+        says("Why I trade")
+        says("Badges")
+        shot("86l-me-signed-out")
+        open("My ThePit account")
+        tap("Back to My page")
+        tap("Back to Today")
+        gone("My ThePit account")
+    }
+
+    /// A strategy opened from someone's page goes back there, not to the list under Journal.
+    func testStrategiesOnAPage() {
+        launch("-server", "-in")
+        tap("tab Floor")
+        tap("Find someone")
+        open("lena_es")
+        open("Strategies")
+        says("lena_es’s strategies")
+        shot("85g-strategies")
+        open("Silver bullet")
+        says("a fair value gap between 10 and 11")
+        shot("85h-strategy")
+        back()
+        says("lena_es’s strategies")
+        back()
+        says("12 of 13")
     }
 
     func testFollowingNobody() {
@@ -123,6 +175,11 @@ final class FloorTests: XCTestCase {
 
     func testChats() {
         launch()
+        // Known from the moment the app opens, before the Floor or Chats has been.
+        let chats = app.buttons["tab Chats"]
+        let isMarked = expectation(for: NSPredicate(format: "value == 'New messages'"), evaluatedWith: chats)
+        XCTAssertEqual(XCTWaiter().wait(for: [isMarked], timeout: 6), .completed, "No red square on Chats")
+        shot("87k-new-on-today")
         tap("tab Floor"); tap("Chats"); says("NY open crew"); shot("88f-chats")
         open("marcus,"); says("holding you to that"); shot("89f-chat")
         write("It swept.", in: "Message marcus"); tap("Send"); shot("90f-sending", after: 0.05)

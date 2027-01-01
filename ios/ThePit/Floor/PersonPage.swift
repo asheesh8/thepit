@@ -10,6 +10,7 @@ struct PersonPage: View {
     @State private var gone = false
     @State private var asking = false
     @State private var working = false
+    @State private var strategyCount = 0
 
     /// My own page, to look at the way others see it.
     private var mine: Bool { id == pit.floor.me?.id }
@@ -17,7 +18,7 @@ struct PersonPage: View {
     var body: some View {
         let floor = pit.floor
         VStack(spacing: 0) {
-            FloorBar(more: person?.blocked == false && !mine) {
+            FloorBar(title: mine ? "How others see my page" : nil, more: person?.blocked == false && !mine) {
                 if let person {
                     Button("Report") { floor.open(.report(Reported(.person, id, by: id, name: person.name))) }
                     Button("Block", role: .destructive) { asking = true }
@@ -35,8 +36,13 @@ struct PersonPage: View {
                                 if !mine { Hair(); reaching(person) }
                             }
                         }
+                        if !person.blocked {
+                            PersonDetailsBlock(person: person)
+                            if strategyCount > 0 { strategiesRow(person) }
+                        }
                         if person.blocked { ForEach(floor.groups(with: id)) { group(in: $0) } } else if let refs {
-                            Shared(refs: refs)
+                            if !refs.isEmpty { BlockTitle(title: "Posts") }
+                            OnePersonsPosts(refs: refs)
                         }
                     }
                 }
@@ -47,13 +53,24 @@ struct PersonPage: View {
             FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() } }
+        // Without a connection the page already says so, and without these it only says less.
+        .task { try? await floor.profileDetails.load(id) }
+        .task { await countStrategies() }
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
             if let person {
                 Button("Block \(person.name)", role: .destructive) {
-                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); Task { await floor.loadChats() } }
+                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); pit.calls.shut(out: id); Task { await floor.loadChats() } }
                 }
             }
         } message: { Text("After a block, neither of you sees what the other writes. They aren’t told. You both stay in the groups you share until one of you leaves.") }
+    }
+
+    private func strategiesRow(_ person: FloorPerson) -> some View {
+        Block {
+            BlockRow(name: "Strategies", value: "\(strategyCount) shared") {
+                pit.floor.open(.strategies(of: id, name: person.name))
+            }
+        }
     }
 
     /// Follow and Message, always both, so it is clear that one leads to the other.
@@ -64,7 +81,10 @@ struct PersonPage: View {
                 act { try await $0.follow(id, on: on) } change: { $0.following = on; $0.followers = ($0.followers ?? 0) + (on ? 1 : -1) }
             }
             Color.line.frame(width: 1, height: 48).accessibilityHidden(true)
-            FillButton(label: "Message", on: person.canWrite, paper: .card, size: 17, height: 56, wide: true, selected: false, edge: false) {
+            FillButton(
+                label: "Message", symbol: .reply,
+                on: person.canWrite, paper: .card, size: 17, height: 56, wide: true, selected: false, edge: false
+            ) {
                 // Dimmed, but a tap still says why.
                 if person.canWrite { message() } else { pit.floor.problem = closed(person) }
             }
@@ -116,6 +136,13 @@ struct PersonPage: View {
             withAnimation(.settle) { person = found; gone = found == nil; refs = new.map(\.ref) }
             if found?.blocked == true { await pit.floor.loadChats() }
         }
+    }
+
+    /// Without an answer the row isn't there, and the rest of the page still reads.
+    private func countStrategies() async {
+        guard pit.sync.isOn else { return }
+        let shared = try? await Playbook.shared(by: id, pit.sync.trader)
+        withAnimation(.settle) { strategyCount = shared?.count ?? 0 }
     }
 
     private func act(_ work: @escaping (FloorHome) async throws -> Void, change: @escaping (inout FloorPerson) -> Void) {
@@ -184,13 +211,18 @@ private struct PlanLine: View {
     }
 }
 
-/// What someone shared, newest first.
-struct Shared: View {
+/// What one person shared, newest first. The page says whose it is, so the posts don't.
+struct OnePersonsPosts: View {
     let refs: [FloorItem.Ref]
     @Environment(Pit.self) private var pit
+
     var body: some View {
-        BlockTitle(title: refs.isEmpty ? "No posts yet" : "Posts")
-        LazyVStack(spacing: 12) { ForEach(refs, id: \.self) { ref in if let item = pit.floor.items[ref] { FloorRow(item: item) } } }
+        if refs.isEmpty { BlockTitle(title: "No posts yet") }
+        LazyVStack(spacing: 12) {
+            ForEach(refs, id: \.self) { ref in
+                if let item = pit.floor.items[ref] { FloorRow(item: item, showsPerson: false) }
+            }
+        }
     }
 }
 
@@ -246,7 +278,7 @@ struct PeoplePage: View {
         VStack(spacing: 0) {
             BackBar(to: pit.floor.under(pit.floor.path.last { $0.page == .people }), back: leave) {}.modifier(Settles(by: 0))
             HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).accessibilityHidden(true)
+                SymbolPicture(symbol: .find, grows: true)
                 TextField("", text: $search, prompt: Text("Find someone by name").foregroundStyle(Color.soft))
                     .font(.custom(PitFont.regular, size: 19, relativeTo: .body)).tint(.mark).submitLabel(.search)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityLabel("Their name")

@@ -4,7 +4,7 @@ import SwiftUI
 struct TestingPage: View {
     let id: UUID
     @Environment(Pit.self) private var pit
-    private enum Step { case board, market, otherMarket, risk, amount }
+    private enum Step { case board, side, market, otherMarket, risk, amount }
     @State private var step: Step?
     @State private var market = ""
     @State private var digits = ""
@@ -16,6 +16,17 @@ struct TestingPage: View {
         let name = strategy?.name ?? ""
         switch step ?? (desk == nil ? .market : .board) {
         case .board: board(name)
+        case .side:
+            Asking(left: name, cancel: leave, phrases: [.app("I’m testing it"), .blank], largest: 84) {
+                Tray(question: "Which way?") {
+                    Answer(label: "long", size: 40, height: 62) { change(to: .long) }
+                    Answer(label: "short", size: 40, height: 62) { change(to: .short) }
+                    Answer(label: "on another chart, or with another 1R", size: 24, height: 52) {
+                        digits = ""
+                        go(.market)
+                    }
+                }
+            }
         case .market, .otherMarket:
             Asking(left: name, cancel: leave, phrases: [.app("I’m testing"), .mine(name), .app("on"), .blank], largest: 64) {
                 if step == .otherMarket {
@@ -72,28 +83,27 @@ struct TestingPage: View {
     }
     private func other(_ sign: Double) { pit.playbook.log(dollars: sign * Double(number!), for: id); digits = ""; go(.board) }
 
+    private func change(to side: Trade.Side) {
+        guard var changed = desk else { return }
+        changed.side = side
+        pit.playbook.set(desk: changed, for: id)
+        go(.board)
+    }
+
     // MARK: The board
 
     private func board(_ name: String) -> some View {
-        let tests = pit.playbook.tests(of: id), tally = Score(tests)
+        let tests = pit.playbook.tests(of: id)
         return GeometryReader { screen in
             VStack(spacing: 0) {
                 BackBar(to: name, back: { pit.open(.strategy(id)) }) {
-                    Button("Write it up") { pit.open(.writeUp(id)) }.buttonStyle(Reach(.trailing)).disabled(tests.isEmpty).opacity(tests.isEmpty ? 0.4 : 1)
+                    Button("Undo") { undo(tests) }
+                        .buttonStyle(Reach(.trailing))
+                        .disabled(tests.isEmpty)
+                        .opacity(tests.isEmpty ? 0.4 : 1)
                 }
-                PlaybookTitle(name: "Testing")
-                PlaybookGround {
-                    Block {
-                        FactsRow([Fact(name: "Tests", value: "\(tally.all)"), Fact(name: "Won", value: "\(tally.won)"), Fact(name: "Net", value: tests.isEmpty ? "0R" : tally.sum)])
-                    }
-                    if 1..<Score.enough ~= tally.all { PlaybookNote(text: "Under \(Score.enough), luck does most of the talking.") }
-                    if !tests.isEmpty { results(tests) }
-                    if let desk { Block { BlockRow(name: "\(desk.market). 1R is \(desk.risk.dollars).", value: "Change") { market = desk.market; digits = ""; go(.market) } } }
-                }
-                // A tap changes the count and adds a box, so both fade instead of snapping.
-                .animation(.easeOut(duration: 0.25), value: tests.count)
-                .modifier(Arrives(part: .page))
-                if let desk { buttons(desk, tests) }
+                TestingResult(tests: tests)
+                if let desk { buttons(desk) }
             }
             .fitted(to: screen.size)
         }
@@ -102,45 +112,73 @@ struct TestingPage: View {
         .sensoryFeedback(.selection, trigger: tests.count)
     }
 
-    private func results(_ tests: [TestTrade]) -> some View {
-        Block {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Last ones, newest first").font(.pitLabel(13)).foregroundStyle(Color.soft)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 50), spacing: 6)], alignment: .leading, spacing: 6) {
-                    ForEach(tests.prefix(60)) { test in
-                        Button { pit.open(.test(test.id)) } label: {
-                            Text(test.short).font(.pitBold(16)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 3)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1) }
-                                // A note on it shows as a line along the bottom.
-                                .overlay(alignment: .bottom) { if !test.note.isEmpty { Color.ink.frame(height: 3) } }
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(Pressed())
-                        .accessibilityLabel("Test, \(test.short), \(test.side.rawValue) \(test.market)")
-                    }
+    private func buttons(_ desk: Playbook.Desk) -> some View {
+        Tray(question: "What did the next one do?") {
+            AnswerGrid(rows: [
+                [result("Lost 1R", -1), result("Even", 0), result("Made 1R", 1)],
+                [result("Made 2R", 2), result("Made 3R", 3), otherResult],
+            ])
+            Button { change(desk) } label: {
+                HStack(spacing: 12) {
+                    MarketTile(market: desk.market, size: 28)
+                    Text("\(desk.side.rawValue.capitalized) \(desk.market), 1R is \(desk.risk.dollars)")
+                    Spacer(minLength: 0)
+                    Text("Change").underline()
                 }
+                .font(.pitLabel(17))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(minHeight: 50)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 13)
+            .buttonStyle(Pressed())
         }
     }
 
-    private func buttons(_ desk: Playbook.Desk, _ tests: [TestTrade]) -> some View {
-        Tray(question: "Scroll an old chart back, find the setup, tap what it did.") {
-            AnswerGrid(rows: [[Trade.Side.long, .short].map { side in
-                AnswerGrid.Choice(label: side.rawValue.capitalized, on: desk.side == side) { var new = desk; new.side = side; pit.playbook.set(desk: new, for: id) }
-            }], size: 19, height: 46)
-            .padding(.bottom, 10)
-            AnswerGrid(rows: [[result("Lost 1R", -1), result("Even", 0), .init(label: "Other") { digits = ""; go(.amount) }],
-                              [result("Made 1R", 1), result("Made 2R", 2), result("Made 3R", 3)]])
-            Button { if let last = tests.first { pit.playbook.remove(test: last.id) } } label: {
-                Text("Undo the last one").underline().font(.pitButton(17)).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
-            }
-            .buttonStyle(Pressed()).disabled(tests.isEmpty).opacity(tests.isEmpty ? 0.4 : 1)
+    private var otherResult: AnswerGrid.Choice {
+        AnswerGrid.Choice(label: "Other") {
+            digits = ""
+            go(.amount)
         }
     }
 
-    private func result(_ label: String, _ multiple: Double) -> AnswerGrid.Choice { .init(label: label) { pit.playbook.log(multiple, for: id) } }
+    private func result(_ label: String, _ multiple: Double) -> AnswerGrid.Choice {
+        AnswerGrid.Choice(label: label) { pit.playbook.log(multiple, for: id) }
+    }
+
+    private func change(_ desk: Playbook.Desk) {
+        market = desk.market
+        go(.side)
+    }
+
+    private func undo(_ tests: [TestTrade]) {
+        guard let last = tests.first else { return }
+        pit.playbook.remove(test: last.id)
+    }
+}
+
+/// What the tests add up to so far, as the one thing on the page.
+private struct TestingResult: View {
+    let tests: [TestTrade]
+    @Environment(\.pitWidth) private var width
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            BigNumber(text: tests.isEmpty ? "0R" : Score(tests).sum, size: 112, width: width)
+            if tests.isEmpty {
+                Words([.app("Scroll an old chart back until you find the setup.")], size: 23)
+            } else {
+                Words([.app("after"), .mine(tests.count.of("test")), .app("on old charts")], size: 23)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentTransition(.opacity)
+        // A tap changes the number, so it fades instead of snapping.
+        .animation(.easeOut(duration: 0.25), value: tests.count)
+        .padding(.horizontal, 24)
+        .padding(.top, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .modifier(Arrives(part: .page))
+    }
 }
 
 extension TestTrade {
@@ -160,7 +198,7 @@ struct TestPage: View {
     var body: some View {
         if let test = pit.playbook.book.tests.first(where: { $0.id == id }) {
             Screen {
-                BackBar(to: "Testing", back: { leave(test) }) { MoreMenu { Button("Remove", role: .destructive) { leave(test); pit.playbook.remove(test: id) } } }
+                BackBar(to: "Trades and tests", back: { leave(test) }) { MoreMenu { Button("Remove", role: .destructive) { leave(test); pit.playbook.remove(test: id) } } }
                 PlaybookTitle(name: "One test", note: "On an old chart. It isn’t in my log.")
             } content: {
                 PlaybookGround {
@@ -193,7 +231,7 @@ struct TestPage: View {
         return [Fact(name: "Result", value: test.short), Fact(name: "Trade", value: "\(test.side.rawValue.capitalized) \(test.market)"), Fact(name: "In dollars", value: dollars ?? "–")]
     }
 
-    private func leave(_ test: TestTrade) { if let id = test.strategy { pit.open(.testing(id)) } else { pit.show(.strategies) } }
+    private func leave(_ test: TestTrade) { if let id = test.strategy { pit.open(.record(id)) } else { pit.show(.strategies) } }
 }
 
 // MARK: Write-ups
@@ -216,7 +254,7 @@ struct WriteUpPage: View {
     var body: some View {
         let count = pit.playbook.fresh(id).count
         let before = (0..<step).flatMap { i -> [Phrase] in texts[i].isEmpty ? [] : [.app(starts[i]), .mine(texts[i].ended)] }
-        Asking(left: pit.playbook.strategy(id)?.name ?? "", back: step == 0 ? nil : { pit.motion.move(); step -= 1 }, cancel: { pit.open(.testing(id)) },
+        Asking(left: pit.playbook.strategy(id)?.name ?? "", back: step == 0 ? nil : { pit.motion.move(); step -= 1 }, cancel: { pit.open(.record(id)) },
                phrases: [.app("In"), .mine(count.of("test"))] + before + [.app(starts[step]), .blank], largest: step == 0 ? 76 : 46) {
             Tray(question: questions[step]) {
                 Typing(label: "In my words", text: $texts[step], ideas: ideas[step]).id(step)
@@ -243,12 +281,12 @@ struct TaughtPage: View {
     @Environment(Pit.self) private var pit
     var body: some View {
         Screen {
-            BackBar(to: pit.playbook.strategy(id)?.name ?? "Strategy", back: { pit.open(.strategy(id)) }) {}
+            BackBar(to: "Trades and tests", back: { pit.open(.record(id)) }) {}
             PlaybookTitle(name: "What the tests taught me")
         } content: {
             PlaybookGround { ForEach(pit.playbook.writeUps(of: id)) { WriteUpRow(writeUp: $0) } }
         } panel: {
-            HStack { PanelButton(label: "Test it some more") { pit.open(.testing(id)) } }.padding(.bottom, 4)
+            HStack { PanelButton(label: "Test it") { pit.open(.testing(id)) } }.padding(.bottom, 4)
         }
     }
 }

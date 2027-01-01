@@ -2,11 +2,14 @@ import PhotosUI
 import SwiftUI
 
 /// The trader's own page: how often they stuck to the plan, and the way to everything else of theirs.
+/// Signed out there is no profile, only the way to sign in and what is kept on this iPhone.
 struct MyPage: View {
     @Environment(Pit.self) private var pit
     @Environment(\.leave) private var leave
     @Environment(\.stop) private var stop
     @State private var person: FloorPerson?
+
+    private var isSignedIn: Bool { pit.floor.home?.isOpen == true }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,10 +17,17 @@ struct MyPage: View {
                 Button("Settings") { pit.page = .settings }.buttonStyle(Reach(.trailing))
             }
             .modifier(Settles(by: 0))
-            Hair().modifier(Settles(by: 0))
+            Group {
+                if isSignedIn { Hair() } else { PageTitle(text: "My page") }
+            }
+            .modifier(Settles(by: 0))
             ScrollView {
                 VStack(spacing: 12) {
-                    if let me = pit.floor.me {
+                    if !isSignedIn {
+                        // Without a server there is nothing to sign in to.
+                        if pit.sync.server != nil { Block { AccountRow() } }
+                        Block { WhyAndBadgesRows() }
+                    } else if let me = pit.floor.me {
                         Block {
                             Button { pit.floor.open(.editMe) } label: {
                                 Face(name: me.name, photo: me.photo, about: followersLine, opens: true)
@@ -26,7 +36,11 @@ struct MyPage: View {
                             .accessibilityHint("Opens what I can change")
                             if let person { Hair(); MyPlanCount(person: person) }
                         }
-                        Block { BlockRow(name: "My posts") { pit.floor.open(.myPosts) } }
+                        Block {
+                            BlockRow(name: "My posts") { pit.floor.open(.myPosts) }
+                            Hair()
+                            WhyAndBadgesRows()
+                        }
                     }
                 }
                 .padding(.top, 12).padding(.bottom, 20)
@@ -35,7 +49,18 @@ struct MyPage: View {
             .modifier(Grounded())
             FloorTray(room: TrayRoom.tabsAlone) {}
         }
-        .task(id: pit.floor.path.last?.page) { if pit.floor.path.last?.page == .me { await load() } }
+        .task(id: Visit(isOnTop: pit.floor.path.last?.page == .me, isSignedIn: isSignedIn)) {
+            guard pit.floor.path.last?.page == .me, pit.floor.home != nil else { return }
+            // Opened from another tab, the Floor may not know yet who is signed in.
+            await pit.floor.enter()
+            await load()
+        }
+    }
+
+    /// What makes the page ask the server again: coming back to it, and signing in or out.
+    private struct Visit: Equatable {
+        let isOnTop: Bool
+        let isSignedIn: Bool
     }
 
     private var followersLine: String {
@@ -86,11 +111,11 @@ struct MyPostsPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            FloorBar()
+            FloorBar(title: "My posts")
             ScrollView {
                 VStack(spacing: 12) {
                     if let refs {
-                        Shared(refs: refs)
+                        OnePersonsPosts(refs: refs)
                         if refs.isEmpty { shareOne }
                     }
                 }
@@ -143,7 +168,10 @@ struct EditMyPage: View {
             VStack(spacing: 0) {
                 BackBar(to: part == nil ? pit.floor.under(stop) : "Edit my page", back: back) {}
                     .modifier(Settles(by: 0))
-                Hair().modifier(Settles(by: 0))
+                Group {
+                    if part == nil { PageTitle(text: "Edit my page").transition(.turn) } else { Hair() }
+                }
+                .modifier(Settles(by: 0))
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         if part == nil {
@@ -191,7 +219,11 @@ struct EditMyPage: View {
                     BlockRow(name: "About me", value: me.bio, style: .over) { open(.bio, from: me) }
                 }
             }
-            Block { BlockRow(name: "See it as others do") { pit.floor.open(.seen) } }
+            Block {
+                BlockRow(name: "What shaped me") { pit.floor.open(.resourceLinks(of: me.id, name: me.name)) }
+                Hair()
+                BlockRow(name: "See it as others do") { pit.floor.open(.seen) }
+            }
         }
         .padding(.top, 12).padding(.bottom, 20)
     }

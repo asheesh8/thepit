@@ -9,6 +9,8 @@ final class Store {
         var signed: [CheckIn] = []
         var accounts: [Account] = []
         var habit: Habit?
+        /// Missing from check-ins saved before it existed.
+        var why: String?
     }
 
     /// Where check-ins were kept before they had a file. The value stays there, so an older version still finds it.
@@ -105,6 +107,12 @@ final class Store {
                 saved.draft?.habitAnswer = nil
             }
         }
+    }
+
+    /// Why they do this, in their own words. Shown before they sign, and nowhere else unless they put it on their page.
+    var why: String? {
+        get { saved.why }
+        set { saved.why = newValue }
     }
 
     /// Every signed check-in, oldest first.

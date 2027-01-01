@@ -55,8 +55,7 @@ final class MarketTests: XCTestCase {
     func testOnlyBigNewsThatIsCloseReachesToday() {
         XCTAssertNil(market("2027-01-13T12:20:00Z").urgent, "More than an hour away")
         XCTAssertEqual(plain(market("2027-01-13T13:05:00Z").urgent), "CPI in 25 minutes, at 8:30 AM.")
-        XCTAssertEqual(plain(market("2027-01-13T13:30:00Z").urgent), "CPI came out at 8:30 AM.")
-        XCTAssertNil(market("2027-01-13T13:45:00Z").urgent)
+        XCTAssertNil(market("2027-01-13T13:30:00Z").urgent, "It is out")
         XCTAssertEqual(
             plain(market("2027-01-27T19:05:00Z").urgent),
             "The Fed’s news conference in 25 minutes, at 2:30 PM."
@@ -126,10 +125,41 @@ final class MarketTests: XCTestCase {
 
     func testTheCountdownWhileASessionIsOpen() {
         let friday = market("2027-01-15T15:07:00Z")
-        XCTAssertEqual(friday.clock.timeNow, "10:07")
-        XCTAssertEqual(market("2027-01-13T13:05:00Z").clock.timeNow, "8:05")
         XCTAssertEqual(plain(friday.shortCountdown), "1 h 23 min of London left")
         XCTAssertEqual(friday.spokenCountdown, "London is open for 1 hour 23 minutes more.")
+    }
+
+    func testTheTimeNowInTwoParts() {
+        let morning = market("2027-01-13T13:05:00Z").clock.timeNow
+        XCTAssertEqual(morning.digits, "8:05")
+        XCTAssertEqual(morning.amOrPM, "AM")
+        XCTAssertEqual(market("2027-01-13T17:40:00Z").clock.timeNow.amOrPM, "PM")
+    }
+
+    func testTheHoursOfATappedSession() {
+        XCTAssertEqual(plain(market("2027-01-15T15:07:00Z").shortHours(.london)), "London\n3:00 to 11:30 AM")
+        XCTAssertEqual(plain(market("2027-01-15T15:07:00Z").shortHours(.newYork)), "New York\n9:30 AM to 4:00 PM")
+        XCTAssertEqual(market("2027-01-18T15:07:00Z").shortHours(.newYork), "New York\nClosed")
+        XCTAssertEqual(plain(market("2027-01-15T15:07:00Z").wholeHours(.london)), "London, 3:00 AM to 11:30 AM")
+        XCTAssertEqual(market("2027-01-18T15:07:00Z").wholeHours(.newYork), "New York, closed")
+        XCTAssertEqual(
+            plain(market("2027-01-12T07:20:00Z").spokenClock),
+            "London opens in 40 minutes. Asia, 7:00 PM to 1:30 AM. London, 3:00 AM to 11:30 AM. "
+                + "New York, 9:30 AM to 4:00 PM."
+        )
+    }
+
+    func testATapFindsTheSession() {
+        let friday = scale("2027-01-15T15:07:00Z")
+        XCTAssertEqual(friday.session(at: hours(4), preferred: .london), .asia)
+        XCTAssertEqual(friday.session(at: hours(12), preferred: .newYork), .london)
+        XCTAssertEqual(friday.session(at: hours(21), preferred: .london), .newYork)
+        // At 10:30 AM both are open.
+        XCTAssertEqual(friday.session(at: hours(16.5), preferred: .london), .london)
+        XCTAssertEqual(friday.session(at: hours(16.5), preferred: .newYork), .newYork)
+        XCTAssertNil(friday.session(at: hours(23.5), preferred: .london))
+        let kingDay = scale("2027-01-18T15:07:00Z")
+        XCTAssertNil(kingDay.session(at: hours(21), preferred: .newYork), "New York is closed")
     }
 
     func testTheCountdownBeforeASessionOpens() {

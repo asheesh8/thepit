@@ -56,6 +56,16 @@ final class SymbolTests: XCTestCase {
         }
     }
 
+    func testMarketsAndAccountsHaveReadableNames() {
+        XCTAssertEqual(MarketFamily.fullName(of: "MNQ"), "Micro Nasdaq")
+        XCTAssertEqual(MarketFamily.fullName(of: "gc"), "Gold")
+        XCTAssertNil(MarketFamily.fullName(of: "ZB"))
+
+        let combine = PropAccount(name: "Topstep 50K Combine", start: 50_000, maxLoss: 2_000, rule: .fixed)
+        XCTAssertEqual(combine.nameBesideSize, "Topstep Combine")
+        XCTAssertEqual(PropAccount(name: "50K", start: 50_000, maxLoss: 2_000, rule: .fixed).nameBesideSize, "50K")
+    }
+
     private func image(of picture: Symbol.Picture) -> UIImage? {
         switch picture {
         case .apple(let name): UIImage(systemName: name)

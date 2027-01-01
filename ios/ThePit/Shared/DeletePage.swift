@@ -33,7 +33,7 @@ struct DeletePage: View {
                 .padding(.horizontal, 24).modifier(Arrives(part: .bar))
             ScrollUnderBar {
                 VStack(alignment: .leading, spacing: 18) {
-                    PageTitle(text: title, size: 44).padding(.horizontal, 24)
+                    LargeTitle(text: title, size: 44).padding(.horizontal, 24)
                     Block {
                         Explained(name: "What goes", rest: goes)
                         Hair()

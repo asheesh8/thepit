@@ -5,8 +5,11 @@ enum FloorPage: Hashable {
     case person(UUID), people, me, editMe, myPosts
     /// My own page, the way other people see it.
     case seen
-    case chat(UUID), newChat
+    case chat(UUID), newChat, notes(UUID)
     case write, share(UUID), report(Reported)
+    case communityNeeds, featureRequest(UUID), askForFeature
+    case resourceLinks(of: UUID, name: String), addResourceLink
+    case strategies(of: UUID, name: String)
 }
 
 /// What the Floor shows, and where on it the trader is.
@@ -33,6 +36,9 @@ final class Floor {
     }
 
     let home: FloorHome?
+    let communityNeeds: CommunityNeeds
+    /// Whys and links on people's pages.
+    let profileDetails: ProfileDetailsStore
     var path: [Stop] = []
     var scope = Scope.everyone
     private(set) var me: FloorMe?
@@ -46,7 +52,7 @@ final class Floor {
     var problem: String?
     /// The Floor couldn't be reached when it was opened.
     private(set) var away = false
-    /// Where the panel starts on the page now showing.
+    /// Where the panel starts on the page now showing. Zero when that isn't known.
     @ObservationIgnored var panel: CGFloat = 0
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var loading: Set<Scope> = []
@@ -54,6 +60,8 @@ final class Floor {
 
     init(home: FloorHome?, defaults: UserDefaults = .standard) {
         self.home = home
+        communityNeeds = CommunityNeeds(service: home?.communityNeeds)
+        profileDetails = ProfileDetailsStore(service: home?.profileDetails)
         self.defaults = defaults
         read = defaults.dictionary(forKey: "floor.read") as? [String: Double] ?? [:]
     }
@@ -64,7 +72,7 @@ final class Floor {
         // This trader's own page is always the one they can change.
         let next: FloorPage = page == me.map { FloorPage.person($0.id) } ? .me : page
         guard path.last?.page != next else { return }
-        path.append(Stop(next, lifted: lifting, from: from, panel: panel))
+        path.append(Stop(next, lifted: lifting, from: from, panel: panel == 0 ? nil : panel))
     }
 
     func isLifted(_ key: AnyHashable) -> Bool { path.contains { $0.lifted == key } }
@@ -72,7 +80,7 @@ final class Floor {
     /// What the page under this one is called, for the way back to it.
     func under(_ stop: Stop?) -> String {
         let here = path.firstIndex { $0.id == stop?.id } ?? path.count
-        guard here > 0 else { return base }
+        guard here > 0 else { return tabName }
         switch path[here - 1].page {
         case .item(let ref): return ref.kind == .trade ? "Trade" : "Post"
         case .person(let id): return names[id] ?? "Their page"
@@ -81,12 +89,16 @@ final class Floor {
         case .editMe: return "Edit my page"
         case .myPosts: return "My posts"
         case .chat(let id): return chats?.first { $0.id == id }?.name ?? "Chat"
-        case .callOut, .newChat, .write, .share, .report: return base
+        case .communityNeeds: return "Community Needs"
+        case .featureRequest: return "This request"
+        case .resourceLinks(let id, let name): return id == me?.id ? "What shaped me" : "What shaped \(name)"
+        case .notes: return "Notes we share"
+        case .strategies: return "Strategies"
+        case .callOut, .newChat, .write, .share, .report, .askForFeature, .addResourceLink: return tabName
         }
     }
-    private var base: String { isShowingChats ? "Chats" : "Floor" }
-    /// The Chats tab is in front, not the Floor.
-    var isShowingChats = false
+    /// What the tab under the first page is called. My page opens from every tab.
+    var tabName = "Floor"
     /// People whose pages were opened.
     private(set) var names: [UUID: String] = [:]
     func met(_ person: FloorPerson) { names[person.id] = person.name }
@@ -110,6 +122,7 @@ final class Floor {
         case .alreadyTaken: "Someone already has that name."
         case .wordNotAllowed: "There’s a word in that we don’t allow here."
         case .bannedFromPosting: "You can’t post on the Floor any more."
+        case .tooMany: "That’s as many as fit. Take one down first."
         case .tooFast: "That was a lot at once. Wait a minute, then try again."
         case .unexpected: "Something went wrong on our side. Try again later."
         }
@@ -117,7 +130,10 @@ final class Floor {
 
     /// Someone else may have signed in since.
     func enter() async {
-        guard let home, home.isOpen else { forget(); return }
+        guard let home, home.isOpen else {
+            if me != nil { forget() }
+            return
+        }
         do {
             let new = try await home.me()
             if let me, me.id != new.id { forget() }
@@ -127,7 +143,11 @@ final class Floor {
     }
 
     private func forget() {
-        me = nil; items = [:]; lists = [:]; finished = []; chats = nil; path = []; away = false
+        me = nil; items = [:]; lists = [:]; finished = []; chats = nil; away = false
+        // My page is there without an account too.
+        path.removeAll { $0.page != .me }
+        communityNeeds.forget()
+        profileDetails.forget()
     }
 
     func sign() async {
@@ -178,6 +198,15 @@ final class Floor {
             chats = chats ?? []
             problem = Self.words(for: error)
         }
+    }
+
+    /// Lets the Chats tab show its red mark before Chats was ever opened. Nobody asked for this, so a failure stays quiet.
+    func checkForNewChats() async {
+        guard let home, home.isOpen else { return }
+        // Without knowing who I am, my own last message would look like a new one.
+        if me == nil { await enter() }
+        guard me != nil, !isLoadingChats, let latest = try? await home.chats() else { return }
+        chats = latest
     }
 
     /// Something new of this trader's own goes in at the top, and the rest moves down for it.
@@ -246,6 +275,14 @@ final class Floor {
             if chat.mine, let i = chats?.firstIndex(where: { $0.id == chat.id }) { chats![i].people.removeAll { $0.id == person } } else { chats?.removeAll { $0.id == chat.id } }
         }
         return true
+    }
+
+    /// Keeps the red square on the Chats tab true from the moment the app opens, whatever page is showing.
+    func watchForNewChats() async {
+        while !Task.isCancelled {
+            await checkForNewChats()
+            try? await Task.sleep(for: .seconds(60))
+        }
     }
 
     var hasNewChats: Bool { chats?.contains(where: isNew) == true }

@@ -11,6 +11,8 @@ import Foundation
     private var who: [FloorPerson] = []
     private var rooms: [FloorChat] = []
     private var lines: [UUID: [FloorMessage]] = [:]
+    let communityNeeds: CommunityNeedsService
+    let profileDetails: ProfileDetailsService
 
     var isOpen: Bool { true }
     var isPretend: Bool { true }
@@ -19,6 +21,8 @@ import Foundation
         self.ledger = ledger
         self.defaults = defaults
         mine = FloorMe(id: UUID(), name: "me_trading", bio: "", markets: ["futures"], signed: signed ? Floor.rules : defaults.integer(forKey: "pretend.signed"))
+        communityNeeds = MadeUpCommunityNeeds(me: mine.id)
+        profileDetails = MadeUpProfileDetails(me: mine.id)
         let marcus = add("marcus", "Funded. NY open only. Working on not chasing.", PretendPictures.marcus, following: !alone, followsMe: true, 18, 24)
         let dee = add("dee_trades", "Sweeps and fair value gaps. Three trades a day, max.", PretendPictures.dee, following: !alone, followsMe: true, 31, 33)
         let kofi = add("kofi", "Combine number four.", PretendPictures.kofi, following: !alone, followsMe: true, 9, 16)

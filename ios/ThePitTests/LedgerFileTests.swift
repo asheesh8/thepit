@@ -3,7 +3,7 @@ import XCTest
 
 /// What happens to saved entries when iOS starts the app before the iPhone has been unlocked.
 @MainActor
-final class OpeningTests: XCTestCase {
+final class LedgerFileTests: XCTestCase {
     /// Like the real thing on a locked iPhone: saved values look as if they were never saved.
     private final class LockableDefaults: UserDefaults {
         var isLocked = false
@@ -34,18 +34,13 @@ final class OpeningTests: XCTestCase {
 
         defaults.isLocked = true
         try setReadable(false)
-        let opening = Opening(
-            isUnlocked: { !defaults.isLocked },
-            make: { self.makePit(defaults: defaults, ledger: Ledger(file: self.file)) }
-        )
-        opening.open()
-        XCTAssertNil(opening.pit)
-        XCTAssertTrue(opening.isWaiting)
+        let launch = Launch(storage: SavedData(probe: file), callTools: Calls.Tools.phone) { _ in self.makePit(defaults) }
+        XCTAssertNil(launch.pit)
 
         defaults.isLocked = false
         try setReadable(true)
-        opening.open()
-        let pit = try XCTUnwrap(opening.pit)
+        launch.buildIfReadable()
+        let pit = try XCTUnwrap(launch.pit)
         XCTAssertEqual(pit.store.signed, [signed])
         XCTAssertEqual(pit.ledger.book.trades, [trade])
 
@@ -54,21 +49,6 @@ final class OpeningTests: XCTestCase {
         pit.store.habit = .walk
         XCTAssertEqual(Store(file: checkInsFile, defaults: defaults).signed, [signed])
         XCTAssertEqual(Ledger(file: file).book.trades, [trade])
-    }
-
-    func testTheJournalIsOpenedOnlyOnce() {
-        var timesMade = 0
-        let opening = Opening(
-            isUnlocked: { true },
-            make: {
-                timesMade += 1
-                let defaults = UserDefaults(suiteName: "opening")!
-                return self.makePit(defaults: defaults, ledger: Ledger(file: nil))
-            }
-        )
-        opening.open()
-        opening.open()
-        XCTAssertEqual(timesMade, 1)
     }
 
     func testALedgerThatCannotBeReadIsNeverWrittenOver() throws {
@@ -93,8 +73,9 @@ final class OpeningTests: XCTestCase {
         XCTAssertEqual(ledger.book.trades, [trade])
     }
 
-    private func makePit(defaults: UserDefaults, ledger: Ledger) -> Pit {
+    private func makePit(_ defaults: UserDefaults) -> Pit {
         let store = Store(file: checkInsFile, defaults: defaults)
+        let ledger = Ledger(file: file)
         let noSignIn = Secrets(read: { nil }, save: { _ in true })
         let sync = Sync(
             server: nil,
@@ -109,7 +90,9 @@ final class OpeningTests: XCTestCase {
             sync: sync,
             playbook: Playbook(file: nil),
             floor: Floor(home: nil),
-            boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger)
+            boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger),
+            alertsFile: folder.appending(path: "alerts.json"),
+            defaults: defaults
         )
     }
 

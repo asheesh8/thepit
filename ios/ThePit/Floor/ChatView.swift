@@ -64,6 +64,7 @@ private struct ChatName: View {
 
 private struct ChatRow: View {
     let chat: FloorChat
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(Pit.self) private var pit
     @State private var place = CGPoint.zero
 
@@ -78,11 +79,7 @@ private struct ChatRow: View {
                     Spacer(minLength: 12)
                     Text(chat.at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft)
                 }
-                HStack(spacing: 10) {
-                    Text(line).font(new ? .pitButton(16) : .custom(PitFont.regular, size: 16, relativeTo: .body)).foregroundStyle(new ? Color.ink : Color.soft).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if new { Text("New").font(.pitButton(13)).foregroundStyle(Color.onInk).padding(.horizontal, 7).padding(.vertical, 2).background(Color.on) }
-                }
+                beginning(isNew: new)
                 .padding(.leading, 56)
             }
             .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 12)
@@ -95,9 +92,32 @@ private struct ChatRow: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// The last thing said. At the largest text sizes "New" goes under it, so the words keep the whole width.
+    private func beginning(isNew: Bool) -> some View {
+        let isLarge = type.isAccessibilitySize
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            Text(line)
+                .font(isNew ? .pitButton(16) : .custom(PitFont.regular, size: 16, relativeTo: .body))
+                .foregroundStyle(isNew ? Color.ink : Color.soft)
+                .lineLimit(isLarge ? 2 : 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if isNew {
+                Text("New")
+                    .font(.pitButton(13)).foregroundStyle(Color.onInk)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Color.on)
+            }
+        }
+    }
+
     private var line: String {
         guard let last = chat.last else { return "Nothing written yet" }
-        return last.by == pit.floor.me?.id ? "Me: \(last.body)" : chat.group ? "\(last.name): \(last.body)" : last.body
+        let said = CallWords.short(last.body), mine = last.by == pit.floor.me?.id
+        if CallWords.isCall(last.body) { return "\(mine ? "I" : last.name) \(said)" }
+        return mine ? "Me: \(said)" : chat.group ? "\(last.name): \(said)" : said
     }
 }
 
@@ -132,16 +152,26 @@ struct ChatView: View {
                 Button { if let chat, !chat.group, let who = chat.people.first { floor.open(.person(who.id)) } } label: { ChatName(chat: chat).modifier(Lead()) }
                     .buttonStyle(Pressed()).disabled(chat?.group != false)
                 Spacer(minLength: 12)
-                // The Call button goes here.
+                if let chat, pit.calls.canCall {
+                    Button { call(chat) } label: {
+                        SymbolPicture(symbol: .call).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(Pressed()).accessibilityLabel("Call \(chat.name)").modifier(Settles(by: 0))
+                }
                 if let chat, chat.group, !chat.mine { MoreMenu { Button("Leave the group", role: .destructive) { leaving = true } }.modifier(Settles(by: 0)) }
             }
             .padding(.leading, 18).padding(.trailing, 24).padding(.vertical, 6)
             if let chat, chat.group {
                 Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    .font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 24).padding(.bottom, 8).modifier(Settles(by: 0))
+                    .font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 24).padding(.bottom, pit.calls.canCall ? 0 : 8).modifier(Settles(by: 0))
                     .confirmationDialog("Leave \(chat.name)?", isPresented: $leaving, titleVisibility: .visible) {
                         Button("Leave it", role: .destructive) { Task { if let me = floor.me, await floor.part(chat, from: me.id) { leave() } } }
                     } message: { Text("I won’t see what they write after that.") }
+                if pit.calls.canCall {
+                    Button("Notes we share") { floor.open(.notes(id)) }
+                        .font(.pitButton(17)).buttonStyle(Reach())
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).modifier(Settles(by: 0))
+                }
             }
             Hair().modifier(Settles(by: 0))
             ScrollViewReader { scroll in
@@ -202,7 +232,22 @@ struct ChatView: View {
         let pause = after.map { message.at.timeIntervalSince($0.message.at) > 600 } ?? true
         VStack(spacing: 4) {
             if pause { Text(message.at.onTheFloor == message.at.formatted(date: .omitted, time: .shortened) ? message.at.onTheFloor : "\(message.at.onTheFloor), \(message.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(14)).foregroundStyle(Color.soft).padding(.vertical, 8) }
-            if mine {
+            if CallWords.isCall(message.body) {
+                // Tapping joins while it's going on, and calls back after.
+                Button { if let chat = pit.floor.chats?.first(where: { $0.id == id }) { call(chat) } } label: {
+                    Text(mine ? "I started a call" : "\(message.name) started a call").font(.pitButton(17)).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(Pressed()).disabled(!pit.calls.canCall).accessibilityHint("Joins it, or calls back")
+            } else if let notes = CallWords.notes(in: message.body) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(mine ? "My notes from the call" : "\(message.name)’s notes from the call").font(.pitButton(15))
+                    Text(notes).font(.custom(PitFont.regular, size: 22, relativeTo: .body)).tracking(-0.3).multilineTextAlignment(.leading)
+                }
+                .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .top) { Hair() }.overlay(alignment: .bottom) { Hair() }
+                .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+            } else if mine {
                 HStack(spacing: 0) {
                     Spacer(minLength: 64)
                     VStack(alignment: .trailing, spacing: 4) {
@@ -236,6 +281,13 @@ struct ChatView: View {
                 .padding(.leading, 12).padding(.trailing, 64).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private func call(_ chat: FloorChat) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        Task { await pit.calls.start(Room(id: chat.id, name: chat.name, isGroup: chat.group, other: chat.group ? nil : chat.people.first?.id.key,
+                                           names: Dictionary(chat.people.map { ($0.id.key, $0.name) }, uniquingKeysWith: { a, _ in a }),
+                                           photos: Dictionary(chat.people.compactMap { who in who.photo.map { (who.id.key, $0) } }, uniquingKeysWith: { a, _ in a }))) }
     }
 
     // MARK: Keeping up

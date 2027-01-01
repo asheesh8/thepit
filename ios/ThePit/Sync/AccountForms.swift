@@ -46,7 +46,7 @@ private struct FormPage<Fields: View, Others: View>: View {
             BackBar(to: to, back: back) { EmptyView() }.modifier(Arrives(part: .bar))
             ScrollViewReader { page in ScrollUnderBar {
                 VStack(alignment: .leading, spacing: 10) {
-                    PageTitle(text: title, size: 36)
+                    LargeTitle(text: title, size: 36)
                     Text(gives).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
                     fields
                     if let problem { Text(problem).font(.pitButton(17)).fixedSize(horizontal: false, vertical: true).padding(.vertical, 2) }

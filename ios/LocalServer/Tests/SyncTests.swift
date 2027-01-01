@@ -5,6 +5,9 @@ import FoundationNetworking
 import Testing
 @testable import ThePit
 
+/// The local server’s visitor key, signed with the throwaway secret in docker-compose.yml.
+let localKey = "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCAiZXhwIjogNDEwMjQ0NDgwMH0.JgXXlQ2BVkisRuD2O7la1Z6iTKa-Z-jw1IZGhteBxbw"
+
 /// Real sign-ins and a real database, on this machine only. Every test makes its own traders.
 @MainActor final class Phone {
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -21,7 +24,7 @@ import Testing
     }
 
     private static func open(_ folder: URL, _ defaults: UserDefaults, _ wire: Wire, _ port: Int) -> (Store, Ledger, Sync) {
-        let server = Server(address: URL(string: "http://localhost:\(port)")!, key: "local") { request in
+        let server = Server(address: URL(string: "http://localhost:\(port)")!, key: localKey) { request in
             if wire.down { throw URLError(.notConnectedToInternet) }
             wire.calls += 1
             if request.url!.path.contains("sync_journal"), let before = wire.before { wire.before = nil; await before() }

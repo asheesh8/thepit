@@ -8,3 +8,9 @@ verify_jwt = false
 
 [functions.pit-boss]
 verify_jwt = false
+
+[functions.notify]
+verify_jwt = false
+
+[functions.call-routes]
+verify_jwt = false

@@ -98,6 +98,8 @@ struct Settles: ViewModifier {
 
 /// The top of an open page: the way back, named, and what can be done about the page under three squares.
 struct FloorBar<Choices: View>: View {
+    /// For a page behind a row. A post or someone's page already shows what it is.
+    var title: String?
     /// Nothing can be done until the page is here.
     var more = true
     @ViewBuilder var choices: Choices
@@ -108,13 +110,16 @@ struct FloorBar<Choices: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             BackBar(to: pit.floor.under(stop), back: leave) { if more { MoreMenu { choices } } }
-            Hair()
+            // The title comes with its own line under it.
+            if let title { PageTitle(text: title) } else { Hair() }
         }
         .modifier(Settles(by: 0))
     }
 }
 
-extension FloorBar where Choices == EmptyView { init() { self.init(more: false) { EmptyView() } } }
+extension FloorBar where Choices == EmptyView {
+    init(title: String? = nil) { self.init(title: title, more: false) { EmptyView() } }
+}
 
 /// The ground an open page's blocks stand on.
 struct Grounded: ViewModifier { func body(content: Content) -> some View { content.background { Color.ground.modifier(Settles(by: 0)) } } }
@@ -179,9 +184,33 @@ struct Filling: Shape {
     func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX, y: rect.maxY - rect.height * amount, width: rect.width, height: rect.height * amount)) }
 }
 
+/// A symbol with its words or count after it. Nothing counted yet leaves the symbol alone.
+struct SymbolAndWords: View {
+    let symbol: Symbol?
+    let words: String
+    var size: CGFloat = 16
+    var isFilled = false
+
+    var body: some View {
+        HStack(spacing: 7) {
+            if let symbol { SymbolPicture(symbol: symbol, size: size + 2, isFilled: isFilled, grows: true) }
+            if !words.isEmpty {
+                Text(words)
+                    .font(.pitButton(size)).lineLimit(1).minimumScaleFactor(0.7).monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(.easeOut(duration: 0.3), value: words)
+            }
+        }
+    }
+}
+
 /// A box that fills from the bottom when it is on, the way the page fills when a day is signed.
 struct FillButton: View {
     let label: String
+    /// Stands before the words, and is solid while the box is filled.
+    var symbol: Symbol?
+    /// What is read out, where a symbol and a count don't say enough by themselves.
+    var spoken: String?
     let on: Bool
     var ink = Color.ink, paper = Color.paper
     var size: CGFloat = 17
@@ -194,8 +223,8 @@ struct FillButton: View {
 
     var body: some View {
         Button(action: action) {
-            words(ink, paper)
-                .overlay { words(paper, ink).mask { Filling(amount: on ? 1 : 0) } }
+            words(ink, paper, isFilled: false)
+                .overlay { words(paper, ink, isFilled: true).mask { Filling(amount: on ? 1 : 0) } }
                 .overlay { if edge { Rectangle().strokeBorder(ink, lineWidth: 2) } }
                 .animation(.easeOut(duration: 0.3), value: on)
                 .frame(minHeight: 44)
@@ -204,13 +233,12 @@ struct FillButton: View {
         .buttonStyle(Pressed())
         .sensoryFeedback(.selection, trigger: on)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
+        .accessibilityLabel(spoken ?? label)
         .accessibilityAddTraits(selected ?? on ? [.isButton, .isSelected] : .isButton)
     }
 
-    private func words(_ ink: Color, _ paper: Color) -> some View {
-        Text(label).font(.pitButton(size)).lineLimit(1).minimumScaleFactor(0.7).monospacedDigit().contentTransition(.numericText())
-            .animation(.easeOut(duration: 0.3), value: label)
+    private func words(_ ink: Color, _ paper: Color, isFilled: Bool) -> some View {
+        SymbolAndWords(symbol: symbol, words: label, size: size, isFilled: isFilled)
             .padding(.horizontal, 12).frame(maxWidth: wide ? .infinity : nil, minHeight: height - 8)
             .foregroundStyle(ink).background(paper)
     }

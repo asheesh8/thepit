@@ -9,29 +9,22 @@ export async function ensureProfile(session) {
   if (!session?.user) return
 
   const { id, email, user_metadata } = session.user
-  const fallbackUsername =
-    user_metadata?.username ||
-    email?.split('@')[0]?.replace(/[^a-z0-9_]/gi, '_').toLowerCase() ||
-    `user_${id.slice(0, 8)}`
+  const wanted = (user_metadata?.username || email?.split('@')[0] || '')
+    .toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 15)
+  const fallbackUsername = wanted.length >= 3 ? wanted : `user_${id.slice(0, 8)}`
 
   const { data: existing } = await supabase
     .from('profiles')
-    .select('id, username, email')
+    .select('id, username')
     .eq('id', id)
     .maybeSingle()
 
-  if (existing) {
-    // Back-fill email if it's missing (old accounts)
-    if (!existing.email && email) {
-      await supabase.from('profiles').update({ email }).eq('id', id)
-    }
-    return existing
-  }
+  if (existing) return existing
 
   // Profile missing — create it now
   const { data, error } = await supabase
     .from('profiles')
-    .insert({ id, username: fallbackUsername, email: email || '' })
+    .insert({ id, username: fallbackUsername })
     .select()
     .single()
 
@@ -40,7 +33,7 @@ export async function ensureProfile(session) {
     const safe = `${fallbackUsername}_${id.slice(0, 5)}`
     await supabase
       .from('profiles')
-      .insert({ id, username: safe, email: email || '' })
+      .insert({ id, username: safe })
   }
 
   return data

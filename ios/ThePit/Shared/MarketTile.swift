@@ -25,6 +25,27 @@ enum MarketFamily: CaseIterable {
         }
     }
 
+    /// What traders call it, for when the code alone says too little.
+    var name: String {
+        switch self {
+        case .nasdaq: "Nasdaq"
+        case .sp: "S&P"
+        case .dow: "Dow"
+        case .russell: "Russell"
+        case .gold: "gold"
+        case .silver: "silver"
+        case .oil: "oil"
+        case .gas: "gas"
+        }
+    }
+
+    /// "Micro Nasdaq" for MNQ and "Nasdaq" for NQ. Nil for a market the app doesn't know.
+    static func fullName(of market: String) -> String? {
+        guard let family = MarketFamily(market: market) else { return nil }
+        let code = market.trimmingCharacters(in: .whitespaces).uppercased()
+        return code == family.codes[0] ? "Micro \(family.name)" : family.name.capitalizedFirst
+    }
+
     var color: Color {
         switch self {
         case .nasdaq: .marketNasdaq

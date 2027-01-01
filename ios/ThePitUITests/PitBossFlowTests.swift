@@ -50,15 +50,15 @@ final class PitBossFlowTests: XCTestCase {
         shot("975-what-it-read"); tap("Back to Pit Boss")
         // Written down since, so it can be asked again.
         tap("Back to Trade"); tap("What Pit Boss said"); says("You had a plan."); tap("Back to Trade")
-        tap("Add a note")
+        tap("Note, chart and more"); tap("Note, Add")
         let field = app.textFields["What do you want to remember?"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.typeText("fomo"); tap("Keep the note")
+        XCTAssertTrue(field.waitForExistence(timeout: 5)); field.typeText("fomo"); tap("Keep the note"); tap("Back to Trade")
         tap("What Pit Boss said"); says("I’ve changed this trade since Pit Boss read it."); shot("976-changed"); tap("Ask again"); says("fomo"); tap("Back to Trade")
         // A closed day.
-        tap("Done"); tap("Days")
+        tap("Back to Trades"); tap("Days"); tap("This week")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
-        says("What I did"); app.swipeUp(); shot("977-day"); tap("Ask Pit Boss")
-        says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Back to Wednesday"); tap("Done")
+        says("What I did"); shot("977-day"); tap("Ask Pit Boss")
+        says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Back to Wednesday"); tap("Back to Week"); tap("Back to Days")
         // The way out.
         tap("Settings"); tap("Pit Boss"); shot("979-settings"); tap("Turn it off and delete its answers"); says("Pit Boss is off."); tap("Back to Settings")
         tap("Back to Days"); tap("Trades"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I lost $100 short MNQ")).firstMatch.tap()
@@ -81,7 +81,7 @@ final class PitBossFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Call"].waitForExistence(timeout: 5) && app.buttons["Text"].exists); app.terminate()
         // Without a server there is nothing to ask, so there is no button.
         launch(); chase()
-        XCTAssertTrue(app.buttons["Add a note"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Note, chart and more"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Ask Pit Boss"].exists)
     }
 

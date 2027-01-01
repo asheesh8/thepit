@@ -41,15 +41,15 @@ struct OpenedTop: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             BackBar(to: to, back: back) { EmptyView() }
-            PageTitle(text: title, size: 34).padding(.horizontal, 24).padding(.bottom, 12)
+            LargeTitle(text: title, size: 34).padding(.horizontal, 24).padding(.bottom, 12)
             Hair()
         }
         .foregroundStyle(Color.ink)
     }
 }
 
-/// A page's name. Its lines stay close together at every text size.
-struct PageTitle: View {
+/// A page's name when it may run over several lines, which stay close together at every text size.
+struct LargeTitle: View {
     let text: String
     let size: CGFloat
 

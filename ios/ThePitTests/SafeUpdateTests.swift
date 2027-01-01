@@ -73,4 +73,66 @@ final class SafeUpdateTests: XCTestCase {
         ledger.bringBackAccount()
         XCTAssertEqual(ledger.book.accounts.count, 1)
     }
+
+    // MARK: Trades whose account is gone
+
+    private let morning = Date(timeIntervalSince1970: 1_798_815_600)
+
+    private func twoAccounts() -> (Ledger, old: PropAccount, new: PropAccount) {
+        let ledger = Ledger(file: file, build: "3")
+        let old = PropAccount(name: "Old", start: 50_000, maxLoss: 2_000, rule: .fixed, now: morning)
+        let new = PropAccount(name: "New", start: 50_000, maxLoss: 2_000, rule: .highestClose, now: morning)
+        ledger.change { $0.accounts = [old, new] }
+        return (ledger, old, new)
+    }
+
+    private func trade(_ result: Int, minutes: Double, on account: UUID?) -> Trade {
+        let at = morning.addingTimeInterval(minutes * 60)
+        return Trade(at: at, day: TradingDay(at), result: result, account: account)
+    }
+
+    func testMovingATradeMovesItsDollars() {
+        let (ledger, old, new) = twoAccounts()
+        let loss = trade(-100, minutes: 10, on: old.id)
+        ledger.add(loss, promise: nil, now: loss.at)
+        ledger.move([loss], to: new.id)
+        XCTAssertEqual(ledger.book.accounts.map(\.balance), [50_000, 49_900])
+        XCTAssertEqual(ledger.book.trades.map(\.account), [new.id])
+
+        ledger.move([loss], to: new.id)
+        XCTAssertEqual(ledger.book.accounts.map(\.balance), [50_000, 49_900], "It was there already")
+        ledger.move([loss], to: nil)
+        XCTAssertEqual(ledger.book.accounts.map(\.balance), [50_000, 50_000])
+    }
+
+    func testABalanceTypedAfterTheTradeAlreadyHasIt() {
+        let (ledger, old, _) = twoAccounts()
+        let loss = trade(-100, minutes: 10, on: old.id)
+        ledger.add(loss, promise: nil, now: loss.at)
+        ledger.remove(account: old.id)
+        let hourLater = morning.addingTimeInterval(3_600)
+        let later = PropAccount(name: "Later", start: 150_000, maxLoss: 4_500, rule: .fixed, now: hourLater)
+        ledger.change { $0.accounts.append(later) }
+
+        XCTAssertEqual(ledger.book.tradesWithoutTheirAccount.map(\.id), [loss.id])
+        ledger.move(ledger.book.tradesWithoutTheirAccount, to: later.id)
+        XCTAssertEqual(ledger.account(later.id)?.balance, 150_000)
+        XCTAssertTrue(ledger.book.tradesWithoutTheirAccount.isEmpty)
+    }
+
+    func testATradeOnNoAccountIsLeftAlone() {
+        let (ledger, _, _) = twoAccounts()
+        let loss = trade(-100, minutes: 10, on: nil)
+        ledger.add(loss, promise: nil, now: loss.at)
+        XCTAssertTrue(ledger.book.tradesWithoutTheirAccount.isEmpty)
+    }
+
+    func testAnEarlierWinRaisesALimitThatFollowsTheClose() {
+        let (ledger, old, new) = twoAccounts()
+        let win = trade(500, minutes: 10, on: old.id)
+        ledger.add(win, promise: nil, now: win.at)
+        ledger.open(TradingDay(morning.addingTimeInterval(4 * 24 * 3_600)))
+        ledger.move([win], to: new.id)
+        XCTAssertEqual(ledger.account(new.id)?.limit, 48_500)
+    }
 }

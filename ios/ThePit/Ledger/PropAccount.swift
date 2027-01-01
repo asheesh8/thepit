@@ -113,6 +113,12 @@ struct PropAccount: Codable, Identifiable, Equatable {
         if atLimit { reached = true }
     }
 
+    /// A trade given to this account after the fact. Yesterday's win was in yesterday's close, so the limit rose too.
+    mutating func traded(_ result: Int, on tradingDay: TradingDay) {
+        traded(result)
+        if tradingDay < day, rule == .highestClose { mark = max(mark, balance) }
+    }
+
     /// A trade that was logged by mistake. `dip` is how far below today's balance the other trades went, as zero or less.
     mutating func undo(_ result: Int, dip: Int) {
         reached = nil

@@ -15,6 +15,7 @@ struct SignView: View {
                 .frame(minHeight: 44)
             }
             SentenceView(phrases: checkIn.sentence(paragraphs: true), largest: 42, ink: .ink, moves: true, change: change)
+                .modifier(WhyBeforeSigning(sentence: checkIn.sentence(paragraphs: true), largestSize: 42))
                 .padding(.leading, 24)
                 .padding(.trailing, 20)
                 .padding(.top, 6)
@@ -44,6 +45,7 @@ struct SignedView: View {
         VStack(spacing: 0) {
             TopBar(left: signed) { EmptyView() }
             SentenceView(phrases: checkIn.sentence(paragraphs: true), largest: 42, ink: .ink)
+                .modifier(WhyBeforeSigning(sentence: checkIn.sentence(paragraphs: true), largestSize: 42))
                 .padding(.leading, 24)
                 .padding(.trailing, 20)
                 .padding(.top, 6)
