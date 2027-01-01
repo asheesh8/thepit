@@ -4,6 +4,7 @@
 // Function secrets, all optional. A phone whose sender isn't set up is skipped:
 //   NOTIFY_SECRET                                 the same text as notify_secret in the vault (required)
 //   APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID           Apple: the .p8 key's text, its id, and the team's id
+//   APNS_TEST_KEY, APNS_TEST_KEY_ID               Apple: a Sandbox key, for builds run from Xcode. Only when the key above is Production only
 //   FCM_SERVICE_ACCOUNT                           Google: the service account's JSON
 import { createClient } from 'npm:@supabase/supabase-js@2.99.0'
 
@@ -33,11 +34,15 @@ async function sign(header: object, claims: object, key: string, algorithm: 'ES2
 }
 
 // Apple wants one pass used for a while, not a new one each time.
-let pass: { text: string; made: number } | undefined
-async function applePass(): Promise<string> {
+const passes = new Map<string, { text: string; made: number }>()
+const appleKey = (test: boolean) => test && env('APNS_TEST_KEY') ? { key: env('APNS_TEST_KEY'), id: env('APNS_TEST_KEY_ID') } : { key: env('APNS_KEY'), id: env('APNS_KEY_ID') }
+async function applePass(test: boolean): Promise<string> {
+  const { key, id } = appleKey(test)
+  let pass = passes.get(id)
   const now = Math.floor(Date.now() / 1000)
   if (!pass || now - pass.made > 40 * 60) {
-    pass = { made: now, text: await sign({ kid: env('APNS_KEY_ID') }, { iss: env('APNS_TEAM_ID'), iat: now }, env('APNS_KEY'), 'ES256') }
+    pass = { made: now, text: await sign({ kid: id }, { iss: env('APNS_TEAM_ID'), iat: now }, key, 'ES256') }
+    passes.set(id, pass)
   }
   return pass.text
 }
@@ -69,7 +74,7 @@ async function toApple(t: Target): Promise<boolean> {
   const reply = await fetch(`${host}/3/device/${t.token}`, {
     method: 'POST',
     headers: {
-      authorization: `bearer ${await applePass()}`,
+      authorization: `bearer ${await applePass(t.is_test)}`,
       'apns-topic': ring ? `${t.app}.voip` : t.app,
       'apns-push-type': ring ? 'voip' : 'alert',
       'apns-priority': '10',
@@ -121,10 +126,14 @@ Deno.serve(async (req) => {
   const { data, error } = await admin.rpc('notice_targets', { p_message: message })
   if (error) { console.error('notify: could not read targets', error.message); return new Response(null, { status: 502 }) }
 
-  const ready = { ios: env('APNS_KEY') && env('APNS_KEY_ID') && env('APNS_TEAM_ID'), android: env('FCM_SERVICE_ACCOUNT') }
+  const isReady = (t: Target) => {
+    if (t.platform === 'android') return !!env('FCM_SERVICE_ACCOUNT')
+    const { key, id } = appleKey(t.is_test)
+    return !!(key && id && env('APNS_TEAM_ID'))
+  }
   const gone: string[] = []
   let sent = 0
-  await Promise.all((data as Target[]).filter((t) => ready[t.platform]).map(async (t) => {
+  await Promise.all((data as Target[]).filter(isReady).map(async (t) => {
     try {
       if (await (t.platform === 'ios' ? toApple(t) : toGoogle(t))) gone.push(t.token)
       else sent += 1

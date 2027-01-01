@@ -69,7 +69,7 @@ const rest = () => new Promise((r) => setTimeout(r, 1500))
 
 Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitizeResources: false, async fn(t) {
   const notify = start('notify', 9201, {
-    SUPABASE_SERVICE_ROLE_KEY: await jwt('service_role'), NOTIFY_SECRET: 'between us', APNS_KEY: await pem(ec.privateKey), APNS_KEY_ID: 'KEY1', APNS_TEAM_ID: 'TEAM1',
+    SUPABASE_SERVICE_ROLE_KEY: await jwt('service_role'), NOTIFY_SECRET: 'between us', APNS_KEY: await pem(ec.privateKey), APNS_KEY_ID: 'KEY1', APNS_TEST_KEY: await pem(ec.privateKey), APNS_TEST_KEY_ID: 'KEY2', APNS_TEAM_ID: 'TEAM1',
     APNS_HOST: 'http://localhost:9101', FCM_HOST: 'http://localhost:9102',
     FCM_SERVICE_ACCOUNT: JSON.stringify({ project_id: 'pit', client_email: 'pit@example.com', private_key: await pem(rsa.privateKey), token_uri: 'http://localhost:9102/token' }),
   })
@@ -104,6 +104,17 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
       assertEquals(google[0].headers.authorization, 'Bearer goog')
       await rest()
       assertEquals((await sql`select count(*)::int n from public.devices where token like 'dead%'`)[0].n, 0)
+    })
+    await t.step('builds from Xcode and from Apple each get their own key', async () => {
+      const kid = (x: Seen) => JSON.parse(atob(x.headers.authorization.slice(7).split('.')[0])).kid
+      assertEquals(kid(apple.find((x) => x.path.includes('/alert'))!), 'KEY2')
+      await call('rest/v1/rpc/register_device', { p_token: 'store'.padEnd(40, '0'), p_kind: 'alert', p_platform: 'ios', p_app: 'com.example.pit', p_test: false }, b.token)
+      clear()
+      await say(a, 'one for each')
+      assert(await until(() => apple.length === 2))
+      assertEquals(kid(apple.find((x) => x.path.includes('/store'))!), 'KEY1')
+      await call('rest/v1/rpc/forget_device', { p_token: 'store'.padEnd(40, '0') }, b.token)
+      await until(() => google.length === 1)
     })
     await t.step('notes from a call', async () => {
       clear()
