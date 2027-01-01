@@ -124,6 +124,10 @@ final class ScreensTests: XCTestCase {
         launch("-demo", "-signed", at: "2027-01-01T21:30:00Z")
         XCTAssertTrue(app.buttons["Close the day"].waitForExistence(timeout: 5)); shot("44-after-the-close")
         tap("My plan, a sweep of Asia high"); says("Two losses")
+
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        launch("-demo", "-signed", largest[0], largest[1], at: "2027-01-01T21:30:00Z")
+        XCTAssertTrue(app.buttons["Close the day"].waitForExistence(timeout: 5)); shot("44a-after-the-close-large")
     }
 
     /// "Other" lists the markets that aren't offered yet, and the code is what lands in the sentence.
