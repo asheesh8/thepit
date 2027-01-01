@@ -86,6 +86,7 @@ as $$
         )
         or (
           r.room_type not in ('dm', 'group')
+          and r.is_public
           and (
             r.room_password = ''
             or exists (
@@ -105,7 +106,7 @@ create policy "Users can read visible rooms"
   using (
     auth.uid() = host_id
     or auth.uid() = dm_peer_id
-    or (room_type not in ('dm', 'group') and room_password = '')
+    or (room_type not in ('dm', 'group') and is_public and room_password = '')
     or public.can_enter_live_room(id)
   );
 
@@ -121,6 +122,7 @@ as $$
     select 1 from public.live_rooms r
     where r.id = p_room_id
       and r.room_type not in ('dm', 'group')
+      and r.is_public
       and r.room_password <> ''
   ) and not public.can_enter_live_room(p_room_id);
 $$;

@@ -24,8 +24,12 @@ create policy "Comments follow the trade"
 create policy "Users can comment on entries"
   on public.comments for insert
   with check (auth.uid() = user_id and exists (select 1 from public.entries e where e.id = entry_id));
-create policy "Users can delete own entry comments"
-  on public.comments for delete using (auth.uid() = user_id);
+create policy "Authors and trade owners can delete comments"
+  on public.comments for delete
+  using (
+    auth.uid() = user_id
+    or exists (select 1 from public.entries e where e.id = entry_id and e.user_id = auth.uid())
+  );
 
 create policy "Reactions follow the trade"
   on public.reactions for select
@@ -46,10 +50,36 @@ create policy "Callout threads follow the trade"
 create policy "Users can create callout threads"
   on public.callout_threads for insert
   with check (auth.uid() = user_id and exists (select 1 from public.entries e where e.id = entry_id));
-create policy "Users can update own callout threads"
+create policy "Authors and trade owners can update callout threads"
   on public.callout_threads for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id and exists (select 1 from public.entries e where e.id = entry_id));
+  using (
+    auth.uid() = user_id
+    or exists (select 1 from public.entries e where e.id = entry_id and e.user_id = auth.uid())
+  );
+
+-- The trade owner can resolve a callout, not rewrite it.
+create or replace function public.guard_callout_thread()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and (
+    (new.id, new.entry_id, new.user_id, new.created_at)
+      is distinct from (old.id, old.entry_id, old.user_id, old.created_at)
+    or (auth.uid() <> old.user_id
+      and (new.reason, new.body) is distinct from (old.reason, old.body))
+  ) then
+    raise exception 'Only the author can edit a callout.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists guard_callout_thread on public.callout_threads;
+create trigger guard_callout_thread
+  before update on public.callout_threads
+  for each row execute function public.guard_callout_thread();
 
 create policy "Callout replies follow the trade"
   on public.callout_replies for select

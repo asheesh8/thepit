@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import useRoomRealtime from '../hooks/useRoomRealtime'
@@ -77,7 +77,8 @@ export default function Rooms({ session }) {
     dialingRoomId === selectedId
   )
 
-  useRingtone(!!incomingCall && !callActive, incomingCall ? `incoming:${incomingCall.roomId || selectedId}` : 'incoming-room')
+  const isRinging = !!incomingCall && incomingCall.roomId === selectedId && !callActive
+  useRingtone(isRinging, isRinging ? `incoming:${selectedId}` : 'incoming-room')
   useRingtone(isCalling, selectedId ? `outgoing:${selectedId}` : 'outgoing-room')
 
   useEffect(() => {
@@ -85,15 +86,16 @@ export default function Rooms({ session }) {
     setDialingRoomId(null)
   }, [rtc.remoteStreams.length])
 
+  const incomingTitleRef = useRef('Someone is calling')
   const { participants, sendSignal, broadcastRefresh } = useRoomRealtime({
     roomId: selectedId,
     userId: session.user.id,
     onSignal: signal => {
       if (signal?.kind === 'call-invite' && signal.from !== session.user.id) {
-        setIncomingCall(signal)
+        setIncomingCall({ roomId: selectedId })
         showDeviceNotification({
-          title: `${signal.callerName || 'Someone'} is calling`,
-          body: signal.title || 'Tap to join the call',
+          title: incomingTitleRef.current,
+          body: 'Tap to join the call',
           tag: `call-${selectedId}`,
           url: `/rooms/${selectedId}`,
           type: 'call',
@@ -114,6 +116,9 @@ export default function Rooms({ session }) {
     ? (selectedRoom.room_type === 'dm' ? `@${dmPeer?.username || 'trader'}` : (selectedRoom.title || 'Group'))
     : (selectedThread?.room_type === 'dm' ? `@${selectedThread?.other?.username || '...'}` : (selectedThread?.title || '...'))
   const isDm = (selectedRoom ?? selectedThread)?.room_type === 'dm'
+  // Names come from our own records, never from the invite itself.
+  const incomingTitle = isDm ? `${chatTitle} is calling` : `Call in ${chatTitle}`
+  useEffect(() => { incomingTitleRef.current = incomingTitle }, [incomingTitle])
 
   useEffect(() => {
     const openId = location.state?.openId
@@ -595,12 +600,12 @@ export default function Rooms({ session }) {
         )}
       </main>
 
-      {incomingCall && !callActive && (
+      {isRinging && (
         <div className="incoming-call-banner">
           <div>
             <div className="incoming-call-kicker">INCOMING CALL</div>
-            <div className="incoming-call-title">{incomingCall.callerName || 'Someone'} is calling</div>
-            <div className="incoming-call-room">{incomingCall.title || chatTitle}</div>
+            <div className="incoming-call-title">{incomingTitle}</div>
+            <div className="incoming-call-room">{chatTitle}</div>
           </div>
           <div className="incoming-call-actions">
             <button className="btn" onClick={() => setIncomingCall(null)}>DECLINE</button>

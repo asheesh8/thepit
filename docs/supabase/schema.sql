@@ -6,9 +6,7 @@
 --
 -- ORDER MATTERS. Do not rearrange blocks.
 --
--- After running, go to Supabase > Storage and create two public buckets:
---   • avatars   (profile photos)
---   • charts    (trade chart images + post media)
+-- The storage buckets (avatars, charts) are created here too.
 -- =============================================================================
 
 
@@ -678,7 +676,7 @@ as $$
     select 1 from public.live_rooms r
     where r.id = p_room_id
       and (
-        r.room_type not in ('dm', 'group')
+        (r.room_type not in ('dm', 'group') and r.is_public)
         or auth.uid() = r.host_id
         or auth.uid() = r.dm_peer_id
         or exists (
@@ -686,6 +684,20 @@ as $$
           where m.room_id = r.id and m.user_id = auth.uid()
         )
       )
+  );
+$$;
+
+-- A function, so that members and rooms do not check each other in a loop.
+create or replace function public.is_live_room_host(p_room_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.live_rooms r
+    where r.id = p_room_id and r.host_id = auth.uid()
   );
 $$;
 
@@ -704,8 +716,9 @@ begin
 end $$;
 
 -- Members
-create policy "Members can read own memberships"
-  on public.live_room_members for select using (auth.uid() = user_id);
+create policy "Members can read own memberships, hosts the whole list"
+  on public.live_room_members for select
+  using (auth.uid() = user_id or public.is_live_room_host(room_id));
 
 create policy "Hosts can add members"
   on public.live_room_members for insert
@@ -714,16 +727,31 @@ create policy "Hosts can add members"
       select 1 from public.live_rooms r
       where r.id = room_id and r.host_id = auth.uid()
     )
+    and (
+      user_id = auth.uid()
+      -- same rule as the website: you add people who follow you back
+      or (
+        exists (
+          select 1 from public.follows f1
+          where f1.follower_id = auth.uid() and f1.following_id = user_id
+        )
+        and exists (
+          select 1 from public.follows f2
+          where f2.follower_id = user_id and f2.following_id = auth.uid()
+        )
+      )
+    )
   );
 
-create policy "Members can leave"
-  on public.live_room_members for delete using (auth.uid() = user_id);
+create policy "Members can leave, hosts can remove"
+  on public.live_room_members for delete
+  using (auth.uid() = user_id or public.is_live_room_host(room_id));
 
 -- Rooms
 create policy "Users can read visible rooms"
   on public.live_rooms for select
   using (
-    room_type not in ('dm', 'group')
+    (room_type not in ('dm', 'group') and is_public)
     or auth.uid() = host_id
     or auth.uid() = dm_peer_id
     or exists (
@@ -737,9 +765,10 @@ create policy "Users can create own rooms"
   with check (
     auth.uid() = host_id
     and (
-      room_type <> 'dm'
+      (room_type <> 'dm' and dm_peer_id is null)
       or (
-        dm_peer_id is not null
+        room_type = 'dm'
+        and dm_peer_id is not null
         and exists (
           select 1 from public.follows f1
           where f1.follower_id = auth.uid() and f1.following_id = dm_peer_id
@@ -763,18 +792,23 @@ create policy "Room participants can update rooms"
     )
   );
 
--- Participants share notes and music. Who the room belongs to is up to the host.
+-- Participants share notes and music. Visibility and password are up to the host.
+-- What kind of room it is, and whose, is settled when it is created.
 create or replace function public.guard_live_room_settings()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-  if auth.uid() is not null and auth.uid() <> old.host_id and (
-    new.host_id, new.room_type, new.is_public, new.dm_peer_id, new.room_password
-  ) is distinct from (
-    old.host_id, old.room_type, old.is_public, old.dm_peer_id, old.room_password
-  ) then
+  if auth.uid() is null then
+    return new;
+  end if;
+  if (new.host_id, new.room_type, new.dm_peer_id)
+    is distinct from (old.host_id, old.room_type, old.dm_peer_id) then
+    raise exception 'A room keeps its type and its people.' using errcode = '42501';
+  end if;
+  if auth.uid() <> old.host_id and (new.is_public, new.room_password)
+    is distinct from (old.is_public, old.room_password) then
     raise exception 'Only the host can change room settings.' using errcode = '42501';
   end if;
   return new;
@@ -855,8 +889,12 @@ create policy "Comments follow the trade"
 create policy "Users can comment on entries"
   on public.comments for insert
   with check (auth.uid() = user_id and exists (select 1 from public.entries e where e.id = entry_id));
-create policy "Users can delete own entry comments"
-  on public.comments for delete using (auth.uid() = user_id);
+create policy "Authors and trade owners can delete comments"
+  on public.comments for delete
+  using (
+    auth.uid() = user_id
+    or exists (select 1 from public.entries e where e.id = entry_id and e.user_id = auth.uid())
+  );
 
 create policy "Reactions follow the trade"
   on public.reactions for select
@@ -877,10 +915,36 @@ create policy "Callout threads follow the trade"
 create policy "Users can create callout threads"
   on public.callout_threads for insert
   with check (auth.uid() = user_id and exists (select 1 from public.entries e where e.id = entry_id));
-create policy "Users can update own callout threads"
+create policy "Authors and trade owners can update callout threads"
   on public.callout_threads for update
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id and exists (select 1 from public.entries e where e.id = entry_id));
+  using (
+    auth.uid() = user_id
+    or exists (select 1 from public.entries e where e.id = entry_id and e.user_id = auth.uid())
+  );
+
+-- The trade owner can resolve a callout, not rewrite it.
+create or replace function public.guard_callout_thread()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and (
+    (new.id, new.entry_id, new.user_id, new.created_at)
+      is distinct from (old.id, old.entry_id, old.user_id, old.created_at)
+    or (auth.uid() <> old.user_id
+      and (new.reason, new.body) is distinct from (old.reason, old.body))
+  ) then
+    raise exception 'Only the author can edit a callout.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists guard_callout_thread on public.callout_threads;
+create trigger guard_callout_thread
+  before update on public.callout_threads
+  for each row execute function public.guard_callout_thread();
 
 create policy "Callout replies follow the trade"
   on public.callout_replies for select
@@ -1058,6 +1122,19 @@ $$;
 revoke all on function public.take_quota(text, integer, integer) from public, anon, authenticated;
 grant execute on function public.take_quota(text, integer, integer) to service_role;
 
+-- Gives one use back when the work behind it failed.
+create or replace function public.return_quota(p_key text)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.function_quotas set used = greatest(used - 1, 0) where key = p_key;
+$$;
+
+revoke all on function public.return_quota(text) from public, anon, authenticated;
+grant execute on function public.return_quota(text) to service_role;
+
 
 -- =============================================================================
 -- SECTION 22A · ROOM PASSWORDS
@@ -1149,6 +1226,7 @@ as $$
         )
         or (
           r.room_type not in ('dm', 'group')
+          and r.is_public
           and (
             r.room_password = ''
             or exists (
@@ -1168,7 +1246,7 @@ create policy "Users can read visible rooms"
   using (
     auth.uid() = host_id
     or auth.uid() = dm_peer_id
-    or (room_type not in ('dm', 'group') and room_password = '')
+    or (room_type not in ('dm', 'group') and is_public and room_password = '')
     or public.can_enter_live_room(id)
   );
 
@@ -1184,6 +1262,7 @@ as $$
     select 1 from public.live_rooms r
     where r.id = p_room_id
       and r.room_type not in ('dm', 'group')
+      and r.is_public
       and r.room_password <> ''
   ) and not public.can_enter_live_room(p_room_id);
 $$;
@@ -1249,7 +1328,7 @@ begin
   v_id := right(p_topic, 36)::uuid;
 
   if p_topic like 'user-calls-%' then
-    -- Only you hear your own invites. Only people you share a DM with can send one.
+    -- Only you hear your own invites. To send one you share a DM and follow each other.
     if not p_sending then
       return v_id = auth.uid();
     end if;
@@ -1258,6 +1337,14 @@ begin
       where r.room_type = 'dm'
         and ((r.host_id = auth.uid() and r.dm_peer_id = v_id)
           or (r.dm_peer_id = auth.uid() and r.host_id = v_id))
+    )
+    and exists (
+      select 1 from public.follows f1
+      where f1.follower_id = auth.uid() and f1.following_id = v_id
+    )
+    and exists (
+      select 1 from public.follows f2
+      where f2.follower_id = v_id and f2.following_id = auth.uid()
     );
   end if;
 
@@ -1286,6 +1373,230 @@ create policy "Live topics can be sent to"
 
 
 -- =============================================================================
+-- SECTION 22C · CONTENT LIMITS
+-- =============================================================================
+-- Usernames, picture links, text length and posting speed.
+-- Run after function-quotas.sql. Safe to re-run.
+-- Existing rows are left alone: each rule applies only to values that change.
+
+
+-- Usernames and picture links ------------------------------------------------
+
+create or replace function public.check_profile_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' or new.username is distinct from old.username then
+    if new.username !~ '^[a-z0-9_]{3,30}$' then
+      raise exception 'Usernames use 3 to 30 lowercase letters, numbers and _.' using errcode = '23514';
+    end if;
+    if exists (
+      select 1 from public.profiles p
+      where lower(p.username) = new.username and p.id <> new.id
+    ) then
+      raise exception 'Username already taken' using errcode = '23505';
+    end if;
+  end if;
+  if tg_op = 'INSERT' or new.avatar_url is distinct from old.avatar_url then
+    if coalesce(new.avatar_url, '') <> ''
+      and (length(new.avatar_url) > 1000 or new.avatar_url !~ '^https?://[^[:space:]"''()<>\\]+$') then
+      raise exception 'That picture link is not valid.' using errcode = '23514';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists check_profile_fields on public.profiles;
+create trigger check_profile_fields
+  before insert or update on public.profiles
+  for each row execute function public.check_profile_fields();
+
+-- New accounts always get a valid, free username.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_name text := left(regexp_replace(
+    lower(coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1), '')),
+    '[^a-z0-9_]', '', 'g'), 15);
+begin
+  if length(v_name) < 3 then
+    v_name := 'user_' || left(new.id::text, 8);
+  end if;
+  if exists (select 1 from public.profiles p where lower(p.username) = v_name) then
+    v_name := v_name || '_' || left(replace(new.id::text, '-', ''), 12);
+  end if;
+  -- profile-email-cleanup.sql keeps the email column empty once it has run.
+  insert into public.profiles (id, username, email)
+  values (new.id, v_name, coalesce(new.email, ''))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+-- Text length ------------------------------------------------------------------
+
+-- One rule for every text, list and JSON column of a table.
+create or replace function public.limit_text_length()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_max integer := tg_argv[0]::integer;
+  v_old jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) else '{}'::jsonb end;
+  v_field record;
+begin
+  for v_field in select key, value from jsonb_each(to_jsonb(new)) loop
+    if jsonb_typeof(v_field.value) in ('string', 'array', 'object')
+      and length(v_field.value #>> '{}') > v_max
+      and v_field.value is distinct from v_old -> v_field.key then
+      raise exception 'That is too long. The limit is % characters.', v_max using errcode = '23514';
+    end if;
+  end loop;
+  return new;
+end;
+$$;
+
+do $$
+declare r record;
+begin
+  for r in
+    select * from (values
+      ('profiles', 2000), ('posts', 5000), ('comments', 2000), ('post_comments', 2000),
+      ('callout_threads', 2000), ('callout_replies', 2000), ('live_room_messages', 4000),
+      ('live_room_action_items', 2000), ('live_rooms', 20000), ('resources', 2000),
+      ('pinned_rules', 2000), ('daily_checkins', 5000), ('user_badges', 200),
+      ('prop_accounts', 5000), ('payouts', 5000),
+      ('entries', 20000), ('strategies', 20000), ('backtest_reflections', 20000)
+    ) as t(name, max_chars)
+    where to_regclass('public.' || t.name) is not null
+  loop
+    execute format('drop trigger if exists limit_text_length on public.%I', r.name);
+    execute format(
+      'create trigger limit_text_length before insert or update on public.%I
+       for each row execute function public.limit_text_length(%L)', r.name, r.max_chars);
+  end loop;
+end $$;
+
+-- Posting speed ------------------------------------------------------------------
+
+-- Trades and the journal have no speed limit, so syncing a phone is not slowed down.
+create or replace function public.limit_posting_speed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and not public.take_quota(
+    'speed:' || tg_table_name || ':' || auth.uid(), tg_argv[0]::integer, 60
+  ) then
+    raise exception 'You are going too fast. Wait a minute.' using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+do $$
+declare r record;
+begin
+  for r in
+    select * from (values
+      ('posts', 10), ('comments', 30), ('post_comments', 30), ('callout_threads', 20),
+      ('callout_replies', 30), ('live_room_messages', 60), ('live_rooms', 10),
+      ('live_room_action_items', 30), ('live_room_members', 60), ('resources', 30), ('follows', 60)
+    ) as t(name, per_minute)
+    where to_regclass('public.' || t.name) is not null
+  loop
+    execute format('drop trigger if exists limit_posting_speed on public.%I', r.name);
+    execute format(
+      'create trigger limit_posting_speed before insert on public.%I
+       for each row execute function public.limit_posting_speed(%L)', r.name, r.per_minute);
+  end loop;
+end $$;
+
+-- Cleanup is for signed-in users ---------------------------------------------
+
+revoke all on function public.cleanup_stale_live_rooms() from public, anon;
+grant execute on function public.cleanup_stale_live_rooms() to authenticated, service_role;
+
+
+-- To see usernames that would not be allowed today:
+--   select id, username from public.profiles where username !~ '^[a-z0-9_]{3,30}$';
+
+
+-- =============================================================================
+-- SECTION 22D · FILE STORAGE
+-- =============================================================================
+-- Chart and avatar files. Safe to re-run.
+-- People manage files in their own folder only. Pictures still open by their
+-- full link, because both buckets are public; nobody can list another folder.
+--
+-- This replaces every policy on storage.objects. ThePit has only these two
+-- buckets; if the project has others, add their policies back below.
+
+
+insert into storage.buckets (id, name, public) values
+  ('avatars', 'avatars', true),
+  ('charts', 'charts', true)
+on conflict (id) do nothing;
+
+update storage.buckets set
+  file_size_limit = 5 * 1024 * 1024,
+  allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'image/avif']
+where id = 'avatars';
+
+update storage.buckets set
+  file_size_limit = 50 * 1024 * 1024,
+  allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'image/avif',
+    'video/mp4', 'video/webm', 'video/quicktime']
+where id = 'charts';
+
+do $$
+declare p record;
+begin
+  for p in
+    select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects'
+  loop
+    execute format('drop policy %I on storage.objects', p.policyname);
+  end loop;
+end $$;
+
+-- avatars/<user id>/..., charts/<user id>/..., charts/posts/<user id>/...
+create policy "Own files: read"
+  on storage.objects for select to authenticated
+  using (
+    (bucket_id in ('avatars', 'charts') and (storage.foldername(name))[1] = auth.uid()::text)
+    or (bucket_id = 'charts' and (storage.foldername(name))[1] = 'posts'
+        and (storage.foldername(name))[2] = auth.uid()::text)
+  );
+
+create policy "Own files: add"
+  on storage.objects for insert to authenticated
+  with check (
+    (bucket_id in ('avatars', 'charts') and (storage.foldername(name))[1] = auth.uid()::text)
+    or (bucket_id = 'charts' and (storage.foldername(name))[1] = 'posts'
+        and (storage.foldername(name))[2] = auth.uid()::text)
+  );
+
+create policy "Own files: delete"
+  on storage.objects for delete to authenticated
+  using (
+    (bucket_id in ('avatars', 'charts') and (storage.foldername(name))[1] = auth.uid()::text)
+    or (bucket_id = 'charts' and (storage.foldername(name))[1] = 'posts'
+        and (storage.foldername(name))[2] = auth.uid()::text)
+  );
+
+
+-- =============================================================================
 -- SECTION 23 · SCHEMA CACHE REFRESH
 -- =============================================================================
 
@@ -1295,12 +1606,5 @@ notify pgrst, 'reload schema';
 -- =============================================================================
 -- DONE
 -- =============================================================================
--- Storage buckets to create manually in Supabase > Storage:
---
---   avatars  (public)  — profile photos uploaded from Account Settings
---   charts   (public)  — trade chart images + post media
---
--- Both need a public policy:
---   "Allow public read"  → select, true
---   "Allow auth uploads" → insert, auth.role() = 'authenticated'
+-- The avatars and charts storage buckets are set up in section 22D.
 -- =============================================================================

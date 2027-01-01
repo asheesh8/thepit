@@ -30,4 +30,17 @@ $$;
 revoke all on function public.take_quota(text, integer, integer) from public, anon, authenticated;
 grant execute on function public.take_quota(text, integer, integer) to service_role;
 
+-- Gives one use back when the work behind it failed.
+create or replace function public.return_quota(p_key text)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.function_quotas set used = greatest(used - 1, 0) where key = p_key;
+$$;
+
+revoke all on function public.return_quota(text) from public, anon, authenticated;
+grant execute on function public.return_quota(text) to service_role;
+
 notify pgrst, 'reload schema';
