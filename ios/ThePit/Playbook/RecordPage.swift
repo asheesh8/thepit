@@ -72,7 +72,8 @@ struct RecordPage: View {
         let won = Score(trades).won
         BlockTitle(title: trades.count.of("trade"), note: "\(won) made money")
         Block {
-            LazyVStack(spacing: 0) {
+            // Not a lazy stack: it guesses its height, which left an empty strip under the last trade.
+            VStack(spacing: 0) {
                 ForEach(trades) { trade in
                     row(trade)
                     if trade.id != trades.last?.id { Hair() }
