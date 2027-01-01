@@ -3,7 +3,7 @@ import UIKit
 
 /// Sets the sentence as large as it will go in the space above the answers.
 struct SentenceLayout {
-    struct Word: Identifiable {
+    struct Word: Identifiable, Equatable {
         let id: Int
         let text: String
         let step: CheckIn.Step?
@@ -78,9 +78,13 @@ struct SentenceView: View {
     let ink: Color
     /// At the largest text sizes, keep the words large and scroll the earlier ones up out of the way.
     var scrolls = false
+    /// This sentence is the page's own, so its words move when it changes.
+    var moves = false
     var change: ((CheckIn.Step) -> Void)?
 
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(Motion.self) private var motion: Motion?
+    private struct Place: Equatable { let words: [SentenceLayout.Word]; let size: CGFloat; let origin: CGPoint }
 
     var body: some View {
         GeometryReader { area in
@@ -106,8 +110,12 @@ struct SentenceView: View {
             .scrollIndicators(.hidden)
             // The tails of g, p and y reach a little below the last line.
             .scrollClipDisabled(!over)
+            .onChange(of: Place(words: layout.words, size: layout.size, origin: area.frame(in: .global).origin), initial: true) { _, place in
+                if moves { motion?.arrive(over ? nil : scene(place)) }
+            }
         }
-        .foregroundStyle(ink)
+        // While the words move, MotionLayer draws them. These stay for VoiceOver and for taps.
+        .foregroundStyle(moves && motion?.moving == true ? .clear : ink)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(phrases.spoken)
         .accessibilityIdentifier("sentence")
@@ -118,6 +126,29 @@ struct SentenceView: View {
 
     private var answered: [CheckIn.Step] { CheckIn.Step.allCases.filter { step in phrases.contains { $0.answers == step } } }
 
+    private func scene(_ place: Place) -> Motion.Scene {
+        let size = place.size
+        var scene = Motion.Scene()
+        let lines = Array(Set(place.words.map(\.y))).sorted()
+        for word in place.words {
+            if word.isBlank {
+                scene.blank = .init(x: place.origin.x + word.x, y: place.origin.y + blankTop(word, size), width: word.width)
+            } else {
+                scene.words.append(.init(text: word.text, bold: word.step != nil, x: place.origin.x + word.x, y: place.origin.y + word.y + box(size), width: word.width, size: size,
+                                         line: lines.firstIndex(of: word.y) ?? 0))
+            }
+        }
+        return scene
+    }
+
+    /// From the top of a line to the top of the font's own box.
+    private func box(_ size: CGFloat) -> CGFloat { (SentenceLayout.lineHeight(size) - size * SentenceLayout.lineBox) / 2 }
+
+    private func blankTop(_ word: SentenceLayout.Word, _ size: CGFloat) -> CGFloat {
+        // A blank alone on its line sits up close to the words it finishes.
+        word.y + box(size) + size * 1.025 - 1 - (word.x == 0 && word.y > 0 ? size * 0.3 : 0)
+    }
+
     private func text(_ word: SentenceLayout.Word, _ size: CGFloat) -> some View {
         Text(verbatim: word.text)
             .font(.custom(word.step == nil ? PitFont.regular : PitFont.bold, fixedSize: size))
@@ -125,15 +156,12 @@ struct SentenceView: View {
             .fixedSize()
             .contentShape(Rectangle())
             .onTapGesture { if let step = word.step { change?(step) } }
-            .offset(x: word.x, y: word.y + (SentenceLayout.lineHeight(size) - size * SentenceLayout.lineBox) / 2)
+            .offset(x: word.x, y: word.y + box(size))
     }
 
     private func blank(_ word: SentenceLayout.Word, _ size: CGFloat) -> some View {
-        let box = (SentenceLayout.lineHeight(size) - size * SentenceLayout.lineBox) / 2
-        // A blank alone on its line sits up close to the words it finishes.
-        let lift = word.x == 0 && word.y > 0 ? size * 0.3 : 0
-        return Rectangle()
+        Rectangle()
             .frame(width: word.width, height: 4)
-            .offset(x: word.x, y: word.y + box + size * 1.025 - 1 - lift)
+            .offset(x: word.x, y: blankTop(word, size))
     }
 }

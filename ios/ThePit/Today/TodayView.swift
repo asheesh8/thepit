@@ -43,7 +43,7 @@ struct TodayView: View {
 
     private func standing(_ state: DayState, tight: Bool, note: Bool) -> some View {
         VStack(alignment: .leading, spacing: tight ? 10 : 18) {
-            Huge(text: state.left.dollars, largest: tight ? 124 : 176).padding(.top, tight ? 0 : 10)
+            Tally(value: state.left, largest: tight ? 124 : 176).padding(.top, tight ? 0 : 10)
             Words(meaning(state), size: tight ? 30 : 38)
             Rule().padding(.top, tight ? 2 : 10)
             Words(reminder, size: tight ? 22 : 26)
@@ -65,10 +65,9 @@ struct TodayView: View {
 
     /// All three the same size. A loss isn't the day's main event.
     private func result(_ label: String, _ kind: LogView.Kind) -> some View {
-        Button { pit.page = .log(kind) } label: {
-            Text(label).font(.pitBold(44)).tracking(-1.1).fixedSize().frame(minHeight: 66).contentShape(Rectangle())
+        Flying(text: label) { pit.page = .log(kind) } words: { lifts in
+            Text(label).font(.pitBold(44)).tracking(-1.1).fixedSize().modifier(Arrives()).modifier(lifts).frame(minHeight: 66).contentShape(Rectangle())
         }
-        .buttonStyle(Pressed())
     }
 
     private func meaning(_ state: DayState) -> [Phrase] {
@@ -98,7 +97,7 @@ struct TodayView: View {
 
     @ViewBuilder private var signed: some View {
         if let at = pit.checkIn.signedAt {
-            Button("Signed \(at.formatted(date: .omitted, time: .shortened))") { pit.page = .checkIn }.frame(minHeight: 44)
+            Button("Signed \(at.formatted(date: .omitted, time: .shortened))") { pit.page = .checkIn }.buttonStyle(Reach(.trailing))
         }
     }
 
@@ -214,7 +213,7 @@ struct RedPage<Content: View, Panel: View>: View {
             .fitted(to: screen.size)
         }
         .foregroundStyle(.white)
-        .background(Color.pit.ignoresSafeArea())
+        .background { Paper(red: true) }
     }
 }
 
@@ -229,7 +228,7 @@ struct HoldView: View {
                 Words([.mine("One micro.")], size: 92).padding(.top, 6)
                 Words(why, size: 36)
             } panel: {
-                Main(label: "I’ve dropped to one micro") { pit.ledger.change { $0.hold = nil } }
+                Main(label: "I’ve dropped to one micro") { pit.motion.cross(); pit.ledger.change { $0.hold = nil } }
                 done
             }
         } else {
@@ -250,7 +249,7 @@ struct HoldView: View {
                         Rule(faint: true)
                     } else {
                         // Both are fine choices, so neither is bigger.
-                        Main(label: "Back to my plan") { pit.ledger.change { $0.hold = nil } }
+                        Main(label: "Back to my plan") { pit.motion.cross(); pit.ledger.change { $0.hold = nil } }
                         Main(label: "I’m done for today", action: stop).padding(.vertical, 10)
                     }
                     if left > 0 { done }
@@ -263,7 +262,7 @@ struct HoldView: View {
         Plain(label: "I’m done for today", action: stop)
     }
 
-    private func stop() { pit.ledger.change { $0.hold = nil; $0.doneDay = pit.day; $0.doneCount = pit.ledger.trades(on: pit.day).count } }
+    private func stop() { pit.motion.cross(); pit.ledger.change { $0.hold = nil; $0.doneDay = pit.day; $0.doneCount = pit.ledger.trades(on: pit.day).count } }
 
     private var why: [Phrase] {
         switch (hold.signed, hold.reason) {

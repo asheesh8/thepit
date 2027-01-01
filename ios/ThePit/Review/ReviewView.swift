@@ -27,7 +27,7 @@ struct ReviewView: View {
         let streak = Pattern.streak(pit.store.signed, pit.ledger.book.closings, today: pit.day)
         Screen {
             TopBar(left: "\(week[0].short) to \(week[4].short)") {
-                Button("Settings") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                Button("Settings") { pit.page = .settings }.buttonStyle(Reach(.trailing))
             }
         } content: {
             ScrollView {
@@ -164,6 +164,7 @@ struct WeekView: View {
     private enum Step { case broke, change }
     let week: TradingDay
     @Environment(Pit.self) private var pit
+    @Environment(Motion.self) private var motion: Motion?
     @State private var step = Step.broke
     @State private var broke: Closing.Kept?
     @State private var change = ""
@@ -180,18 +181,18 @@ struct WeekView: View {
         case .broke:
             Asking(left: "Week of \(week.short)", cancel: { pit.page = .tabs }, phrases: [.app("This week I mostly"), .blank], largest: 76) {
                 Tray(question: "What did you do most?") {
-                    if closings.allSatisfy(\.keptLimits) { Answer(label: "kept my limits", size: 34, height: 58) { broke = .kept; step = .change } }
+                    if closings.allSatisfy(\.keptLimits) { Answer(label: "kept my limits", size: 34, height: 58) { motion?.move(); broke = .kept; step = .change } }
                     ForEach(options, id: \.kept) { option in
-                        Answer(label: option.kept.label + (option.days > 0 ? ", \(option.days.of("day"))" : ""), size: 32, height: 56) { broke = option.kept; step = .change }
+                        Answer(label: option.kept.label + (option.days > 0 ? ", \(option.days.of("day"))" : ""), size: 32, height: 56) { motion?.move(); broke = option.kept; step = .change }
                     }
                 }
             }
         case .change:
-            Asking(left: "", back: { step = .broke }, cancel: { pit.page = .tabs },
+            Asking(left: "", back: { motion?.move(); step = .broke }, cancel: { pit.page = .tabs },
                    phrases: [.app("This week I mostly"), .mine((broke?.label ?? "") + ".")] + money + [.app("Next week I change one thing:"), change.isEmpty ? .blank : .mine(change)], largest: 48) {
                 Tray(question: "One thing, small enough to do every day.") {
                     Line(label: "The one change", text: $change, done: save)
-                    Main(label: "Keep it", action: save).disabled(change.trimmingCharacters(in: .whitespaces).isEmpty).padding(.vertical, 12)
+                    Main(label: "Keep it", carries: false, action: save).disabled(change.trimmingCharacters(in: .whitespaces).isEmpty).padding(.vertical, 12)
                 }
             }
         }
@@ -253,7 +254,7 @@ struct AboutView: View {
                      label: "Hold to delete", cancel: { erasing = false }, done: erase)
         } else {
             Screen {
-                TopBar(left: "My data") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: "My data") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {

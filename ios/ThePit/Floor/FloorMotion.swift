@@ -28,15 +28,6 @@ extension Animation {
     static let settle = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.5)
 }
 
-/// A word that can be tapped anywhere in a finger's width around it, not just on its letters.
-struct Reach: ButtonStyle {
-    let edge: Alignment
-    init(_ edge: Alignment = .leading) { self.edge = edge }
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: edge).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
-    }
-}
-
 /// The page before is gone before the words of the next one come, so two pages are never read through each other.
 private struct Clears: ViewModifier {
     let here: Bool
