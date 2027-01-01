@@ -51,6 +51,22 @@ final class ScreensTests: XCTestCase {
         XCTAssertEqual(field.value as? String, text, file: file, line: line)
     }
 
+    /// Looks at one point of bare page, just inside the left edge.
+    private func pageIsDark() -> Bool {
+        for _ in 0..<10 {
+            if let image = app.screenshot().image.cgImage?.cropping(to: CGRect(x: 4, y: 400, width: 1, height: 1)) {
+                var pixel = [UInt8](repeating: 255, count: 4)
+                pixel.withUnsafeMutableBytes { bytes in
+                    let canvas = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                    canvas?.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                }
+                if pixel[0] < 64 { return true }
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return false
+    }
+
     private func hold() { app.descendants(matching: .any)["hold"].firstMatch.press(forDuration: 2) }
 
     private func lose(_ digits: String, want: String, from button: String = "Lost") {
@@ -283,6 +299,8 @@ final class ScreensTests: XCTestCase {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
         launch("-demo", "-signed")
+        // A new simulator can ignore the switch and stay light. The workflow's two simctl changes prevent that.
+        XCTAssertTrue(pageIsDark(), "The app is still light on a dark iPhone")
         shot("N1-today"); tab("Trades"); shot("N2-log"); tab("Accounts"); shot("N3-accounts"); tab("Days"); shot("N4-review")
         launch()
         shot("N5-check-in")
