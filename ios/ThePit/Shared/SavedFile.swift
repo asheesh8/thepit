@@ -1,22 +1,61 @@
 import Foundation
 
-/// What is on the phone where the app keeps one of its files.
+/// One of the app's own files on this iPhone, and the only way the app reads or writes them.
 ///
 /// "Nothing there" and "couldn't open it" are different answers. An iPhone that restarted keeps files locked until
-/// it is unlocked once, and a call can start the app before that. Treating a locked file as an empty one
-/// would save an empty book over the real one.
-enum SavedFile {
-    case missing
-    case locked
-    case found(Data)
+/// it is unlocked once, and a call can start the app before that. A store that took a locked file for an empty one
+/// would later save its emptiness over the real one, so this refuses to write what it could not open.
+final class SavedFile {
+    enum Problem: Error {
+        case locked
+    }
 
-    static func read(_ url: URL) -> SavedFile {
+    let url: URL
+    /// The file is there but couldn't be opened the last time it was read.
+    private(set) var isLocked = false
+
+    init(_ url: URL) {
+        self.url = url
+    }
+
+    /// Nil if there is no file, or if it is locked. Ask `isLocked` before taking nil for a first launch.
+    func read() -> Data? {
         do {
-            return .found(try Data(contentsOf: url))
+            let data = try Data(contentsOf: url)
+            isLocked = false
+            return data
         } catch CocoaError.fileReadNoSuchFile {
-            return .missing
+            isLocked = false
+            return nil
         } catch {
-            return .locked
+            isLocked = true
+            return nil
         }
+    }
+
+    func write(_ data: Data) throws {
+        guard !isLocked else { throw Problem.locked }
+        let folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Keeps a copy of a file this version can open but not understand, before something new is saved in its place.
+    func setAside(at date: Date = .now) {
+        let name = url.deletingPathExtension()
+        let copy = name.appendingPathExtension("unread-\(Int(date.timeIntervalSince1970)).json")
+        try? FileManager.default.copyItem(at: url, to: copy)
+    }
+
+    /// Deletes the file and every copy set aside, because the trader asked for it. Folders next to it, such as the
+    /// ledger's charts, belong to the store that made them.
+    func erase() {
+        let folder = url.deletingLastPathComponent()
+        let stem = url.deletingPathExtension().lastPathComponent
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        for name in names where name.hasPrefix("\(stem).") {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
+        isLocked = false
     }
 }
