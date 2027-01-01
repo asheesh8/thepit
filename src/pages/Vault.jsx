@@ -177,6 +177,10 @@ export default function Vault({ session }) {
     setPayouts(prev => prev.filter(p => p.id !== entry.id))
   }
 
+  const formSize = Number(acctForm.account_size)
+  const highBelowBalance = acctForm.drawdown_type === 'trailing' && acctForm.highest_balance !== ''
+    && Number(acctForm.highest_balance) < balanceOr(acctForm.current_balance, formSize)
+
   // ── computed totals ───────────────────────────────────────
   const { received: totalPayouts, paid: totalFeesPaid, net: netPnl } = payoutTotals(payouts)
 
@@ -287,15 +291,20 @@ export default function Vault({ session }) {
                     <>
                       <div>
                         <label style={lbl} htmlFor="highest-balance">HIGHEST BALANCE SO FAR ($)</label>
-                        <input id="highest-balance" type="number" step="any" required={!!editingAccount} value={acctForm.highest_balance} onChange={e => setAcctForm(p => ({ ...p, highest_balance: e.target.value }))} placeholder={editingAccount ? 'From your firm' : 'Same as balance if new'} style={inp} />
+                        <input id="highest-balance" type="number" step="any" min={formSize || undefined} required={!!editingAccount} value={acctForm.highest_balance} onChange={e => setAcctForm(p => ({ ...p, highest_balance: e.target.value }))} placeholder={editingAccount ? 'From your firm' : 'Same as balance if new'} style={inp} />
                       </div>
                       <div>
                         <label style={lbl} htmlFor="drawdown-stops">LIMIT STOPS RISING AT ($)</label>
-                        <input id="drawdown-stops" type="number" step="any" value={acctForm.drawdown_stops_at} onChange={e => setAcctForm(p => ({ ...p, drawdown_stops_at: e.target.value }))} placeholder="Blank if it never stops" style={inp} />
+                        <input id="drawdown-stops" type="number" step="any" min={formSize ? formSize - ruleAmount(formSize, acctForm.max_drawdown_pct) : undefined} value={acctForm.drawdown_stops_at} onChange={e => setAcctForm(p => ({ ...p, drawdown_stops_at: e.target.value }))} placeholder="Blank if it never stops" style={inp} />
                       </div>
                     </>
                   )}
                 </div>
+                {highBelowBalance && (
+                  <p role="alert" style={{ margin: 0, fontSize: '12px', lineHeight: 1.6, color: 'var(--gold)' }}>
+                    Your highest balance is below your current balance. That is only right if your firm counts the close and today is not over. Otherwise it shows more room than you have.
+                  </p>
+                )}
                 {acctForm.drawdown_type === 'trailing' && (
                   <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.6, color: 'var(--dim)' }}>
                     Topstep stops at the starting balance. Apex funded accounts stop $100 above it. Check your firm&apos;s rules.
