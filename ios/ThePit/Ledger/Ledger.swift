@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// Accounts, trades and closed days, kept in one file on this iPhone. Nothing is sent anywhere.
 @Observable
@@ -65,6 +66,31 @@ final class Ledger {
         }
     }
 
+    // MARK: Charts
+
+    private func chartFile(_ id: UUID) -> URL? {
+        file?.deletingLastPathComponent().appending(path: "ledger-charts/\(id.uuidString).jpg")
+    }
+
+    func chart(_ id: UUID) -> UIImage? { chartFile(id).flatMap { UIImage(contentsOfFile: $0.path) } }
+
+    /// Keeps a smaller copy of a chart picture. False when it could not be read or written.
+    func keep(chart data: Data?, for id: UUID) -> Bool {
+        guard let data, let image = UIImage(data: data), let url = chartFile(id) else { return false }
+        let scale = min(1, 1600 / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try small.jpegData(compressionQuality: 0.8)?.write(to: url, options: .atomic)
+        } catch { return false }
+        change { book in
+            if let i = book.trades.firstIndex(where: { $0.id == id }) { book.trades[i].hasChart = true }
+        }
+        return true
+    }
+
     // MARK: Days
 
     /// Move every account on to today's trading day.
@@ -105,6 +131,7 @@ final class Ledger {
 
     /// Takes a trade back out, and out of its account unless the balance was typed since.
     func remove(_ trade: Trade) {
+        if let chart = chartFile(trade.id) { try? FileManager.default.removeItem(at: chart) }
         change { book in
             book.trades.removeAll { $0.id == trade.id }
             if let i = book.accounts.firstIndex(where: { $0.id == trade.account }), book.accounts[i].typedAt < trade.at {

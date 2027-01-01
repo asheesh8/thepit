@@ -10,7 +10,7 @@ enum Page: Equatable {
     case week(TradingDay)
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
-    case about
+    case settings, about
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -93,7 +93,7 @@ struct RootView: View {
             case .checkIn: CheckInView(store: pit.store, leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
             case .trade(let id): TradeView(id: id)
-            case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count)
+            case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note)
             case .week(let week): WeekView(week: week)
             case .account(let id): AccountView(id: id)
             case .addAccount: AddAccountView()
@@ -101,6 +101,7 @@ struct RootView: View {
             case .rules(let id): RulesView(id: id)
             case .money: MoneyView()
             case .entry(let kind): EntryView(kind: kind)
+            case .settings: SettingsView()
             case .about: AboutView()
             }
         }

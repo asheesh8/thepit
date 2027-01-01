@@ -25,7 +25,7 @@ struct ReviewView: View {
         let streak = Pattern.streak(pit.store.signed, pit.ledger.book.closings, today: pit.day)
         Screen {
             TopBar(left: "\(week[0].short) to \(week[4].short)") {
-                Button("My data") { pit.page = .about }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                Button("Settings") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             }
         } content: {
             ScrollView {
@@ -76,7 +76,7 @@ struct ReviewView: View {
 
     private struct Pair: Hashable { var said: String; var count: String }
 
-    /// What happened on trades outside the plan, once it has happened three times.
+    /// What happened on trades outside the plan, once it has happened five times.
     private var mistakes: [Pair] {
         Trade.Tag.allCases.compactMap { tag in
             let trades = pit.ledger.book.trades.filter { $0.tag == tag }
@@ -93,6 +93,8 @@ struct ReviewView: View {
             Text("What my check-ins say").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
             if days < Pattern.checkInsNeeded {
                 Words([.app("Not enough yet. I start comparing after"), .mine("\(Pattern.checkInsNeeded) closed days."), .app("I have"), .mine("\(days).")], size: 27)
+            } else if found.isEmpty, let missing = Pattern.missing(pit.store.signed, pit.ledger.book.closings) {
+                Words([.app("Nothing stands out yet."), .mine(missing)], size: 27)
             } else if found.isEmpty {
                 Words([.app("Nothing stands out. Sleep, mood and arguments haven’t lined up with broken limits.")], size: 27)
             } else {
@@ -101,6 +103,10 @@ struct ReviewView: View {
                         Words([.app("\(pattern.when) I broke my limits on"), .mine("\(pattern.broke) of \(pattern.days.of("day")).")], size: pattern == found.first ? 44 : 29)
                         Words([.app(pattern.otherwise), .mine("\(pattern.otherBroke) of \(pattern.otherDays).")], size: pattern == found.first ? 44 : 29)
                     }
+                }
+                if let late = Pattern.late(pit.ledger.book.trades) {
+                    Words([.app("After 10:30 in New York I went off plan on"), .mine("\(late.off) of \(late.all.of("trade"))."),
+                           .app("Before that,"), .mine("\(late.earlyOff) of \(late.earlyAll).")], size: 29)
                 }
                 Text("From \(days) closed days. Only this iPhone has them.").font(.pitLabel(15))
             }
@@ -184,7 +190,7 @@ struct AboutView: View {
                      label: "Hold to delete", cancel: { erasing = false }, done: pit.erase)
         } else {
             Screen {
-                TopBar(left: "My data") { Button("Done") { pit.show(.review) }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                TopBar(left: "My data") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {

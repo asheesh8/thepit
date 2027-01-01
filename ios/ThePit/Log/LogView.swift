@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// Logging a trade is finishing a sentence. After a loss it takes about ten seconds.
@@ -12,7 +13,7 @@ struct LogView: View {
             }
         }
     }
-    private enum Step { case kind, amount, market, plan, tag, want }
+    private enum Step { case kind, amount, market, plan, tag, handled, want }
 
     @Environment(Pit.self) private var pit
     @State private var kind: Kind?
@@ -22,6 +23,7 @@ struct LogView: View {
     @State private var market: String?
     @State private var inPlan: Bool?
     @State private var tag: Trade.Tag?
+    @State private var handled: Trade.Handled?
     @State private var account: UUID?
     @State private var choosing = Choosing.market
     @State private var typed = ""
@@ -52,13 +54,19 @@ struct LogView: View {
             case .market: marketTray
             case .plan:
                 Tray(question: planQuestion) {
-                    Answer(label: "in my plan", size: 46, height: 84) { inPlan = true; tag = nil; next() }
-                    Answer(label: "not in my plan", size: 46, height: 84) { inPlan = false; go(.tag) }
+                    Answer(label: "in my plan", size: 46, height: 84) { inPlan = true; tag = nil; go(.handled) }
+                    Answer(label: "not in my plan", size: 46, height: 84) { inPlan = false; handled = nil; go(.tag) }
                 }
             case .tag:
                 Tray(question: "What happened?") {
                     ForEach(Trade.Tag.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 33, height: 55) { tag = option; next() }
+                    }
+                }
+            case .handled:
+                Tray(question: "Once you were in, what did you do?") {
+                    ForEach(Trade.Handled.allCases, id: \.self) { option in
+                        Answer(label: option.label, size: 38, height: 66) { handled = option; next() }
                     }
                 }
             case .want:
@@ -96,7 +104,9 @@ struct LogView: View {
         if step == .plan { return words + [.blank] }
         words.append(.mine(inPlan == true ? "in my plan." : "not in my plan."))
         if step == .tag { return words + [.app("I"), .blank] }
+        if step == .handled { return words + [.app("Once in, I"), .blank] }
         if let tag { words += [.app("I"), .mine(tag.label + ".")] }
+        if let handled { words += [.app("Once in, I"), .mine(handled.label + ".")] }
         return words + [.app("Now I want"), .blank]
     }
 
@@ -196,7 +206,7 @@ struct LogView: View {
     private func save(_ want: Trade.Want?) {
         let result = kind == .lost ? -amount : kind == .made ? amount : 0
         let trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
-                          inPlan: inPlan ?? true, tag: tag, want: want)
+                          inPlan: inPlan ?? true, tag: tag, handled: handled, want: want)
         pit.ledger.add(trade, promise: pit.checkIn.signedAt == nil ? nil : pit.checkIn.promise)
         pit.show(.today)
     }
@@ -274,12 +284,14 @@ extension Trade {
     var short: [Phrase] {
         [.app("\(side == .long ? "Long" : "Short") \(market)."), .mine(inPlan ? "In my plan." : "Not in my plan.")]
             + (tag.map { [.app("I \($0.label).")] } ?? [])
+            + (handled.map { $0 == .leftAlone ? [] : [.app("I \($0.label).")] } ?? [])
     }
 
     var sentence: [Phrase] {
         var words: [Phrase] = result == 0 ? [.app("I"), .mine("broke even")] : [.app(lost ? "I lost" : "I made"), .mine(abs(result).dollars)]
         words += [.mine("\(side.rawValue) \(market)."), .app("It was"), .mine(inPlan ? "in my plan." : "not in my plan.")]
         if let tag { words += [.app("I"), .mine(tag.label + ".")] }
+        if let handled { words += [.app("Once in, I"), .mine(handled.label + ".")] }
         if let want { words += [.app("I wanted"), .mine(want.label + ".")] }
         return words
     }
@@ -291,6 +303,8 @@ struct TradeView: View {
     @Environment(Pit.self) private var pit
     @State private var note: String?
     @State private var removing = false
+    @State private var picked: PhotosPickerItem?
+    @State private var chartFailed = false
 
     var body: some View {
         if let trade = pit.ledger.book.trades.first(where: { $0.id == id }) {
@@ -304,6 +318,10 @@ struct TradeView: View {
                         Words(trade.sentence, size: 50)
                         if !trade.note.isEmpty, note == nil { Rule(); Words([.app(trade.note)], size: 26) }
                         if let name = pit.ledger.account(trade.account)?.name { Text("On \(name)").font(.pitLabel(16)) }
+                        if trade.hasChart == true, let image = pit.ledger.chart(trade.id) {
+                            Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("The chart for this trade")
+                        }
+                        if chartFailed { Text("That picture couldn’t be saved. Try another one.").font(.pitLabel(16)) }
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                 }
@@ -315,10 +333,20 @@ struct TradeView: View {
                     HStack {
                         Plain(label: trade.note.isEmpty ? "Add a note" : "Change the note") { note = trade.note }
                         Spacer()
+                        PhotosPicker(selection: $picked, matching: .images) {
+                            Text(trade.hasChart == true ? "New chart" : "Add a chart").font(.pitBold(20)).frame(minHeight: 50)
+                        }
+                        Spacer()
                         Plain(label: "Remove") { removing = true }
                     }
                 }
                 Rule(faint: true)
+            }
+            .task(id: picked) {
+                guard let picked else { return }
+                let data = try? await picked.loadTransferable(type: Data.self)
+                chartFailed = !pit.ledger.keep(chart: data, for: trade.id)
+                self.picked = nil
             }
             .confirmationDialog("Remove this trade?", isPresented: $removing, titleVisibility: .visible) {
                 Button("Remove it", role: .destructive) { pit.ledger.remove(trade); pit.page = .tabs }

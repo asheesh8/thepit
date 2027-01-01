@@ -36,7 +36,7 @@ final class ScreensTests: XCTestCase {
     private func hold() { app.descendants(matching: .any)["hold"].firstMatch.press(forDuration: 2) }
 
     private func lose(_ digits: String, want: String, from button: String = "I took a loss") {
-        tap(button); type(digits); tap("I lost $\(digits)"); tap("MNQ"); tap("in my plan"); tap(want)
+        tap(button); type(digits); tap("I lost $\(digits)"); tap("MNQ"); tap("in my plan"); tap("left it alone"); tap(want)
     }
 
     func testADay() {
@@ -53,7 +53,7 @@ final class ScreensTests: XCTestCase {
         tab("Log"); shot("49-log")
         tap("I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup."); shot("50-trade")
         tap("Done"); tab("Today"); tap("I’m done for today"); says("I chose to stop"); shot("51-done")
-        tap("Close the day"); shot("52-close-kept"); tap("kept my limits")
+        tap("Close the day"); shot("52a-close-goal"); tap("mostly did it"); shot("52-close-kept"); tap("kept my limits")
         shot("53-close-hit"); tap("a little")
         shot("54-close-balance"); tap("Yes, $50,050")
         shot("55-close-note"); app.textFields["Next time"].typeText("wait for the sweep")
@@ -98,7 +98,7 @@ final class ScreensTests: XCTestCase {
         launch()
         tap("Look around first"); shot("90-empty-today")
         tab("Log"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Review"); shot("93-empty-review")
-        tap("My data"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
+        tap("Settings"); shot("93b-settings"); tap("My data"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
         says("checked in")
     }
 

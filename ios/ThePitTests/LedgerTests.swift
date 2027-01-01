@@ -216,12 +216,18 @@ final class LedgerTests: XCTestCase {
     }
 
     func testPatternsWaitForTenDaysAndCountBothSides() {
-        let few = history(9, short: [0, 1, 2], broke: [0, 1, 2])
+        let few = history(9, short: [0, 1, 2, 3], broke: [0, 1, 2])
         XCTAssertTrue(Pattern.find(few.0, few.1).isEmpty)
-        let enough = history(13, short: [0, 1, 2, 3], broke: [0, 1, 2, 9])
+        let enough = history(14, short: [0, 1, 2, 3, 4], broke: [0, 1, 2, 9])
         let found = Pattern.find(enough.0, enough.1)
         XCTAssertEqual(found.map(\.id), ["sleep"])
-        XCTAssertEqual([found[0].broke, found[0].days, found[0].otherBroke, found[0].otherDays], [3, 4, 1, 9])
+        XCTAssertEqual([found[0].broke, found[0].days, found[0].otherBroke, found[0].otherDays], [3, 5, 1, 9])
+    }
+
+    func testFourShortNightsSayWhatIsMissing() {
+        let days = history(12, short: [0, 1, 2, 3], broke: [0, 1, 2, 3])
+        XCTAssertTrue(Pattern.find(days.0, days.1).isEmpty)
+        XCTAssertEqual(Pattern.missing(days.0, days.1), "1 more short night and I can compare sleep.")
     }
 
     func testStreakSkipsWeekends() {

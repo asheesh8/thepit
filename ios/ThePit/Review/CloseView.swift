@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Closing the day, signed the same way as the morning.
 struct CloseView: View {
-    private enum Step { case traded, kept, hit, balance, note, sign }
+    private enum Step { case goal, traded, waited, kept, hit, balance, note, sign }
     let day: TradingDay
     let count: Int
     @Environment(Pit.self) private var pit
@@ -12,11 +12,11 @@ struct CloseView: View {
     @State private var digits = ""
     @State private var fixing = false
 
-    init(day: TradingDay, count: Int) {
+    init(day: TradingDay, count: Int, goal: String?) {
         self.day = day
         self.count = count
-        _path = State(initialValue: [count > 0 ? .kept : .traded])
-        _closing = State(initialValue: Closing(day: day, traded: count > 0))
+        _path = State(initialValue: [goal != nil ? .goal : count > 0 ? .kept : .traded])
+        _closing = State(initialValue: Closing(day: day, traded: count > 0, goalNote: goal))
     }
 
     private var step: Step { path.last! }
@@ -27,11 +27,27 @@ struct CloseView: View {
 
     var body: some View {
         switch step {
+        case .goal:
+            ask(60) {
+                Tray(question: "How did last session’s note go?") {
+                    ForEach(Closing.Goal.allCases, id: \.self) { option in
+                        Answer(label: option.label, size: 44, height: 74) { closing.goal = option; go(count > 0 ? .kept : .traded) }
+                    }
+                }
+            }
+        case .waited:
+            ask(66) {
+                Tray(question: "What happened to your setup?") {
+                    ForEach(Closing.Waited.allCases, id: \.self) { option in
+                        Answer(label: option.label, size: 38, height: 70) { closing.waited = option; go(.note) }
+                    }
+                }
+            }
         case .traded:
             ask(100) {
                 Tray(question: "Did you trade \(day == pit.day ? "today" : "on \(day.name)")?") {
-                    Answer(label: "didn’t trade", size: 46, height: 84) { closing.traded = false; closing.kept = nil; closing.hit = nil; go(.note) }
-                    Answer(label: "traded, and didn’t log it", size: 33, height: 72) { closing.traded = true; go(.kept) }
+                    Answer(label: "didn’t trade", size: 46, height: 84) { closing.traded = false; closing.kept = nil; closing.hit = nil; go(waitingFor == nil ? .note : .waited) }
+                    Answer(label: "traded, and didn’t log it", size: 33, height: 72) { closing.traded = true; closing.waited = nil; go(.kept) }
                 }
             }
         case .kept:
@@ -55,7 +71,10 @@ struct CloseView: View {
             ask(50) {
                 Tray(question: "One line to yourself for next session. You’ll see it before you check in.") {
                     Line(label: "Next time", text: $closing.note) { go(.sign) }
-                    Main(label: closing.note.isEmpty ? "Nothing to add" : "That’s it") { go(.sign) }.padding(.vertical, 12)
+                    Main(label: closing.note.isEmpty ? "Nothing to add" : "That’s it") { go(.sign) }.padding(.top, 12)
+                    if let goal = closing.goalNote, closing.note.isEmpty {
+                        Plain(label: "Same as last time") { closing.note = goal; go(.sign) }.frame(maxWidth: .infinity)
+                    } else { Color.clear.frame(height: 12) }
                 }
             }
         case .sign:
@@ -86,6 +105,8 @@ struct CloseView: View {
         }
     }
 
+    private var waitingFor: String? { pit.checkIn(on: day)?.waitingFor }
+
     /// Put what was logged next to the question. The answer is still theirs.
     private var keptQuestion: String {
         let question = "Did you keep your limits?"
@@ -97,10 +118,17 @@ struct CloseView: View {
     }
 
     private var sentence: [Phrase] {
-        if step == .traded { return [.app("I"), .blank] }
         var words: [Phrase] = []
+        if let note = closing.goalNote {
+            let text = note.hasSuffix(".") ? note : note + "."
+            words = [.app("I told myself:"), .mine(text), .app("I")]
+            guard step != .goal, let goal = closing.goal else { return words + [.blank] }
+            // Once answered, only the answer stays, so the sentence doesn't run long.
+            words = [.app("I said I’d do one thing and"), .mine(goal.label + ".")]
+        }
+        if step == .traded { return words + [.app("I"), .blank] }
         if closing.traded {
-            words = count > 0 ? [.app("I traded"), .mine(count.times), .app("and")] : [.app("I traded and")]
+            words += count > 0 ? [.app("I traded"), .mine(count.times), .app("and")] : [.app("I traded and")]
             guard step != .kept, let kept = closing.kept else { return words + [.blank] }
             words += [.mine(kept.label + "."), .app("It hit me")]
             guard step != .hit, let hit = closing.hit else { return words + [.blank] }
@@ -111,7 +139,12 @@ struct CloseView: View {
                 if let balance { words.append(.mine(balance.balance + ".")) }
             }
         } else {
-            words = [.app("I"), .mine("didn’t trade,"), .app("and that counts.")]
+            words += [.app("I"), .mine("didn’t trade,"), .app("and that counts.")]
+            if let setup = waitingFor {
+                let said = setup.prefix(1).uppercased() + setup.dropFirst()
+                if step == .waited { return words + [.app(said), .blank] }
+                if let waited = closing.waited { words += [.app(said), .mine(waited.label + ".")] }
+            }
         }
         if step == .note { return words + [.app("Next time,")] + (closing.note.isEmpty ? [.blank] : [.mine(closing.note)]) }
         return closing.note.isEmpty ? words : words + [.app("Next time,"), .mine(closing.note)]

@@ -13,7 +13,7 @@ struct Pattern: Equatable, Identifiable {
 
     static let checkInsNeeded = 10
     /// Fewer days than this on either side is a coincidence, not a pattern.
-    static let daysNeeded = 3
+    static let daysNeeded = 5
 
     /// Days with both a signed check-in and a closing.
     static func days(_ checkIns: [CheckIn], _ closings: [Closing]) -> [(CheckIn, Closing)] {
@@ -41,6 +41,30 @@ struct Pattern: Equatable, Identifiable {
         .compactMap { $0 }
         .filter { $0.gap >= 0.2 }
         .sorted { $0.gap > $1.gap }
+    }
+
+    /// What is still missing before sleep can be compared, once there are enough days.
+    static func missing(_ checkIns: [CheckIn], _ closings: [Closing]) -> String? {
+        let days = days(checkIns, closings)
+        let short = days.filter { $0.0.sleep == .under5 || $0.0.sleep == .fiveToSix }.count, long = days.count - short
+        if short < daysNeeded { return "\((daysNeeded - short).of("more short night")) and I can compare sleep." }
+        if long < daysNeeded { return "\((daysNeeded - long).of("more full night")) and I can compare sleep." }
+        return nil
+    }
+
+    /// Trades off plan after 10:30 in New York, against the ones before it.
+    static func late(_ trades: [Trade]) -> (off: Int, all: Int, earlyOff: Int, earlyAll: Int)? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        func isLate(_ trade: Trade) -> Bool {
+            let parts = calendar.dateComponents([.hour, .minute], from: trade.at)
+            return (10 * 60 + 30 ..< 17 * 60).contains(parts.hour! * 60 + parts.minute!)
+        }
+        let late = trades.filter(isLate), early = trades.filter { !isLate($0) }
+        guard late.count >= daysNeeded, early.count >= daysNeeded else { return nil }
+        let a = late.filter { !$0.inPlan }.count, b = early.filter { !$0.inPlan }.count
+        guard Double(a) / Double(late.count) - Double(b) / Double(early.count) >= 0.2 else { return nil }
+        return (a, late.count, b, early.count)
     }
 
     /// Trading days in a row with both the check-in and the closing done. Today counts once it is closed.

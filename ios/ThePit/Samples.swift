@@ -47,26 +47,26 @@ enum Samples {
         }
     }
 
-    /// Thirteen closed days, three accounts, and some fees.
+    /// Twenty-six closed days, three accounts, and some fees.
     private static func demo(_ store: Store, _ ledger: Ledger, _ today: TradingDay) {
         var days: [TradingDay] = []
         var day = today.previous
-        for _ in 0..<13 { days.insert(day, at: 0); day = day.previous }
-        let short: Set = [1, 4, 7, 11], broke: [Int: Closing.Kept] = [1: .pastLoss, 4: .tooMany, 6: .movedStop, 11: .tooMany]
+        for _ in 0..<26 { days.insert(day, at: 0); day = day.previous }
+        let short: Set = [1, 4, 7, 11, 15, 18, 24], broke: [Int: Closing.Kept] = [1: .pastLoss, 4: .tooMany, 6: .movedStop, 11: .tooMany, 18: .pastLoss, 24: .tooMany]
         let topstep = Plan.all.first { $0.name == "50K Combine" }!.account(balance: 50_200, highest: 51_500)
         for (i, day) in days.enumerated() {
             store.sign(checkIn(day, sleep: short.contains(i) ? .fiveToSix : .sevenPlus, push: i % 4 == 1 ? .loss : .nothing))
-            let rest = i == 2 || i == 10
+            let rest = i == 2 || i == 10 || i == 23
             ledger.change { book in
                 if !rest {
-                    for n in 0..<(i == 11 ? 4 : 1 + i % 2) {
+                    for n in 0..<(i == 24 ? 4 : 1 + i % 2) {
                         let off = broke[i] != nil && n > 0 || i == 1
                         book.trades.append(Trade(at: day.middle.addingTimeInterval(Double(n) * 1200 - 7200), day: day, result: off ? -[80, 120, 95, 140][n % 4] : i % 3 == 0 ? 220 : -75,
-                                                 side: n % 2 == 0 ? .short : .long, market: i % 5 == 0 ? "MES" : "MNQ", account: topstep.id, inPlan: !off, tag: off ? (i == 4 ? .bored : .chased) : nil))
+                                                 side: n % 2 == 0 ? .short : .long, market: i % 5 == 0 ? "MES" : "MNQ", account: topstep.id, inPlan: !off, tag: off ? (i == 4 ? .bored : .chased) : nil, handled: off ? nil : .leftAlone))
                     }
                 }
                 book.closings.append(Closing(day: day, traded: !rest, kept: rest ? nil : broke[i] ?? .kept, hit: rest ? nil : .little,
-                                             note: i == 12 ? "wait for the sweep, don’t guess it" : "", signedAt: day.middle))
+                                             note: i == 25 ? "wait for the sweep, don’t guess it" : "", signedAt: day.middle))
             }
         }
         ledger.change { book in
