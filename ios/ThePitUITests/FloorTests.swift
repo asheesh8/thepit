@@ -48,9 +48,10 @@ final class FloorTests: XCTestCase {
         launch()
         tap("tab Floor")
         says("No trade is a trade."); shot("70f-feed")
-        app.swipeUp(velocity: .slow); shot("70g-chart")
+        app.swipeUp(velocity: .slow); shot("70g-chart"); XCTAssertLessThan(app.buttons["Say something"].firstMatch.frame.width, 80, "It folds into a small button")
         for _ in 0..<5 where !find("Read it all").exists { app.swipeUp(velocity: .slow) }
         open("Long one, because"); says("for now."); shot("70h-longest"); tap("Done")
+        app.swipeDown(velocity: .slow); shot("70i-unfolded"); XCTAssertGreaterThan(app.buttons["Say something"].firstMatch.frame.width, 200, "It comes back")
         for _ in 0..<4 { app.swipeDown() }
         open("I lost $150"); shot("71f-opening", after: 0.05)
         says("Walk away for a bit"); shot("72f-trade")

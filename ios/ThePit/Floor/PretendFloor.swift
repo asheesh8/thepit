@@ -37,7 +37,7 @@ import Foundation
         items = [
             trade(marcus, 25, -150, "short", "MNQ", ["unplanned", "chased"], "Saw it leave without me and hit market. Asia high wasn’t even swept yet.", props: 4),
             post(dee, 37, "No trade is a trade.", props: 11, on: true),
-            trade(kofi, 72, 220, "long", "MES", ["planned"], props: 6),
+            trade(kofi, 72, 220, "long", "MES", ["planned"], "Waited for the sweep of Asia low. Out at London high.", props: 6),
             trade(lena, 95, -80, "long", "ES", ["planned"], "Stopped out, then it ran. Same stop tomorrow.", props: 9),
             post(kofi, 1_300, "Passed the combine on the fourth try. What changed: I stopped trading after two losses, every single day, even the days I was sure.", props: 23),
             trade(dee, 1_420, 340, "short", "MNQ", ["planned", "cut_early"], props: 7),

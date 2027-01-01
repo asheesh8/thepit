@@ -139,9 +139,11 @@ private struct RulesPage: View {
 private struct FeedPage: View {
     @Environment(Pit.self) private var pit
     @Namespace private var line
+    /// Reading, further down: "Say something" is folded into a small button, so there is more room to read.
+    @State private var folded = false
 
     var body: some View {
-        let floor = pit.floor
+        let floor = pit.floor, chats = floor.scope == .chats
         VStack(spacing: 0) {
             HStack {
                 Button(floor.home?.isPretend == true ? "Made-up people" : floor.me?.name ?? "Me") { floor.open(.me) }
@@ -149,58 +151,92 @@ private struct FeedPage: View {
                 Spacer()
                 Button("Find someone") { floor.open(.people) }.buttonStyle(Reach())
             }
-            .font(.pitLabel(15)).padding(.horizontal, 24)
+            .font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 24)
             scopes
-            ZStack {
-                switch floor.scope {
-                case .chats: ChatList()
-                case let scope: Feed(scope: scope).id(scope)
+            Hair()
+            // The feed goes on behind the panel and never changes its own size, so no post moves when the panel does.
+            ZStack(alignment: .bottom) {
+                ZStack {
+                    switch floor.scope {
+                    case .chats: ChatList()
+                    case let scope: Feed(scope: scope, folded: $folded).id(scope)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+                VStack(alignment: .trailing, spacing: 0) {
+                    if folded {
+                        Button { floor.open(.write) } label: {
+                            Image(systemName: "plus").font(.system(size: 24, weight: .bold)).frame(width: 54, height: 54).foregroundStyle(Color.card).background(Color.ink)
+                        }
+                        .buttonStyle(Pressed()).accessibilityLabel("Say something").padding(.trailing, 12).padding(.bottom, 12).transition(.turn)
+                    }
+                    FloorTray(snug: folded) {
+                        if !folded {
+                            VStack(spacing: 0) {
+                                Shout(label: chats ? "New chat" : "Say something", size: 28) { floor.open(chats ? .newChat : .write) }
+                                Color.panelLine.frame(height: 1)
+                            }
+                            .transition(.turn)
+                        }
+                    }
                 }
             }
-            .frame(maxHeight: .infinity)
-            FloorTray {
-                Shout(label: floor.scope == .chats ? "New chat" : "Say something", size: 40) { floor.open(floor.scope == .chats ? .newChat : .write) }
-                Rule(faint: true)
-            }
         }
+        .onChange(of: floor.scope) { withAnimation(.settle) { folded = false } }
         .task(id: floor.scope) { await floor.load(floor.scope) }
     }
 
     private var scopes: some View {
         let floor = pit.floor
-        return HStack(spacing: 20) {
+        return HStack(spacing: 22) {
             ForEach(Floor.Scope.allCases, id: \.self) { scope in
                 let here = floor.scope == scope
                 Button { withAnimation(.settle) { floor.scope = scope } } label: {
-                    Text(scope.rawValue).font(here ? .pitBold(30) : .custom(PitFont.regular, fixedSize: 30)).tracking(-0.8).lineLimit(1).minimumScaleFactor(0.7)
-                        .overlay(alignment: .bottom) { if here { Rectangle().frame(height: 3).matchedGeometryEffect(id: "line", in: line) } }
+                    Text(scope.rawValue).font(here ? .pitBold(24) : .custom(PitFont.regular, fixedSize: 24)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.7)
+                        .overlay(alignment: .bottom) { if here { Color.mark.frame(height: 3).offset(y: 3).matchedGeometryEffect(id: "line", in: line) } }
                         .overlay(alignment: .topTrailing) {
-                            if scope == .chats, !here, floor.chats?.contains(where: floor.isNew) == true { Rectangle().frame(width: 8, height: 8).offset(x: 10, y: 6).accessibilityHidden(true) }
+                            if scope == .chats, !here, floor.chats?.contains(where: floor.isNew) == true { Color.mark.frame(width: 8, height: 8).offset(x: 10, y: 3).accessibilityHidden(true) }
                         }
-                        .frame(minHeight: 48).contentShape(Rectangle())
+                        .frame(minHeight: 44).contentShape(Rectangle())
                 }
+                .foregroundStyle(here ? Color.ink : Color.soft)
                 .buttonStyle(Pressed())
                 .accessibilityAddTraits(here ? .isSelected : [])
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 24).padding(.bottom, 6)
+        .padding(.horizontal, 24).padding(.bottom, 4)
     }
 }
 
 private struct Feed: View {
     let scope: Floor.Scope
+    @Binding var folded: Bool
     @Environment(Pit.self) private var pit
+    /// Where the feed was when it last turned around. Kept aside, so scrolling doesn't draw the feed again.
+    private final class Place { var turned: CGFloat = 0, last: CGFloat = 0 }
+    @State private var place = Place()
+
+    /// Folds after a real scroll down, unfolds after one back up. A finger that only wavers changes nothing.
+    private func scrolled(to y: CGFloat) {
+        // Pulled past the top, or back at it.
+        if y < 24 { place.turned = y; place.last = y; if folded { withAnimation(.settle) { folded = false } }; return }
+        if (y > place.last) != (place.last > place.turned), y != place.last { place.turned = place.last }
+        place.last = y
+        let way = y - place.turned
+        if way > 40, !folded { withAnimation(.settle) { folded = true } }
+        if way < -60, folded { withAnimation(.settle) { folded = false } }
+    }
 
     var body: some View {
         let floor = pit.floor, refs = floor.lists[scope]
         ScrollView {
             if let refs, refs.isEmpty {
                 if scope == .following { NobodyYet() } else {
-                    Words([.app("It’s quiet."), .mine("Go first.")], size: 60).padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
+                    Words([.app("It’s quiet."), .mine("Go first.")], size: 40).padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
                 }
             }
-            LazyVStack(spacing: 0) {
+            LazyVStack(spacing: 12) {
                 ForEach(refs ?? [], id: \.self) { ref in
                     if let item = floor.items[ref] {
                         FloorRow(item: item)
@@ -208,7 +244,12 @@ private struct Feed: View {
                     }
                 }
             }
+            .padding(.top, 12)
+            .onGeometryChange(for: CGFloat.self) { -$0.frame(in: .named("feed")).minY } action: { scrolled(to: $0) }
         }
+        .coordinateSpace(.named("feed"))
+        .contentMargins(.bottom, 130, for: .scrollContent)
+        .background(Color.ground)
         .refreshable { await floor.load(scope) }
         .transition(.opacity)
     }
@@ -226,7 +267,7 @@ private struct NobodyYet: View {
         VStack(alignment: .leading, spacing: 0) {
             if let people {
                 VStack(alignment: .leading, spacing: 14) {
-                    Words(some ? [.app("Nobody I follow has"), .mine("said anything"), .app("yet.")] : [.app("I don’t follow"), .mine("anyone"), .app("yet.")], size: 56)
+                    Words(some ? [.app("Nobody I follow has"), .mine("said anything"), .app("yet.")] : [.app("I don’t follow"), .mine("anyone"), .app("yet.")], size: 40)
                     if people.contains(where: \.following) { FillButton(label: "See what they’ve said", on: false) { Task { await floor.load(.following) } }.transition(.opacity) }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10).padding(.bottom, 20)
@@ -235,7 +276,7 @@ private struct NobodyYet: View {
                         FillButton(label: person.following ? "Following" : "Follow", on: person.following) { withAnimation(.settle) { floor.follow(person, in: $people) } }
                     }
                 }
-                Rule()
+                Hair()
             }
         }
         .task {
@@ -249,62 +290,6 @@ private struct NobodyYet: View {
     }
 }
 
-/// A trade or a post. Red when the trade wasn't in the plan.
-struct FloorRow: View {
-    let item: FloorItem
-    /// In the feed a tap opens it. On its own page it is already open.
-    var opens = true
-    @Environment(Pit.self) private var pit
-    @State private var top: CGFloat = 0
-
-    private var ink: Color { item.inPlan == false ? .brokeInk : .ink }
-    private var paper: Color { item.inPlan == false ? .broke : .paper }
-    private var key: AnyHashable { AnyHashable(item.ref) }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button { pit.floor.open(.person(item.by)) } label: { Byline(name: item.name, photo: item.photo, at: item.at, ink: ink, paper: paper) }
-                .buttonStyle(Pressed())
-            if opens {
-                Button { pit.floor.open(.item(item.ref), lifting: key, from: top) } label: { said.contentShape(Rectangle()) }.buttonStyle(Pressed())
-                    .accessibilityHint("Opens it")
-            } else {
-                said
-            }
-            HStack {
-                Text(item.replies == 0 ? "No replies yet" : item.replies == 1 ? "1 reply" : "\(item.replies) replies").font(.pitButton(17)).contentTransition(.numericText())
-                Spacer()
-                FillButton(label: item.props == 0 ? "Props" : "Props \(item.props)", on: item.mine, ink: ink, paper: paper) { pit.floor.props(item.ref) }
-            }
-            .padding(.top, 8)
-        }
-        .padding(.leading, 24).padding(.trailing, 20).padding(.top, 6).padding(.bottom, 10)
-        .foregroundStyle(ink)
-        .background(paper)
-        .overlay(alignment: .top) { ink.frame(height: 1.5) }
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
-        .opacity(opens && pit.floor.isLifted(key) ? 0 : 1)
-    }
-
-    /// Only in the feed. Its own page has all of it.
-    private var short: String? { opens ? item.beginning : nil }
-
-    private var said: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if item.kind == .trade {
-                Words(item.sentence, size: 38)
-                if !item.body.isEmpty { Written(text: short ?? item.body) }
-                if let next = item.next, !next.isEmpty { Words([.app("Next time:"), .mine(next)], size: 23) }
-            } else if !item.body.isEmpty {
-                Written(text: short ?? item.body, size: item.size, bold: item.body.count <= 200)
-            }
-            if short != nil { Text("Read it all").font(.pitButton(17)) }
-            if let chart = item.chart { Chart(url: chart, name: item.name, ink: ink, tallest: opens ? 460 : nil).padding(.leading, -24).padding(.trailing, -20) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// What someone typed, with their own line breaks.
 struct Written: View {
     let text: String
@@ -314,24 +299,6 @@ struct Written: View {
         VStack(alignment: .leading, spacing: size * 0.35) {
             ForEach(Array(text.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { _, line in Words([bold ? .mine(String(line)) : .app(String(line))], size: size) }
         }
-    }
-}
-
-struct Byline: View {
-    let name: String
-    var photo: String?
-    let at: Date
-    var size: CGFloat = 36
-    var ink = Color.ink, paper = Color.paper
-    var body: some View {
-        HStack(spacing: 10) {
-            Photo(name: name, address: photo, size: size, ink: ink, paper: paper)
-            Text(name).font(.pitButton(16)).lineLimit(1)
-            Spacer()
-            Text(at.onTheFloor).font(.pitLabel(15))
-        }
-        .frame(minHeight: 44).contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }
 

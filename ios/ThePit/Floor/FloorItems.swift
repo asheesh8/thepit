@@ -53,8 +53,20 @@ struct FloorItem: Codable, Identifiable, Equatable {
         let start = String(lines.prefix(6).joined(separator: "\n").prefix(240))
         return (start.lastIndex(of: " ").map { String(start[..<$0]) } ?? start) + "…"
     }
-    /// Few words are said large, many small.
-    var size: CGFloat { body.count <= 36 ? 38 : body.count <= 90 ? 30 : body.count <= 200 ? 25 : 22 }
+    /// "Short MNQ".
+    var what: String? {
+        let words = [side == "flat" ? nil : side?.capitalized, symbol].compactMap { $0 }.filter { !$0.isEmpty }
+        return words.isEmpty ? nil : words.joined(separator: " ")
+    }
+    private static let faults = [("chased", "chased it"), ("revenge", "revenge"), ("fomo", "FOMO"), ("boredom", "bored")]
+    /// Why it wasn't in the plan, in a word or two.
+    var fault: String? { inPlan == false ? Self.faults.first { tags?.contains($0.0) == true }?.1 : nil }
+    /// What else the trader marked on it: "Went too big and moved my stop."
+    var more: String? {
+        let told = inPlan == false ? Self.faults.first { tags?.contains($0.0) == true }?.0 : nil
+        let words = Self.did.filter { tags?.contains($0.0) == true && $0.0 != told }.prefix(2).map(\.1).joined(separator: " and ")
+        return kind == .trade && !words.isEmpty ? words.prefix(1).uppercased() + words.dropFirst() + "." : nil
+    }
 
     private static let off: Set = ["unplanned", "fomo", "revenge", "chased", "boredom"]
     /// Nil when the trader didn't say either way.

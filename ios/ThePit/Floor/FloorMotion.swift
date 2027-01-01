@@ -106,7 +106,7 @@ struct FloorTop: View {
             Spacer()
             Button("Done", action: leave).buttonStyle(Reach(.trailing))
         }
-        .font(.pitLabel(15)).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
+        .font(.pitLabel(15)).foregroundStyle(Color.soft).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
     }
 }
 
@@ -114,6 +114,8 @@ struct FloorTop: View {
 /// it apart from a red trade that scrolls up against it.
 struct FloorTray<Content: View>: View {
     var tabs = true
+    /// Nothing but the tabs.
+    var snug = false
     @ViewBuilder var content: Content
     @Environment(Pit.self) private var pit
     @Environment(\.here) private var here
@@ -128,12 +130,12 @@ struct FloorTray<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 24)
-        .padding(.top, 18)
+        .padding(.top, snug ? 2 : 16)
         .padding(.bottom, scale < 0.9 ? 12 : 4)
         .foregroundStyle(Color.panelInk)
         .background(alignment: .bottom) {
             Color.panel
-                .overlay(alignment: .top) { Color.paper.frame(height: 1.5) }
+                .overlay(alignment: .top) { Color.panelLine.frame(height: 1) }
                 .padding(.top, here ? 0 : inset)
                 .ignoresSafeArea(edges: .bottom)
         }
@@ -165,13 +167,14 @@ struct FillButton: View {
     var wide = false
     /// For a box that is filled because it matters most, not because it is on.
     var selected: Bool?
+    var edge = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             words(ink, paper)
                 .overlay { words(paper, ink).mask { Filling(amount: on ? 1 : 0) } }
-                .overlay { Rectangle().strokeBorder(ink, lineWidth: 2) }
+                .overlay { if edge { Rectangle().strokeBorder(ink, lineWidth: 2) } }
                 .animation(.easeOut(duration: 0.3), value: on)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())

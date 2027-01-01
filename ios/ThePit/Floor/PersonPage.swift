@@ -21,15 +21,15 @@ struct PersonPage: View {
                     VStack(alignment: .leading, spacing: 16) {
                         if gone { Words([.app("There’s"), .mine("nobody here"), .app("any more.")], size: 60) }
                         if let person {
-                            Photo(name: person.name, address: person.photo, size: 104)
-                            Words(headline(person), size: person.name.count > 12 ? 46 : 56)
+                            Photo(name: person.name, address: person.photo, size: 88)
+                            Words(headline(person), size: person.name.count > 12 ? 34 : 40)
                             if !person.blocked { About(person: person) }
                         }
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                     if person?.blocked == true { ForEach(floor.groups(with: id)) { group(in: $0) } }
                     if person?.blocked != true {
-                        LazyVStack(spacing: 0) { ForEach(refs ?? [], id: \.self) { ref in if let item = floor.items[ref] { FloorRow(item: item) } } }
+                        LazyVStack(spacing: 12) { ForEach(refs ?? [], id: \.self) { ref in if let item = floor.items[ref] { FloorRow(item: item) } } }.padding(.vertical, refs?.isEmpty == false ? 12 : 0).background(Color.ground)
                     }
                 }
                 .modifier(Settles())
@@ -72,7 +72,7 @@ struct PersonPage: View {
             FillButton(label: chat.mine ? "Take them out" : "Leave it", on: false) { Task { _ = await pit.floor.part(chat, from: id) } }
         }
         .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 14)
-        .overlay(alignment: .top) { Rule() }
+        .overlay(alignment: .top) { Hair() }
     }
 
     /// Why there is no Message button, and what would bring it.
@@ -118,9 +118,9 @@ private struct About: View {
     let person: FloorPerson
     var mine = false
     var body: some View {
-        if !person.bio.isEmpty { Written(text: person.bio, size: 25) }
+        if !person.bio.isEmpty { Written(text: person.bio, size: 20) }
         Text([mine ? "\(person.name)." : nil, person.markets.isEmpty ? nil : "Trades \(person.markets.formatted(.list(type: .and))).", "\((person.followers ?? 0).of("follower")).", person.followsMe ? "Follows me." : nil].compactMap { $0 }.joined(separator: " "))
-            .font(.pitLabel(17)).fixedSize(horizontal: false, vertical: true)
+            .font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -135,8 +135,8 @@ struct PersonRow<Side: View>: View {
                 HStack(spacing: 12) {
                     Photo(name: person.name, address: person.photo, size: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(person.name).font(.pitBold(30)).tracking(-0.8).lineLimit(1).minimumScaleFactor(0.6)
-                        if !person.bio.isEmpty || person.followsMe { Text(person.bio.isEmpty ? "Follows me" : person.bio).font(.pitLabel(15)).lineLimit(1) }
+                        Text(person.name).font(.pitBold(22)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.6)
+                        if !person.bio.isEmpty || person.followsMe { Text(person.bio.isEmpty ? "Follows me" : person.bio).font(.pitLabel(15)).foregroundStyle(Color.soft).lineLimit(1) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -146,7 +146,7 @@ struct PersonRow<Side: View>: View {
             side
         }
         .padding(.leading, 24).padding(.trailing, 20)
-        .overlay(alignment: .top) { Rule() }
+        .overlay(alignment: .top) { Hair() }
     }
 }
 
@@ -245,13 +245,13 @@ struct MePage: View {
                     Spacer()
                     Button("Done") { if editing { turn { editing = false; part = nil } } else { leave() } }.buttonStyle(Reach(.trailing))
                 }
-                .font(.pitLabel(15)).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
+                .font(.pitLabel(15)).foregroundStyle(Color.soft).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
                 ScrollView {
                     ZStack(alignment: .topLeading) {
                         if editing {
                             VStack(alignment: .leading, spacing: 18) {
-                                Photo(name: me.name, address: me.photo, size: 104)
-                                Words(sentence(me), size: 50)
+                                Photo(name: me.name, address: me.photo, size: 88)
+                                Words(sentence(me), size: 40)
                             }
                             .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20).transition(.turn)
                         } else {
@@ -282,15 +282,15 @@ struct MePage: View {
     private func page(_ me: FloorMe) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
-                Photo(name: me.name, address: me.photo, size: 104)
+                Photo(name: me.name, address: me.photo, size: 88)
                 if let person {
-                    Words(headline(person), size: 56)
+                    Words(headline(person), size: 40)
                     About(person: FloorPerson(id: me.id, name: me.name, bio: me.bio, markets: me.markets, followers: person.followers), mine: true)
                     if refs?.isEmpty == true { FillButton(label: "Share one from my log", on: false) { pit.floor.path = []; pit.show(.log) } }
                 }
             }
             .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
-            LazyVStack(spacing: 0) { ForEach(refs ?? [], id: \.self) { ref in if let item = pit.floor.items[ref] { FloorRow(item: item) } } }
+            LazyVStack(spacing: 12) { ForEach(refs ?? [], id: \.self) { ref in if let item = pit.floor.items[ref] { FloorRow(item: item) } } }.padding(.vertical, refs?.isEmpty == false ? 12 : 0).background(Color.ground)
         }
     }
 
