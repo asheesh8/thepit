@@ -39,8 +39,8 @@ final class PitBossFlowTests: XCTestCase {
         launch("-server", "-in")
         chase(); shot("970-trade"); tap("Ask Pit Boss")
         says("Claude, an AI made by Anthropic"); shot("971-agree")
-        app.swipeUp(); says("I said I’d wait for a sweep of Asia high"); shot("972-everything-it-gets")
-        tap("I agree, send these words"); shot("973-reading", after: 0.2)
+        tap("I agree, show me the words"); says("I said I’d wait for a sweep of Asia high"); shot("972-everything-it-gets")
+        tap("Send these words"); shot("973-reading", after: 0.2)
         says("You had a plan."); says("An AI wrote this"); shot("974-reply", after: 2.5)
         app.swipeUp(); says("What it read"); shot("975-what-it-read")
         // Written down since, so it can be asked again.
@@ -63,8 +63,8 @@ final class PitBossFlowTests: XCTestCase {
 
     func testSignedOutAndDoneForToday() {
         launch("-server"); chase(); tap("Ask Pit Boss"); says("my ThePit account."); shot("980-signed-out"); app.terminate()
-        launch("-server", "-in", "-boss-done"); chase(); tap("Ask Pit Boss"); tap("I agree, send these words")
-        says("done for today"); shot("981-done-for-today"); app.terminate()
+        launch("-server", "-in", "-boss-done"); chase(); tap("Ask Pit Boss"); tap("I agree, show me the words"); tap("Send these words")
+        says("done for today"); XCTAssertFalse(app.buttons["Done for today"].isEnabled); shot("981-done-for-today"); app.terminate()
         // Without a server there is nothing to ask, so there is no button.
         launch(); chase()
         XCTAssertTrue(app.buttons["Add a note"].waitForExistence(timeout: 5))
@@ -85,6 +85,6 @@ final class PitBossFlowTests: XCTestCase {
             do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
         }
         chase(); tap("Ask Pit Boss"); says("Claude, an AI made by Anthropic"); try audit("agree")
-        tap("I agree, send these words"); says("You had a plan."); Thread.sleep(forTimeInterval: 2.5); try audit("reply")
+        tap("I agree, show me the words"); tap("Send these words"); says("You had a plan."); Thread.sleep(forTimeInterval: 2.5); try audit("reply")
     }
 }

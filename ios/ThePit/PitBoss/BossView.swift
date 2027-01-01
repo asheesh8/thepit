@@ -14,12 +14,12 @@ struct BossButton: View {
     var body: some View {
         if ready {
             Shout(label: pit.boss.critique(subject) == nil ? "Ask Pit Boss" : "What Pit Boss said", size: 40) { pit.page = .boss(subject) }
-            Rule(faint: true)
+            if case .trade = subject { Rule(faint: true) }
         }
     }
 }
 
-/// First the words that would go, then what came back.
+/// First where the words go, once. Then the words that would go, then what came back.
 struct BossView: View {
     let subject: PitBoss.Subject
     @Environment(Pit.self) private var pit
@@ -40,7 +40,7 @@ struct BossView: View {
                 }
             } else if words.isEmpty {
                 Color.white.onAppear(perform: leave)
-            } else if pit.sync.isOn { asking } else { signedOut }
+            } else if !pit.sync.isOn { signedOut } else if pit.boss.agreed { asking } else { agreeing }
         }
         .sensoryFeedback(.impact, trigger: arrived) { _, now in now }
     }
@@ -71,34 +71,41 @@ struct BossView: View {
         }
     }
 
+    /// Once, before anything is sent. Agreeing sends nothing yet: the words come next.
+    private var agreeing: some View {
+        Screen { top } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Words([.app("Pit Boss is an AI. It"), .mine("tells me straight.")], size: 50)
+                    BossTerms()
+                }
+                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
+            }
+        } panel: {
+            Main(label: "I agree, show me the words") { pit.boss.agree() }.padding(.vertical, 8)
+            Rule(faint: true)
+        }
+    }
+
     private var asking: some View {
         Screen { top } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     if let trouble { Words([.mine(says(trouble))], size: 30) }
-                    if pit.boss.agreed {
-                        Text("This is everything it gets").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
-                        Words(words, size: 38)
-                    } else {
-                        Words([.app("Pit Boss is an AI. It reads what I wrote and"), .mine("tells me straight.")], size: 50)
-                        BossTerms()
-                        Rule()
-                        Text("This is everything it gets").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
-                        Words(words, size: 30)
-                    }
+                    Text("This is everything it gets").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
+                    Words(words, size: 38)
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
         } panel: {
-            Main(label: reading ? "Reading it" : pit.boss.agreed ? "Send these words" : "I agree, send these words", action: send)
-                .disabled(pit.boss.reading != nil).padding(.vertical, 8)
+            Main(label: reading ? "Reading it" : trouble == .enough ? "Done for today" : "Send these words", action: send)
+                .disabled(pit.boss.reading != nil || trouble == .enough).padding(.vertical, 8)
             Rule(faint: true)
         }
     }
 
     private func send() {
         trouble = nil
-        pit.boss.agree()
         let words = words.spoken
         Task {
             trouble = await pit.boss.ask(subject, words: words)
@@ -176,7 +183,6 @@ private struct BossReply: View {
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .clipped()
             }
             .fitted(to: screen.size)
         }
