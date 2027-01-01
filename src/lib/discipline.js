@@ -1,3 +1,5 @@
+import { getLocalDateKey } from './dateKeys'
+
 // ── Trade tags ────────────────────────────────────────────────────────────
 // color: 'red' = behavioral mistake, 'green' = solid execution, 'dim' = neutral
 export const TRADE_TAGS = [
@@ -63,11 +65,12 @@ export function getTradeContext(key) {
   return TRADE_CONTEXTS.find(context => context.key === key) || TRADE_CONTEXTS.find(context => context.key === DEFAULT_TRADE_CONTEXT)
 }
 
+// The day it was where the trader is, so an evening trade stays on its own day.
 export function toDateKey(value) {
   if (!value) return null
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return null
-  return date.toISOString().slice(0, 10)
+  return getLocalDateKey(date)
 }
 
 export function calculateCurrentStreak(activityDates, now = new Date()) {
@@ -76,7 +79,7 @@ export function calculateCurrentStreak(activityDates, now = new Date()) {
   cursor.setHours(0, 0, 0, 0)
   let streak = 0
 
-  while (days.has(cursor.toISOString().slice(0, 10))) {
+  while (days.has(getLocalDateKey(cursor))) {
     streak += 1
     cursor.setDate(cursor.getDate() - 1)
   }
