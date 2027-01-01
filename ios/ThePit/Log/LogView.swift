@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 
 /// Logging a trade is finishing a sentence. After a loss it takes about ten seconds.
@@ -226,94 +225,7 @@ struct LogView: View {
     }
 }
 
-/// Every trade is a sentence, newest first.
-struct LogListView: View {
-    @Environment(Pit.self) private var pit
-
-    /// Trades written on the website sit under the ones logged here on the same day.
-    private var days: [(day: TradingDay, trades: [Trade], website: [Website.Entry])] {
-        let here = Dictionary(grouping: pit.ledger.book.trades, by: \.day)
-        let there = Dictionary(grouping: pit.sync.website.trades(besides: pit.ledger.book.trades), by: \.day)
-        return Set(here.keys).union(there.keys).sorted(by: >).map { ($0, (here[$0] ?? []).reversed(), there[$0] ?? []) }
-    }
-
-    private func count(_ trades: Int, _ website: Int) -> String {
-        [trades > 0 || website == 0 ? trades.of("trade") : nil, website > 0 ? "\(website) from the website" : nil].compactMap { $0 }.joined(separator: ", ")
-    }
-
-    var body: some View {
-        Screen {
-            JournalTitle()
-        } content: {
-            if days.isEmpty {
-                VStack(alignment: .leading, spacing: 22) {
-                    Words([.app("I haven’t"), .mine("logged a trade"), .app("yet.")], size: 72)
-                    Words([.app("It takes about ten seconds: how much, which way, and whether it was in my plan.")], size: 26)
-                    BringWebsiteTrades().padding(.horizontal, -12)
-                }
-                .padding(.leading, 24).padding(.trailing, 20)
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(days, id: \.day) { group in
-                            HStack {
-                                Text(name(group.day))
-                                Spacer()
-                                Text(count(group.trades.count, group.website.count))
-                            }
-                            .font(.pitLabel(16)).foregroundStyle(Color.soft).padding(.top, 14).padding(.bottom, 8).padding(.horizontal, 24)
-                            .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                            ForEach(group.trades) { trade in row(trade) }
-                            ForEach(group.website) { entry in WebsiteRow(entry: entry) { pit.page = .websiteTrade(entry.id) } }
-                        }
-                    }
-                    .padding(.bottom, 20)
-                }
-            }
-        } panel: {
-            Shout(label: "Log a trade", size: 44) { pit.page = .log(nil) }
-            Rule(faint: true)
-        }
-    }
-
-    private func name(_ day: TradingDay) -> String { pit.day.week.contains(day) ? day.name : "\(day.name), \(day.short)" }
-
-    /// Trades outside the plan carry the red mark, the same as a broken limit in Review.
-    private func row(_ trade: Trade) -> some View {
-        Button { pit.page = .trade(trade.id) } label: {
-            VStack(spacing: 0) {
-                Rule()
-                HStack(alignment: .top, spacing: 14) {
-                    Text(trade.result.signedDollars)
-                        .font(.pitBold(36)).tracking(-1.6).lineLimit(1).minimumScaleFactor(0.5)
-                        .frame(width: 124, height: 36, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Words(trade.short, size: 19)
-                        if !trade.note.isEmpty { Text(trade.note).font(.pitLabel(15)).multilineTextAlignment(.leading) }
-                    }
-                    .padding(.top, 8)
-                }
-                .padding(.top, 9).padding(.bottom, 13)
-            }
-            .padding(.horizontal, 24)
-            .foregroundStyle(Color.ink)
-            .modifier(Marked(on: !trade.inPlan))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressed())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(trade.sentence.map(\.text).joined(separator: " "))
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
 extension Trade {
-    var short: [Phrase] {
-        [.app("\(side == .long ? "Long" : "Short") \(market)."), .plan(inPlan, starts: true)]
-            + (tag.map { [.app("I \($0.label).")] } ?? [])
-            + (handled.map { $0 == .leftAlone ? [] : [.app("I \($0.label).")] } ?? [])
-    }
-
     var sentence: [Phrase] {
         var words: [Phrase] = result == 0 ? [.app("I"), .mine("broke even")] : [.app(lost ? "I lost" : "I made"), .mine(abs(result).dollars)]
         words += [.mine("\(side.rawValue) \(market)."), .app("It was"), .plan(inPlan)]
@@ -321,78 +233,5 @@ extension Trade {
         if let handled { words += [.app("Once in, I"), .mine(handled.label + ".")] }
         if let want { words += [.app("I wanted"), .mine(want.label + ".")] }
         return words
-    }
-}
-
-/// One trade, with room for a note.
-struct TradeView: View {
-    let id: UUID
-    @Environment(Pit.self) private var pit
-    @State private var note: String?
-    @State private var removing = false
-    @State private var picked: PhotosPickerItem?
-    @State private var chartFailed = false
-
-    var body: some View {
-        if let trade = pit.ledger.book.trades.first(where: { $0.id == id }) {
-            Screen {
-                TopBar(left: "\(trade.day.name), \(trade.at.formatted(date: .omitted, time: .shortened))") {
-                    Button("Done") { pit.page = .tabs }.buttonStyle(Reach(.trailing))
-                }
-            } content: {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Words(trade.sentence, size: 50)
-                        if !trade.note.isEmpty, note == nil { Rule(); Words([.app(trade.note)], size: 26) }
-                        if let name = pit.ledger.account(trade.account)?.name { Text("On \(name)").font(.pitLabel(16)) }
-                        StrategyOfTrade(trade: trade)
-                        if trade.hasChart == true, let image = pit.ledger.chart(trade.id) {
-                            Image(uiImage: image).resizable().scaledToFit().accessibilityLabel("The chart for this trade")
-                        }
-                        if chartFailed { Text("That picture couldn’t be saved. Try another one.").font(.pitLabel(16)) }
-                    }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
-                }
-            } panel: {
-                if let text = note {
-                    Line(label: "What do you want to remember?", text: Binding { text } set: { note = $0 }, limit: 200) { keep(trade) }
-                    Main(label: "Keep the note") { keep(trade) }.padding(.vertical, 12)
-                } else {
-                    HStack {
-                        Plain(label: trade.note.isEmpty ? "Add a note" : "Change the note") { note = trade.note }
-                        Spacer()
-                        PhotosPicker(selection: $picked, matching: .images) {
-                            Text(trade.hasChart == true ? "New chart" : "Add a chart").font(.pitBold(20)).frame(minHeight: 50)
-                        }
-                        Spacer()
-                        Plain(label: "Remove") { removing = true }
-                    }
-                    if pit.floor.home != nil {
-                        Rule(faint: true)
-                        Plain(label: "Share on the Floor") { pit.show(.floor); pit.floor.path = [.init(.share(id))] }
-                    }
-                }
-                Rule(faint: true)
-            }
-            .task(id: picked) {
-                guard let picked else { return }
-                let data = try? await picked.loadTransferable(type: Data.self)
-                chartFailed = !pit.ledger.keep(chart: data, for: trade.id)
-                self.picked = nil
-            }
-            .confirmationDialog("Remove this trade?", isPresented: $removing, titleVisibility: .visible) {
-                Button("Remove it", role: .destructive) { pit.ledger.remove(trade); pit.page = .tabs }
-            } message: { Text("The account’s balance goes back too, unless you typed it after this trade.") }
-        } else {
-            Color.paper.onAppear { pit.page = .tabs }
-        }
-    }
-
-    private func keep(_ trade: Trade) {
-        let text = (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        pit.ledger.change { book in
-            if let i = book.trades.firstIndex(where: { $0.id == trade.id }) { book.trades[i].note = text }
-        }
-        note = nil
     }
 }

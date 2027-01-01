@@ -112,6 +112,9 @@ struct CheckIn: Codable, Equatable {
         var label: String { "I " + words }
     }
 
+    /// How long "walk away" lasts.
+    static let walkMinutes = 15
+
     var day: TradingDay
     var sleep: Sleep?
     var mood: Mood?
@@ -159,6 +162,12 @@ struct CheckIn: Codable, Equatable {
 
     /// The setup in words, without its level.
     var setupName: String? { setup == .own ? own?.name ?? setup?.label : setup?.label }
+
+    /// "a sweep of Asia high", "a 4-hour gap"
+    var waitingFor: String? {
+        guard let setup, setup != .none else { return nil }
+        return setup.needsLevel ? "\(setup.levelPrefix) \(level?.label ?? "a level")" : setupName
+    }
 
     var notTrading: Bool { setup == CheckIn.Setup.none }
 

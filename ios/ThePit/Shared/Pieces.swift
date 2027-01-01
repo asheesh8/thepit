@@ -11,9 +11,10 @@ struct TitleBar<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).font(.pitBold(34)).tracking(-1).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
-                if let note { Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1) }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { words }
+                // The largest text sizes leave no room beside the title.
+                VStack(alignment: .leading, spacing: 0) { words }
             }
             Spacer(minLength: 0)
             trailing
@@ -21,6 +22,18 @@ struct TitleBar<Trailing: View>: View {
         .foregroundStyle(Color.ink)
         .frame(minHeight: 52)
         .padding(.horizontal, 24)
+    }
+
+    @ViewBuilder private var words: some View {
+        Text(title)
+            .font(.pitBold(34))
+            .tracking(-1)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityAddTraits(.isHeader)
+        if let note {
+            Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1)
+        }
     }
 }
 
@@ -46,6 +59,30 @@ struct BackBar<Trailing: View>: View {
         .foregroundStyle(Color.ink)
         .frame(minHeight: 44)
         .padding(.leading, 18).padding(.trailing, 24)
+    }
+}
+
+/// The name of an opened page, under its way back.
+struct PageTitle: View {
+    let text: String
+    /// Something short beside it, or under it when there is no room.
+    var note: String?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) { words }
+            VStack(alignment: .leading, spacing: 2) { words }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24).padding(.top, 4).padding(.bottom, 12)
+        .overlay(alignment: .bottom) { Hair() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var words: some View {
+        Text(text).font(.pitBold(30)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
+        if let note { Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1) }
     }
 }
 
@@ -144,10 +181,16 @@ struct BlockRow: View {
     /// The name over what it says, for words. Otherwise the value stands at the right.
     enum Style { case over, beside }
     let name: String
+    /// A small outline in front of the name, as in Settings. Give it to every row of a block or to none.
+    var symbol: Symbol?
+    /// Stands in the arrow's place when the row does something instead of opening a page, such as calling a helpline.
+    var endSymbol: Symbol?
     var value = ""
     /// The value is the thing to notice, so it is bold ink. Only beside the name; over it, it always is.
     var strong = false
     var style = Style.beside
+    /// The row is already inside a button, such as a photo picker, so it only needs the chevron.
+    var opens = false
     var action: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var type
 
@@ -161,6 +204,9 @@ struct BlockRow: View {
 
     private var row: some View {
         HStack(spacing: 10) {
+            if let symbol {
+                SymbolPicture(symbol: symbol, size: 20, grows: true).frame(minWidth: 32)
+            }
             if style == .over {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.pitLabel(13)).foregroundStyle(Color.soft)
@@ -174,7 +220,11 @@ struct BlockRow: View {
                     if !value.isEmpty { Text(value).font(strong ? .pitButton(17) : .pitLabel(17)).foregroundStyle(strong ? Color.ink : .soft) }
                 }
             }
-            if action != nil { Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true) }
+            if let endSymbol {
+                SymbolPicture(symbol: endSymbol, size: 20, grows: true)
+            } else if action != nil || opens {
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
+            }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -208,6 +258,7 @@ struct BottomAction: View {
 /// A button on the panel of an opened page. Put a filled one first and at most one outlined one beside it, in an HStack.
 struct PanelButton: View {
     let label: String
+    var symbol: Symbol?
     var filled = true
     /// Taller when it has to be hit without looking, such as answering a call.
     var height: CGFloat = 54
@@ -215,13 +266,16 @@ struct PanelButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label).font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: height)
-                .foregroundStyle(filled ? Color.buttonInk : .panelInk)
-                .background(filled ? Color.button : .clear)
-                .overlay { if !filled { Rectangle().strokeBorder(Color.panelInk, lineWidth: 1.5) } }
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                if let symbol { SymbolPicture(symbol: symbol, size: 19, grows: true) }
+                Text(label).font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .foregroundStyle(filled ? Color.buttonInk : .panelInk)
+            .background(filled ? Color.button : .clear)
+            .overlay { if !filled { Rectangle().strokeBorder(Color.panelInk, lineWidth: 1.5) } }
+            .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
     }

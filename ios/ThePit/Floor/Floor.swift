@@ -2,7 +2,7 @@ import SwiftUI
 
 enum FloorPage: Hashable {
     case item(FloorItem.Ref), callOut(trade: UUID, name: String)
-    case person(UUID), people, blocked, me
+    case person(UUID), people, me, editMe, myPosts
     /// My own page, the way other people see it.
     case seen
     case chat(UUID), newChat, notes(UUID)
@@ -77,8 +77,9 @@ final class Floor {
         case .item(let ref): return ref.kind == .trade ? "Trade" : "Post"
         case .person(let id): return names[id] ?? "Their page"
         case .people: return "Find someone"
-        case .blocked: return "People I blocked"
         case .me, .seen: return "My page"
+        case .editMe: return "Edit my page"
+        case .myPosts: return "My posts"
         case .chat(let id): return chats?.first { $0.id == id }?.name ?? "Chat"
         case .notes: return "Notes we share"
         case .callOut, .newChat, .write, .share, .report: return base
@@ -178,6 +179,15 @@ final class Floor {
             chats = chats ?? []
             problem = Self.words(for: error)
         }
+    }
+
+    /// Lets the Chats tab show its red mark before Chats was ever opened. Nobody asked for this, so a failure stays quiet.
+    func checkForNewChats() async {
+        guard let home, home.isOpen else { return }
+        // Without knowing who I am, my own last message would look like a new one.
+        if me == nil { await enter() }
+        guard me != nil, !isLoadingChats, let latest = try? await home.chats() else { return }
+        chats = latest
     }
 
     /// Something new of this trader's own goes in at the top, and the rest moves down for it.

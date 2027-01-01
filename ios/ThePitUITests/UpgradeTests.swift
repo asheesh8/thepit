@@ -21,6 +21,14 @@ final class UpgradeTests: XCTestCase {
     }
 
     func testWrite() {
+        signACheckIn()
+        tap("Lost"); for digit in "50" { tap(String(digit)) }
+        for answer in ["I lost $50", "MNQ", "in my plan", "left it alone", "my next setup"] { tap(answer) }
+        says("$150")
+        leaveTheApp()
+    }
+
+    private func signACheckIn() {
         app.launch()
         for answer in ["7 hours or more", "calm", "Nothing is pushing me", "No", "sober and well", "a liquidity sweep", "Asia high"] { tap(answer) }
         let name = app.textFields["Account name"]
@@ -32,10 +40,10 @@ final class UpgradeTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stop at $200")).firstMatch.tap(); tap("I walk away for 15 minutes")
         app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 2)
         tap("Start the day"); says("$200")
-        tap("Lost"); for digit in "50" { tap(String(digit)) }
-        for answer in ["I lost $50", "MNQ", "in my plan", "left it alone", "my next setup"] { tap(answer) }
-        says("$150")
-        // Leaving the app, as a person would, before the next version goes on.
+    }
+
+    /// As a person would, before the next version goes on.
+    private func leaveTheApp() {
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 3)
     }
@@ -46,8 +54,46 @@ final class UpgradeTests: XCTestCase {
         tap("tab Journal"); tap("Trades"); says("I lost $50"); says("MNQ")
         tap("tab Accounts"); says("Apex 50K")
         tap("tab Today")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Signed")).firstMatch.tap()
-        says("I slept 7 hours or more"); says("I walk away for 15 minutes")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My plan")).firstMatch.tap()
+        tap("How I slept and felt"); says("I slept 7 hours or more"); says("I walk away for 15 minutes")
         print("AUDIT upgrade: the old day opened in this version")
+    }
+
+    private func log(_ kind: String, _ digits: String, thenWants want: String? = nil) {
+        tap(kind)
+        for digit in digits { tap(String(digit)) }
+        for answer in ["I \(kind.lowercased()) $\(digits)", "MNQ", "in my plan", "left it alone"] { tap(answer) }
+        if let want { tap(want) }
+    }
+
+    /// A whole day, closed: an account known only by the dollars typed in the check-in, and three trades.
+    func testWriteAClosedDay() {
+        signACheckIn()
+        log("Lost", "50", thenWants: "my next setup"); says("$150")
+        log("Made", "30"); says("$180")
+        log("Lost", "20", thenWants: "my next setup")
+        tap("Close the day")
+        for answer in ["kept my limits", "not at all", "Nothing to add"] { tap(answer) }
+        app.descendants(matching: .any)["hold"].firstMatch.press(forDuration: 2)
+        says("is closed.")
+        checkTheAccount()
+        leaveTheApp()
+    }
+
+    func testReadAClosedDay() {
+        app.launch()
+        says("is closed.")
+        checkTheAccount()
+        // What was read has to be what is saved, so it is read again.
+        app.terminate()
+        app.launch()
+        checkTheAccount()
+        print("AUDIT upgrade: the account and the closed day opened in this version")
+    }
+
+    private func checkTheAccount() {
+        tap("tab Accounts")
+        says("Apex 50K")
+        says("$1,210")
     }
 }

@@ -20,6 +20,8 @@ final class Ledger {
         var reopened: Closing?
         /// The last account and room the check-in handed over.
         var taken: Taken?
+        /// The last account taken off the list, kept for the rest of its trading day in case it was a mistake.
+        var removedAccount: PropAccount?
     }
 
     struct Taken: Codable, Equatable { var day: TradingDay; var account: Account }
@@ -28,40 +30,35 @@ final class Ledger {
     /// The last change did not reach the phone's storage.
     private(set) var saveFailed = false
     /// There was no book to open, or this version couldn't read it. An empty book then says nothing about what was deleted.
-    @ObservationIgnored private(set) var unread = true
-    @ObservationIgnored private let file: URL?
+    @ObservationIgnored private(set) var hasNoReadableBook = true
+    @ObservationIgnored private let file: SavedFile?
 
-    /// The file is there and could not be read, so it must not be written over.
-    @ObservationIgnored private var isUnread = false
+    /// The journal is there but couldn't be opened, so an empty book is not what the trader wrote.
+    var isLocked: Bool { file?.isLocked ?? false }
 
-    init(file: URL? = Ledger.home) {
-        self.file = file
+    /// The build of the app, such as "4". Every update has a new one.
+    @ObservationIgnored private let build: String
+
+    init(file: URL? = Ledger.home, build: String = Ledger.appBuild) {
+        self.file = file.map { SavedFile($0) }
+        self.build = build
         book = Book()
         load()
     }
 
     private func load() {
-        guard let file else { return }
-        let data: Data
+        guard let file, let data = file.read() else { return }
+        file.keepCopy(before: build)
         do {
-            data = try Data(contentsOf: file)
-            isUnread = false
-        } catch CocoaError.fileReadNoSuchFile {
-            isUnread = false
-            return
+            book = try JSONDecoder().decode(Book.self, from: data)
+            hasNoReadableBook = false
         } catch {
-            isUnread = true
-            return
-        }
-        if let read = try? JSONDecoder().decode(Book.self, from: data) {
-            book = read
-            unread = false
-        } else {
             // Never write over a book this version cannot read.
-            let spare = file.deletingPathExtension().appendingPathExtension("unread-\(Int(Date.now.timeIntervalSince1970)).json")
-            try? FileManager.default.copyItem(at: file, to: spare)
+            file.setAside()
         }
     }
+
+    static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }
 
     static var home: URL { URL.applicationSupportDirectory.appending(path: "ledger.json") }
 
@@ -75,13 +72,8 @@ final class Ledger {
 
     func save() {
         guard let file else { return }
-        guard !isUnread else {
-            saveFailed = true
-            return
-        }
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(book).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try file.write(JSONEncoder().encode(book))
             saveFailed = false
         } catch {
             saveFailed = true
@@ -91,19 +83,20 @@ final class Ledger {
     func erase() {
         book = Book()
         saveFailed = false
-        isUnread = false
         guard let file else { return }
-        // Also the copies kept when a book could not be read.
-        let folder = file.deletingLastPathComponent(), stem = file.deletingPathExtension().lastPathComponent
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(stem) {
-            try? FileManager.default.removeItem(at: folder.appending(path: name))
-        }
+        file.erase()
+        // Fails when there never was a chart, and then there is nothing to delete.
+        try? FileManager.default.removeItem(at: chartFolder(beside: file))
+    }
+
+    private func chartFolder(beside file: SavedFile) -> URL {
+        file.url.deletingLastPathComponent().appending(path: "ledger-charts")
     }
 
     // MARK: Charts
 
     private func chartFile(_ id: UUID) -> URL? {
-        file?.deletingLastPathComponent().appending(path: "ledger-charts/\(id.uuidString).jpg")
+        file.map { chartFolder(beside: $0).appending(path: "\(id.uuidString).jpg") }
     }
 
     func chart(_ id: UUID) -> UIImage? { chartFile(id).flatMap { UIImage(contentsOfFile: $0.path) } }
@@ -129,10 +122,11 @@ final class Ledger {
 
     /// Move every account on to today's trading day.
     func open(_ day: TradingDay = TradingDay()) {
-        if isUnread, book == Book() { load() }
+        if isLocked, book == Book() { load() }
         change { book in
             for i in book.accounts.indices { book.accounts[i].roll(to: day) }
             if let hold = book.hold, hold.day != day { book.hold = nil }
+            if let removed = book.removedAccount, removed.day < day { book.removedAccount = nil }
         }
     }
 
@@ -158,6 +152,16 @@ final class Ledger {
 
     // MARK: Changes
 
+    /// I chose to stop. A trade after this is told apart by the count.
+    func stopForToday(_ day: TradingDay) {
+        let count = trades(on: day).count
+        change { book in
+            book.hold = nil
+            book.doneDay = day
+            book.doneCount = count
+        }
+    }
+
     func account(named name: String) -> PropAccount? { book.accounts.first { $0.name == name } }
     func account(_ id: UUID?) -> PropAccount? { book.accounts.first { $0.id == id } }
 
@@ -176,7 +180,22 @@ final class Ledger {
         if let hold = book.hold, hold.day == trade.day, hold.signed, hold.promise == .stopForDay { return }
         // They signed that two losses end the day. Wanting the money back after one only brings the walk.
         let kept = reason == .moneyBack && promise == .stopForDay ? .walkAway : promise ?? .walkAway
-        change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(15 * 60)) }
+        change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(Double(CheckIn.walkMinutes) * 60)) }
+    }
+
+    func write(note: String, on trade: UUID) {
+        edit(trade) { $0.note = note.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    func write(details: TradeDetails, on trade: UUID) {
+        edit(trade) { $0.details = details.isEmpty ? nil : details }
+    }
+
+    private func edit(_ trade: UUID, _ edit: (inout Trade) -> Void) {
+        change { book in
+            guard let index = book.trades.firstIndex(where: { $0.id == trade }) else { return }
+            edit(&book.trades[index])
+        }
     }
 
     /// Takes a trade back out, and out of its account unless the balance was typed since.
@@ -208,6 +227,45 @@ final class Ledger {
     func update(_ account: UUID, _ edit: (inout PropAccount) -> Void) {
         change { book in
             if let i = book.accounts.firstIndex(where: { $0.id == account }) { edit(&book.accounts[i]) }
+        }
+    }
+
+    /// Gives an account a new name everywhere the journal mentions it.
+    /// Fees and payouts point to their account by name, so they have to move with it.
+    func renameAccount(_ id: UUID, to newName: String) {
+        guard let oldName = account(id)?.name else { return }
+        change { book in
+            for i in book.accounts.indices where book.accounts[i].id == id {
+                book.accounts[i].name = newName
+            }
+            for i in book.money.indices where book.money[i].account == oldName {
+                book.money[i].account = newName
+            }
+            if book.taken?.account.name == oldName {
+                book.taken?.account.name = newName
+            }
+        }
+    }
+
+    /// Takes an account off the list. Its trades stay, and it can be brought back until the next session.
+    func remove(account id: UUID) {
+        change { book in
+            guard let i = book.accounts.firstIndex(where: { $0.id == id }) else { return }
+            book.removedAccount = book.accounts.remove(at: i)
+        }
+    }
+
+    /// The account that can still be brought back. Nil once another one has its name.
+    var returnableAccount: PropAccount? {
+        book.removedAccount.flatMap { account(named: $0.name) == nil ? $0 : nil }
+    }
+
+    /// Puts it back as it was. Its trades still know it, because it keeps its id.
+    func bringBackAccount() {
+        guard let account = returnableAccount else { return }
+        change { book in
+            book.accounts.append(account)
+            book.removedAccount = nil
         }
     }
 

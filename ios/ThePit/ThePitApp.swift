@@ -34,6 +34,14 @@ struct ThePitApp: App {
         // Until there is a server, a build from Xcode shows the Floor with made-up people.
         if home == nil { home = PretendFloor(ledger: ledger) }
         #endif
-        return Pit(store: store, ledger: ledger, sync: sync, playbook: playbook, floor: Floor(home: home), tools: callTools)
+        return Pit(
+            store: store,
+            ledger: ledger,
+            sync: sync,
+            playbook: playbook,
+            floor: Floor(home: home),
+            boss: PitBoss(sync: sync, ledger: ledger),
+            tools: callTools
+        )
     }
 }

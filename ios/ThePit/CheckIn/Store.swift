@@ -11,19 +11,74 @@ final class Store {
         var habit: Habit?
     }
 
-    private static let key = "check-in"
-    private let defaults: UserDefaults
-    private var saved: Saved { didSet { defaults.set(try? JSONEncoder().encode(saved), forKey: Self.key) } }
+    /// Where check-ins were kept before they had a file. The value stays there, so an older version still finds it.
+    private static let oldKey = "check-in"
+    /// The old value as it was when it was last brought over, so the same one isn't brought twice.
+    private static let broughtKey = "check-in-brought"
 
-    init(defaults: UserDefaults = .standard) {
+    private let file: SavedFile
+    private let defaults: UserDefaults
+    private var saved: Saved { didSet { save() } }
+    /// The last change did not reach the phone's storage.
+    private(set) var saveFailed = false
+
+    /// The check-ins are there but couldn't be opened, so what this holds is not all there is.
+    var isLocked: Bool { file.isLocked }
+
+    static var home: URL { URL.applicationSupportDirectory.appending(path: "check-ins.json") }
+
+    init(file: URL = Store.home, defaults: UserDefaults = .standard, build: String = Ledger.appBuild) {
+        let file = SavedFile(file)
+        self.file = file
         self.defaults = defaults
-        let data = defaults.data(forKey: Self.key)
-        if let data, let read = try? JSONDecoder().decode(Saved.self, from: data) {
-            saved = read
-        } else {
-            saved = Saved()
+        saved = Self.read(file, build: build)
+        bringOldCheckIns()
+    }
+
+    private static func read(_ file: SavedFile, build: String) -> Saved {
+        guard let data = file.read() else { return Saved() }
+        file.keepCopy(before: build)
+        do {
+            return try JSONDecoder().decode(Saved.self, from: data)
+        } catch {
             // Never write over check-ins this version cannot read.
-            if let data { defaults.set(data, forKey: "\(Self.key)-unread-\(Int(Date.now.timeIntervalSince1970))") }
+            file.setAside()
+            return Saved()
+        }
+    }
+
+    /// Check-ins used to be kept in `UserDefaults`. On iOS 17 that can look empty in an app that was started before
+    /// the iPhone was unlocked, so this looks again at every launch and takes nothing there to mean nothing.
+    private func bringOldCheckIns() {
+        guard !file.isLocked, let data = defaults.data(forKey: Self.oldKey) else { return }
+        guard data != defaults.data(forKey: Self.broughtKey) else { return }
+        // One this version can't read stays where it is. A later version may understand it.
+        guard let old = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        saved = Self.join(saved, old: old)
+        guard !saveFailed else { return }
+        defaults.set(data, forKey: Self.broughtKey)
+    }
+
+    /// What the file already has always wins. The old value only fills in what is missing.
+    private static func join(_ current: Saved, old: Saved) -> Saved {
+        var joined = current
+        let signedDays = Set(current.signed.map(\.day))
+        joined.signed += old.signed.filter { !signedDays.contains($0.day) }
+        joined.signed.sort { $0.day < $1.day }
+        if joined.draft == nil, let draft = old.draft, !signedDays.contains(draft.day) {
+            joined.draft = draft
+        }
+        if joined.accounts.isEmpty { joined.accounts = old.accounts }
+        if joined.habit == nil { joined.habit = old.habit }
+        return joined
+    }
+
+    func save() {
+        do {
+            try file.write(JSONEncoder().encode(saved))
+            saveFailed = false
+        } catch {
+            saveFailed = true
         }
     }
 
@@ -100,6 +155,12 @@ final class Store {
 
     func erase() {
         saved = Saved()
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.key) { defaults.removeObject(forKey: key) }
+        file.erase()
+        saveFailed = false
+        // Also the old value and every copy of it.
+        let keys = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(Self.oldKey) }
+        for key in keys + [Self.oldKey, Self.broughtKey] {
+            defaults.removeObject(forKey: key)
+        }
     }
 }

@@ -23,7 +23,7 @@ extension Color {
     static let panel = Color(0xE5E6E7, 0x232528)
     static let panelInk = Color(0x1B1C1E, 0xDEDEDB)
     static let panelLine = Color(0xC6C8CA, 0x3D4044)
-    /// The line under the tab that is open, and the cursor.
+    /// The cursor.
     static let panelMark = Color(0xC92A37, 0xEE6068)
 
     /// The main button on the panel, and its label.
@@ -39,6 +39,20 @@ extension Color {
 
     /// The one color that means something: the blank being filled in, a limit, signing.
     static let mark = Color(0xC92A37, 0xEE6068)
+
+    /// The tile of each market, and the white picture or number on it. Nothing else uses these, so a color says
+    /// which market and never good or bad. White on each can be read: at least 4.8 to 1.
+    static let marketNasdaq = Color(0x2D6D7A, 0x337B8A)
+    static let marketSP = Color(0x456697, 0x4E73AA)
+    static let marketDow = Color(0x6F635C, 0x7D7068)
+    static let marketRussell = Color(0x745A92, 0x8166A1)
+    static let marketGold = Color(0x7D6208, 0x8A6D0A)
+    static let marketSilver = Color(0x5F656C, 0x6C7379)
+    static let marketOil = Color(0x373C44, 0x4C535C)
+    static let marketGas = Color(0x8D5A2D, 0x9E6532)
+    static let marketInk = Color(0xFFFFFF, 0xFFFFFF)
+    /// The thin edge that keeps a dark tile apart from a dark page. Only drawn at night.
+    static let marketEdge = Color.white.opacity(0.22)
 
     private init(_ light: UInt32, _ dark: UInt32) {
         self.init(uiColor: UIColor { phone in
@@ -56,10 +70,15 @@ struct Marked: ViewModifier {
     }
 }
 
-/// How much of an account's room is gone.
+/// How much of an account's room is left.
 struct RoomBar: View {
-    let used: Double
+    /// From 0 to 1.
+    let left: Double
+
     var body: some View {
-        Color.line.overlay { Color.mark.scaleEffect(x: min(1, max(0, used)), anchor: .leading) }.frame(height: 6).accessibilityHidden(true)
+        Color.line
+            .overlay { Color.ink.scaleEffect(x: min(1, max(0, left)), anchor: .leading) }
+            .frame(height: 6)
+            .accessibilityHidden(true)
     }
 }

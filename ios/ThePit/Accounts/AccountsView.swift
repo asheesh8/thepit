@@ -1,154 +1,109 @@
 import SwiftUI
 
-/// A red line grows under each account as its room runs out.
+/// What each account has left to lose. Everything else is on its own page.
 struct AccountsView: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
         let accounts = pit.ledger.book.accounts
         Screen {
-            TabTitle(title: "Accounts") {
-                Button("Fees and payouts") { pit.page = .money }.buttonStyle(Reach(.trailing))
-            }
+            TabTitle(title: "Accounts") {}
         } content: {
-            if accounts.isEmpty {
-                VStack(alignment: .leading, spacing: 22) {
-                    Words([.app("I haven’t"), .mine("added an account"), .app("yet.")], size: 72)
-                    Words([.app("Add one and I’ll say how many dollars are left before it fails.")], size: 26)
-                }
-                .padding(.leading, 24).padding(.trailing, 20)
-            } else {
-                GeometryReader { area in
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(accounts) { account in
-                                Button { pit.page = .account(account.id) } label: {
-                                    Band(account: account, day: pit.day).frame(minHeight: max(176, area.size.height / CGFloat(accounts.count)))
-                                }
-                                .buttonStyle(Pressed())
+            ScrollView {
+                VStack(spacing: 12) {
+                    if accounts.isEmpty { empty }
+                    ForEach(accounts) { account in
+                        Block {
+                            if account.room(on: pit.day) == nil, !account.failed {
+                                BlockRow(name: account.name, value: "Add its rules") { pit.page = .account(account.id) }
+                            } else {
+                                WhatIsLeft(account: account, day: pit.day) { pit.page = .account(account.id) }
                             }
                         }
                     }
-                    .scrollBounceBehavior(.basedOnSize)
+                    Block { BlockRow(name: "Fees and payouts", symbol: .fees) { pit.page = .money } }
+                    if let removed = pit.ledger.returnableAccount {
+                        Plain(label: "Bring back \(removed.name)") { pit.ledger.bringBackAccount() }
+                    }
                 }
+                .padding(.vertical, 12)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Color.ground)
         } panel: {
-            Shout(label: "Add an account", size: accounts.isEmpty ? 44 : 27) { pit.page = .addAccount }
+            BottomAction(label: "Add an account") { pit.page = .addAccount }
             Rule(faint: true)
+        }
+    }
+
+    private var empty: some View {
+        Block {
+            Words([.app("I haven’t"), .mine("added an account"), .app("yet.")], size: 42)
+                .padding(.horizontal, 14).padding(.top, 20)
+            Words([.app("Add one and I’ll say how many dollars are left before it fails.")], size: 22)
+                .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 20)
         }
     }
 }
 
 extension PropAccount {
-    /// How much room is gone. Nil for an account nobody can work out, which says so instead.
-    func gone(on day: TradingDay) -> Double? { room(on: day) == nil && !failed ? nil : used(on: day) }
+    /// The share of the room that is left, from 0 to 1. Nil when nobody can work it out.
+    func shareLeft(on day: TradingDay) -> Double? {
+        guard room(on: day) != nil, maxLoss > 0 else { return nil }
+        return 1 - used(on: day)
+    }
 
+    /// "50K" for the tile. A funded account can start at $0, so then it is read from the name, if it is there.
+    var sizeLabel: String? {
+        if start >= 1_000 { return AccountTile.shortSize(start) }
+        return name.firstMatch(of: #/\d+K/#).map { String($0.output) }
+    }
+
+    /// The big words: dollars, or that it has failed.
     func headline(_ day: TradingDay) -> String {
         if failed { return "Failed" }
         return room(on: day)?.dollars ?? "No idea"
     }
 
+    /// What the big words mean.
     func line(_ day: TradingDay) -> String {
-        guard let limit else {
-            if failed { return "Nothing left, by the number I typed. I don’t know its rules." }
-            return room(on: day) == nil ? "Tell me how its limit moves and I’ll work it out." : "left, the way I typed it. I don’t know its rules."
-        }
-        if failed { return "It reached \(limit.balance)." }
-        return rule == .highestBalance && !isLocked ? "left at most. It fails at \(limit.balance) or higher." : "left. It fails at \(limit.balance)."
+        if failed { return limit.map { "It reached \($0.balance)." } ?? "Nothing left, by the number I typed." }
+        if room(on: day) == nil { return "I can’t say what’s left until I know how its limit moves." }
+        if limit == nil { return "left, the way I typed it" }
+        return rule == .highestBalance && !isLocked ? "left at most before it fails" : "left before it fails"
     }
 }
 
-private struct Band: View {
+/// One account in the list: its name, the dollars, and a bar for the share that is left.
+private struct WhatIsLeft: View {
     let account: PropAccount
     let day: TradingDay
+    let open: () -> Void
+    @Environment(\.pitWidth) private var width
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Rule()
-            Text(account.name).font(.pitLabel(20)).lineLimit(1).minimumScaleFactor(0.6).padding(.top, 12).padding(.horizontal, 24)
-            Huge(text: account.headline(day), largest: 88).padding(.top, 10).padding(.horizontal, 24)
-            Text(account.line(day)).font(.pitLabel(18)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12).padding(.horizontal, 24)
-            if let gone = account.gone(on: day) { RoomBar(used: gone).padding(.top, 16).padding(.horizontal, 24) }
-            Spacer(minLength: 18)
+        Button(action: open) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    if let size = account.sizeLabel { AccountTile(label: size) }
+                    Text(account.name).font(.pitButton(17)).lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 12)
+                    Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
+                }
+                BigNumber(text: account.headline(day), size: 72, width: max(width - 20, 100)).padding(.top, 20)
+                Text(account.line(day))
+                    .font(.custom(PitFont.regular, size: 18, relativeTo: .body))
+                    .multilineTextAlignment(.leading)
+                    .padding(.top, 10)
+                if let share = account.shareLeft(on: day) { RoomBar(left: share).padding(.top, 18) }
+            }
+            .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 20)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .contentShape(Rectangle())
+        .buttonStyle(Pressed())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(account.name), \(account.headline(day)) \(account.line(day))")
         .accessibilityAddTraits(.isButton)
-    }
-}
-
-struct AccountView: View {
-    let id: UUID
-    @Environment(Pit.self) private var pit
-
-    var body: some View {
-        if let account = pit.ledger.account(id) {
-            Screen {
-                EmptyView()
-            } content: {
-                ZStack(alignment: .top) {
-                    words(account)
-                    bar(account)
-                }
-            } panel: {
-                Main(label: account.rule == .unknown ? "Tell me its rules" : "Update the balance") {
-                    pit.page = account.rule == .unknown ? .rules(id) : .balance(id)
-                }
-                .padding(.bottom, 4)
-            }
-        } else {
-            Color.paper.onAppear { pit.show(.accounts) }
-        }
-    }
-
-    private func bar(_ account: PropAccount) -> some View {
-        TopBar(left: "") { Button("Change rules") { pit.page = .rules(id) }.buttonStyle(Reach(.trailing)) }
-            .overlay(alignment: .leading) {
-                Button("Accounts") { pit.show(.accounts) }.font(.pitLabel(15)).foregroundStyle(Color.soft).buttonStyle(Reach(.leading)).padding(.leading, 24)
-            }
-    }
-
-    private func words(_ account: PropAccount) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Words([.app(account.failed || account.room(on: pit.day) == nil ? account.name : "\(account.name) has")], size: 38)
-                Huge(text: account.headline(pit.day)).padding(.vertical, 4)
-                if account.room(on: pit.day) != nil, !account.failed { Words([.app(account.rule == .highestBalance && !account.isLocked ? "left at most." : "left before it fails.")], size: 38) }
-                if let gone = account.gone(on: pit.day) { RoomBar(used: gone).padding(.trailing, 4).padding(.top, 4) }
-                VStack(alignment: .leading, spacing: 14) {
-                    Words(explain(account), size: 25)
-                    if let more = account.toTarget, account.rule != .unknown, !account.failed {
-                        Words(more == 0 ? [.app("It’s at"), .mine("the target.")] : [.app("I need"), .mine(more.dollars), .app("more to pass.")], size: 25)
-                    }
-                    if let daily = account.dailyLoss { Words([.app("The firm stops me at"), .mine(daily.dollars), .app("lost in one day.")], size: 25) }
-                    if let checked = account.rulesChecked { Text("Rules read on the firm’s site on \(checked).").font(.pitLabel(15)) }
-                }
-                .padding(.top, 14)
-            }
-            .padding(.top, 48).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
-    private func explain(_ account: PropAccount) -> [Phrase] {
-        guard let limit = account.limit else {
-            return [.app("I don’t know how its limit moves, so I won’t guess. The firm’s dashboard shows it as maximum loss limit or trailing drawdown.")]
-        }
-        var words: [Phrase] = [.app("It’s at"), .mine(account.balance.balance), .app("and fails at"), .mine(limit.balance + ".")]
-        if account.isLocked { return words + [.app("That line has"), .mine("stopped moving.")] }
-        switch account.rule {
-        case .fixed: words += [.app("That line"), .mine("never moves.")]
-        case .highestClose, .highestBalance:
-            words += [.app("That line"), .mine(account.rule.label + ","), .app(account.mark.balance + (account.lock == nil ? "." : ","))]
-            if let lock = account.lock { words += [.app("and stops rising at"), .mine(lock.balance + ".")] }
-            if account.rule == .highestBalance { words.append(.app("Open profit counts, so check it after a big winner.")) }
-        case .unknown: break
-        }
-        return words
     }
 }
 
@@ -207,56 +162,75 @@ struct RulesView: View {
 
     private func list(_ account: PropAccount) -> some View {
         Screen {
-            TopBar(left: account.name) { Button("Done") { pit.page = .account(id) }.buttonStyle(Reach(.trailing)) }
+            BackBar(to: "Account") { pit.page = .account(id) } trailing: {
+                MoreMenu { Button("Remove this account", role: .destructive) { removing = true } }
+            }
+            PageTitle(text: "How its limit moves")
         } content: {
             ScrollView {
-                VStack(spacing: 0) {
-                    row("Name", account.name) { name = account.name; show(.name) }
-                    row("The limit", account.rule.label) { show(.rule) }
-                    if account.rule != .unknown {
-                        row("Most it can lose", account.maxLoss.dollars) { open(.maxLoss) }
-                        row("It fails at", account.limit?.balance ?? "") { open(.limit) }
-                        if account.rule.follows {
-                            row(account.rule == .highestClose ? "Highest close" : "Highest balance", account.mark.balance) { open(.highest) }
-                            row("The limit stops at", account.lock?.balance ?? "never") { open(.lock) }
-                        }
+                VStack(spacing: 12) {
+                    Block { Words(explain(account), size: 20).padding(.horizontal, 14).padding(.vertical, 16) }
+                    Block { limitRows(account) }
+                    Block {
+                        row("Profit target", account.target?.dollars ?? "none") { open(.target) }
+                        Hair()
+                        row("Firm’s daily limit", account.dailyLoss?.dollars ?? "none") { open(.daily) }
+                        Hair()
+                        row("Name", account.name) { name = account.name; show(.name) }
                     }
-                    row("Profit target", account.target?.dollars ?? "none") { open(.target) }
-                    row("Firm’s daily limit", account.dailyLoss?.dollars ?? "none") { open(.daily) }
-                    Rule()
+                    if let checked = account.rulesChecked {
+                        Text("Rules read on the firm’s site on \(checked).").font(.pitLabel(15)).foregroundStyle(Color.soft)
+                    }
                 }
-                .padding(.horizontal, 24).padding(.bottom, 20)
+                .padding(.vertical, 12)
             }
-        } panel: {
-            Plain(label: "Remove this account") { removing = true }
-            Rule(faint: true)
-        }
+            .background(Color.ground)
+        } panel: {}
         .confirmationDialog("Remove \(account.name)?", isPresented: $removing, titleVisibility: .visible) {
             Button("Remove it", role: .destructive) {
-                pit.ledger.change { $0.accounts.removeAll { $0.id == id } }
+                pit.ledger.remove(account: id)
                 pit.show(.accounts)
             }
         } message: { Text("Its trades stay in the log.") }
     }
 
-    private func row(_ label: String, _ value: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 0) {
-                Rule()
-                HStack(alignment: .firstTextBaseline) {
-                    Text(label).font(.pitLabel(17))
-                    Spacer(minLength: 12)
-                    Text(value).font(.pitBold(23)).tracking(-0.5).multilineTextAlignment(.trailing).lineLimit(2).minimumScaleFactor(0.7)
-                }
-                .frame(minHeight: 56)
-            }
-            .contentShape(Rectangle())
+    @ViewBuilder private func limitRows(_ account: PropAccount) -> some View {
+        row("The limit", account.rule.label) { show(.rule) }
+        if account.rule != .unknown {
+            Hair()
+            row("Most it can lose", account.maxLoss.dollars) { open(.maxLoss) }
+            Hair()
+            row("It fails at", account.limit?.balance ?? "") { open(.limit) }
         }
-        .buttonStyle(Pressed())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label), \(value)")
-        .accessibilityHint("Changes it")
-        .accessibilityAddTraits(.isButton)
+        if account.rule.follows {
+            Hair()
+            row(account.rule == .highestClose ? "Highest close" : "Highest balance", account.mark.balance) { open(.highest) }
+            Hair()
+            row("The limit stops at", account.lock?.balance ?? "never") { open(.lock) }
+        }
+    }
+
+    private func row(_ label: String, _ value: String, _ action: @escaping () -> Void) -> some View {
+        BlockRow(name: label, value: value, strong: true, action: action)
+            .accessibilityLabel("\(label), \(value)")
+            .accessibilityHint("Changes it")
+    }
+
+    private func explain(_ account: PropAccount) -> [Phrase] {
+        guard let limit = account.limit else {
+            return [.app("I don’t know how its limit moves, so I won’t guess. The firm’s dashboard shows it as maximum loss limit or trailing drawdown.")]
+        }
+        var words: [Phrase] = [.app("It’s at"), .mine(account.balance.balance), .app("and fails at"), .mine(limit.balance + ".")]
+        if account.isLocked { return words + [.app("That line has"), .mine("stopped moving.")] }
+        switch account.rule {
+        case .fixed: words += [.app("That line"), .mine("never moves.")]
+        case .highestClose, .highestBalance:
+            words += [.app("That line"), .mine(account.rule.label + ","), .app(account.mark.balance + (account.lock == nil ? "." : ","))]
+            if let lock = account.lock { words += [.app("and stops rising at"), .mine(lock.balance + ".")] }
+            if account.rule == .highestBalance { words.append(.app("Open profit counts, so check it after a big winner.")) }
+        case .unknown: break
+        }
+        return words
     }
 
     /// From the list to a question is another page. From one question to the next, the sentence carries on.
@@ -319,11 +293,7 @@ struct RulesView: View {
     private func rename(_ account: PropAccount) {
         let new = name.trimmingCharacters(in: .whitespaces)
         if !new.isEmpty, pit.ledger.account(named: new) == nil {
-            pit.ledger.change { book in
-                for i in book.accounts.indices where book.accounts[i].id == id { book.accounts[i].name = new }
-                for i in book.money.indices where book.money[i].account == account.name { book.money[i].account = new }
-                if book.taken?.account.name == account.name { book.taken?.account.name = new }
-            }
+            pit.ledger.renameAccount(id, to: new)
             pit.store.rename(account: account.name, to: new)
         }
         show(nil)

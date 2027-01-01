@@ -15,6 +15,7 @@ final class LedgerFileTests: XCTestCase {
 
     private var folder = URL.temporaryDirectory
     private var file: URL { folder.appending(path: "ledger.json") }
+    private var checkInsFile: URL { folder.appending(path: "check-ins.json") }
 
     override func setUp() async throws {
         folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -28,7 +29,7 @@ final class LedgerFileTests: XCTestCase {
         let defaults = try XCTUnwrap(LockableDefaults(suiteName: "opening"))
         defaults.removePersistentDomain(forName: "opening")
         let signed = CheckIn(day: TradingDay().previous, sleep: .under5, signedAt: .now)
-        Store(defaults: defaults).sign(signed)
+        Store(file: checkInsFile, defaults: defaults).sign(signed)
         let trade = saveOneTrade()
 
         defaults.isLocked = true
@@ -46,7 +47,7 @@ final class LedgerFileTests: XCTestCase {
         // Writing something new keeps what was there.
         pit.ledger.change { $0.doneDay = TradingDay() }
         pit.store.habit = .walk
-        XCTAssertEqual(Store(defaults: defaults).signed, [signed])
+        XCTAssertEqual(Store(file: checkInsFile, defaults: defaults).signed, [signed])
         XCTAssertEqual(Ledger(file: file).book.trades, [trade])
     }
 
@@ -73,19 +74,23 @@ final class LedgerFileTests: XCTestCase {
     }
 
     private func makePit(_ defaults: UserDefaults) -> Pit {
-        let store = Store(defaults: defaults)
+        let store = Store(file: checkInsFile, defaults: defaults)
         let ledger = Ledger(file: file)
-        let playbook = Playbook(file: folder.appending(path: "playbook.json"))
-        let signedOut = Secrets(read: { nil }, save: { _ in true })
-        let account = folder.appending(path: "account.json")
-        let sync = Sync(server: nil, file: account, secrets: signedOut, store: store, ledger: ledger)
-        let floor = Floor(home: nil, defaults: defaults)
+        let noSignIn = Secrets(read: { nil }, save: { _ in true })
+        let sync = Sync(
+            server: nil,
+            file: folder.appending(path: "account.json"),
+            secrets: noSignIn,
+            store: store,
+            ledger: ledger
+        )
         return Pit(
             store: store,
             ledger: ledger,
             sync: sync,
-            playbook: playbook,
-            floor: floor,
+            playbook: Playbook(file: nil),
+            floor: Floor(home: nil),
+            boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger),
             alertsFile: folder.appending(path: "alerts.json"),
             defaults: defaults
         )
