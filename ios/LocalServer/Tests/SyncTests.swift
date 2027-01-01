@@ -492,6 +492,39 @@ struct Person {
         #expect(phone.sync.trouble == nil && phone.ledger.book.trades.count == 1)
     }
 
+    /// One account can't fill the database, and a full journal doesn't get in anyone else's way.
+    @Test func aJournalCanBeFull() async throws {
+        let trader = try await Person.make(), other = try await Person.make(), id = trader.id.uuidString
+        func add(_ count: Int, _ text: String, _ prefix: String) async throws -> String {
+            let rows = (0..<count).map { ["user_id": id, "kind": "week", "key": "\(prefix)\($0)", "body": ["text": text]] as [String: Any] }
+            return String(decoding: try await Person.call("rest/v1/journal_items?select=key", rows, trader.access).prefix(200), as: UTF8.self)
+        }
+        func full(_ reply: String) -> Bool { reply.contains("This journal is full") }
+        let big = String(repeating: "x", count: 30_000)
+        for part in 0..<9 { #expect(try await !full(add(100, big, "\(part)-"))) }
+        #expect(try await full(add(150, big, "9-")))
+        // Nothing of the refused part stayed, and making room works.
+        #expect(try await trader.rows("journal_items?select=key&key=like.9-*").isEmpty)
+        _ = try await Person.call("rest/v1/journal_items?key=like.0-*", nil, trader.access, method: "DELETE")
+        #expect(try await !full(add(150, big, "9-")))
+        #expect(try await full(add(100, big, "10-")))
+        // Many tiny things count too.
+        _ = try await Person.call("rest/v1/rpc/erase_journal", [String: String](), trader.access)
+        #expect(try await !full(add(50_000, "", "a")))
+        #expect(try await full(add(50_000, "", "b")))
+        // The count is nobody's to see or change, and the next trader doesn't notice.
+        #expect(try await trader.rows("journal_use?select=items").isEmpty)
+        _ = try await Person.call("rest/v1/journal_use?user_id=eq.\(id)", ["bytes": 0, "items": 0], trader.access, method: "PATCH")
+        #expect(try await full(add(50_000, "", "b")))
+        let phone = Phone(); _ = self.full(phone); await phone.signIn(other)
+        #expect(phone.sync.trouble == nil)
+        // The phone with the full journal keeps what it has, says it didn't work, and a full account can still be deleted.
+        let mine = Phone(); _ = self.full(mine); await mine.signIn(trader)
+        #expect(mine.ledger.book.trades.count == 1)
+        #expect(await mine.sync.deleteAccount())
+        #expect(try await other.rows("profiles?select=id&id=eq.\(id)").isEmpty)
+    }
+
     // MARK: What was on the website
 
     @Test func websiteTradesComeDownAndDoNotCount() async throws {
