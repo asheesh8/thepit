@@ -90,6 +90,7 @@ struct TodayView: View {
     }
 
     private func warning(_ state: DayState) -> String? {
+        if let missing = state.missing { return missing }
         guard let account = state.account else { return nil }
         if account.rule == .highestBalance, !account.isLocked { return "\(account.name) counts open profit, so it may have less room than I show." }
         return nil
@@ -169,6 +170,13 @@ struct TodayView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
         }
+    }
+}
+
+extension DayState {
+    /// Why the number is lower than the log explains.
+    var missing: String? {
+        unlogged < 0 ? "A balance I typed fell \(abs(unlogged).dollars) more than my log shows, so I count that too." : nil
     }
 }
 
@@ -293,16 +301,16 @@ struct StoppedView: View {
     }
 
     private var reason: [Phrase] {
-        let stop = pit.checkIn.stop?.label ?? ""
+        let stop = pit.checkIn.stop?.label ?? "", missing: [Phrase] = state.missing.map { [.app($0)] } ?? []
         let result: [Phrase] = state.net < 0
             ? [.app("I’ve lost"), .mine(abs(state.net).dollars), .app("in"), .mine(state.count.of("trade") + ".")]
             : [.app("I’ve taken"), .mine(state.count.of("trade") + ".")]
         switch why {
         case .loss where state.nearest == .daily:
-            return [.app("\(state.account?.name ?? "The account") reached"), .mine("the firm’s daily limit."), .app("It opens again next session.")] + result
+            return [.app("\(state.account?.name ?? "The account") reached"), .mine("the firm’s daily limit."), .app("It opens again next session.")] + result + missing
         case .loss where state.net > state.low:
             return [.app("I said I’d stop at"), .mine(stop + "."), .app("I was down"), .mine(abs(state.low).dollars + ","), .app("and winning some back doesn’t reopen the day.")]
-        case .loss, .trades: return [.app("I said I’d stop at"), .mine(stop + ".")] + result
+        case .loss, .trades: return [.app("I said I’d stop at"), .mine(stop + ".")] + result + missing
         case .reopened: return [.app("I closed the day, then"), .mine("traded again.")] + result
         case .noTrade: return [.app("I said I"), .mine("wouldn’t trade today.")] + result
         case .account: return [.app("If the firm shows something else, fix the balance in Accounts.")]

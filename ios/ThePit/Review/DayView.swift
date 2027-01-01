@@ -64,7 +64,7 @@ struct DayView: View {
         guard let minutes = pit.ledger.minutesAway(on: day), let promise = pit.checkIn(on: day)?.promise else { return [] }
         switch promise {
         case .walkAway:
-            return [.app("After two losses in a row I"), .mine(minutes < 15 ? "came back after \(max(1, minutes).of("minute"))." : "walked away for \(minutes.of("minute")).")]
+            return [.app("After two losses in a row I"), .mine(minutes < 15 ? "logged another trade \(max(1, minutes).of("minute")) later." : "logged nothing for \(minutes.of("minute")).")]
         case .stopForDay: return [.app("After two losses in a row I"), .mine("kept trading.")]
         case .oneMicro: return []
         }

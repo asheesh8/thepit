@@ -43,6 +43,8 @@ struct PropAccount: Codable, Identifiable, Equatable {
     private(set) var told: Int?
     /// A logged trade took it to its limit. Winning some back doesn't undo that; only the firm's own number does.
     private(set) var reached: Bool?
+    /// How much further today's typed balance fell than the log explains, as zero or less.
+    private(set) var unlogged: Int?
 
     init(name: String, start: Int, maxLoss: Int, rule: LimitRule, lock: Int? = nil, target: Int? = nil, dailyLoss: Int? = nil,
          lineAfterPayout: Int? = nil, rulesChecked: String? = nil, balance: Int? = nil, highest: Int? = nil, now: Date = Clock.now) {
@@ -100,6 +102,7 @@ struct PropAccount: Codable, Identifiable, Equatable {
         if rule == .highestClose { mark = max(mark, balance) }
         day = today
         told = nil
+        unlogged = nil
         if rule == .unknown { reached = nil }
     }
 
@@ -118,7 +121,9 @@ struct PropAccount: Codable, Identifiable, Equatable {
     }
 
     /// The trader typed what the firm shows, in the middle of a session or after the close.
-    mutating func type(balance new: Int, closed: Bool, now: Date = Clock.now) {
+    /// `counts` when the morning's balance was already known, so a drop has to be from today.
+    mutating func type(balance new: Int, closed: Bool, counts: Bool = false, now: Date = Clock.now) {
+        if counts, rule != .unknown { unlogged = min(0, (unlogged ?? 0) + new - balance) }
         balance = new
         reached = nil
         typedAt = now

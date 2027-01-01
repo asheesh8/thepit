@@ -360,6 +360,23 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(l.book.accounts[0].failed)
     }
 
+    func testALossThatWasOnlyTypedStillCounts() {
+        let l = ledger(), c = signed(), id = l.book.accounts[0].id
+        func type(_ balance: Int, counts: Bool = true) { l.update(id) { $0.type(balance: balance, closed: false, counts: counts, now: monday) } }
+        type(50_150, counts: false)
+        XCTAssertEqual(state(c, l).left, 300, "Before the check-in it says nothing about today")
+        l.add(trade(-100, on: l), promise: c.promise, now: monday)
+        type(49_950)
+        XCTAssertEqual(state(c, l).unlogged, -100)
+        XCTAssertEqual(state(c, l).left, 100)
+        type(50_050)
+        XCTAssertEqual(state(c, l).left, 200, "Typed back up, so only the log counts")
+        type(49_800)
+        XCTAssertEqual(state(c, l).page, .stopped(.loss))
+        l.open(TradingDay(tuesday))
+        XCTAssertNil(l.book.accounts[0].unlogged)
+    }
+
     // MARK: Patterns
 
     private func history(_ count: Int, short: Set<Int>, broke: Set<Int>) -> ([CheckIn], [Closing], TradingDay) {
