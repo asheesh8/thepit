@@ -9,17 +9,17 @@ token() {
   echo "$body.$(printf %s "$body" | openssl dgst -sha256 -hmac local-only-secret-that-is-long-enough-32 -binary | half)"
 }
 export ANON; ANON=$(token anon); export SERVICE; SERVICE=$(token service_role)
-trap 'docker compose down -v >/dev/null 2>&1' EXIT
+trap 'docker compose --profile pit-boss down -v >/dev/null 2>&1' EXIT
 # The app's files, minus the one thing Linux has no word for: pictures and file protection.
 rm -rf Sources && mkdir Sources
 app=../ThePit
-cp $app/Ledger/{Ledger,Entries,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift Sources/
+cp $app/Ledger/{Ledger,Entries,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift $app/PitBoss/{PitBoss,Critique,PitBossServer}.swift Sources/
 sed -i -e '/^import UIKit/d' -e '/MARK: Charts/,/MARK: Days/{/private func chartFile/,/^    }/!d}' Sources/Ledger.swift
 sed -i 's/\[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/.atomic/' Sources/*.swift
-sed -i '1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif' Sources/Server.swift
+for file in Server PitBossServer; do sed -i "1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif" Sources/$file.swift; done
 { echo 'import Foundation'; sed -n '/^struct Secrets/,/^    @discardableResult/p' $app/Sync/Secrets.swift; echo '}'; echo 'extension Phrase { static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) } }'
   echo 'extension URL { static var applicationSupportDirectory: URL { temporaryDirectory } }'; } > Sources/Shim.swift
-swift() { docker run --rm --network host -v "$PWD":/work -w /work swift:6.2-noble swift "$@"; }
+swift() { docker run --rm --network host -e PIT_BOSS -v "$PWD":/work -w /work swift:6.2-noble swift "$@"; }
 swift build --build-tests > build.log 2>&1 & building=$!
 
 docker compose up -d --wait db >/dev/null 2>&1
@@ -39,6 +39,14 @@ for _ in 1 2; do sql -U postgres < ../../docs/supabase/iphone-journal.sql; done
 wait_for localhost:54321/rest/v1/ 200
 wait_for localhost:54321/functions/v1/sign-in 405
 wait_for localhost:54321/functions/v1/delete-account 405
+# Pit Boss's function comes from the website's folder. Without it, the tests that need it are skipped.
+export FUNCTIONS; FUNCTIONS=$(realpath -m "${FUNCTIONS:-../../supabase/functions}")
+if [ -f "$FUNCTIONS/pit-boss/index.ts" ]; then
+  export PIT_BOSS=1
+  sql -U postgres < "$FUNCTIONS/../../docs/supabase/function-quotas.sql"
+  docker compose --profile pit-boss up -d >/dev/null 2>&1
+  wait_for localhost:54321/functions/v1/pit-boss "401|405"
+fi
 for bucket in avatars charts; do
   curl -sf localhost:54321/storage/v1/bucket -H "Authorization: Bearer $SERVICE" -H 'Content-Type: application/json' -d "{\"id\":\"$bucket\",\"name\":\"$bucket\",\"public\":true}" >/dev/null
 done

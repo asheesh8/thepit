@@ -16,6 +16,7 @@ enum Page: Equatable {
     case playbook(PlaybookPage)
     case settings, habit, learn, about, sync, pinned
     case websiteTrade(UUID)
+    case boss(PitBoss.Subject), bossSettings
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -24,6 +25,7 @@ final class Pit {
     let store: Store
     let ledger: Ledger
     let sync: Sync
+    let boss: PitBoss
     let playbook: Playbook
     let floor: Floor
     @ObservationIgnored let motion = Motion()
@@ -45,13 +47,14 @@ final class Pit {
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook, floor: Floor) {
+    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook, floor: Floor, boss: PitBoss) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
         self.playbook = playbook
         sync.companions = [playbook]
         self.floor = floor
+        self.boss = boss
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -66,6 +69,7 @@ final class Pit {
         let now = TradingDay()
         if now != day { day = now; page = .tabs; tab = .today }
         ledger.open(day)
+        boss.openIfLocked()
     }
 
     func openCheckIn() {
@@ -95,6 +99,7 @@ final class Pit {
 
     func erase() {
         ledger.erase()
+        boss.erase()
         store.erase()
         playbook.erase()
         show(.today)
@@ -142,6 +147,8 @@ struct RootView: View {
             case .sync: SyncView()
             case .pinned: PinnedView()
             case .websiteTrade(let id): WebsiteTradeView(id: id)
+            case .boss(let subject): BossView(subject: subject)
+            case .bossSettings: BossSettings()
             }
         }
         .overlay { MotionLayer(motion: pit.motion).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
@@ -153,7 +160,7 @@ struct RootView: View {
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
-        .onChange(of: pit.ledger.book) { pit.sync.soon() }
+        .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.boss.forgetDeletedSubjects() }
         .onChange(of: pit.playbook.book) { pit.sync.soon() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
