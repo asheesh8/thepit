@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { useGLTF, OrbitControls, Environment } from '@react-three/drei'
+import LoadBoundary from './LoadBoundary'
 
 const CARS = [
   { src: '/porsche_gt3_rs.glb',    scale: 1.0, position: [0, -0.3, 0] },
@@ -70,6 +71,7 @@ export default function MotivationVault({ profile, stats, isOwn }) {
         </div>
 
         <div style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+          <LoadBoundary>
           <Canvas
             camera={{ position: [6, 2.5, 6], fov: 38 }}
             gl={{ antialias: true }}
@@ -78,12 +80,19 @@ export default function MotivationVault({ profile, stats, isOwn }) {
           >
             <ambientLight intensity={0.4} />
             <directionalLight position={[5, 8, 5]} intensity={1.2} />
-            <Environment preset="night" />
-            <Suspense fallback={null}>
-              <CarModel car={car} />
-            </Suspense>
+            <LoadBoundary>
+              <Suspense fallback={null}>
+                <Environment preset="night" />
+              </Suspense>
+            </LoadBoundary>
+            <LoadBoundary>
+              <Suspense fallback={null}>
+                <CarModel car={car} />
+              </Suspense>
+            </LoadBoundary>
             <OrbitControls enableZoom={false} enablePan={false} autoRotate autoRotateSpeed={1.2} />
           </Canvas>
+          </LoadBoundary>
         </div>
 
       </div>

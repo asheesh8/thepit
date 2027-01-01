@@ -196,6 +196,7 @@ struct ReportPage: View {
         Task {
             if await pit.floor.attempt({ try await home.block(what.by, on: true) }) {
                 pit.floor.drop(person: what.by)
+                pit.calls.shut(out: what.by)
                 await pit.floor.loadChats()
                 done()
                 if !pit.floor.groups(with: what.by).isEmpty { pit.floor.open(.person(what.by)) }

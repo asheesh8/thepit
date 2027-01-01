@@ -23,18 +23,31 @@ export default function GlobalCallBanner({ session }) {
   useEffect(() => {
     if (!userId) return
     const ch = supabase
-      .channel(`user-calls-${userId}`)
-      .on('broadcast', { event: 'call-invite' }, ({ payload }) => {
+      .channel(`user-calls-${userId}`, { config: { private: true } })
+      .on('broadcast', { event: 'call-invite' }, async ({ payload }) => {
         if (!payload?.roomId) return
+        // The name comes from our own records, never from the invite itself.
+        const { data: room } = await supabase
+          .from('live_rooms')
+          .select('host_id, dm_peer_id')
+          .eq('id', payload.roomId)
+          .eq('room_type', 'dm')
+          .maybeSingle()
+        const callerId = room?.host_id === userId ? room.dm_peer_id : room?.host_id
+        if (!callerId) return
+        const { data: caller } = await supabase
+          .from('profiles').select('username').eq('id', callerId).maybeSingle()
+        if (!caller) return
+        const callerName = `@${caller.username}`
         // Use window.location (always current) to avoid stale closure
         if (window.location.pathname === `/rooms/${payload.roomId}`) return
-        setCall(payload)
+        setCall({ roomId: payload.roomId, callerName })
         // Auto-dismiss after 30 s if unanswered
         clearTimeout(dismissTimer.current)
         dismissTimer.current = setTimeout(() => setCall(null), 30_000)
         showDeviceNotification({
-          title: `${payload.callerName || 'Someone'} is calling`,
-          body: payload.title || 'Tap to answer',
+          title: `${callerName} is calling`,
+          body: 'Tap to answer',
           tag: `gcall-${payload.roomId}`,
           url: `/rooms/${payload.roomId}`,
           type: 'call',

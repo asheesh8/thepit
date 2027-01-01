@@ -263,6 +263,8 @@ struct PanelButton: View {
     let label: String
     var symbol: Symbol?
     var filled = true
+    /// Taller when it has to be hit without looking, such as answering a call.
+    var height: CGFloat = 54
     let action: () -> Void
 
     var body: some View {
@@ -272,7 +274,7 @@ struct PanelButton: View {
                 Text(label).font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
             }
             .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 54)
+            .frame(maxWidth: .infinity, minHeight: height)
             .foregroundStyle(filled ? Color.buttonInk : .panelInk)
             .background(filled ? Color.button : .clear)
             .overlay { if !filled { Rectangle().strokeBorder(Color.panelInk, lineWidth: 1.5) } }

@@ -3,16 +3,26 @@ import SwiftUI
 @main
 @MainActor
 struct ThePitApp: App {
-    @State private var opening = Opening(
-        isUnlocked: { UIApplication.shared.isProtectedDataAvailable },
-        make: ThePitApp.make
-    )
+    @UIApplicationDelegateAdaptor private var phone: PhoneDelegate
+    @Environment(\.scenePhase) private var phase
+    @State private var launch = Launch(callTools: .phone, makePit: ThePitApp.makePit)
 
     var body: some Scene {
-        WindowGroup { OpeningView(opening: opening) }
+        WindowGroup {
+            if let pit = launch.pit {
+                RootView(pit: pit).onAppear { phone.attach(pit) }
+            } else {
+                // A screen is showing, so the iPhone is unlocked. Only the news of it hasn't come yet.
+                Color.paper.ignoresSafeArea().onAppear { launch.buildIfReadable() }
+            }
+        }
+        .onChange(of: phase) {
+            // Asked again each time, so one missed notification can't leave the trader on an empty page.
+            if phase == .active { launch.buildIfReadable() }
+        }
     }
 
-    private static func make() -> Pit {
+    private static func makePit(callTools: Calls.Tools) -> Pit {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-uitest") { return Samples.pit(arguments) }
@@ -30,7 +40,8 @@ struct ThePitApp: App {
             sync: sync,
             playbook: playbook,
             floor: Floor(home: home),
-            boss: PitBoss(sync: sync, ledger: ledger)
+            boss: PitBoss(sync: sync, ledger: ledger),
+            tools: callTools
         )
     }
 }

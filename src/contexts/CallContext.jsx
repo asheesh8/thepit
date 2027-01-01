@@ -7,7 +7,6 @@ const CallCtx = createContext(null)
 export function CallProvider({ session, children }) {
   const [activeRoom, setActiveRoom] = useState(null)   // { id, peerName, peerAvatar }
   const [participants, setParticipants] = useState([])
-  const [pending, setPending] = useState([])
   const channelRef = useRef(null)
   const audioKeepaliveRef = useRef(null)
 
@@ -64,11 +63,11 @@ export function CallProvider({ session, children }) {
       }
     } catch { /* ignore */ }
 
-    const ch = supabase.channel(`call:${activeRoom.id}`)
+    const ch = supabase.channel(`call:${activeRoom.id}`, { config: { private: true } })
     channelRef.current = ch   // set ref BEFORE subscribe so sendSignal works immediately
     ch
       .on('broadcast', { event: 'signal' }, ({ payload }) =>
-        setPending(p => [...p, payload])
+        rtcRef.current.handleSignal(payload)   // in order, none skipped
       )
       .on('presence', { event: 'sync' }, () => {
         const all = Object.values(ch.presenceState()).flat()
@@ -95,15 +94,6 @@ export function CallProvider({ session, children }) {
       channelRef.current = null
     }
   }, [activeRoom?.id, session.user.id])
-
-  // Drain signal queue into the persistent RTC instance.
-  // Use rtcRef so we always call the latest handleSignal without adding it as a dep.
-  useEffect(() => {
-    if (!pending.length) return
-    const [next, ...rest] = pending
-    setPending(rest)
-    rtcRef.current.handleSignal(next)
-  }, [pending])
 
   const startCall = useCallback((roomInfo) => setActiveRoom(roomInfo), [])
 

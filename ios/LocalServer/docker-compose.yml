@@ -3,7 +3,10 @@
 name: thepit-local
 services:
   db:
-    image: supabase/postgres:17.6.1.063
+    image: supabase/postgres:17.6.1.064
+    # So the database can reach functions started on this machine by functions.sh.
+    ports: ["127.0.0.1:54323:5432"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     environment: { POSTGRES_PASSWORD: local, JWT_SECRET: &secret local-only-secret-that-is-long-enough-32, JWT_EXP: 3600 }
     healthcheck: { test: pg_isready -U postgres -h localhost, interval: 2s, retries: 60 }
   auth: &auth
@@ -82,6 +85,28 @@ services:
       PGRST_JWT_SECRET: *secret
       # Supabase's own default, so a long journal is tested against it.
       PGRST_DB_MAX_ROWS: 1000
+  realtime:
+    image: supabase/realtime:v2.198.0
+    depends_on: { db: { condition: service_healthy } }
+    restart: on-failure
+    environment:
+      PORT: 4000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: local
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: supabaserealtime
+      API_JWT_SECRET: *secret
+      METRICS_JWT_SECRET: *secret
+      SECRET_KEY_BASE: local-only-local-only-local-only-local-only-local-only-local-only-local
+      ERL_AFLAGS: -proto_dist inet_tcp
+      DNS_NODES: "''"
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
   gate:
     image: caddy:2-alpine
     ports: ["127.0.0.1:54321:80", "127.0.0.1:54322:81"]
@@ -113,6 +138,19 @@ configs:
         }
         handle_path /rest/v1/* {
           reverse_proxy rest:3000
+        }
+        # Realtime finds its project by the first part of the host name.
+        handle_path /realtime/v1/api/* {
+          rewrite * /api{uri}
+          reverse_proxy realtime:4000 {
+            header_up Host realtime-dev.local
+          }
+        }
+        handle_path /realtime/v1/* {
+          rewrite * /socket{uri}
+          reverse_proxy realtime:4000 {
+            header_up Host realtime-dev.local
+          }
         }
         handle_path /storage/v1/* {
           reverse_proxy storage:5000

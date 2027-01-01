@@ -11,7 +11,7 @@ export default function useRoomRealtime({ roomId, userId, onSignal, onRefresh })
   useEffect(() => {
     if (!roomId || !userId) return
     const channel = supabase.channel(createRoomChannelName(roomId), {
-      config: { presence: { key: userId } },
+      config: { private: true, presence: { key: userId } },
     })
 
     channel

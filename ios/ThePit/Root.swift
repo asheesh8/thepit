@@ -1,4 +1,5 @@
 import SwiftUI
+import WebRTC
 
 /// The names at the bottom, left to right.
 enum Tab: String, CaseIterable { case today = "Today", journal = "Journal", accounts = "Accounts", floor = "Floor", chats = "Chats" }
@@ -21,16 +22,24 @@ enum Page: Equatable {
     case settings, habit, learn, accountAndData, privacyAndHelp, about, sync, pinned, blocked
     case market, newsList
     case websiteTrade(UUID)
+    case notices
+    /// What may interrupt me, opened from Notices or from Settings.
+    case alerts(fromNotices: Bool)
     case boss(PitBoss.Subject), bossSettings
     case whyITrade, badges
 }
 
 /// Where the trader is, and what the app knows. One per app.
-@Observable
+@MainActor @Observable
 final class Pit {
     let store: Store
     let ledger: Ledger
     let sync: Sync
+    let calls: Calls
+    let screenShare: ScreenShare
+    let window = PictureWindow()
+    let alerts: Alerts
+    let notices: NoticeBook
     let boss: PitBoss
     let playbook: Playbook
     let floor: Floor
@@ -66,7 +75,17 @@ final class Pit {
     var earlier: TradingDay?
     var earlierMonth: TradingDay?
 
-    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook, floor: Floor, boss: PitBoss) {
+    init(
+        store: Store,
+        ledger: Ledger,
+        sync: Sync,
+        playbook: Playbook,
+        floor: Floor,
+        boss: PitBoss,
+        tools: Calls.Tools? = nil,
+        alertsFile: URL = Alerts.standardFile,
+        defaults: UserDefaults = .standard
+    ) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
@@ -74,6 +93,12 @@ final class Pit {
         sync.companions = [playbook]
         self.floor = floor
         self.boss = boss
+        calls = Calls(sync: sync, tools: tools)
+        screenShare = ScreenShare(calls: calls)
+        alerts = Alerts(sync: sync, file: alertsFile)
+        notices = NoticeBook(sync: sync, defaults: defaults)
+        // Here and not on a screen: a phone woken by a call shows none.
+        calls.startListening(alerts: alerts, isSignedIn: sync.isOn)
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -94,6 +119,16 @@ final class Pit {
         if now != day { day = now; page = .tabs; tab = .today }
         ledger.open(day)
         boss.openIfLocked()
+    }
+
+    /// Keeps the reminder to close the day in step with the day.
+    func remind() { alerts.plan(today: day, closed: ledger.closing(day) != nil) }
+
+    /// A notification about a chat was tapped.
+    func openRoom(_ id: UUID) {
+        guard floor.home != nil else { return }
+        show(.chats)
+        floor.path = [.init(.chat(id))]
     }
 
     func openCheckIn() {
@@ -168,6 +203,7 @@ final class Pit {
         boss.erase()
         store.erase()
         playbook.erase()
+        alerts.erase()
         tradeFilter = TradeFilter()
         show(.today)
     }
@@ -179,6 +215,12 @@ struct RootView: View {
 
     /// Signed in, with the app in front.
     private var canHaveNewChats: Bool { phase == .active && pit.floor.home?.isOpen == true }
+
+    /// What someone on the call is showing, a shared screen first.
+    private var theirs: RTCVideoTrack? {
+        let seen = (pit.calls.sound as? Media)?.pictures ?? []
+        return (seen.first(where: \.isScreen) ?? seen.first)?.track
+    }
 
     var body: some View {
         Group {
@@ -226,6 +268,8 @@ struct RootView: View {
             case .privacyAndHelp: PrivacyAndHelpView()
             case .about: AboutView()
             case .sync: SyncView()
+            case .notices: NoticesView()
+            case .alerts(let fromNotices): AlertsView(fromNotices: fromNotices)
             case .market: MarketView()
             case .newsList: NewsListView()
             case .pinned: PinnedView()
@@ -237,19 +281,37 @@ struct RootView: View {
             case .badges: BadgesPage()
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { CallStrip() }
         .overlay { MotionLayer(motion: pit.motion).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
+        .background { PictureAnchor(window: pit.window, track: theirs, away: phase != .active) }
+        .overlay(alignment: .bottomTrailing) { CallPicture() }
+        .overlay { if pit.calls.isOpen { CallView() } }
         .environment(pit)
         .environment(pit.motion)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: phase) { _, now in
-            if now == .active { pit.refresh() }
+            if now == .active {
+                pit.refresh()
+                pit.remind()
+                pit.calls.listen()
+                Task { await pit.alerts.look(); await pit.notices.load() }
+            }
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
         .task(id: canHaveNewChats) {
             if canHaveNewChats { await pit.floor.watchForNewChats() }
         }
-        .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.boss.forgetDeletedSubjects() }
+        .onChange(of: pit.ledger.book) {
+            pit.sync.soon()
+            pit.boss.forgetDeletedSubjects()
+            pit.remind()
+        }
+        .onChange(of: pit.sync.session?.user) {
+            pit.calls.listen()
+            pit.alerts.account()
+            Task { await pit.notices.load() }
+        }
         .onChange(of: pit.playbook.book) { pit.sync.soon() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
@@ -334,6 +396,7 @@ struct TabTitle<Extra: View>: View {
                 .minimumScaleFactor(0.8)
                 // At the largest sizes it would be cut off beside the title, which doesn't grow either.
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            NoticesBell()
             Button { pit.page = .settings } label: {
                 Image(systemName: "person").font(.system(size: 16, weight: .semibold))
                     .frame(width: 32, height: 32)

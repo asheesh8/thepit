@@ -27,6 +27,8 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Block {
+                        BlockRow(name: "What can interrupt me", symbol: .notices) { pit.page = .alerts(fromNotices: false) }
+                        Hair()
                         BlockRow(name: "Extra check-in question", symbol: .habit) { pit.page = .habit }
                         if !pit.sync.website.rules.isEmpty {
                             Hair()

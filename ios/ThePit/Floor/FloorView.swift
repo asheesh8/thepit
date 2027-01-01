@@ -52,6 +52,7 @@ struct FloorView: View {
         case .seen: if let me = pit.floor.me { PersonPage(id: me.id) }
         case .chat(let id): ChatView(id: id)
         case .newChat: NewChatPage()
+        case .notes(let id): SharedNotesPage(id: id)
         case .write: WritePage()
         case .share(let id): SharePage(id: id)
         case .report(let what): ReportPage(what: what)
@@ -158,6 +159,7 @@ private struct FeedPage: View {
             TitleBar(title: "Floor", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
                 Button { floor.open(.people) } label: { SymbolPicture(symbol: .find).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(Pressed()).accessibilityLabel("Find someone")
+                NoticesBell()
                 MyPhoto()
             }
             scopes
@@ -203,7 +205,10 @@ private struct ChatsPage: View {
     var body: some View {
         let floor = pit.floor
         VStack(spacing: 0) {
-            TitleBar(title: "Chats", note: floor.home?.isPretend == true ? "Made-up people" : nil) { MyPhoto() }
+            TitleBar(title: "Chats", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
+                NoticesBell()
+                MyPhoto()
+            }
             Hair()
             ZStack(alignment: .bottom) {
                 ChatList().frame(maxHeight: .infinity)

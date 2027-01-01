@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, functionErrorMessage } from '../lib/supabase'
 import { Link } from 'react-router-dom'
 
 export default function Auth() {
@@ -180,7 +180,7 @@ export default function Auth() {
       // If session is immediately available (email confirmation off), upsert profile now
       if (data.session) {
         await supabase.from('profiles')
-          .upsert({ id: data.user.id, username: clean, email }, { onConflict: 'id' })
+          .upsert({ id: data.user.id, username: clean }, { onConflict: 'id' })
       }
 
       setMessage('Account created! Check your email if confirmation is required.')
@@ -188,21 +188,22 @@ export default function Auth() {
       return
     }
 
-    // login — resolve username → email if needed
-    let loginEmail = identifier.trim()
-    if (!loginEmail.includes('@')) {
-      const { data: prof } = await supabase
-        .from('profiles').select('email').eq('username', loginEmail.toLowerCase()).single()
-      if (!prof?.email) {
-        setError('Username not found or this account was created before username login was supported. Try your email address.')
-        setLoading(false)
-        return
+    // login — usernames go through the sign-in function, emails straight to auth
+    const login = identifier.trim()
+    if (login.includes('@')) {
+      const { error } = await supabase.auth.signInWithPassword({ email: login, password })
+      if (error) setError(error.message)
+    } else {
+      const { data: tokens, error } = await supabase.functions.invoke('sign-in', {
+        body: { username: login, password },
+      })
+      if (error) {
+        setError(await functionErrorMessage(error, 'Sign in is not working right now. Try your email instead.'))
+      } else {
+        const { error: sessionError } = await supabase.auth.setSession(tokens)
+        if (sessionError) setError(sessionError.message)
       }
-      loginEmail = prof.email
     }
-
-    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password })
-    if (error) setError(error.message)
     setLoading(false)
   }
 

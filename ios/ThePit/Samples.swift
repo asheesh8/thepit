@@ -41,14 +41,40 @@ enum Samples {
         if arguments.contains("-floor") {
             floorHome = PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), alone: arguments.contains("-nobody"), defaults: defaults)
         }
-        return Pit(
+        let pit = Pit(
             store: store,
             ledger: ledger,
             sync: sync,
             playbook: playbook,
             floor: Floor(home: floorHome, defaults: defaults),
-            boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger)
+            boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger),
+            alertsFile: folder.appending(path: "alerts.json"),
+            defaults: defaults
         )
+        if arguments.contains("-calls") { pretendCalls(pit, arguments) }
+        return pit
+    }
+
+    /// One row of what others did about me, as the server sends it.
+    private static func notice(
+        _ kind: String,
+        _ who: String,
+        minutesAgo: Double,
+        symbol: String? = nil,
+        words: String? = nil
+    ) -> [String: Any] {
+        let photos = [
+            "marcus": PretendPictures.marcus,
+            "dee_trades": PretendPictures.dee,
+            "kofi": PretendPictures.kofi,
+            "lena_es": PretendPictures.lena,
+        ]
+        let date = Clock.now.addingTimeInterval(-minutesAgo * 60)
+        var row: [String: Any] = ["id": UUID().uuidString, "kind": kind, "who": who, "at": date.ISO8601Format()]
+        row["photo"] = photos[who]
+        row["symbol"] = symbol
+        row["words"] = words
+        return row
     }
 
     /// Stands in for ThePit's server in pictures. It knows one password and one taken name, and keeps nothing.
@@ -67,6 +93,13 @@ enum Samples {
                 guard body["password"] as? String == "correct" else { return (Data(#"{"error":"Wrong username or password. You can also sign in with your email."}"#.utf8), 400) }
                 reply = new
             case "signup": reply = new
+            case "my_notices":
+                reply = [
+                    notice("comment", "marcus", minutesAgo: 12, symbol: "MNQ", words: "You waited for the sweep. Good."),
+                    notice("props", "dee_trades", minutesAgo: 40, symbol: "MNQ"),
+                    notice("callout", "kofi", minutesAgo: 180, symbol: "MES", words: "That was a chase."),
+                    notice("follow", "lena_es", minutesAgo: 1_500),
+                ]
             case "pit-boss":
                 // Long enough to see that it is reading.
                 try await Task.sleep(for: .seconds(2))

@@ -62,6 +62,8 @@ final class Sync {
     let website: Website
     @ObservationIgnored var companions: [Companion] = []
     @ObservationIgnored let server: Server?
+    /// Ends the old sign-in. Notices takes this over, so the phone is forgotten with it.
+    @ObservationIgnored var onLeaving: (Server, Server.Session) async -> Void = { await $0.signOut($1) }
     @ObservationIgnored private let file: SavedFile
     @ObservationIgnored private let secrets: Secrets
     @ObservationIgnored private let store: Store
@@ -169,7 +171,7 @@ final class Sync {
     func signOut() async {
         let old = session
         drop()
-        if let old { await server?.signOut(old) }
+        if let server, let old { await onLeaving(server, old) }
     }
 
     private func drop() {
