@@ -16,7 +16,7 @@ struct SharedNotesPage: View {
     var body: some View {
         VStack(spacing: 0) {
             TopBar(left: "Notes, \(pit.floor.chats?.first { $0.id == id }?.name ?? "")") {
-                Button(changed ? "Leave without saving" : "Done", action: leave).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                Button(changed ? "Leave without saving" : "Done", action: leave).buttonStyle(Reach(.trailing))
             }
             TextField("", text: $text, prompt: Text(saved == nil ? "" : "Levels, plans, who said what.").foregroundStyle(Color.pit.opacity(0.75)), axis: .vertical)
                 .font(.custom(PitFont.bold, size: 28, relativeTo: .title2)).tracking(-0.6).tint(.pit)

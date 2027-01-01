@@ -32,7 +32,7 @@ struct CallView: View {
     private func top(_ call: Calls.Call) -> some View {
         TopBar(left: title(call)) {
             if call.stage != .incoming, !isOver(call) {
-                Button("Back to the app") { calls.isOpen = false }.frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                Button("Back to the app") { calls.isOpen = false }.buttonStyle(Reach(.trailing))
             }
         }
     }
@@ -216,7 +216,7 @@ private struct NotesPage: View {
     var body: some View {
         @Bindable var calls = pit.calls
         VStack(spacing: 0) {
-            TopBar(left: calls.call.map { "Notes, with \($0.room.name)" } ?? "Notes") { Button("Back to the call", action: done).frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: calls.call.map { "Notes, with \($0.room.name)" } ?? "Notes") { Button("Back to the call", action: done).buttonStyle(Reach(.trailing)) }
             TextField("", text: $calls.notes, prompt: Text("What do I want to remember?").foregroundStyle(Color.pit.opacity(0.75)), axis: .vertical)
                 .font(.custom(PitFont.bold, size: 32, relativeTo: .title)).tracking(-0.8).tint(.pit)
                 .focused($focused)

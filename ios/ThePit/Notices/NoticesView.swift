@@ -11,7 +11,7 @@ struct NoticesView: View {
 
     var body: some View {
         Screen {
-            TopBar(left: "Notices") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "Notices") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -64,7 +64,7 @@ struct AlertsView: View {
     var body: some View {
         let alerts = pit.alerts, choices = alerts.choices, signedIn = pit.sync.isOn
         Screen {
-            TopBar(left: "What can interrupt me") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+            TopBar(left: "What can interrupt me") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {

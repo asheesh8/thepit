@@ -28,6 +28,15 @@ extension Animation {
     static let settle = Animation.timingCurve(0.16, 1, 0.3, 1, duration: 0.5)
 }
 
+/// A word that can be tapped anywhere in a finger's width around it, not just on its letters.
+struct Reach: ButtonStyle {
+    let edge: Alignment
+    init(_ edge: Alignment = .leading) { self.edge = edge }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: edge).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
+    }
+}
+
 /// Holds one page over the feed, and brings it in and out.
 struct Arriving<Content: View>: View {
     let stop: Floor.Stop

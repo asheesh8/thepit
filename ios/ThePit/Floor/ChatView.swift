@@ -102,7 +102,7 @@ struct ChatView: View {
                     .buttonStyle(Pressed()).disabled(chat?.group != false)
                 Spacer(minLength: 12)
                 if let chat, pit.calls.canCall {
-                    Button("Call") { call(chat) }.font(.pitButton(18)).frame(minWidth: 44, minHeight: 44).padding(.trailing, 14).modifier(Settles(by: 0))
+                    Button("Call") { call(chat) }.font(.pitButton(18)).buttonStyle(Reach(.trailing)).padding(.trailing, 14).modifier(Settles(by: 0))
                         .accessibilityLabel("Call \(chat.name)")
                 }
                 Button("Done", action: leave).font(.pitLabel(15)).frame(minWidth: 44, minHeight: 44, alignment: .trailing).modifier(Settles(by: 0))
@@ -112,7 +112,7 @@ struct ChatView: View {
                 Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).font(.pitLabel(15)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24).padding(.bottom, pit.calls.canCall ? 0 : 8).modifier(Settles(by: 0))
                 if pit.calls.canCall {
-                    Button("Notes we share") { floor.open(.notes(id)) }.font(.pitButton(17)).frame(minHeight: 44).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Notes we share") { floor.open(.notes(id)) }.font(.pitButton(17)).buttonStyle(Reach()).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 24).modifier(Settles(by: 0))
                 }
             }
