@@ -267,7 +267,7 @@ private func talking(_ calls: Calls) async -> Bool { await MainActor.run { if ca
         await phone.signIn(a)
         let notices = try await phone.sync.asking { try await $0.notices($1) }
         #expect(Set(notices.map(\.kind)) == [.follow, .props, .comment] && notices.count == 3)
-        #expect(notices.first { $0.kind == .props }?.deed == "gave props to my MNQ trade.")
+        #expect(notices.first { $0.kind == .props }?.deed == "gave my MNQ trade props")
         #expect(notices.first { $0.kind == .comment }?.words == "good call")
         let other = Phone()
         await other.signIn(b)

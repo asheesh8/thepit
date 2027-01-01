@@ -10,6 +10,9 @@ struct Room: Equatable {
     var other: String?
     /// Who is in the chat, by id, for saying who has joined a group's call.
     var names: [String: String] = [:]
+    /// Where their photos are, by id.
+    var photos: [String: String] = [:]
+    var photo: String? { other.flatMap { photos[$0] } }
 }
 
 /// One way to get a call through, as WebRTC wants it.
@@ -38,17 +41,19 @@ extension Server {
     /// Looks the room up instead of believing what an invitation says about it. Nil when I'm not in it.
     func room(_ id: UUID, _ session: Session) async throws -> Room? {
         struct Row: Decodable {
-            struct Name: Decodable { var username: String }
+            struct Name: Decodable { var username: String, avatar_url: String? }
             var title: String, room_type: String, host_id: UUID, dm_peer_id: UUID?, host: Name?, peer: Name?
         }
-        let query = "rest/v1/live_rooms?id=eq.\(id.key)&select=title,room_type,host_id,dm_peer_id,host:profiles!live_rooms_host_id_fkey(username),peer:profiles!live_rooms_dm_peer_id_fkey(username)"
+        let query = "rest/v1/live_rooms?id=eq.\(id.key)&select=title,room_type,host_id,dm_peer_id,host:profiles!live_rooms_host_id_fkey(username,avatar_url),peer:profiles!live_rooms_dm_peer_id_fkey(username,avatar_url)"
         let data = try await ask(query, method: "GET", body: nil, session)
         guard let rows = try? JSONDecoder().decode([Row].self, from: data) else { throw Failure.broken(200) }
         guard let row = rows.first else { return nil }
         guard row.room_type == "dm" else { return Room(id: id, name: row.title, isGroup: true) }
         let mine = row.host_id == session.user
         guard mine || row.dm_peer_id == session.user else { return nil }
-        return Room(id: id, name: (mine ? row.peer : row.host)?.username ?? "someone", other: (mine ? row.dm_peer_id : row.host_id)?.key)
+        let other = mine ? row.peer : row.host
+        guard let person = (mine ? row.dm_peer_id : row.host_id)?.key else { return Room(id: id, name: "someone") }
+        return Room(id: id, name: other?.username ?? "someone", other: person, photos: other?.avatar_url.map { [person: $0] } ?? [:])
     }
 
     /// Calls are between people who follow each other. The server keeps to that too; this is for saying so.

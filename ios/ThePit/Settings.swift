@@ -32,7 +32,7 @@ struct SettingsView: View {
                             row("\(Bundle.main.appName) account", pit.sync.isOn ? "on" : pit.sync.trouble == .signedOut ? "signed out" : "off") { pit.page = .sync }
                         }
                         if pit.sync.isOn { row("Notices", "") { pit.page = .notices } }
-                        row("What can interrupt me", "") { pit.page = .alerts }
+                        row("What can interrupt me", "") { pit.page = .alerts(fromNotices: false) }
                         row("My data", pit.sync.isOn ? "here and in my account" : "on this iPhone") { pit.page = .about }
                         if let privacy = Links.privacy { link("Privacy policy", privacy) }
                         if let contact = Links.contact { link("Write to \(Bundle.main.appName)", contact) }

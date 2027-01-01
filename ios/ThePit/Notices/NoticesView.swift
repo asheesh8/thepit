@@ -1,9 +1,26 @@
 import SwiftUI
 
+/// Opens Notices from the top of a tab. A small red square says something is new.
+struct NoticesBell: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        if pit.sync.isOn {
+            let new = !pit.notices.new().isEmpty
+            Button { pit.page = .notices } label: {
+                Image(systemName: "bell").font(.system(size: 21, weight: .semibold))
+                    .overlay(alignment: .topTrailing) { if new { Color.mark.frame(width: 9, height: 9).offset(x: 4, y: -3) } }
+            }
+            .buttonStyle(Reach(.center))
+            .accessibilityLabel(new ? "Notices, something new" : "Notices")
+        }
+    }
+}
+
 /// What others did about me, all in one place, so it never has to interrupt.
 struct NoticesView: View {
     @Environment(Pit.self) private var pit
-    /// Where "new" began when the page opened, so the line doesn't move while reading.
+    /// Where "new" began when the page opened, so nothing moves while reading.
     @State private var since = 0.0
 
     private var book: NoticeBook { pit.notices }
@@ -11,40 +28,53 @@ struct NoticesView: View {
     var body: some View {
         let notices = book.notices ?? [], new = book.new(since: since)
         Screen {
-            TopBar(left: "Notices") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
+            VStack(spacing: 0) {
+                BackBar(to: pit.tab.rawValue, back: { pit.page = .tabs }) {
+                    Button("What can interrupt me") { pit.page = .alerts(fromNotices: true) }.buttonStyle(Reach(.trailing))
+                }
+                TitleBar(title: "Notices") { EmptyView() }
+                Hair()
+            }
         } content: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    Words(headline, size: 56).padding(.bottom, 22)
-                    ForEach(NoticeLine.lines(new) + NoticeLine.lines(notices.filter { !new.contains($0) })) { line in
-                        let notice = line.notice, new = notice.at.timeIntervalSince1970 > since
-                        VStack(alignment: .leading, spacing: 6) {
-                            Rule(faint: !new)
-                            Words(line.others == 0 ? [.mine(notice.who), .app(notice.deed)] : [.mine(notice.who), .app("and \(line.others.of("other")) \(notice.deed)")], size: 26)
-                            if let words = notice.words, !words.isEmpty { Words([.mine("“\(words)”")], size: 20) }
-                            Text(notice.at, format: .relative(presentation: .named)).font(.pitLabel(15))
-                        }
-                        .padding(.bottom, 16)
-                        .accessibilityElement(children: .combine)
+                VStack(alignment: .leading, spacing: 10) {
+                    if book.failed {
+                        quiet("I couldn’t get the notices. Is there a connection?")
+                        Block { BlockRow(name: "Try again") { Task { await load() } } }
+                    } else if book.notices == nil {
+                        quiet("Looking for what’s new.")
+                    } else if notices.isEmpty {
+                        quiet("When someone follows me or writes on my trades, it waits here.")
                     }
-                    if book.failed { Plain(label: "Try again") { Task { await load() } } }
+                    list("New", new)
+                    list("Earlier", notices.filter { !new.contains($0) })
                 }
-                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
+                .padding(.vertical, 12)
             }
+            .background(Color.ground)
             .refreshable { await load() }
-        } panel: {
-            Plain(label: "What can interrupt me") { pit.page = .alerts }
-            Rule(faint: true)
-        }
+        } panel: { EmptyView() }
         .task { await load(first: true) }
     }
 
-    private var headline: [Phrase] {
-        if book.failed { return [.app("I couldn’t get the notices."), .mine("Is there a connection?")] }
-        guard let notices = book.notices else { return [.app("Looking for what’s new.")] }
-        let new = book.new(since: since).count
-        if notices.isEmpty { return [.app("When someone follows me or writes on my trades,"), .mine("it waits here.")] }
-        return new == 0 ? [.app("Nothing new"), .mine("since I last looked.")] : [.mine(new.of("new thing")), .app("since I last looked.")]
+    private func quiet(_ words: String) -> some View {
+        Text(words).font(.pitLabel(17)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26)
+    }
+
+    @ViewBuilder private func list(_ title: String, _ notices: [Notice]) -> some View {
+        if !notices.isEmpty {
+            BlockTitle(title: title)
+            Block {
+                let lines = NoticeLine.lines(notices)
+                ForEach(lines) { line in
+                    if line != lines.first { Hair() }
+                    if let target = line.notice.target, pit.floor.home != nil {
+                        Button { pit.show(.floor); pit.floor.path = [.init(.item(target))] } label: { NoticeRow(line: line) }.buttonStyle(Pressed())
+                    } else { NoticeRow(line: line) }
+                }
+            }
+            .padding(.bottom, 8)
+        }
     }
 
     private func load(first: Bool = false) async {
@@ -55,72 +85,95 @@ struct NoticesView: View {
     }
 }
 
+private struct NoticeRow: View {
+    let line: NoticeLine
+
+    var body: some View {
+        let notice = line.notice
+        HStack(alignment: .top, spacing: 12) {
+            Photo(name: notice.who, address: notice.photo, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                (Text(notice.who).font(.pitButton(18)) + Text(line.others == 0 ? " \(notice.deed)" : " and \(line.others.of("other")) \(notice.deed)").font(.custom(PitFont.regular, size: 18, relativeTo: .body)))
+                if let words = notice.words, !words.isEmpty { Text(words).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(2) }
+            }
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(notice.at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft).padding(.top, 3)
+        }
+        .padding(14)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// What may interrupt the trader.
 struct AlertsView: View {
+    var fromNotices = false
     @Environment(Pit.self) private var pit
 
     var body: some View {
         let alerts = pit.alerts, choices = alerts.choices, signedIn = pit.sync.isOn
         Screen {
-            TopBar(left: "What can interrupt me") { Button("Done") { pit.page = .settings }.buttonStyle(Reach(.trailing)) }
+            VStack(spacing: 0) {
+                BackBar(to: fromNotices ? "Notices" : "Settings", back: { pit.page = fromNotices ? .notices : .settings }) { EmptyView() }
+                TitleBar(title: "What can interrupt me") { EmptyView() }
+                Hair()
+            }
         } content: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Words(sentence(choices, signedIn), size: 52)
-                    if signedIn { Words([.app("Likes, comments and follows never interrupt. They wait under Notices.")], size: 25) }
-                    if alerts.allowed == .no {
-                        Button { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) } } label: {
-                            Words([.app("Notifications are off for \(Bundle.main.appName) on this iPhone."), .mine("Open Settings to turn them on.")], size: 25)
+                VStack(alignment: .leading, spacing: 12) {
+                    Block {
+                        if signedIn {
+                            row("Calls", "Rings like a phone call.", choices.calls, asks: false) { $0.calls.toggle() }; Hair()
+                            row("Direct messages", "From people who follow me back.", choices.messages) { $0.messages.toggle() }; Hair()
+                            row("Group chats", "Every message in my groups.", choices.groups) { $0.groups.toggle() }; Hair()
                         }
-                        .buttonStyle(Pressed())
+                        row("Close the day", "4:15 PM New York, if it’s still open.", choices.close) { $0.close.toggle() }
+                    }
+                    if signedIn { quiet("Props, replies and follows never interrupt. They wait under the bell.") }
+                    if alerts.allowed == .no {
+                        quiet("Notifications are off for \(Bundle.main.appName) on this iPhone.")
+                        Block { BlockRow(name: "Turn them on in Settings") { if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) } } }
                     } else if signedIn, alerts.allowed == .yes, !alerts.reachable {
-                        Words([.app("This test version only hears about calls and messages"), .mine("while it’s open.")], size: 25)
+                        quiet("This test version only hears about calls and messages while it’s open.")
                     }
                 }
-                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
+                .padding(.vertical, 12)
             }
+            .background(Color.ground)
         } panel: {
-            if signedIn {
-                row("Calls", choices.calls) { $0.calls.toggle() }
-                row("Direct messages", choices.messages, asks: true) { $0.messages.toggle() }
-                row("Group chats", choices.groups, asks: true) { $0.groups.toggle() }
-            }
-            row("Close the day, 4:15 PM", choices.close, asks: true) { $0.close.toggle() }
-            if alerts.allowed == .unasked { Main(label: "Let \(Bundle.main.appName) notify me") { Task { await alerts.ask() } }.padding(.vertical, 10) }
+            if alerts.allowed == .unasked { PanelButton(label: "Let \(Bundle.main.appName) notify me") { Task { await alerts.ask() } }.padding(.bottom, 12) }
         }
         .task { await alerts.look() }
     }
 
-    private func sentence(_ choices: Alerts.Choices, _ signedIn: Bool) -> [Phrase] {
-        var on: [String] = []
-        if signedIn {
-            if choices.calls { on.append("calls") }
-            if choices.messages { on.append("direct messages") }
-            if choices.groups { on.append("group chats") }
-        }
-        if choices.close { on.append("a reminder to close the day") }
-        return on.isEmpty ? [.app("I’m interrupted by"), .mine("nothing.")] : [.app("I’m interrupted by"), .mine(on.formatted(.list(type: .and).locale(Locale(identifier: "en_US"))) + ".")]
+    private func quiet(_ words: String) -> some View {
+        Text(words).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26)
     }
 
-    private func row(_ label: String, _ on: Bool, asks: Bool = false, _ change: @escaping (inout Alerts.Choices) -> Void) -> some View {
+    private func row(_ label: String, _ about: String, _ on: Bool, asks: Bool = true, _ change: @escaping (inout Alerts.Choices) -> Void) -> some View {
         Button {
             pit.alerts.set(change)
             pit.remind()
             if asks, !on, pit.alerts.allowed == .unasked { Task { await pit.alerts.ask() } }
         } label: {
-            VStack(spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(label).font(on ? .pitBold(28) : .custom(PitFont.regular, fixedSize: 28)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.7)
-                    Spacer(minLength: 12)
-                    Text(on ? "on" : "off").font(.pitLabel(18))
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label).font(.pitButton(18))
+                    Text(about).font(.pitLabel(15)).foregroundStyle(Color.soft)
                 }
-                .frame(minHeight: 52)
-                Rule(faint: true)
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 0) { half("Off", !on); half("On", on) }.overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1) }
             }
+            .padding(.horizontal, 14).padding(.vertical, 11)
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
-        .accessibilityLabel(label)
-        .accessibilityValue(on ? "on" : "off")
+        .accessibilityLabel(label).accessibilityValue(on ? "on" : "off").accessibilityHint(about)
+    }
+
+    private func half(_ word: String, _ chosen: Bool) -> some View {
+        Text(word).font(.custom(PitFont.bold, fixedSize: 15)).foregroundStyle(chosen ? Color.onInk : .ink).frame(width: 42, height: 34).background(chosen ? Color.on : .card)
     }
 }

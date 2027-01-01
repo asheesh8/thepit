@@ -24,7 +24,7 @@ enum Samples {
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
         let account = Secrets(read: { nil }, save: { _ in true })
         let pit = Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger),
-                   floor: Floor(home: arguments.contains("-floor") ? PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), defaults: defaults) : nil, defaults: defaults), defaults: defaults)
+                   floor: Floor(home: arguments.contains("-floor") ? PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), alone: arguments.contains("-nobody"), defaults: defaults) : nil, defaults: defaults), defaults: defaults)
         if arguments.contains("-calls") { pretendCalls(pit, arguments) }
         return pit
     }
@@ -38,7 +38,7 @@ enum Samples {
             if request.url!.path.hasSuffix("my_notices") {
                 func notice(_ kind: String, _ who: String, _ minutes: Double, _ symbol: String? = nil, _ words: String? = nil) -> [String: Any] {
                     var row: [String: Any] = ["id": UUID().uuidString, "kind": kind, "who": who, "at": ISO8601DateFormatter().string(from: Clock.now.addingTimeInterval(-minutes * 60))]
-                    row["symbol"] = symbol; row["words"] = words
+                    row["photo"] = ["marcus": PretendPictures.marcus, "dee_trades": PretendPictures.dee, "kofi": PretendPictures.kofi, "lena_es": PretendPictures.lena][who]; row["symbol"] = symbol; row["words"] = words
                     return row
                 }
                 reply = [notice("comment", "marcus", 12, "MNQ", "You waited for the sweep. Good."), notice("props", "dee_trades", 40, "MNQ"),

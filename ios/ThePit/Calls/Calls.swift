@@ -42,7 +42,14 @@ final class Calls {
     var notes = ""
     /// Notes from calls that are over. They wait here until I send them or throw them away.
     private(set) var unsent: [Notes] = []
-    struct Notes: Identifiable, Equatable { let id = UUID(); var room: Room; var words: String }
+    struct Notes: Identifiable, Equatable {
+        let id = UUID()
+        var room: Room
+        var words: String
+        /// How long we talked, in seconds.
+        var lasted: Double?
+    }
+    nonisolated static let unanswered = "No answer."
     private(set) var sending = false
 
     @ObservationIgnored private let sync: Sync
@@ -71,8 +78,10 @@ final class Calls {
     #if DEBUG
     /// Calls with nobody on the other end, for pictures and tests.
     var pretending = false
+    /// And nobody picks up.
+    var silent = false
     #else
-    private let pretending = false
+    private let pretending = false, silent = false
     #endif
 
     var pretends: Bool { pretending }
@@ -152,6 +161,7 @@ final class Calls {
         isOpen = true
         if pretending {
             try? await Task.sleep(for: .seconds(4))
+            if call?.id == new.id, silent { finish(Self.unanswered); return }
             if call?.id == new.id { call?.stage = .talking(since: Clock.now) }
             return
         }
@@ -176,7 +186,7 @@ final class Calls {
         guard !room.isGroup else { return }
         wait(patience.answer) { [weak self] in
             guard self?.call?.id == new.id, self?.call?.stage == .ringing else { return }
-            self?.finish("No answer.")
+            self?.finish(Self.unanswered)
         }
     }
 
@@ -354,7 +364,11 @@ final class Calls {
     private func finish(_ why: String?) {
         guard var now = call, !isEnded else { return }
         let words = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !words.isEmpty { unsent.append(Notes(room: now.room, words: words)) }
+        if !words.isEmpty {
+            var lasted: Double?
+            if case .talking(let since) = now.stage { lasted = Clock.now.timeIntervalSince(since) }
+            unsent.append(Notes(room: now.room, words: words, lasted: lasted))
+        }
         let end: BellEnd = now.stage == .ringing ? .unanswered : why == nil ? .me : why == "Answered somewhere else." ? .elsewhere : .them
         clear()
         tools?.bell.end(now.id, end)
@@ -362,6 +376,8 @@ final class Calls {
         now.stage = .ended(why)
         now.camera = false; now.sharing = false
         call = now
+        // Nobody answered: I may want to call again or write, so the page waits for me.
+        if why == Self.unanswered { return }
         // A problem is worth reading, so the page opens for it. A call missed behind the phone's own ring isn't.
         wait(patience.said) { [weak self] in if self?.call?.id == now.id { self?.dismiss() } }
     }
@@ -387,7 +403,7 @@ final class Calls {
 
     #if DEBUG
     /// A call for pictures.
-    func pretend(_ call: Call, sound: (any Sound)? = nil) { self.call = call; self.sound = sound; pretending = true; isOpen = true }
+    func pretend(_ call: Call, sound: (any Sound)? = nil, people: Set<String> = []) { self.call = call; self.people = people; self.sound = sound; pretending = true; isOpen = true }
     #endif
 }
 

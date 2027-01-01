@@ -10,9 +10,9 @@ struct Typing: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(label).foregroundStyle(.white.opacity(0.8)), axis: .vertical)
+        TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.panelInk.opacity(0.8)), axis: .vertical)
             .lineLimit(1...4)
-            .font(.pitBold(size)).tint(.white)
+            .font(.pitBold(size)).tint(.panelInk)
             .focused($focused)
             .onChange(of: text) { _, new in if new.count > limit { text = String(new.prefix(limit)) } }
             .frame(minHeight: 50)
@@ -40,28 +40,34 @@ struct ItemPage: View {
     var body: some View {
         let floor = pit.floor, item = floor.items[ref], mine = item?.by == floor.me?.id
         VStack(spacing: 0) {
-            TopBar(left: "") { Button("Done", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
+            FloorTop(aside: item == nil || gone ? nil : !mine ? "Report" : ref.kind == .trade ? "Stop sharing" : "Take it down") {
+                if mine { removing = true } else if let item { floor.open(.report(Reported(item))) }
+            }
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 0) {
                         if gone {
                             Words([.app("This"), .mine("isn’t here"), .app("any more.")], size: 60).padding(.leading, 24).padding(.trailing, 20)
                         } else if let item {
-                            FloorRow(item: item, opens: false).modifier(Lead())
+                            FloorRow(item: item, opens: false).modifier(Lead()).padding(.top, 12)
                         }
                         VStack(spacing: 0) {
                             ForEach(FloorThread.order(replies ?? [])) { reply in
                                 row(reply).id(reply.id).transition(.offset(y: 60).combined(with: .opacity))
                             }
                             if replies?.isEmpty == true, !gone {
-                                Words([.app(mine ? "Nobody has said anything yet." : "Nobody has said anything yet. What would you tell \(item?.name ?? "them")?")], size: 23).padding(.leading, 24).padding(.trailing, 20).padding(.top, 16)
+                                Words([.app(mine ? "Nobody has said anything yet." : "Nobody has said anything yet. What would you tell \(item?.name ?? "them")?")], size: 18).padding(14)
                             }
                         }
-                        .overlay(alignment: .top) { Rule() }
+                        .background(Color.card)
+                        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
+                        .padding(.horizontal, 12).padding(.top, 12)
+                        .opacity(replies == nil || gone ? 0 : 1)
                         .modifier(Settles())
                     }
                     .padding(.bottom, 20)
                 }
+                .background { Color.ground.modifier(Settles(by: 0)) }
                 .onChange(of: replies?.count) { old, new in
                     if let old, let new, new > old, let last = replies?.last { withAnimation(.settle) { scroll.scrollTo(last.id, anchor: .bottom) } }
                 }
@@ -75,12 +81,11 @@ struct ItemPage: View {
                     }
                     .padding(.vertical, 10)
                 } else if let item, !gone {
-                    HStack {
-                        if item.kind == .trade, !mine { Plain(label: "Call it out") { floor.open(.callOut(trade: item.id, name: item.name)) }; Spacer() }
-                        Plain(label: "Reply") { under = nil; writing = true }
-                        Spacer()
-                        if mine { Plain(label: item.kind == .trade ? "Stop sharing" : "Take it down") { removing = true } } else { Plain(label: "Report") { floor.open(.report(Reported(item))) } }
+                    HStack(spacing: 12) {
+                        Main(label: "Reply") { under = nil; writing = true }
+                        if item.kind == .trade, !mine { FillButton(label: "Call it out", on: false, ink: .panelInk, paper: .panel, size: 21, height: 58, wide: true) { floor.open(.callOut(trade: item.id, name: item.name)) } }
                     }
+                    .padding(.bottom, 10)
                     Rule(faint: true)
                 }
             }
@@ -95,9 +100,9 @@ struct ItemPage: View {
     private func row(_ reply: FloorReply) -> some View {
         let mine = reply.by == pit.floor.me?.id
         return VStack(alignment: .leading, spacing: 0) {
-            Button { pit.floor.open(.person(reply.by)) } label: { Byline(name: reply.name, at: reply.at) }.buttonStyle(Pressed())
+            Button { pit.floor.open(.person(reply.by)) } label: { Byline(name: reply.name, photo: reply.photo, at: reply.at, size: 28).padding(.top, 10).padding(.bottom, 6) }.buttonStyle(Pressed())
             Button { withAnimation(.settle) { open = open == reply.id ? nil : reply.id } } label: {
-                Words(reply.sentence, size: 25).contentShape(Rectangle())
+                Words(reply.sentence, size: 19).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())
             .accessibilityHint(open == reply.id ? "Hides what I can do with it" : "Shows what I can do with it")
@@ -109,9 +114,9 @@ struct ItemPage: View {
                 .font(.pitButton(17)).transition(.opacity)
             }
         }
-        .padding(.leading, reply.under == nil ? 24 : 48).padding(.trailing, 20).padding(.bottom, 14)
-        .overlay(alignment: .top) { Rule(faint: reply.under != nil).padding(.leading, reply.under == nil ? 0 : 48) }
-        .foregroundStyle(Color.pit)
+        .padding(.leading, reply.under == nil ? 14 : 38).padding(.trailing, 14).padding(.bottom, 12)
+        .overlay(alignment: .top) { if reply.id != replies?.first?.id { Hair().padding(.leading, reply.under == nil ? 0 : 38) } }
+        .foregroundStyle(Color.ink)
     }
 
     private func load() async {

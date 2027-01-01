@@ -354,6 +354,16 @@ returns jsonb language sql stable set search_path = '' as $$
   from public.profiles p where p.id = (select auth.uid());
 $$;
 
+-- How the trades someone shared went with their plan, oldest first: 1 in the plan, 0 not. Only where they said, and only the newest.
+create index if not exists entries_shared_idx on public.entries(user_id, created_at desc) where is_public;
+create or replace function public.floor_marks(who uuid, most integer default 10)
+returns text language sql stable set search_path = '' as $$
+  select coalesce(string_agg(case when t.tags && array['unplanned', 'fomo', 'revenge', 'chased', 'boredom'] then '0' else '1' end, '' order by t.created_at), '') from (
+    select e.tags, e.created_at from public.entries e
+    where e.user_id = who and e.is_public and e.tags && array['planned', 'followed_rules', 'unplanned', 'fomo', 'revenge', 'chased', 'boredom']
+    order by e.created_at desc limit least(most, 50)) t;
+$$;
+
 -- One trade or post, as the app shows it.
 create or replace function public.floor_trade(e public.entries)
 returns jsonb language sql stable set search_path = '' as $$
@@ -404,16 +414,20 @@ returns jsonb language sql stable set search_path = '' as $$
     select row as trade, null::public.posts as post, created_at from trades
     union all select null::public.entries, row, created_at from said
     order by created_at desc limit least(most, 100)
+  ), marks as materialized (
+    -- Once for each person, however much of the page is theirs.
+    select w.by, public.floor_marks(w.by) as marks from (select distinct coalesce((trade).user_id, (post).user_id) as by from both_kinds) w
   )
-  select coalesce(jsonb_agg(case when (trade).id is not null then public.floor_trade(trade) else public.floor_post(post) end order by created_at desc), '[]') from both_kinds;
+  select coalesce(jsonb_agg(case when (b.trade).id is not null then public.floor_trade(b.trade) else public.floor_post(b.post) end || jsonb_build_object('marks', m.marks) order by b.created_at desc), '[]')
+  from both_kinds b join marks m on m.by = coalesce((b.trade).user_id, (b.post).user_id);
 $$;
 
 -- One trade or post with everything said under it.
 create or replace function public.floor_item(kind text, id uuid)
 returns jsonb language sql stable set search_path = '' as $$
   with item as (
-    select public.floor_trade(e) as item from public.entries e where floor_item.kind = 'trade' and e.id = floor_item.id
-    union all select public.floor_post(p) from public.posts p where floor_item.kind = 'post' and p.id = floor_item.id
+    select public.floor_trade(e) || jsonb_build_object('marks', public.floor_marks(e.user_id)) as item from public.entries e where floor_item.kind = 'trade' and e.id = floor_item.id
+    union all select public.floor_post(p) || jsonb_build_object('marks', public.floor_marks(p.user_id)) from public.posts p where floor_item.kind = 'post' and p.id = floor_item.id
   ), said as (
     select 'comment' as kind, c.id, c.user_id, c.body, null::text as reason, null::uuid as under, c.created_at from public.comments c where floor_item.kind = 'trade' and c.entry_id = floor_item.id
     union all select 'post_comment', c.id, c.user_id, c.body, null, null, c.created_at from public.post_comments c where floor_item.kind = 'post' and c.post_id = floor_item.id
@@ -421,7 +435,7 @@ returns jsonb language sql stable set search_path = '' as $$
     union all select 'callout_reply', c.id, c.user_id, c.body, null, c.thread_id, c.created_at from public.callout_replies c join public.callout_threads t on t.id = c.thread_id where floor_item.kind = 'trade' and t.entry_id = floor_item.id
   )
   select jsonb_build_object('item', item.item, 'replies', (
-    select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id, 'by', s.user_id, 'name', coalesce(p.username, ''), 'body', s.body, 'reason', s.reason, 'under', s.under, 'at', public.floor_ms(s.created_at)) order by s.created_at), '[]')
+    select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id, 'by', s.user_id, 'name', coalesce(p.username, ''), 'photo', p.avatar_url, 'body', s.body, 'reason', s.reason, 'under', s.under, 'at', public.floor_ms(s.created_at)) order by s.created_at), '[]')
     from said s left join public.profiles p on p.id = s.user_id
     where not exists (select 1 from public.reports r where r.reporter_id = (select auth.uid()) and r.kind = s.kind and r.target_id = s.id)))
   from item;
@@ -440,7 +454,8 @@ create or replace function public.floor_person(who uuid)
 returns jsonb language sql stable set search_path = '' as $$
   select public.floor_who(p) || jsonb_build_object(
     'followers', (select count(*) from public.follows f where f.following_id = p.id),
-    'planned', (select count(*) from public.entries e where e.user_id = p.id and e.is_public and e.tags && array['planned', 'followed_rules']),
+    'marks', public.floor_marks(p.id, 24),
+    'planned', (select count(*) from public.entries e where e.user_id = p.id and e.is_public and e.tags && array['planned', 'followed_rules'] and not e.tags && array['unplanned', 'fomo', 'revenge', 'chased', 'boredom']),
     'judged', (select count(*) from public.entries e where e.user_id = p.id and e.is_public and e.tags && array['planned', 'followed_rules', 'unplanned', 'fomo', 'revenge', 'chased', 'boredom']))
   from public.profiles p where p.id = who and (not private.is_hidden(p.id) or exists (select 1 from public.blocks b where b.blocker_id = (select auth.uid()) and b.blocked_id = p.id));
 $$;
@@ -469,7 +484,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     union select m.user_id from public.live_room_members m where m.room_id = room
   )
   select case when (select auth.uid()) in (select id from ids) and exists (select 1 from public.live_rooms r where r.id = room and r.room_type in ('dm', 'group'))
-    then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.username) order by p.username), '[]') from public.profiles p where p.id in (select id from ids) and p.id <> (select auth.uid()))
+    then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.username, 'photo', p.avatar_url) order by p.username), '[]') from public.profiles p where p.id in (select id from ids) and p.id <> (select auth.uid()))
     else '[]' end;
 $$;
 
@@ -552,7 +567,7 @@ $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['floor_me()', 'floor_trade(public.entries)', 'floor_post(public.posts)', 'floor_feed(uuid, boolean, bigint, integer)', 'floor_item(text, uuid)', 'floor_who(public.profiles)',
+  foreach f in array array['floor_me()', 'floor_marks(uuid, integer)', 'floor_trade(public.entries)', 'floor_post(public.posts)', 'floor_feed(uuid, boolean, bigint, integer)', 'floor_item(text, uuid)', 'floor_who(public.profiles)',
     'floor_person(uuid)', 'floor_people(text, text)', 'chat_people(uuid)', 'floor_message(public.live_room_messages)', 'floor_chats()', 'floor_messages(uuid, bigint)', 'floor_say(uuid, text)', 'open_chat(uuid)', 'open_group(text, uuid[])'] loop
     execute format('revoke execute on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);

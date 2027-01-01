@@ -1,40 +1,60 @@
 import PhotosUI
 import SwiftUI
 
-/// Saying something to everyone. The words fill the page as they are typed.
+/// Saying something to everyone. It is typed where it will be read: straight onto the page, in the same thin words.
 struct WritePage: View {
+    private static let most = 500
     @Environment(Pit.self) private var pit
     @Environment(\.leave) private var leave
     @State private var text = ""
     @State private var picked: PhotosPickerItem?
     @State private var picture: Data?
     @State private var working = false
+    @FocusState private var typing: Bool
+    @ScaledMetric(relativeTo: .body) private var larger: CGFloat = 1
 
     private var ready: Bool { !working && (!text.trimmed.isEmpty || picture != nil) }
+    /// A little smaller with every word, so it never jumps from one size to the next.
+    private var size: CGFloat { max(20, 30 * (60 / CGFloat(max(60, text.count))).squareRoot()) * min(larger, 1.6) }
 
     var body: some View {
-        Asking(left: "To everyone on the Floor", cancel: leave, phrases: text.trimmed.isEmpty ? [.blank] : [.mine(text.trimmed)], largest: 72) {
-            Tray {
-                if let picture, let image = UIImage(data: picture) {
-                    HStack {
-                        Image(uiImage: image).resizable().scaledToFill().frame(width: 72, height: 72).clipped().accessibilityLabel("My picture")
-                        Spacer()
-                        Plain(label: "Take it off") { self.picture = nil }
+        VStack(spacing: 0) {
+            TopBar(left: "To everyone on the Floor") { Button("Cancel", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    TextField("", text: $text, prompt: Text("What happened?").foregroundStyle(Color.soft), axis: .vertical)
+                        .font(.custom(PitFont.regular, fixedSize: size)).tint(.mark)
+                        .focused($typing)
+                        .onChange(of: text) { _, new in if new.count > Self.most { text = String(new.prefix(Self.most)) } }
+                        .frame(minHeight: 76, alignment: .topLeading)
+                        .accessibilityLabel("What happened?")
+                    if let picture, let image = UIImage(data: picture) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).accessibilityLabel("My picture")
+                            .padding(.leading, -24).padding(.trailing, -20).transition(.opacity)
                     }
-                    .padding(.bottom, 10)
                 }
-                Typing(label: "What happened?", text: $text)
+                .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { typing = true }
+            .modifier(Settles(by: 0))
+            FloorTray(tabs: false) {
+                if text.count > Self.most - 60 { Text("\((Self.most - text.count).of("letter")) left").font(.pitLabel(15)).monospacedDigit().padding(.bottom, 8) }
                 HStack(spacing: 20) {
-                    PhotosPicker(selection: $picked, matching: .images) { Text(picture == nil ? "Add a picture" : "Another one").font(.pitButton(20)).lineLimit(1).frame(minHeight: 50) }
+                    if picture == nil {
+                        PhotosPicker(selection: $picked, matching: .images) { Text("Add a picture").font(.pitButton(20)).lineLimit(1).frame(minHeight: 50).contentShape(Rectangle()) }
+                    } else {
+                        Plain(label: "Take it off") { withAnimation(.settle) { picture = nil } }
+                    }
                     Main(label: working ? "Posting" : "Post it", action: post).disabled(!ready)
                 }
-                .padding(.vertical, 12)
+                .padding(.bottom, 12)
             }
         }
-        .modifier(Settles(by: 0))
+        .onAppear { typing = true }
         .task(id: picked) {
             guard let picked else { return }
-            if let data = try? await picked.loadTransferable(type: Data.self), let small = UIImage(data: data)?.smaller(1600) { picture = small } else { pit.floor.problem = "That picture couldn’t be read. Try another one." }
+            if let data = try? await picked.loadTransferable(type: Data.self), let small = UIImage(data: data)?.smaller(1600) { withAnimation(.settle) { picture = small } } else { pit.floor.problem = "That picture couldn’t be read. Try another one." }
             self.picked = nil
         }
     }
@@ -70,11 +90,9 @@ struct SharePage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let item {
-                        Words([.app(item.shared ? "Everyone on the Floor sees this:" : "Everyone on the Floor will see this:")], size: 25)
-                        Words(item.sentence, size: 56)
-                        if !item.body.isEmpty { Written(text: item.body, size: 25) }
-                        Rule()
-                        Words([.app("They won’t see which account it was, my check-in, or my other trades.")], size: 23)
+                        Words([.app(item.shared ? "Everyone on the Floor sees this:" : "Everyone on the Floor will see this:")], size: 24)
+                        FloorRow(item: item, opens: false, still: true).padding(.leading, -24).padding(.trailing, -20)
+                        Words([.app("They won’t see which account it was, my check-in, or my other trades.")], size: 19)
                     } else if missing {
                         Words([.app("This trade"), .mine("isn’t in my account yet.")], size: 56)
                         Words([.app("It goes there when there’s a connection. Then I can share it.")], size: 25)
@@ -135,7 +153,7 @@ struct ReportPage: View {
                 GeometryReader { screen in
                     VStack(spacing: 0) {
                         TopBar(left: "Report") { Button("Done", action: done).buttonStyle(Reach(.trailing)) }
-                        SentenceView(phrases: phrases, largest: 60, ink: .pit).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
+                        SentenceView(phrases: phrases, largest: 60, ink: .ink).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
                         Tray(question: "After a block, neither of us sees what the other writes. They aren’t told.") {
                             Main(label: "Block \(what.name) too", action: block).disabled(working).padding(.top, 8)
                             Plain(label: "That’s enough", action: done)

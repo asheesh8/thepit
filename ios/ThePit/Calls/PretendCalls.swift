@@ -5,7 +5,17 @@ import UIKit
 extension Samples {
     @MainActor static func pretendCalls(_ pit: Pit, _ arguments: [String]) {
         pit.calls.pretending = true
-        let marcus = Room(id: UUID(), name: "marcus", other: "marcus")
+        pit.calls.silent = arguments.contains("-silent")
+        let marcus = Room(id: UUID(), name: "marcus", other: "marcus", photos: ["marcus": PretendPictures.marcus])
+        if arguments.contains("-group") {
+            let crew = Room(id: UUID(), name: "NY open crew", isGroup: true, names: ["kofi": "kofi", "dee": "dee_trades", "marcus": "marcus"],
+                            photos: ["kofi": PretendPictures.kofi, "dee": PretendPictures.dee, "marcus": PretendPictures.marcus])
+            let media = Media(routes: [])
+            var call = Calls.Call(room: crew, stage: .talking(since: Clock.now.addingTimeInterval(-760)), mine: true)
+            call.sharing = true; call.loud = true
+            if arguments.contains("-camera") { media.pretend(desk, mine: true); media.pretend(desk, mine: false, by: "kofi"); call.camera = true }
+            pit.calls.pretend(call, sound: media, people: ["kofi", "dee", "marcus", "me"])
+        }
         if arguments.contains("-ringing") { pit.calls.pretend(.init(room: marcus, stage: .incoming, mine: false)) }
         if arguments.contains("-talking") {
             let media = Media(routes: [])

@@ -1,135 +1,303 @@
 import SwiftUI
 import WebRTC
 
-/// The call as a sentence. Faces and charts take the white page when someone shows them.
+/// The page of a call: who it is, how long, and everything I can do about it in one place.
 struct CallView: View {
     @Environment(Pit.self) private var pit
     @State private var writing = false
-    @State private var presses = 0
     private var calls: Calls { pit.calls }
 
     var body: some View {
         if let call = calls.call {
-            if writing, !isOver(call), call.stage != .incoming { NotesPage { writing = false } } else { talk(call) }
+            switch call.stage {
+            case .incoming: Ringing(call: call)
+            case .ended(let why): Ended(call: call, why: why)
+            default: if writing { NotesPage { writing = false } } else { Talking(call: call) { writing = true } }
+            }
         } else if let notes = calls.unsent.first {
             KeptNotes(notes: notes)
         }
     }
+}
 
-    private func talk(_ call: Calls.Call) -> some View {
-            GeometryReader { screen in
-                VStack(spacing: 0) {
-                    top(call)
-                    page(call).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    Tray { panel(call) }
-                }
-                .fitted(to: screen.size)
+/// A page over the whole app, with its panel at the bottom.
+private struct CallPage<Top: View, Panel: View>: View {
+    var question: String?
+    @ViewBuilder let page: Top
+    @ViewBuilder let panel: Panel
+
+    var body: some View {
+        GeometryReader { screen in
+            VStack(spacing: 0) {
+                page.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Tray(question: question) { panel }
             }
-            .foregroundStyle(Color.ink)
-            .background(Color.paper.ignoresSafeArea())
+            .fitted(to: screen.size)
+        }
+        .foregroundStyle(Color.ink)
+        .background(Color.paper.ignoresSafeArea())
     }
+}
 
-    private func top(_ call: Calls.Call) -> some View {
-        TopBar(left: title(call)) {
-            if call.stage != .incoming, !isOver(call) {
-                Button("Back to the app") { calls.isOpen = false }.buttonStyle(Reach(.trailing))
+// MARK: Before and after
+
+private struct Ringing: View {
+    let call: Calls.Call
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        CallPage(question: "My camera stays off until I turn it on.") {
+            Person(call: call, above: "\(Bundle.main.appName) call", phrases: [.mine(call.room.name), .app("is calling.")])
+        } panel: {
+            HStack(spacing: 10) {
+                PanelButton(label: "Not now", filled: false, height: 72) { pit.calls.decline() }
+                PanelButton(label: "Answer", height: 72) { Task { await pit.calls.answer() } }
             }
+            .padding(.vertical, 8)
         }
     }
+}
 
-    private func title(_ call: Calls.Call) -> String {
-        switch call.stage {
-        case .incoming: "Call"
-        case .ended: "Call over"
-        case .ringing, .joining: call.room.isGroup ? call.room.name : "Calling"
-        default: call.room.isGroup ? call.room.name : "On a call"
-        }
-    }
+private struct Ended: View {
+    let call: Calls.Call
+    let why: String
+    @Environment(Pit.self) private var pit
 
-    /// Who else is in a group's call right now.
-    private func here(_ call: Calls.Call) -> [String] {
-        calls.people.subtracting([pit.sync.session?.user.key ?? ""]).map { call.room.names[$0] ?? "someone" }.sorted()
-    }
-
-    private func isOver(_ call: Calls.Call) -> Bool { if case .ended = call.stage { true } else { false } }
-
-    @ViewBuilder private func page(_ call: Calls.Call) -> some View {
-        let media = calls.sound as? Media
-        let seen = media?.pictures ?? []
-        if !seen.isEmpty || call.camera {
-            CallPictures(seen: seen, mine: call.camera ? media?.mine : nil, front: media?.front ?? true)
-                .overlay(alignment: .topLeading) {
-                    HStack(spacing: 0) { Text("\(call.room.name)  "); Elapsed(stage: call.stage) }
-                        .font(.pitButton(18)).lineLimit(1)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(Color.paper).padding(.leading, 24)
+    var body: some View {
+        if why == Calls.unanswered {
+            CallPage {
+                Person(call: call, phrases: [.mine(call.room.name), .app("didn’t answer.")])
+            } panel: {
+                HStack(spacing: 10) {
+                    PanelButton(label: "Call again") { Task { await pit.calls.start(call.room) } }
+                    PanelButton(label: "Message", filled: false) { pit.calls.dismiss(); pit.openRoom(call.room.id) }
                 }
+                Button { pit.calls.dismiss() } label: { Text("Done").underline().font(.pitButton(17)).frame(maxWidth: .infinity, minHeight: 50).contentShape(Rectangle()) }.buttonStyle(Pressed())
+            }
         } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    sentence(call)
-                    if case .talking = call.stage { Elapsed(stage: call.stage).font(.pitBold(64)).tracking(-2).monospacedDigit() }
-                    if call.room.isGroup, case .talking = call.stage { Words([.app("With"), .mine(here(call).formatted(.list(type: .and).locale(Locale(identifier: "en_US"))) + ".")], size: 25) }
-                    if call.sharing { Words([.app("They can see"), .mine("my whole screen."), .app("My balance too, if I open it.")], size: 25) }
-                    if call.muted { Words([.app("They can’t hear me.")], size: 25) }
-                    if let problem = calls.problem { Words([.mine(problem)], size: 25) }
+            CallPage {
+                Person(call: call, phrases: [.mine(why)])
+            } panel: { PanelButton(label: "Done") { pit.calls.dismiss() }.padding(.vertical, 8) }
+        }
+    }
+}
+
+/// Who it is, in words and with their face.
+private struct Person: View {
+    let call: Calls.Call
+    var above: String?
+    let phrases: [Phrase]
+    @Environment(\.pitScale) private var scale
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let above { Text(above).font(.pitLabel(17)).foregroundStyle(Color.soft) }
+                    Words(phrases, size: phrases.count == 1 ? 40 : 56)
                 }
-                .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
+                if !call.room.isGroup { Photo(name: call.room.name, address: call.room.photo, size: 200 * scale) }
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 24).padding(.trailing, 20).padding(.top, 44 * scale)
         }
+        .scrollBounceBehavior(.basedOnSize)
     }
+}
 
-    @ViewBuilder private func sentence(_ call: Calls.Call) -> some View {
-        let name = call.room.name
-        switch call.stage {
-        case .incoming: Words([.mine(name), .app("is calling.")], size: 72)
-        case .ringing: Words([.app("I’m calling"), .mine(name + ".")], size: 72)
-        case .joining: Words(call.room.isGroup ? [.app("I’m in"), .mine(name + "."), .app("Nobody else is here yet.")] : [.app("Connecting to"), .mine(name + ".")], size: 62)
-        case .talking: Words([.app("I’m talking to"), .mine(name + ".")], size: 72)
-        case .ended(let why): Words([.mine(why)], size: 62)
-        }
-    }
+// MARK: During the call
 
-    @ViewBuilder private func panel(_ call: Calls.Call) -> some View {
-        switch call.stage {
-        case .incoming:
-            Shout(label: "Answer") { Task { await calls.answer() } }
-            Shout(label: "Not now") { calls.decline() }
-        case .ended:
-            Plain(label: "Done") { calls.dismiss() }
-        default:
-            toggle("Mute", on: call.muted) { calls.mute(!call.muted) }
-            toggle("Speaker", on: call.loud) { calls.loud(!call.loud) }
-            toggle("My camera", on: call.camera) { Task { await calls.camera(!call.camera) } }
-            if pit.screenShare.isPossible, isTalking(call) {
-                toggle("My screen", on: call.sharing) { if call.sharing { pit.screenShare.stop() } else { presses += 1 } }
-                    .background(alignment: .trailing) { BroadcastButton(press: presses).frame(width: 44, height: 44) }
+private struct Talking: View {
+    let call: Calls.Call
+    let write: () -> Void
+    @Environment(Pit.self) private var pit
+    @State private var presses = 0
+
+    private var calls: Calls { pit.calls }
+    private var media: Media? { calls.sound as? Media }
+    private var isTalking: Bool { if case .talking = call.stage { true } else { false } }
+    private var screen: Media.Picture? { media?.pictures.first(where: \.isScreen) }
+
+    var body: some View {
+        CallPage {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { calls.isOpen = false } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
+                        Text("Keep using the app").font(.pitButton(17)).lineLimit(1)
+                    }
+                }
+                .buttonStyle(Reach(.leading)).padding(.leading, 18)
+                if let screen { shared(screen) } else if call.room.isGroup { heading.padding(.horizontal, 24); group } else { alone }
             }
-            toggle("Notes", on: !calls.notes.isEmpty, says: calls.notes.isEmpty ? "" : "written") { writing = true }
-            if call.camera { Plain(label: "Turn the camera around") { (calls.sound as? Media)?.turnAround() } }
-            Main(label: "Hang up") { calls.hangUp() }.padding(.vertical, 10)
+        } panel: { panel }
+    }
+
+    /// One other person: their face takes what room there is.
+    private var alone: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            GeometryReader { room in
+                let side = min(room.size.width, room.size.height)
+                Group {
+                    if let picture = media?.pictures.first {
+                        Video(track: picture.track).id(picture.id).frame(width: room.size.width, height: room.size.height).accessibilityLabel("Their camera")
+                    } else { Photo(name: call.room.name, address: call.room.photo, size: side) }
+                }
+                .overlay(alignment: .topTrailing) { me.padding(10) }
+            }
+            heading
+            lines
+        }
+        .padding(.horizontal, 24).padding(.bottom, 14)
+    }
+
+    /// Someone shows a screen. It gets the full width, and whatever height is left.
+    private func shared(_ screen: Media.Picture) -> some View {
+        let name = call.room.isGroup ? call.room.names[screen.person] ?? "Someone" : call.room.name
+        return VStack(alignment: .leading, spacing: 14) {
+            Video(track: screen.track, whole: true).id(screen.id).accessibilityLabel("Their screen").frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.ground)
+                .overlay(alignment: .topTrailing) { me.padding(10) }
+            HStack(spacing: 14) {
+                Photo(name: name, address: call.room.isGroup ? call.room.photos[screen.person] : call.room.photo, size: 60)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.pitBold(26)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.6)
+                    HStack(spacing: 0) { Text("Showing a screen, "); Elapsed(stage: call.stage) }.font(.pitLabel(16)).foregroundStyle(Color.soft)
+                }
+            }
+            .padding(.horizontal, 24)
+            lines.padding(.horizontal, 24)
+        }
+        .padding(.bottom, 14)
+    }
+
+    private var group: some View {
+        let mine = pit.sync.session?.user.key ?? "me"
+        let others = calls.people.subtracting([mine]).sorted { (call.room.names[$0] ?? "") < (call.room.names[$1] ?? "") }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                    ForEach(others, id: \.self) { id in
+                        Tile(name: call.room.names[id] ?? "someone", photo: call.room.photos[id], track: media?.pictures.first { $0.person == id }?.track)
+                    }
+                    Tile(name: "me", letter: pit.floor.me?.name, photo: pit.floor.me?.photo, track: call.camera ? media?.mine : nil, mirrored: media?.front ?? true)
+                }
+                lines
+            }
+            .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 14)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(call.room.name).font(.pitBold(call.room.isGroup ? 30 : 40)).tracking(-1).lineLimit(1).minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 0) { Text(status); Elapsed(stage: call.stage) }.font(.pitLabel(17)).foregroundStyle(Color.soft)
         }
     }
 
-    private func isTalking(_ call: Calls.Call) -> Bool { if case .talking = call.stage { true } else { false } }
+    private var status: String {
+        switch call.stage {
+        case .ringing: "Calling"
+        case .talking: call.room.isGroup ? "\(calls.people.count) people, " : "On a call, "
+        default: call.room.isGroup ? "Nobody else is here yet" : "Connecting"
+        }
+    }
 
-    private func toggle(_ label: String, on: Bool, says: String? = nil, _ action: @escaping () -> Void) -> some View {
+    /// What I should know. A red bar stands beside it, so it isn't missed.
+    @ViewBuilder private var lines: some View {
+        if call.sharing { CallWarning(words: "They can see my whole screen. My balance too, if I open it.") }
+        if let problem = calls.problem { CallWarning(words: problem) }
+    }
+
+    /// What my camera sees, in the corner.
+    @ViewBuilder private var me: some View {
+        if call.camera, let mine = media?.mine {
+            Video(track: mine).scaleEffect(x: media?.front ?? true ? -1 : 1).frame(width: 96, height: 128).clipped()
+                .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 2) }.accessibilityLabel("My camera")
+        }
+    }
+
+    private var panel: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 1) {
+                HStack(spacing: 1) {
+                    Cell(label: "Mute", on: call.muted, says: true) { calls.mute(!call.muted) }
+                    Cell(label: "Speaker", on: call.loud, says: true) { calls.loud(!call.loud) }
+                    Cell(label: "Camera", on: call.camera, says: true) { Task { await calls.camera(!call.camera) } }
+                }
+                HStack(spacing: 1) {
+                    if pit.screenShare.isPossible || calls.pretends, isTalking {
+                        Cell(label: call.sharing ? "Stop showing" : "Show screen", on: call.sharing) { if call.sharing { pit.screenShare.stop() } else { presses += 1 } }
+                            .background(alignment: .trailing) { BroadcastButton(press: presses).frame(width: 44, height: 44) }
+                    }
+                    Cell(label: "Notes", on: false, action: write)
+                    if call.camera { Cell(label: "Turn camera", on: false) { media?.turnAround() } }
+                }
+            }
+            .padding(1).background(Color.panelLine)
+            SquareButton(label: "Hang up", symbol: "phone.down.fill", ends: true) { calls.hangUp() }
+                .background(Color.card).overlay { Rectangle().strokeBorder(Color.panelLine, lineWidth: 1).allowsHitTesting(false) }
+        }
+        .padding(.bottom, 8)
+    }
+}
+
+/// One thing I can turn on or off. Dark means on, and it says so too.
+private struct Cell: View {
+    let label: String
+    let on: Bool
+    var says = false
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             VStack(spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(label).font(.pitBold(34)).tracking(-0.9)
-                    Spacer()
-                    Text(says ?? (on ? "on" : "off")).font(on ? .pitButton(20) : .pitLabel(20))
-                }
-                .frame(minHeight: 56)
-                Rule(faint: true)
+                Text(label).font(.pitButton(17)).lineLimit(1).minimumScaleFactor(0.6)
+                if says { Text(on ? "on" : "off").font(.pitLabel(14)) }
             }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: says ? 58 : 50)
+            .foregroundStyle(on ? Color.onInk : .ink)
+            .background(on ? Color.on : .card)
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
-        .accessibilityLabel(label)
-        .accessibilityValue(says ?? (on ? "on" : "off"))
+        .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityValue(says ? (on ? "on" : "off") : "").accessibilityAddTraits(.isButton)
+        .accessibilityAction { action() }
+    }
+}
+
+/// One person in a group's call, by camera or by photo.
+private struct Tile: View {
+    let name: String
+    var letter: String?
+    let photo: String?
+    let track: RTCVideoTrack?
+    var mirrored = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.ground.aspectRatio(1.15, contentMode: .fit).overlay {
+                if let track { Video(track: track).scaleEffect(x: mirrored ? -1 : 1) } else {
+                    GeometryReader { room in
+                        Photo(name: letter ?? name, address: photo, size: max(room.size.width, room.size.height)).frame(width: room.size.width, height: room.size.height).clipped()
+                    }
+                }
+            }
+            .clipped()
+            Text(name).font(.pitButton(16)).lineLimit(1).padding(.horizontal, 10).frame(minHeight: 34)
+        }
+        .background(Color.card)
+        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1) }
+        .accessibilityElement(children: .ignore).accessibilityLabel(track == nil ? name : "\(name), camera on")
+    }
+}
+
+private struct CallWarning: View {
+    let words: String
+    var body: some View {
+        Text(words).font(.pitButton(16)).fixedSize(horizontal: false, vertical: true).padding(.leading, 14).padding(.vertical, 2)
+            .overlay(alignment: .leading) { Color.mark.frame(width: 4) }
     }
 }
 
@@ -140,47 +308,10 @@ private struct Elapsed: View {
         if case .talking(let since) = stage {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let seconds = max(0, Int(Clock.now.timeIntervalSince(since)))
-                Text(verbatim: seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) : String(format: "%d:%02d", seconds / 60, seconds % 60))
+                Text(verbatim: seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) : String(format: "%d:%02d", seconds / 60, seconds % 60)).monospacedDigit()
             }
             .accessibilityLabel("Time on the call")
         }
-    }
-}
-
-/// A shared chart gets the whole page. Otherwise everyone shares it evenly, and I'm in the corner.
-private struct CallPictures: View {
-    let seen: [Media.Picture]
-    let mine: RTCVideoTrack?
-    let front: Bool
-
-    var body: some View {
-        let screens = seen.filter(\.isScreen)
-        let shown = screens.isEmpty ? seen : screens
-        Group {
-            if shown.isEmpty, let mine {
-                Video(track: mine).scaleEffect(x: front ? -1 : 1).accessibilityLabel("My camera")
-            } else {
-                let wide = shown.count > 3 ? 2 : 1
-                VStack(spacing: 2) {
-                    ForEach(0..<(shown.count + wide - 1) / wide, id: \.self) { row in
-                        HStack(spacing: 2) {
-                            ForEach(shown[(row * wide)..<min((row + 1) * wide, shown.count)]) { picture in
-                                Video(track: picture.track, whole: picture.isScreen).accessibilityLabel(picture.isScreen ? "Their screen" : "Their camera")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.panel)
-        .overlay(alignment: .bottomTrailing) {
-            if let mine, !shown.isEmpty {
-                Video(track: mine).scaleEffect(x: front ? -1 : 1).frame(width: 96, height: 132)
-                    .overlay { Rectangle().strokeBorder(Color.paper, lineWidth: 2) }.padding(16).accessibilityLabel("My camera")
-            }
-        }
-        .clipped()
     }
 }
 
@@ -191,22 +322,25 @@ struct CallStrip: View {
     var body: some View {
         if let call = pit.calls.call, !pit.calls.isOpen {
             Button { pit.calls.isOpen = true } label: {
-                HStack {
+                HStack(spacing: 8) {
                     Text(call.stage == .incoming ? "\(call.room.name) is calling" : "On a call with \(call.room.name)").lineLimit(1)
-                    Spacer()
-                    Elapsed(stage: call.stage).monospacedDigit()
+                    Spacer(minLength: 8)
+                    Elapsed(stage: call.stage)
+                    Text(call.stage == .incoming ? "Open" : "Go back")
                 }
-                .font(.pitButton(17))
+                .font(.pitButton(16))
                 .padding(.horizontal, 24)
-                .frame(minHeight: 48)
-                .foregroundStyle(Color.panelInk)
-                .background(Color.panel.ignoresSafeArea(edges: .top))
+                .frame(minHeight: 44)
+                .foregroundStyle(Color.onInk)
+                .background(Color.on.ignoresSafeArea(edges: .top))
             }
             .buttonStyle(Pressed())
             .accessibilityIdentifier("call strip")
         }
     }
 }
+
+// MARK: Notes
 
 /// Where I write during the call. The call goes on.
 private struct NotesPage: View {
@@ -217,17 +351,21 @@ private struct NotesPage: View {
     var body: some View {
         @Bindable var calls = pit.calls
         VStack(spacing: 0) {
-            TopBar(left: calls.call.map { "Notes, with \($0.room.name)" } ?? "Notes") { Button("Back to the call", action: done).buttonStyle(Reach(.trailing)) }
-            TextField("", text: $calls.notes, prompt: Text("What do I want to remember?").foregroundStyle(Color.soft.opacity(0.75)), axis: .vertical)
-                .font(.custom(PitFont.bold, size: 32, relativeTo: .title)).tracking(-0.8).tint(Color.mark)
+            BackBar(to: "Call", back: done) { EmptyView() }
+            TitleBar(title: "My notes", note: calls.call.map { "Call with \($0.room.name)" }) { EmptyView() }
+            Hair()
+            TextField("", text: $calls.notes, prompt: Text("What do I want to remember?").foregroundStyle(Color.soft), axis: .vertical)
+                .font(.custom(PitFont.regular, size: 21, relativeTo: .body)).tint(Color.panelMark)
                 .focused($focused)
+                .padding(14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
+                .background(Color.card).contentShape(Rectangle()).onTapGesture { focused = true }
                 .accessibilityLabel("Call notes")
                 // A chat message holds 2,000, and the heading needs some of it.
                 .onChange(of: calls.notes) { _, new in if new.count > 1900 { calls.notes = String(new.prefix(1900)) } }
-            Text("Only I see this. After the call I can send it to the chat.").font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24).padding(.vertical, 14)
+            Hair()
+            Text("Only I can see this. After the call I can send it to the chat.").font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12)
         }
         .foregroundStyle(Color.ink)
         .background(Color.paper.ignoresSafeArea())
@@ -240,29 +378,35 @@ private struct KeptNotes: View {
     let notes: Calls.Notes
     @Environment(Pit.self) private var pit
 
+    private var with: String {
+        guard let lasted = notes.lasted else { return "With \(notes.room.name)" }
+        return lasted < 60 ? "Under a minute with \(notes.room.name)" : "\(Int(lasted / 60).of("minute")) with \(notes.room.name)"
+    }
+
     var body: some View {
         let calls = pit.calls
-        GeometryReader { screen in
+        CallPage {
             VStack(spacing: 0) {
-                TopBar(left: "Call over") { EmptyView() }
+                TitleBar(title: "Call over", note: with) { EmptyView() }
+                Hair()
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        Words([.app("While we talked I wrote"), .mine("“\(notes.words)”")], size: notes.words.count > 120 ? 32 : 52)
-                        if let problem = calls.problem { Words([.mine(problem)], size: 25) }
+                    VStack(alignment: .leading, spacing: 10) {
+                        BlockTitle(title: "My notes")
+                        Block { Text(notes.words).font(.custom(PitFont.regular, size: 19, relativeTo: .body)).fixedSize(horizontal: false, vertical: true).padding(14) }
+                        Text("Only I can see this unless I send it.").font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 26)
+                        if let problem = calls.problem { CallWarning(words: problem).padding(.horizontal, 26) }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                Tray(question: notes.room.isGroup ? "Everyone in \(notes.room.name) would see it." : "\(notes.room.name) would see it.") {
-                    Main(label: calls.sending ? "Sending" : "Send it to the chat") { Task { await calls.send(notes) } }.disabled(calls.sending)
-                    Plain(label: "Throw it away") { calls.throwAway(notes) }.padding(.vertical, 6)
-                }
+                .background(Color.ground)
             }
-            .fitted(to: screen.size)
+        } panel: {
+            VStack(spacing: 10) {
+                PanelButton(label: calls.sending ? "Sending" : "Send it to the chat") { Task { await calls.send(notes) } }.disabled(calls.sending)
+                PanelButton(label: "Throw it away", filled: false) { calls.throwAway(notes) }.disabled(calls.sending)
+            }
+            .padding(.bottom, 8)
         }
-        .foregroundStyle(Color.ink)
-        .background(Color.paper.ignoresSafeArea())
     }
 }
 
@@ -281,7 +425,7 @@ struct CallPicture: View {
                 .id(picture.id)
                 .frame(width: size.width, height: size.height)
                 .background(Color.panel)
-                .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 2) }
+                .padding(3).background(Color.card).overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1) }
                 .contentShape(Rectangle())
                 .onTapGesture { pit.calls.isOpen = true }
                 .offset(x: place.width + pull.width, y: place.height + pull.height)

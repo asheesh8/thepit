@@ -12,7 +12,9 @@ enum Page: Equatable {
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
     case settings, habit, learn, about, sync
-    case notices, alerts
+    case notices
+    /// What may interrupt me, opened from Notices or from Settings.
+    case alerts(fromNotices: Bool)
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -144,7 +146,7 @@ struct RootView: View {
             case .about: AboutView()
             case .sync: SyncView()
             case .notices: NoticesView()
-            case .alerts: AlertsView()
+            case .alerts(let fromNotices): AlertsView(fromNotices: fromNotices)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) { CallStrip() }

@@ -9,26 +9,31 @@ struct SharedNotesPage: View {
     @State private var text = ""
     @State private var word: String?
     @State private var working = false
+    @State private var leaving = false
     @FocusState private var focused: Bool
 
     private var changed: Bool { saved != nil && text != saved }
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(left: "Notes, \(pit.floor.chats?.first { $0.id == id }?.name ?? "")") {
-                Button(changed ? "Leave without saving" : "Done", action: leave).buttonStyle(Reach(.trailing))
-            }
-            TextField("", text: $text, prompt: Text(saved == nil ? "" : "Levels, plans, who said what.").foregroundStyle(Color.soft.opacity(0.75)), axis: .vertical)
-                .font(.custom(PitFont.bold, size: 28, relativeTo: .title2)).tracking(-0.6).tint(Color.mark)
+            BackBar(to: pit.floor.chats?.first { $0.id == id }?.name ?? "Chat", back: { if changed { leaving = true } else { leave() } }) { EmptyView() }
+            TitleBar(title: "Notes we share") { EmptyView() }
+            Hair()
+            TextField("", text: $text, prompt: Text(saved == nil ? "" : "Levels, plans, who said what.").foregroundStyle(Color.soft), axis: .vertical)
+                .font(.custom(PitFont.regular, size: 21, relativeTo: .body)).tint(Color.panelMark)
                 .focused($focused).disabled(saved == nil)
+                .padding(14)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
+                .background(Color.card).contentShape(Rectangle()).onTapGesture { focused = true }
                 .accessibilityLabel("Notes we share")
                 .onChange(of: text) { _, new in if new.count > 5000 { text = String(new.prefix(5000)) } }
             FloorTray(tabs: false) {
-                Text(word ?? "Everyone in the group can read and change this.").font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true)
-                Main(label: working ? "Saving" : "Save it for everyone", action: save).disabled(!changed || working).padding(.vertical, 12)
+                Text(word ?? "Everyone in the group can read and change this.").font(.pitLabel(15)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
+                PanelButton(label: working ? "Saving" : "Save it for everyone", action: save).disabled(!changed || working).opacity(changed ? 1 : 0.45).padding(.bottom, 8)
             }
+        }
+        .confirmationDialog("Leave without saving?", isPresented: $leaving, titleVisibility: .visible) {
+            Button("Leave without saving", role: .destructive) { leave() }
         }
         .foregroundStyle(Color.ink)
         .task { await load() }

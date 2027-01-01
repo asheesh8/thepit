@@ -185,11 +185,11 @@ final class Media: Sound {
 
     #if DEBUG
     /// Something to look at where there's no camera.
-    func pretend(_ picture: UIImage, mine isMine: Bool, screen: Bool = false) {
+    func pretend(_ picture: UIImage, mine isMine: Bool, screen: Bool = false, by person: String = "them") {
         guard let image = picture.cgImage else { return }
         let source = Self.factory.videoSource(), track = Self.factory.videoTrack(with: source, trackId: UUID().key), capturer = RTCVideoCapturer(delegate: source)
         guard let buffer = Self.paint(image) else { return }
-        if isMine { mine = track } else { pictures.append(Picture(person: "them", stream: track.trackId, track: track, isScreen: screen)) }
+        if isMine { mine = track } else { pictures.append(Picture(person: person, stream: track.trackId, track: track, isScreen: screen)) }
         Task { [weak self] in
             while self?.stopped == false {
                 let now = Int64(ProcessInfo.processInfo.systemUptime * 1_000_000_000)

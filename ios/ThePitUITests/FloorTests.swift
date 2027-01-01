@@ -47,7 +47,12 @@ final class FloorTests: XCTestCase {
     func testReadingAndReplying() {
         launch()
         tap("tab Floor")
-        says("No trade is a trade."); shot("70f-feed")
+        says("No trade is a trade."); shot("70f-feed"); let plus = app.buttons["unfolded"].frame
+        app.swipeUp(velocity: .slow); shot("70g-chart"); XCTAssertTrue(app.buttons["folded"].exists, "It folds into a small button"); XCTAssertEqual(app.buttons["folded"].frame, plus, "The button stays where it was")
+        for _ in 0..<5 where !find("Read it all").exists { app.swipeUp(velocity: .slow) }
+        open("Long one, because"); says("for now."); shot("70h-longest"); tap("Done"); Thread.sleep(forTimeInterval: 0.8)
+        app.swipeDown(velocity: .slow); shot("70i-unfolded"); XCTAssertTrue(app.buttons["unfolded"].exists, "It comes back")
+        for _ in 0..<4 { app.swipeDown() }
         open("I lost $150"); shot("71f-opening", after: 0.05)
         says("Walk away for a bit"); shot("72f-trade")
         tap("Call it out"); says("I call this"); shot("73f-call-out")
@@ -76,9 +81,9 @@ final class FloorTests: XCTestCase {
         launch()
         tap("tab Log"); open("$75"); tap("Share on the Floor")
         says("Everyone on the Floor will see this"); shot("81f-share"); tap("Share it")
-        says("Nobody has said anything yet"); says("me_trading"); shot("81g-shared")
+        says("Nobody has said anything yet"); says("I lost $75"); shot("81g-shared")
         tap("Stop sharing"); app.buttons.matching(NSPredicate(format: "label == 'Stop sharing'")).allElementsBoundByIndex.last!.tap()
-        says("No trade is a trade."); gone("me_trading")
+        says("No trade is a trade."); gone("I lost $75")
     }
 
     func testPeople() {
@@ -88,8 +93,17 @@ final class FloorTests: XCTestCase {
         tap("Follow back"); says("Following"); says("Message"); shot("84f-followed")
         tap("Report or block"); app.buttons["Block lena_es"].firstMatch.tap(); says("is blocked"); shot("85f-blocked")
         tap("Done"); gone("lena_es"); tap("Done"); gone("lena_es")
-        tap("My page"); shot("86f-me"); tap("About me"); write("Sweeps only.", in: "How I trade, in a line or two"); shot("87f-about"); tap("Keep it"); says("Sweeps only.")
-        tap("People I blocked"); says("lena_es"); tap("Unblock"); says("anyone.")
+        tap("My page"); says("I stuck to the plan on"); shot("86f-me"); tap("Edit"); shot("86g-edit"); tap("About me"); write("Sweeps only.", in: "How I trade, in a line or two"); shot("87f-about"); tap("Keep it"); says("Sweeps only.")
+        tap("Done"); says("I stuck to the plan on"); tap("People I blocked"); says("lena_es"); tap("Unblock"); says("anyone.")
+    }
+
+    func testFollowingNobody() {
+        launch("-nobody")
+        tap("tab Floor"); tap("Following"); says("I don’t follow"); shot("87g-nobody")
+        // The last one has nothing to read, the first one does.
+        tap("Follow"); tap("See what they’ve said"); says("Nobody I follow has"); shot("87h-nothing-said")
+        app.buttons.matching(NSPredicate(format: "label == 'Follow'")).firstMatch.tap(); tap("See what they’ve said"); gone("Nobody I follow has"); shot("87j-somebody")
+        tap("My page"); says("I haven’t shared"); shot("87i-me-new")
     }
 
     func testChats() {

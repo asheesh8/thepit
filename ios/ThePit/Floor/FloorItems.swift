@@ -6,6 +6,10 @@ enum Pictures {
     /// Set once, when the app starts.
     nonisolated(unsafe) static var server: URL?
     static func url(_ address: String?) -> URL? {
+        #if DEBUG
+        // The made-up people's pictures are on the phone.
+        if let address, server == nil, address.hasPrefix(URL.temporaryDirectory.absoluteString) { return URL(string: address) }
+        #endif
         guard let address, let server, address.hasPrefix(server.appending(path: "storage/v1/object/public/").absoluteString), !address.contains("..") else { return nil }
         return URL(string: address)
     }
@@ -38,9 +42,33 @@ struct FloorItem: Codable, Identifiable, Equatable {
     /// This trader gave props.
     var mine = false
     var replies = 0
+    /// How their last ten shared trades went with their plan, oldest first: 1 in it, 0 not.
+    var marks: String?
 
     var ref: Ref { Ref(kind: kind, id: id) }
     var chart: URL? { Pictures.url(picture) }
+
+    /// How a long post begins, for the feed. Nil when all of it fits there.
+    var beginning: String? {
+        let lines = body.split(whereSeparator: \.isNewline)
+        guard body.count > 320 || lines.count > 8 else { return nil }
+        let start = String(lines.prefix(6).joined(separator: "\n").prefix(240))
+        return (start.lastIndex(of: " ").map { String(start[..<$0]) } ?? start) + "…"
+    }
+    /// "Short MNQ".
+    var what: String? {
+        let words = [side == "flat" ? nil : side?.capitalized, symbol].compactMap { $0 }.filter { !$0.isEmpty }
+        return words.isEmpty ? nil : words.joined(separator: " ")
+    }
+    private static let faults = [("chased", "chased it"), ("revenge", "revenge"), ("fomo", "FOMO"), ("boredom", "bored")]
+    /// Why it wasn't in the plan, in a word or two.
+    var fault: String? { inPlan == false ? Self.faults.first { tags?.contains($0.0) == true }?.1 : nil }
+    /// What else the trader marked on it: "Went too big and moved my stop."
+    var more: String? {
+        let told = inPlan == false ? Self.faults.first { tags?.contains($0.0) == true }?.0 : nil
+        let words = Self.did.filter { tags?.contains($0.0) == true && $0.0 != told }.prefix(2).map(\.1).joined(separator: " and ")
+        return kind == .trade && !words.isEmpty ? words.prefix(1).uppercased() + words.dropFirst() + "." : nil
+    }
 
     private static let off: Set = ["unplanned", "fomo", "revenge", "chased", "boredom"]
     /// Nil when the trader didn't say either way.
@@ -85,6 +113,7 @@ struct FloorReply: Codable, Identifiable, Equatable {
     var id: UUID
     var by: UUID
     var name: String
+    var photo: String?
     var body: String
     var reason: String?
     /// The callout this answers.
@@ -143,6 +172,8 @@ struct FloorPerson: Codable, Identifiable, Equatable {
     /// Shared trades that were in the plan, out of those where the trader said.
     var planned: Int?
     var judged: Int?
+    /// Their newest shared trades, oldest first: 1 in the plan, 0 not.
+    var marks: String?
 
     /// Only people who follow each other can write to each other.
     var canWrite: Bool { following && followsMe && !blocked }
@@ -167,7 +198,7 @@ struct FloorMessage: Codable, Identifiable, Equatable {
 }
 
 struct FloorChat: Codable, Identifiable, Equatable {
-    struct Who: Codable, Equatable, Identifiable { var id: UUID; var name: String }
+    struct Who: Codable, Equatable, Identifiable { var id: UUID; var name: String; var photo: String? }
     var id: UUID
     var group: Bool
     /// This trader made the group, so they can take people out of it.
@@ -177,6 +208,7 @@ struct FloorChat: Codable, Identifiable, Equatable {
     var at: Date
     var last: FloorMessage?
 
+    var photo: String? { group ? nil : people.first?.photo }
     var name: String { group ? title : people.first?.name ?? "someone who left" }
 }
 

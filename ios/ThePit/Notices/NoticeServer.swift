@@ -17,15 +17,18 @@ struct Notice: Decodable, Identifiable, Equatable {
     var post: UUID?
     var at: Date
 
-    /// What happened, as a sentence after the name.
+    /// The page it's about. Nil when someone followed me.
+    var target: FloorItem.Ref? { entry.map { .init(kind: .trade, id: $0) } ?? post.map { .init(kind: .post, id: $0) } }
+
+    /// What happened, as words after the name.
     var deed: String {
         let what = symbol.map { "my \($0) trade" } ?? "my post"
         switch kind {
-        case .follow: return "started following me."
-        case .props: return "gave props to \(what)."
-        case .callout: return "called out \(what)."
-        case .comment: return "wrote on \(what)."
-        case .review: return "opened a review of \(what)."
+        case .follow: return "started following me"
+        case .props: return "gave \(what) props"
+        case .callout: return "called out \(what)"
+        case .comment: return "wrote on \(what)"
+        case .review: return "opened a review of \(what)"
         }
     }
 }

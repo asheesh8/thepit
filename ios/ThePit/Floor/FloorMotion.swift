@@ -38,6 +38,11 @@ private struct Comes: ViewModifier {
     func body(content: Content) -> some View { content.opacity(here ? 1 : 0).animation(here ? .easeOut(duration: 0.3).delay(0.1) : .easeIn(duration: 0.12), value: here) }
 }
 
+extension AnyTransition {
+    /// What was there goes before what comes is read.
+    static var turn: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.12)), removal: .opacity.animation(.easeIn(duration: 0.12))) }
+}
+
 /// Holds one page over the feed, and brings it in and out.
 struct Arriving<Content: View>: View {
     let stop: Floor.Stop
@@ -48,7 +53,7 @@ struct Arriving<Content: View>: View {
 
     var body: some View {
         content
-            .background { Color.white.modifier(Clears(here: here)).ignoresSafeArea() }
+            .background { Color.paper.modifier(Clears(here: here)).ignoresSafeArea() }
             .environment(\.here, here)
             .environment(\.stop, stop)
             .environment(\.leave, leave)
@@ -90,40 +95,64 @@ struct Settles: ViewModifier {
     func body(content: Content) -> some View { content.offset(y: here || still ? 0 : by).modifier(Comes(here: here)) }
 }
 
+/// The line above an open page: a small thing to do about it on the left, and the way back on the right.
+struct FloorTop: View {
+    var aside: String?
+    var action: () -> Void = {}
+    @Environment(\.leave) private var leave
+    var body: some View {
+        HStack {
+            if let aside { Button(aside, action: action).buttonStyle(Reach()) }
+            Spacer()
+            Button("Done", action: leave).buttonStyle(Reach(.trailing))
+        }
+        .font(.pitLabel(15)).foregroundStyle(Color.soft).frame(minHeight: 44).padding(.horizontal, 24).modifier(Settles(by: 0))
+    }
+}
+
 /// The red panel on the Floor. It grows or shrinks from where it was on the page before, and a thin white line keeps
 /// it apart from a red trade that scrolls up against it.
 struct FloorTray<Content: View>: View {
     var tabs = true
+    /// Only as tall as the tabs, with what it holds left standing where it was.
+    var snug = false
+    var room: CGFloat = 16
     @ViewBuilder var content: Content
     @Environment(Pit.self) private var pit
     @Environment(\.here) private var here
     @Environment(\.stop) private var stop
     @Environment(\.pitScale) private var scale
     @State private var top: CGFloat?
+    /// How tall the content is, so the panel can stand below it.
+    @State private var tall: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) { content }.modifier(Comes(here: here))
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
             if tabs { TabWords() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 24)
-        .padding(.top, 18)
+        .padding(.top, room)
         .padding(.bottom, scale < 0.9 ? 12 : 4)
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.panelInk)
         .background(alignment: .bottom) {
-            Color.pit
-                .overlay(alignment: .top) { Color.white.frame(height: 1.5) }
-                .padding(.top, here ? 0 : inset)
+            Color.panel
+                .overlay(alignment: .top) { Color.panelLine.frame(height: 1) }
+                .padding(.top, here ? lower : inset)
                 .ignoresSafeArea(edges: .bottom)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { new in
             top = new
-            if here { pit.floor.panel = new }
+            if here { pit.floor.panel = new + lower }
         }
-        .onChange(of: here) { if here, let top { pit.floor.panel = top } }
+        .onChange(of: here) { if here, let top { pit.floor.panel = top + lower } }
+        .onChange(of: snug) { if here, let top { pit.floor.panel = top + lower } }
     }
 
+    /// Nothing in it moves when the panel is only as tall as the tabs: its top comes down behind what it held.
+    private var lower: CGFloat { snug ? tall + room - 2 : 0 }
     /// How far below or above its own top the red starts while the page comes in.
     private var inset: CGFloat { stop?.panel.flatMap { old in top.map { old - $0 } } ?? 0 }
 }
@@ -139,17 +168,20 @@ struct Filling: Shape {
 struct FillButton: View {
     let label: String
     let on: Bool
-    var ink = Color.pit, paper = Color.white
+    var ink = Color.ink, paper = Color.paper
     var size: CGFloat = 17
     var height: CGFloat = 44
     var wide = false
+    /// For a box that is filled because it matters most, not because it is on.
+    var selected: Bool?
+    var edge = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             words(ink, paper)
                 .overlay { words(paper, ink).mask { Filling(amount: on ? 1 : 0) } }
-                .overlay { Rectangle().strokeBorder(ink, lineWidth: 2) }
+                .overlay { if edge { Rectangle().strokeBorder(ink, lineWidth: 2) } }
                 .animation(.easeOut(duration: 0.3), value: on)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -158,7 +190,7 @@ struct FillButton: View {
         .sensoryFeedback(.selection, trigger: on)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(selected ?? on ? [.isButton, .isSelected] : .isButton)
     }
 
     private func words(_ ink: Color, _ paper: Color) -> some View {

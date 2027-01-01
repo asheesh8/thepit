@@ -18,6 +18,7 @@ struct ChatList: View {
                 ForEach(floor.chats ?? []) { ChatRow(chat: $0) }
             }
         }
+        .contentMargins(.bottom, 130, for: .scrollContent)
         .refreshable { await floor.load(.chats) }
         // Keeps up while it is being looked at.
         .task {
@@ -30,11 +31,17 @@ struct ChatList: View {
     }
 }
 
-/// A chat's name, at the same size in the list and on its own page.
+/// A chat's face and name, the same size in the list and on its own page, so it can travel between them.
 private struct ChatName: View {
     let name: String
+    var photo: String?
     var bold = true
-    var body: some View { Text(name).font(bold ? .pitBold(38) : .custom(PitFont.regular, fixedSize: 38)).tracking(-1.1).lineLimit(1).minimumScaleFactor(0.6) }
+    var body: some View {
+        HStack(spacing: 12) {
+            Photo(name: name, address: photo, size: 44)
+            Text(name).font(bold ? .pitBold(24) : .custom(PitFont.regular, fixedSize: 24)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+        }
+    }
 }
 
 private struct ChatRow: View {
@@ -46,18 +53,18 @@ private struct ChatRow: View {
         let floor = pit.floor, new = floor.isNew(chat), key = AnyHashable(chat.id)
         Button { floor.open(.chat(chat.id), lifting: key, from: top) } label: {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline) {
-                    ChatName(name: chat.name, bold: new)
+                HStack {
+                    ChatName(name: chat.name, photo: chat.photo, bold: new)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
                         .opacity(floor.isLifted(key) ? 0 : 1)
                     Spacer(minLength: 12)
-                    Text(new ? "New" : chat.at.onTheFloor).font(new ? .pitButton(16) : .pitLabel(16))
+                    Text(new ? "New" : chat.at.onTheFloor).font(new ? .pitButton(14) : .pitLabel(14)).foregroundStyle(new ? Color.mark : Color.soft)
                 }
-                Text(line).font(new ? .pitButton(19) : .custom(PitFont.regular, size: 19, relativeTo: .body)).lineLimit(1)
+                Text(line).font(new ? .pitButton(17) : .custom(PitFont.regular, size: 17, relativeTo: .body)).foregroundStyle(new ? Color.ink : Color.soft).lineLimit(1).padding(.leading, 56)
             }
             .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Rule() }
+            .overlay(alignment: .top) { Hair() }
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
@@ -99,7 +106,7 @@ struct ChatView: View {
         let floor = pit.floor, chat = floor.chats?.first { $0.id == id }
         VStack(spacing: 0) {
             HStack(alignment: .center) {
-                Button { if let chat, !chat.group, let who = chat.people.first { floor.open(.person(who.id)) } } label: { ChatName(name: chat?.name ?? "").modifier(Lead()) }
+                Button { if let chat, !chat.group, let who = chat.people.first { floor.open(.person(who.id)) } } label: { ChatName(name: chat?.name ?? "", photo: chat?.photo).modifier(Lead()) }
                     .buttonStyle(Pressed()).disabled(chat?.group != false)
                 Spacer(minLength: 12)
                 if let chat, pit.calls.canCall {
@@ -123,13 +130,13 @@ struct ChatView: View {
                         .padding(.horizontal, 24).modifier(Settles(by: 0))
                 }
             }
-            Rule().modifier(Settles(by: 0))
+            Hair().modifier(Settles(by: 0))
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 6) {
                         if lines?.isEmpty == true { Words([.app("Nothing written yet.")], size: 25).padding(.leading, 24) }
                         ForEach(Array((lines ?? []).enumerated()), id: \.element.id) { i, line in
-                            row(line, after: i > 0 ? lines![i - 1] : nil, group: chat?.group == true)
+                            row(line, after: i > 0 ? lines![i - 1] : nil, in: chat?.group == true ? chat : nil)
                                 .transition(still ? .opacity : line.message.by == floor.me?.id ? .offset(y: 90) : .offset(y: 14).combined(with: .opacity))
                         }
                         Color.clear.frame(height: 1).id("end")
@@ -167,11 +174,11 @@ struct ChatView: View {
         }
     }
 
-    @ViewBuilder private func row(_ line: Line, after: Line?, group: Bool) -> some View {
+    @ViewBuilder private func row(_ line: Line, after: Line?, in group: FloorChat?) -> some View {
         let message = line.message, mine = message.by == pit.floor.me?.id
         let pause = after.map { message.at.timeIntervalSince($0.message.at) > 600 } ?? true
         VStack(spacing: 4) {
-            if pause { Text(message.at.onTheFloor == message.at.formatted(date: .omitted, time: .shortened) ? message.at.onTheFloor : "\(message.at.onTheFloor), \(message.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(14)).padding(.vertical, 8) }
+            if pause { Text(message.at.onTheFloor == message.at.formatted(date: .omitted, time: .shortened) ? message.at.onTheFloor : "\(message.at.onTheFloor), \(message.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(14)).foregroundStyle(Color.soft).padding(.vertical, 8) }
             if CallWords.isCall(message.body) {
                 // Tapping joins while it's going on, and calls back after.
                 Button { if let chat = pit.floor.chats?.first(where: { $0.id == id }) { call(chat) } } label: {
@@ -184,15 +191,15 @@ struct ChatView: View {
                     Text(notes).font(.custom(PitFont.regular, size: 22, relativeTo: .body)).tracking(-0.3).multilineTextAlignment(.leading)
                 }
                 .padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .top) { Rule() }.overlay(alignment: .bottom) { Rule() }
+                .overlay(alignment: .top) { Hair() }.overlay(alignment: .bottom) { Hair() }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 6)
                 .accessibilityElement(children: .combine)
             } else if mine {
                 HStack(spacing: 0) {
                     Spacer(minLength: 64)
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text(message.body).font(.custom(PitFont.bold, size: 24, relativeTo: .body)).tracking(-0.4).multilineTextAlignment(.leading)
-                            .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 10).foregroundStyle(.white).background(Color.pit)
+                        Text(message.body).font(.custom(PitFont.medium, size: 20, relativeTo: .body)).tracking(-0.2).multilineTextAlignment(.leading)
+                            .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 10).foregroundStyle(Color.saidInk).background(Color.said)
                         if line.state == .failed { Button("Not sent. Try again") { again(line) }.font(.pitButton(15)).buttonStyle(Reach()).padding(.trailing, 20) }
                     }
                 }
@@ -200,9 +207,15 @@ struct ChatView: View {
                 .accessibilityLabel("Me: \(message.body)")
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    if group, pause || after?.message.by != message.by { Text(message.name).font(.pitButton(15)).padding(.top, 6) }
+                    if let group, pause || after?.message.by != message.by {
+                        HStack(spacing: 8) {
+                            Photo(name: message.name, address: group.people.first { $0.id == message.by }?.photo, size: 28)
+                            Text(message.name).font(.pitButton(15))
+                        }
+                        .padding(.top, 6)
+                    }
                     Button { withAnimation(.settle) { open = open == line.id ? nil : line.id } } label: {
-                        Text(message.body).font(.custom(PitFont.regular, size: 24, relativeTo: .body)).tracking(-0.4).multilineTextAlignment(.leading).padding(.vertical, 6).contentShape(Rectangle())
+                        Text(message.body).font(.custom(PitFont.regular, size: 20, relativeTo: .body)).tracking(-0.2).multilineTextAlignment(.leading).padding(.vertical, 6).contentShape(Rectangle())
                     }
                     .buttonStyle(Pressed()).accessibilityLabel("\(message.name): \(message.body)").accessibilityHint("Shows a way to report it")
                     if open == line.id {
@@ -217,7 +230,8 @@ struct ChatView: View {
     private func call(_ chat: FloorChat) {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         Task { await pit.calls.start(Room(id: chat.id, name: chat.name, isGroup: chat.group, other: chat.group ? nil : chat.people.first?.id.key,
-                                           names: Dictionary(chat.people.map { ($0.id.key, $0.name) }, uniquingKeysWith: { a, _ in a }))) }
+                                           names: Dictionary(chat.people.map { ($0.id.key, $0.name) }, uniquingKeysWith: { a, _ in a }),
+                                           photos: Dictionary(chat.people.compactMap { who in who.photo.map { (who.id.key, $0) } }, uniquingKeysWith: { a, _ in a }))) }
     }
 
     // MARK: Keeping up
@@ -324,7 +338,8 @@ struct NewChatPage: View {
     private func choice(_ person: FloorPerson) -> some View {
         let on = chosen.contains { $0.id == person.id }
         return Button { if on { chosen.removeAll { $0.id == person.id } } else { chosen.append(person) } } label: {
-            HStack {
+            HStack(spacing: 12) {
+                Photo(name: person.name, address: person.photo, size: 40, ink: .panelInk, paper: .panel)
                 Text(person.name).font(on ? .pitBold(36) : .custom(PitFont.regular, fixedSize: 36)).tracking(-0.9).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
                 if on { Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true) }
