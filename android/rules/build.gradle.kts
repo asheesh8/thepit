@@ -12,7 +12,12 @@ java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaV
 dependencies {
     api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    // Java has no way to keep a line open to the server that Android also knows.
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     testImplementation(kotlin("test-junit"))
 }
+
+// Stands in for the server and for sound, here and in test builds of the app.
+sourceSets { test { kotlin.srcDir("src/pretend/kotlin") } }
 
 tasks.test { testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }

@@ -44,7 +44,7 @@ abstract class LocalServer {
 
         /** The app was closed and opened again. */
         fun reopen() {
-            val server = Server("http://localhost:$port", "local") { request ->
+            val server = Server("http://localhost:$port", System.getenv("ANON") ?: "local") { request ->
                 if (down) throw IOException("No connection")
                 calls++
                 if ("sync_journal" in request.address) before?.let { before = null; it() }

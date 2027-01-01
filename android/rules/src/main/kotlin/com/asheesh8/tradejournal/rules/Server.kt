@@ -18,9 +18,9 @@ import java.net.URL
 
 /** The few things the app asks of ThePit's server. */
 class Server(
-    private val address: String,
+    internal val address: String,
     /** The publishable key, the same one the website carries. */
-    private val key: String,
+    internal val key: String,
     private val send: suspend (Request) -> Answer = ::overTheNetwork,
 ) {
     class Request(val address: String, val method: String, val headers: Map<String, String>, val body: String?, /** A picture, in place of words. */ val picture: ByteArray? = null, /** How long to wait for the answer. */ val patienceMillis: Int = 30_000)
