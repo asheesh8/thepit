@@ -23,7 +23,7 @@ jobs:
         # Each phone runs in three parts at once. A test class that isn't named here still runs, in the first part.
         # [floor only] or [calls only] in a commit message runs just those tests on one iPhone, for a quick look.
         include: >-
-          ${{ fromJSON(contains(github.event.head_commit.message, '[calls only]') && '[{"on": "macos-15", "name": "iphone-17-calls", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/CallMediaTests -only-testing:ThePitTests/ScreenPipeTests -only-testing:ThePitTests/LaunchTests -only-testing:ThePitUITests/CallScreenTests", "browser": true}]' || contains(github.event.head_commit.message, '[floor only]') && '[{"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
+          ${{ fromJSON(contains(github.event.head_commit.message, '[calls only]') && '[{"on": "macos-15", "name": "iphone-17-calls", "type": "iPhone 17", "tests": "-only-testing:ThePitTests/CallMediaTests -only-testing:ThePitTests/ScreenPipeTests -only-testing:ThePitTests/LaunchTests -only-testing:ThePitTests/LedgerFileTests -only-testing:ThePitUITests/CallScreenTests", "browser": true}]' || contains(github.event.head_commit.message, '[floor only]') && '[{"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"}]' || '[
           {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests"},
           {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
           {"name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests"},
@@ -50,6 +50,8 @@ jobs:
           sudo systemsetup -settimezone America/New_York >/dev/null 2>&1 || true
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b >/dev/null
+          # A test can't turn a new simulator dark until its look has been changed once from outside.
+          xcrun simctl ui "$id" appearance dark; sleep 2; xcrun simctl ui "$id" appearance light
           xcrun simctl status_bar "$id" override --time 10:07 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
           xcrun simctl privacy "$id" grant microphone com.asheesh8.tradejournal || true
       # The phone in the simulator calls the website's own calling code in Chrome.
@@ -148,7 +150,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     env:
-      OLD: 595ca12e3565583795ac39a4de8cfd614fb87bf1
+      OLD: 7acf063d5f8fac40a1c51cd2897f9ac68d02e2f9
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

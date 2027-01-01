@@ -76,8 +76,8 @@ final class Motion {
         let way: Way
         let from: Word
         let to: Word
-        /// The word wasn't on the button, so it appears on the way.
-        var appears = false
+        /// How the button had it, when that isn't how the sentence does.
+        var button: String?
     }
 
     // MARK: Told by the pages
@@ -204,28 +204,30 @@ final class Motion {
         }
 
         var button = flying.map { Self.spread($0) } ?? []
-        let onButton = Set(button.map { Self.plain($0.text) })
+        let onButton = Set(button.flatMap { Self.plain($0.text) })
         // "That’s it" and the like say nothing the sentence repeats, so they stay where they are.
         let new = after.words.enumerated().filter { kept[$0.offset] == nil }.map(\.element)
-        let isNew = Set(new.map { Self.plain($0.text) })
-        if !new.contains(where: { $0.bold && onButton.contains(Self.plain($0.text)) }), !onButton.isSubset(of: isNew) { flying = nil; button = [] }
-        // One or two words can slide to another line. More would run over each other, so from the first of them on,
-        // the old lines fade into the new ones. What stands before it stays in sight.
-        let wrapped = kept.filter { $0.value.line != after.words[$0.key].line }.keys
-        let breaks = wrapped.count < 3 ? Int.max : wrapped.min()!
-        var along: CGFloat = 0
+        let isNew = Set(new.flatMap { Self.plain($0.text) })
+        if !new.contains(where: { $0.bold && !onButton.isDisjoint(with: Self.plain($0.text)) }), !onButton.isSubset(of: isNew) { flying = nil; button = [] }
+        // Words sliding to another line would run through each other. So from the first of them on, the old lines
+        // fade into the new ones. What stands before it stays in sight.
+        let breaks = kept.filter { $0.value.line != after.words[$0.key].line }.keys.min() ?? Int.max
+        var last: (index: Int, from: Word, to: Word)?
 
         var steps = old.values.joined().map { Step(way: .leaves, from: $0, to: $0) }
         for (index, word) in after.words.enumerated() {
             if let from = kept[index] {
-                steps.append(Step(way: index < breaks ? .stays : .rewritten, from: from, to: word))
-            } else if let flying, word.bold || onButton.contains(Self.plain(word.text)) {
-                let size = button.first?.size ?? Self.size(of: flying)
-                var from = Word(text: word.text, bold: word.bold, x: flying.frame.minX + along, y: flying.frame.midY - size * SentenceLayout.lineBox / 2, width: 0, size: size)
-                let match = button.firstIndex { Self.plain($0.text) == Self.plain(word.text) }
-                if let match { from.x = button.remove(at: match).x }
-                along += (SentenceLayout.measure(word.text, bold: word.bold) + SentenceLayout.measure(" ", bold: false)) * size
-                steps.append(Step(way: .flies, from: from, to: word, appears: match == nil))
+                let same = from.x == word.x && from.y == word.y && from.size == word.size
+                steps.append(Step(way: index < breaks || same ? .stays : .rewritten, from: from, to: word))
+            } else if let picked = Self.take(word, from: &button) {
+                var from = picked
+                from.bold = word.bold
+                // Words that land side by side cross side by side, even when the sentence leaves one out.
+                if let last, last.index == index - 1, last.to.line == word.line { from.x = last.from.x + (word.x - last.to.x) * from.size / word.size }
+                last = (index, from, word)
+                // The button may have it bolder, or with a capital. Then one fades into the other on the way.
+                let differs = !word.bold || !word.text.hasPrefix(picked.text)
+                steps.append(Step(way: .flies, from: from, to: word, button: differs ? picked.text : nil))
             } else {
                 steps.append(Step(way: .written, from: word, to: word))
             }
@@ -233,8 +235,21 @@ final class Motion {
         return steps
     }
 
-    private static func plain(_ text: String) -> String {
-        text.lowercased().replacing("\u{A0}", with: "").trimmingCharacters(in: .punctuationCharacters)
+    /// The button's own word or words for this one. "5 to 6" is a single word in the sentence, so it never breaks.
+    private static func take(_ word: Word, from button: inout [Word]) -> Word? {
+        let parts = plain(word.text)
+        guard !parts.isEmpty, button.count >= parts.count,
+              let start = (0...(button.count - parts.count)).first(where: { start in parts.indices.allSatisfy { plain(button[start + $0].text) == [parts[$0]] } }) else { return nil }
+        let found = button[start..<(start + parts.count)]
+        var first = found.first!
+        first.text = found.map(\.text).joined(separator: "\u{A0}")
+        first.width = found.last!.x + found.last!.width - first.x
+        button.removeSubrange(start..<(start + parts.count))
+        return first
+    }
+
+    private static func plain(_ text: String) -> [String] {
+        text.lowercased().split { $0 == " " || $0 == "\u{A0}" }.map { $0.trimmingCharacters(in: .punctuationCharacters) }
     }
 
     private static func size(of label: Label) -> CGFloat { label.frame.width / max(SentenceLayout.measure(label.text, bold: true), 0.1) }
@@ -243,7 +258,7 @@ final class Motion {
     private static func spread(_ label: Label) -> [Word] {
         let size = size(of: label)
         var x = label.frame.minX
-        return label.text.split(separator: " ").map { part in
+        return label.text.split { $0 == " " || $0 == "\u{A0}" }.map { part in
             let width = SentenceLayout.measure(String(part), bold: true) * size
             defer { x += width + SentenceLayout.measure(" ", bold: true) * size }
             return Word(text: String(part), bold: true, x: x, y: label.frame.midY - size * SentenceLayout.lineBox / 2, width: width, size: size)
@@ -345,6 +360,7 @@ final class Stage: UIView {
         isUserInteractionEnabled = false
         isAccessibilityElement = false
         accessibilityElementsHidden = true
+        drawn.countLimit = 200
         for side in [above, below] {
             side.layer.anchorPoint = .zero
             side.clipsToBounds = true
@@ -459,7 +475,10 @@ final class Stage: UIView {
                 case .rewritten:
                     fade(step.from, out: true)
                     fade(step.to, from: 0, after: lead + 0.06, for: 0.16)
-                case .written: fade(step.to, from: 0, after: lead + Time.wait, for: Time.come)
+                case .written:
+                    // Not before the picked words have passed.
+                    let wait = flies ? 0.16 : Time.wait
+                    fade(step.to, from: 0, after: lead + wait, for: Time.all - wait)
                 case .stays, .flies:
                     let layers = make(step.to, from: step.from), time = step.way == .flies ? Time.flight : Time.slide
                     let scale = step.from.size / step.to.size
@@ -467,10 +486,20 @@ final class Stage: UIView {
                         let there = layer.position
                         layer.go("position", from: CGPoint(x: there.x + step.from.x - step.to.x, y: there.y + step.from.y - step.to.y), to: there, after: lead, for: time)
                         if scale != 1 { layer.go("transform.scale", from: scale, to: 1, after: lead, for: time) }
-                        if step.appears { layer.go("opacity", from: 0, to: 1, after: lead, for: 0.16, .even) }
+                        if step.button != nil { layer.go("opacity", from: 0, to: 1, after: lead, for: 0.14, .even) }
                         else if step.from.opacity < 1 { layer.go("opacity", from: step.from.opacity, to: 1, for: 0.12, .even) }
                     }
                     items.append(Item(word: step.to, layers: layers, leaves: false))
+                    if let text = step.button {
+                        var word = step.to
+                        (word.text, word.bold) = (text, true)
+                        let before = make(word, from: step.from)
+                        for (layer, other) in zip(before, layers) {
+                            for key in ["position", "transform.scale"] { if let animation = other.animation(forKey: key) { layer.add(animation, forKey: key) } }
+                            layer.go("opacity", from: 1, to: 0, after: lead, for: 0.14, .even)
+                        }
+                        items.append(Item(word: word, layers: before, leaves: true))
+                    }
                 }
             }
             play(blank, flies: flies, lead: lead)
@@ -539,6 +568,17 @@ final class Stage: UIView {
 
     // MARK: Pictures
 
+    /// A word that stays looks the same after the next answer, so it isn't drawn again.
+    private let drawn = NSCache<NSString, UIImage>()
+
+    private func picture(_ word: Motion.Word, color: CGColor, at fraction: CGPoint, spare: CGFloat) -> UIImage {
+        let key = "\(word.text)|\(word.bold)|\(word.size)|\(Int((fraction.x * 100).rounded())),\(Int((fraction.y * 100).rounded()))|\(color.components ?? [])" as NSString
+        if let known = drawn.object(forKey: key) { return known }
+        let image = Ink.draw(word.text, bold: word.bold, size: word.size, color: color, at: fraction, spare: spare, scale: pixels)
+        drawn.setObject(image, forKey: key)
+        return image
+    }
+
     private var pixels: CGFloat { max(1, traitCollection.displayScale) }
 
     /// A word where it will stand, in the page's ink and in the panel's.
@@ -550,8 +590,7 @@ final class Stage: UIView {
         let lowest = max(word.y + word.size * SentenceLayout.lineBox, from.y + from.size * SentenceLayout.lineBox)
         let onPanel = lowest > min(edge, below.layer.position.y, goal) - 4
         return (onPanel ? [(above, Motion.ink), (below, Motion.panelInk)] : [(above, Motion.ink)]).map { side, color in
-            let image = Ink.draw(word.text, bold: word.bold, size: word.size, color: UIColor(color).resolvedColor(with: traitCollection).cgColor,
-                                 at: CGPoint(x: word.x - corner.x, y: word.y - corner.y), spare: spare, scale: pixels)
+            let image = picture(word, color: UIColor(color).resolvedColor(with: traitCollection).cgColor, at: CGPoint(x: word.x - corner.x, y: word.y - corner.y), spare: spare)
             let layer = CALayer()
             layer.contents = image.cgImage
             layer.contentsScale = pixels
@@ -680,7 +719,7 @@ struct Arrives: ViewModifier {
                 view
                     .offset(y: here || !rises ? 0 : 8)
                     // Something with no opacity at all can't be tapped, and the next answer must work at any moment.
-                    .opacity(here ? 1 : 0.02)
+                    .opacity(here ? 1 : 0.011)
             }
             .onAppear { self.here = true }
     }

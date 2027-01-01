@@ -1,6 +1,7 @@
 import SwiftUI
 
 @main
+@MainActor
 struct ThePitApp: App {
     @UIApplicationDelegateAdaptor private var phone: PhoneDelegate
     @State private var launch = Launch(callTools: .phone, makePit: ThePitApp.makePit)
