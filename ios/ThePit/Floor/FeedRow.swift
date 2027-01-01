@@ -67,7 +67,7 @@ struct FloorRow: View {
     private var middle: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let chart = item.chart { Chart(url: chart, name: item.name, tallest: opens ? 440 : nil) }
-            if item.kind == .trade { TradeRow(item: item) }
+            if item.kind == .trade { FloorTradeRow(item: item) }
             if !words.isEmpty || item.more != nil || item.next?.isEmpty == false {
                 VStack(alignment: .leading, spacing: 8) {
                     if let more = item.more { Text(more).font(.pitLabel(15)).foregroundStyle(Color.soft) }
@@ -144,7 +144,7 @@ private struct FootButton: View {
 }
 
 /// The trade in one row: what it was, whether it was in the plan, and how it ended.
-private struct TradeRow: View {
+private struct FloorTradeRow: View {
     let item: FloorItem
     @Environment(\.dynamicTypeSize) private var type
 
