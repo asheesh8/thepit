@@ -84,7 +84,7 @@ struct OpenDayView: View {
     }
 
     /// At most one: why the number may be wrong, then big news that is close, then what I told myself, until my
-    /// first trade.
+    /// first trade or until New York closes.
     private func aside(news: String?) -> Aside? {
         if let account = state.account, account.rule == .unknown {
             return Aside(name: "I can’t warn you before \(account.name) fails", value: "Tell me how its limit moves") {
@@ -93,7 +93,7 @@ struct OpenDayView: View {
         }
         if let missing = state.missing { return Aside(name: "Why it’s lower than my log", value: missing) }
         if let news { return Aside(value: news) { pit.page = .market } }
-        guard state.count == 0, let last = pit.ledger.noteForToday(pit.day) else { return nil }
+        guard state.count == 0, !hasClosed, let last = pit.ledger.noteForToday(pit.day) else { return nil }
         let when = last.day == pit.day.previous ? "Last session" : "On \(last.day.short)"
         return Aside(name: "\(when) I told myself", value: last.note, isNote: true)
     }
