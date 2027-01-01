@@ -184,6 +184,21 @@ final class ScreensTests: XCTestCase {
         says("checked in")
     }
 
+    /// Signing in against a stand-in server, and what deleting says afterwards.
+    func testThePitAccount() {
+        launch("-demo", "-signed", "-server")
+        tab("Review"); tap("Settings"); tap("ThePit account, off"); says("Other traders"); shot("96-account-off")
+        tap("Sign in")
+        let email = app.textFields["Email"], password = app.secureTextFields["Password"]
+        XCTAssertTrue(email.waitForExistence(timeout: 15)); email.typeText("trader@example.com"); shot("96b-sign-in")
+        password.tap(); password.typeText("nope"); tap("Sign in"); says("don’t match"); shot("96c-wrong")
+        password.tap(); password.typeText("correct"); tap("Sign in")
+        says("Signed in as"); says("Last sent"); shot("96d-account-on")
+        tap("Send my check-ins too"); says("My check-ins go too"); shot("96e-check-ins-too")
+        tap("Done"); tap("My data, here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("96f-delete-both")
+        tap("Cancel"); tap("Done"); tap("ThePit account, on"); tap("Sign out"); says("Nothing is being sent"); shot("96g-signed-out")
+    }
+
     func testLargeTextAndAccessibility() throws {
         launch("-demo", "-signed", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
         func audit(_ page: String) throws {

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Keeps check-ins on this iPhone. Nothing is sent to ThePit's database yet.
+/// Keeps check-ins on this iPhone. They are only sent to ThePit if the trader turns that on.
 @Observable
 final class Store {
     private struct Saved: Codable {
@@ -66,6 +66,21 @@ final class Store {
         saved.signed.removeAll { $0.day == checkIn.day }
         saved.signed.append(checkIn)
         saved.draft = nil
+    }
+
+    /// Signed check-ins from the trader's other phone. Nil takes one out.
+    func take(_ pieces: [Journal.Key: String?]) {
+        let checkIns = pieces.filter { $0.key.kind == .checkin }
+        guard !checkIns.isEmpty else { return }
+        var next = saved
+        for (piece, text) in checkIns {
+            next.signed.removeAll { $0.day.key == piece.key }
+            guard let checkIn: CheckIn = text.flatMap({ Journal.read($0) }) else { continue }
+            next.signed.append(checkIn)
+            if next.draft?.day == checkIn.day { next.draft = nil }
+        }
+        next.signed.sort { $0.day < $1.day }
+        saved = next
     }
 
     /// Most recently used first.

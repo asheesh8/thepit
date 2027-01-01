@@ -10,7 +10,7 @@ enum Page: Equatable {
     case week(TradingDay), day(TradingDay)
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
-    case settings, habit, learn, about
+    case settings, habit, learn, about, sync
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -18,15 +18,17 @@ enum Page: Equatable {
 final class Pit {
     let store: Store
     let ledger: Ledger
+    let sync: Sync
     var tab = Tab.today
     var page = Page.tabs
     var day = TradingDay()
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    init(store: Store, ledger: Ledger) {
+    init(store: Store, ledger: Ledger, sync: Sync) {
         self.store = store
         self.ledger = ledger
+        self.sync = sync
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -110,12 +112,19 @@ struct RootView: View {
             case .habit: HabitView()
             case .learn: LearnView()
             case .about: AboutView()
+            case .sync: SyncView()
             }
         }
         .environment(pit)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .preferredColorScheme(pit.red ? .dark : .light)
-        .onChange(of: phase) { _, now in if now == .active { pit.refresh() } }
+        .onChange(of: phase) { _, now in
+            if now == .active { pit.refresh() }
+            // On the way out too, in case something was just written.
+            if now != .inactive { pit.sync.soon(after: 0) }
+        }
+        .onChange(of: pit.ledger.book) { pit.sync.soon() }
+        .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
 }
 

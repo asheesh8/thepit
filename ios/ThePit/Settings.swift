@@ -8,6 +8,14 @@ enum Links {
     static let contact: URL? = nil
 }
 
+/// ThePit's server. Signing in appears once both are filled in, and nothing can be sent before that.
+enum Home {
+    static let address: URL? = nil
+    /// The publishable key, which the website already shows to everyone. Never the secret one.
+    static let key = ""
+    static var server: Server? { address.map { Server(address: $0, key: key) } }
+}
+
 struct SettingsView: View {
     @Environment(Pit.self) private var pit
 
@@ -20,7 +28,10 @@ struct SettingsView: View {
                     VStack(spacing: 0) {
                         row("Add a habit question", pit.store.habit?.name.lowercased() ?? "off") { pit.page = .habit }
                         row("Learn to journal", "") { pit.page = .learn }
-                        row("My data", "on this iPhone") { pit.page = .about }
+                        if pit.sync.server != nil {
+                            row("\(Bundle.main.appName) account", pit.sync.isOn ? "on" : pit.sync.trouble == .signedOut ? "signed out" : "off") { pit.page = .sync }
+                        }
+                        row("My data", pit.sync.isOn ? "here and in my account" : "on this iPhone") { pit.page = .about }
                         if let privacy = Links.privacy { link("Privacy policy", privacy) }
                         if let contact = Links.contact { link("Write to \(Bundle.main.appName)", contact) }
                         Rule()

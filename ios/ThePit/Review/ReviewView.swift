@@ -219,6 +219,8 @@ struct WeekView: View {
 struct AboutView: View {
     @Environment(Pit.self) private var pit
     @State private var erasing = false
+    @State private var working = false
+    @State private var failed = false
 
     private struct Copy: Encodable { var checkIns: [CheckIn]; var book: Ledger.Book }
     private var copy: String {
@@ -228,18 +230,38 @@ struct AboutView: View {
         return (try? encoder.encode(Copy(checkIns: pit.store.signed, book: pit.ledger.book))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
+    private var what: [Phrase] {
+        let all: [Phrase] = [.app("Delete"), .mine("every check-in, trade, account and note")]
+        if pit.sync.isOn { return all + [.app("from this iPhone and from my \(Bundle.main.appName) account. Trades I shared stay on the website until I delete them there.")] }
+        if pit.sync.known != nil { return all + [.app("from this iPhone. I’m signed out, so the copy in my account stays.")] }
+        return all + [.app("from this iPhone. \(Bundle.main.appName) has no copy to bring back.")]
+    }
+
+    /// The account goes first. If it can't be reached, this iPhone keeps everything too.
+    private func erase() {
+        guard !working else { return }
+        working = true
+        Task {
+            if await pit.sync.erase() { pit.erase() } else { failed = true; erasing = false }
+            working = false
+        }
+    }
+
     var body: some View {
         if erasing {
-            HoldPage(left: "My data", phrases: [.app("Delete"), .mine("every check-in, trade, account and note"), .app("from this iPhone. \(Bundle.main.appName) has no copy to bring back.")],
-                     label: "Hold to delete", cancel: { erasing = false }, done: pit.erase)
+            HoldPage(left: "My data", phrases: what,
+                     label: "Hold to delete", cancel: { erasing = false }, done: erase)
         } else {
             Screen {
                 TopBar(left: "My data") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        Words([.app("What I write"), .mine("stays on this iPhone.")], size: 62)
-                        Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Bundle.main.appName), and they never reach the feed. Losing this iPhone loses the journal, unless it was backed up.")], size: 25)
+                        if failed { Words([.mine("Couldn’t reach \(Bundle.main.appName), so nothing was deleted.")], size: 25) }
+                        if pit.sync.isOn { Words([.app("What I write is on this iPhone"), .mine("and in my account.")], size: 62) } else {
+                            Words([.app("What I write"), .mine("stays on this iPhone.")], size: 62)
+                            Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Bundle.main.appName), and they never reach the feed. Losing this iPhone loses the journal, unless it was backed up.")], size: 25)
+                        }
                         Words([.app("\(Bundle.main.appName) is a journal. It places no trades and gives no advice.")], size: 25)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)

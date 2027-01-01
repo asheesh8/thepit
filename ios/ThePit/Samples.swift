@@ -3,7 +3,7 @@ import Foundation
 
 /// Made-up days for pictures and tests. Nothing here belongs to a real trader.
 enum Samples {
-    static func pit(_ arguments: [String]) -> Pit {
+    @MainActor static func pit(_ arguments: [String]) -> Pit {
         if let i = arguments.firstIndex(of: "-at"), i + 1 < arguments.count, let date = ISO8601DateFormatter().date(from: arguments[i + 1]) {
             Clock.shift = date.timeIntervalSinceNow
         }
@@ -20,7 +20,25 @@ enum Samples {
         if arguments.contains("-demo") { demo(store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
-        return Pit(store: store, ledger: ledger)
+        let account = Secrets(read: { nil }, save: { _ in true })
+        return Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger))
+    }
+
+    /// Stands in for ThePit's server in pictures. It knows one password and keeps nothing.
+    /// The real thing is tested in ios/LocalServer.
+    private static var pretend: Server {
+        Server(address: URL(string: "https://example.invalid")!, key: "") { request in
+            let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+            var reply: Any = [:] as [String: Any]
+            if request.url!.path.hasSuffix("token") {
+                guard body["password"] as? String == "correct" else { return (Data(), 400) }
+                reply = ["access_token": "a", "refresh_token": "b", "expires_in": 3600, "user": ["id": UUID().uuidString, "email": body["email"]!]] as [String: Any]
+            } else if let changes = body["changes"] as? [[String: Any]] {
+                let items = changes.enumerated().map { i, change in change.merging(["rev": i + 1]) { $1 } }
+                reply = ["rev": items.count, "items": items] as [String: Any]
+            }
+            return (try JSONSerialization.data(withJSONObject: reply), 200)
+        }
     }
 
     private static func checkIn(_ day: TradingDay, at date: Date? = nil, sleep: CheckIn.Sleep = .sixToSeven, push: CheckIn.Push = .nothing,

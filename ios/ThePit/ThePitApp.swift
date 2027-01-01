@@ -13,6 +13,7 @@ struct ThePitApp: App {
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-uitest") { return Samples.pit(arguments) }
         #endif
-        return Pit(store: Store(), ledger: Ledger())
+        let store = Store(), ledger = Ledger()
+        return Pit(store: store, ledger: ledger, sync: Sync(server: Home.server, secrets: .keychain, store: store, ledger: ledger))
     }
 }
