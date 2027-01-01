@@ -127,12 +127,16 @@ final class PlaybookFlowTests: XCTestCase {
     }
 
     func testOtherTradersAndSharing() {
-        launch("-demo", "-signed", "-strategies", "-server")
+        launch("-demo", "-signed", "-strategies", "-server", "-floor")
         tap("tab Today"); tap("Settings"); tap(starting: "My ThePit account")
         let name = app.textFields["Email or username"], password = app.secureTextFields["Password"]
         XCTAssertTrue(name.waitForExistence(timeout: 15)); name.tap(); name.typeText("asia_high"); password.tap(); password.typeText("correct"); tap("Sign in")
         says("Signed in as"); tap("Back to Settings"); tap("Back to Today"); tap("tab Journal"); tap("Strategies")
         tap("See what others trade"); says("nightdesk"); shot("60-others"); tap(starting: "Silver bullet"); says("a fair value gap between 10 and 11"); shot("61-other")
+        tap("More"); tap("Block"); tap("Cancel")
+        tap("More"); tap("Report"); says("wrote something that’s"); shot("61b-report")
+        tap("selling something"); says("It went to the people who run"); tap("That’s enough")
+        says("Shared by others"); tap(starting: "Silver bullet")
         tap("Copy it into mine"); says("twice my risk"); tap("Share it"); shot("62-share"); tap("Share these lines"); says("Shared with other traders")
         tap("Stop sharing"); XCTAssertTrue(app.buttons["Share it"].waitForExistence(timeout: 5))
     }

@@ -45,10 +45,13 @@ struct OtherPage: View {
     @Environment(Pit.self) private var pit
     @State private var item: Playbook.Shared?
     @State private var gone = false
+    @State private var isBlocking = false
 
     var body: some View {
         Screen {
-            BackBar(to: "Shared by others", back: { pit.open(.others) }) {}
+            BackBar(to: "Shared by others", back: { pit.open(.others) }) {
+                if let item, pit.floor.home?.isOpen == true { menu(item) }
+            }
             if let item { PlaybookTitle(name: item.strategy.name, note: "by \(item.trader)") }
         } content: {
             PlaybookGround {
@@ -70,5 +73,42 @@ struct OtherPage: View {
         .task {
             if pit.sync.isOn, let found = try? await Playbook.shared(id, pit.sync.trader).first { item = found } else { gone = true }
         }
+        .overlay(alignment: .top) { Trouble() }
+        .confirmationDialog("Block \(item?.trader ?? "")?", isPresented: $isBlocking, titleVisibility: .visible) {
+            if let item { Button("Block \(item.trader)", role: .destructive) { block(item.owner) } }
+        } message: {
+            Text("After a block, neither of you sees what the other writes. They aren’t told.")
+        }
+    }
+
+    private func menu(_ item: Playbook.Shared) -> some View {
+        MoreMenu {
+            Button("Report") {
+                pit.open(.report(Reported(.strategy, item.id, by: item.owner, name: item.trader)))
+            }
+            Button("Block", role: .destructive) { isBlocking = true }
+        }
+    }
+
+    private func block(_ trader: UUID) {
+        guard let home = pit.floor.home else { return }
+        Task {
+            guard await pit.floor.attempt({ try await home.block(trader, on: true) }) else { return }
+            pit.floor.drop(person: trader)
+            await pit.floor.loadChats()
+            pit.open(.others)
+        }
+    }
+}
+
+/// The Floor's report page, opened from a strategy. Leaving it goes back to the strategies others share.
+struct ReportStrategyPage: View {
+    let what: Reported
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        ReportPage(what: what)
+            .environment(\.leave, { pit.open(.others) })
+            .overlay(alignment: .top) { Trouble() }
     }
 }

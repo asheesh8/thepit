@@ -60,7 +60,7 @@ struct FloorView: View {
 }
 
 /// Something didn't work. It comes down from the top, says so, and goes.
-private struct Trouble: View {
+struct Trouble: View {
     @Environment(Pit.self) private var pit
     @Environment(\.accessibilityReduceMotion) private var still
 

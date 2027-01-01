@@ -10,7 +10,7 @@ enum PlaybookPage: Equatable {
     case writeUp(UUID)
     /// Which strategy a trade belongs to.
     case link(UUID)
-    case others, other(UUID)
+    case others, other(UUID), report(Reported)
 }
 
 struct PlaybookView: View {
@@ -33,6 +33,7 @@ struct PlaybookView: View {
         case .link(let id): LinkPage(id: id)
         case .others: OthersPage()
         case .other(let id): OtherPage(id: id)
+        case .report(let strategy): ReportStrategyPage(what: strategy)
         }
     }
 }
