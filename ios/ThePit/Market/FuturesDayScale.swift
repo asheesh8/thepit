@@ -35,6 +35,17 @@ struct FuturesDayScale {
         return position(of: hours.opens)...position(of: hours.closes)
     }
 
+    /// The session whose hours hold this place in the day. London and New York overlap, and then `preferred` wins.
+    func session(at position: Double, preferred: Session) -> Session? {
+        // About 20 minutes at each end, so the tip of an arc is easy to tap.
+        let slack = 0.015
+        let sessions = Session.allCases.filter { session in
+            guard let range = range(of: session) else { return false }
+            return position >= range.lowerBound - slack && position <= range.upperBound + slack
+        }
+        return sessions.contains(preferred) ? preferred : sessions.first
+    }
+
     /// 6 PM, midnight, 6 AM and noon in New York, for the labels a quarter of the day apart.
     var quarters: [Date] {
         let noonParts = DateComponents(year: day.year, month: day.month, day: day.day, hour: 12)

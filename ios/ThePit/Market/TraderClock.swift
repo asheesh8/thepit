@@ -12,13 +12,29 @@ struct TraderClock {
         return date.formatted(style)
     }
 
-    /// "8:05", large in the middle of the session clock, where AM or PM wouldn't fit.
-    var timeNow: String {
-        // Asking the formatter to leave AM and PM out gives "08:05", so they are cut off here.
-        let withAMOrPM = time(now)
-        guard let firstDigit = withAMOrPM.firstIndex(where: \.isNumber),
-              let lastDigit = withAMOrPM.lastIndex(where: \.isNumber) else { return withAMOrPM }
-        return String(withAMOrPM[firstDigit...lastDigit])
+    /// A time in two parts: "8:05" and "AM". The second is nil when the iPhone uses 24 hours.
+    typealias TimeInParts = (digits: String, amOrPM: String?)
+
+    /// Large in the middle of the session clock, with a small AM or PM after it.
+    var timeNow: TimeInParts { timeInParts(now) }
+
+    private func timeInParts(_ date: Date) -> TimeInParts {
+        // Asking the formatter to leave AM and PM out gives "08:05", so the two are taken apart here.
+        let text = time(date)
+        guard let first = text.firstIndex(where: \.isNumber), let last = text.lastIndex(where: \.isNumber) else {
+            return (text, nil)
+        }
+        var rest = text
+        rest.removeSubrange(first...last)
+        rest = rest.trimmingCharacters(in: .whitespaces)
+        return (String(text[first...last]), rest.isEmpty ? nil : rest)
+    }
+
+    /// "3:00 to 11:30 AM", or "9:30 AM to 4:00 PM" when the two halves of the day differ.
+    func span(from start: Date, to end: Date) -> String {
+        let first = timeInParts(start)
+        let isSameHalf = first.amOrPM == timeInParts(end).amOrPM
+        return "\(isSameHalf ? first.digits : time(start)) to \(time(end))"
     }
 
     /// "6 PM"

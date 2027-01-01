@@ -26,6 +26,20 @@ final class MarketScreensTests: XCTestCase {
         button.tap()
     }
 
+    private var clock: XCUIElement {
+        app.descendants(matching: .any)["session clock"].firstMatch
+    }
+
+    private var clockValue: String { clock.value as? String ?? "" }
+
+    /// Taps the outer arc at a time of the futures day.
+    private func tapTheClock(hoursAfterSixPM hours: Double) {
+        let angle = hours / 24 * 2 * .pi - .pi / 2
+        // The arc is about 105 points from the middle on an iPhone SE.
+        let away = CGVector(dx: cos(angle) * 105, dy: sin(angle) * 105)
+        clock.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(away).tap()
+    }
+
     /// A row's label holds its name and what it says.
     private func tapRow(_ name: String) {
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
@@ -81,6 +95,13 @@ final class MarketScreensTests: XCTestCase {
         says("London opens in 40 minutes.")
         says("CPI, tomorrow at 8:30")
         shot("84m-quiet")
+        tapTheClock(hoursAfterSixPM: 12)
+        shot("84p-london-tapped")
+        XCTAssertTrue(clockValue.hasPrefix("London, 3:00"), clockValue)
+        tapTheClock(hoursAfterSixPM: 4)
+        XCTAssertTrue(clockValue.hasPrefix("Asia, 7:00"), clockValue)
+        tapTheClock(hoursAfterSixPM: 4)
+        XCTAssertEqual(clockValue, "", "A second tap brings the countdown back")
         tapRow("Next big news")
         says("Nothing on the news lists.")
         says("The next big one. 8:30")
