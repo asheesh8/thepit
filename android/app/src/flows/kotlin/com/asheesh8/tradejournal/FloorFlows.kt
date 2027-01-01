@@ -46,8 +46,8 @@ abstract class FloorFlows {
         tap("Follow back"); offers("Following"); offers("Message"); shot("117-followed")
         tap("More"); shot("118-block"); tap("Block lena_es"); says("We don’t see each other"); shot("119-blocked")
         goBack(); gone("lena_es"); goBack()
-        tap("My page"); says("stuck to the plan"); shot("120-me"); open("Change my page"); tap("Edit my page"); shot("121-edit"); tap("About me"); write("Sweeps only.", into = "How I trade, in a line or two"); shot("122-about"); tap("Keep it"); says("Sweeps only.")
-        goBack(); open("Change my page"); tap("See it as others do"); says("Sweeps only."); says("Posts"); shot("123-as-others")
+        tap("My page"); says("stuck to the plan"); shot("120-me"); open("Edit my page"); shot("121-edit"); tapStarting("About me"); write("Sweeps only.", into = "How I trade, in a line or two"); shot("122-about"); tap("Keep it"); says("Sweeps only.")
+        tap("See it as others do"); says("Sweeps only."); says("Posts"); shot("123-as-others"); goBack(); goBack(); tap("My posts"); offers("Props, 0"); shot("123b-my-posts")
     }
 
     @Test fun followingNobody() = on {

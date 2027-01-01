@@ -38,6 +38,9 @@ object Samples {
         if ("-gym" in arguments) store.habit = Habit.gym
         if ("-demo" in arguments) demo(store, ledger, day)
         if ("-signed" in arguments) store.sign(checkIn(day, Clock.now.minusSeconds(3600)))
+        if ("-why" in arguments) store.why = "to be home when my daughter gets out of school"
+        // Everything is answered, and only the signing is left.
+        if ("-ready" in arguments) store.keep(checkIn(day).copy(signedAt = null))
         if ("-demo" in arguments) store.today(day).account?.let { ledger.take(it) }
         val playbook = Playbook(File(folder, "playbook.json"))
         if ("-strategies" in arguments) fillPlaybook(playbook, ledger, day)
@@ -48,7 +51,7 @@ object Samples {
         val sync = Sync(if ("-server" in arguments) pretend(arguments) else null, account, secrets, store, ledger, scope)
         val boss = PitBoss(File(folder, "pit-boss.json"), sync, ledger)
         return Pit(store, ledger, sync, playbook,
-            Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments) else null, File(folder, "floor.json")), boss, scope)
+            Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments, "-owner" in arguments) else null, File(folder, "floor.json")), boss, scope)
     }
 
     /**

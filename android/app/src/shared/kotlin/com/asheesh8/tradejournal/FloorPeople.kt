@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,17 +34,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.FloorHome
 import com.asheesh8.tradejournal.rules.FloorItem
-import com.asheesh8.tradejournal.rules.FloorMe
 import com.asheesh8.tradejournal.rules.FloorPerson
 import com.asheesh8.tradejournal.rules.Relation
 import com.asheesh8.tradejournal.rules.Reported
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.sentence
-import java.util.Locale
+import com.asheesh8.tradejournal.rules.start
 import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -85,6 +83,7 @@ fun PersonPage(id: String) {
             if (person?.blocked == true) floor.loadChats()
         }
     }
+    LaunchedEffect(id) { tryQuietly { floor.profileDetails.load(id) } }
     fun act(work: suspend (FloorHome) -> Unit, change: (FloorPerson) -> FloorPerson) {
         if (working) return
         working = true
@@ -92,7 +91,12 @@ fun PersonPage(id: String) {
     }
     LocalPlatform.current.Back(asking) { asking = false }
     val person = found
-    Opened({ FloorTop(if (person == null || person.blocked || me) null else ({ asking = !asking })) }, {
+    Opened({
+        Column {
+            FloorTop(if (person == null || person.blocked || me) null else ({ asking = !asking }))
+            if (me) Box(Modifier.settles(0.dp)) { Heading("How others see my page") }
+        }
+    }, {
         FloorTray {
             if (asking && person != null) {
                 Label("After a block, neither of us sees what the other writes. They aren’t told. We both stay in the groups we share until one of us leaves.", 16, Modifier.padding(bottom = 8.dp))
@@ -105,7 +109,7 @@ fun PersonPage(id: String) {
     }) {
         LazyColumn(Modifier.fillMaxSize().settles().background(LocalLook.current.ground), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (gone) item { Words(listOf(app("There’s"), mine("nobody here"), app("any more.")), 50, Modifier.page(20.dp)) }
-            if (person != null) item {
+            if (person != null) item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Block(Modifier.padding(horizontal = blockEdge)) {
                     Who(person.name, person.photo, if (person.blocked) "Blocked. We don’t see each other." else listOf(about(person.bio, person.markets), "${(person.followers ?: 0).of("follower")}.").filter { it.isNotEmpty() }.joinToString(" "))
                     if (person.blocked) Foot("Unblock ${person.name}") { act({ it.block(id, false) }) { it.copy(blocked = false) } }
@@ -135,8 +139,11 @@ fun PersonPage(id: String) {
                         }
                     }
                 }
-            }
-            if (person != null && !person.blocked) item { StrategiesOfPerson(id, person.name) }
+                if (!person.blocked) {
+                    PersonDetailsBlock(person)
+                    StrategiesOfPerson(id, person.name)
+                }
+            } }
             if (person?.blocked == true) {
                 // A block doesn't end a group, and they could still be on a call in it.
                 items(floor.groups(id), { it.id }) { chat ->
@@ -232,75 +239,15 @@ fun BlockedPage() {
     val pit = LocalPit.current
     val floor = pit.floor
     var people by remember { mutableStateOf<List<FloorPerson>?>(null) }
-    val here = floor.top == FloorPage.Blocked
+    val here = floor.top == null
     LaunchedEffect(here) { if (here) floor.attempt { people = floor.home?.people(relation = Relation.blocked) } }
-    Opened({ Column { FloorTop(); Box(Modifier.settles(0.dp)) { Heading("People I blocked") } } }, { FloorTray() }) {
-        Ground(Modifier.settles()) {
+    Opened({ Column { Behind(); Heading("People I blocked") } }, { FloorTray() }) {
+        Ground {
             val all = people
             if (all != null) Block {
                 if (all.isEmpty()) Said("I haven’t blocked anyone.")
                 all.forEachIndexed { i, person -> PersonLine(person, i == 0, "Unblock", false) { pit.work { if (floor.attempt { floor.home?.block(person.id, false) }) people = people?.minus(person) } } }
             }
-        }
-    }
-}
-
-private enum class Changed { called, markets, bio }
-/** The website's list. */
-private val allMarkets = listOf("equities", "futures", "forex", "crypto", "options")
-
-/** What others see of this trader, as a sentence they can change. */
-@Composable
-fun EditPage() {
-    val pit = LocalPit.current
-    val floor = pit.floor
-    val platform = LocalPlatform.current
-    val me = floor.me ?: return
-    var part by rememberSaveable { mutableStateOf<Changed?>(null) }
-    var text by rememberSaveable { mutableStateOf("") }
-    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var working by remember { mutableStateOf(false) }
-    val clean = text.lowercase(Locale.ROOT).filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }
-    platform.Back(part != null) { part = null }
-    @Composable fun ColumnScope.ending(ready: Boolean, change: (FloorMe) -> FloorMe) = Row(Modifier.padding(vertical = 10.dp), Arrangement.spacedBy(20.dp)) {
-        Plain("Cancel") { part = null }
-        Button("Keep it", enabled = ready && !working) { working = true; pit.work { if (floor.save(change(me))) part = null; working = false } }
-    }
-    Opened({ FloorTop() }, {
-        FloorTray(tabs = part == null) {
-            when (part) {
-                null -> {
-                    Answer("My name", 32, 54) { text = me.name; part = Changed.called }; Hair()
-                    Answer("What I trade", 32, 54) { chosen = me.markets; part = Changed.markets }; Hair()
-                    Answer("About me", 32, 54) { text = me.bio; part = Changed.bio }; Hair()
-                    Answer(if (working) "Sending my photo" else "My photo", 32, 54) {
-                        if (!working) platform.pickPicture(512) { new -> if (new == null) floor.problem = UNREADABLE else { working = true; pit.work { floor.save(new); working = false } } }
-                    }
-                    Hair()
-                }
-                Changed.called -> {
-                    Typing("My name", text, 30, name = true) { text = it }
-                    Label("Small letters, numbers and _. It changes on the website too.", 15, Modifier.padding(top = 8.dp))
-                    ending(clean.length >= 3) { it.copy(name = clean) }
-                }
-                Changed.markets -> {
-                    for (market in allMarkets) {
-                        val on = market in chosen
-                        Tap({ chosen = if (on) chosen - market else chosen + market }, Modifier.fillMaxWidth().heightIn(min = 52.dp), chosen = on) { Ends { OneLine(market, 32.dp.fixed, weight = if (on) Bold else Regular); if (on) Check() } }
-                        Hair()
-                    }
-                    ending(true) { it.copy(markets = allMarkets.filter(chosen::contains)) }
-                }
-                Changed.bio -> { Typing("How I trade, in a line or two", text, 160) { text = it }; ending(true) { it.copy(bio = text.trim()) } }
-            }
-        }
-    }) {
-        val name = if (part == Changed.called) clean else me.name
-        val markets = if (part == Changed.markets) allMarkets.filter(chosen::contains) else me.markets
-        val bio = if (part == Changed.bio) text.trim() else me.bio
-        Scrolling(18, Modifier.settles()) {
-            Photo(me.name, me.photo, 88.dp)
-            Words(listOfNotNull(app("I’m"), mine(if (name.isEmpty()) "…" else "$name."), app("I trade"), mine(if (markets.isEmpty()) "something I haven’t said." else "${markets.listed()}."), if (bio.isEmpty()) null else mine(bio)), 40)
         }
     }
 }

@@ -33,8 +33,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -47,10 +47,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.asheesh8.tradejournal.rules.Body
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Step
 import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.answers
+import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.glued
 import com.asheesh8.tradejournal.rules.spoken
 import kotlin.math.floor
@@ -182,14 +184,25 @@ fun Statement(text: String, size: Float) {
     }
 }
 
+/** How large these words are at the phone's text size. Big words are already big, so they grow less than small ones. */
+@Composable
+fun grownSize(size: Int): Float {
+    val most =
+        when {
+            size >= 42 -> 1.15f
+            size >= 30 -> 1.35f
+            else -> 2f
+        }
+    return size * minOf(LocalDensity.current.fontScale, most)
+}
+
 /**
  * Body copy in the app's two weights: thin words are the app's, bold words are the trader's.
  * Lines sit closer than the font's own line box, which is too open for sizes above 20.
  */
 @Composable
 fun Words(phrases: List<Phrase>, size: Int, modifier: Modifier = Modifier, heading: Boolean = false) {
-    // Big words are already big, so they grow less than small ones at the largest text settings.
-    val scaled = minOf(size * LocalDensity.current.fontScale, size * (if (size >= 42) 1.15f else if (size >= 30) 1.35f else 2f))
+    val scaled = grownSize(size)
     val mark = LocalSurface.current.mark
     val ink = LocalInk.current
     val words = remember(phrases, size, ink, mark) { phrases.flatMap { phrase -> (if (size > 44) phrase.text else phrase.text.glued).split(" ").filter { it.isNotEmpty() }.map { Triple(it, phrase.bold, if (phrase.warns) mark else ink) } } }

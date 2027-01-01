@@ -2,11 +2,9 @@ package com.asheesh8.tradejournal.rules
 
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Assume
 import java.net.URI
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -17,27 +15,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The Floor against a real database: who can see, say and do what. The same checks the iPhone app has. */
-class FloorTest : LocalServer() {
-    /** A trader with a phone, signed in, with a name of their own. */
-    private inner class Trader(val person: Person) {
-        val id = person.id
-        val phone = Phone()
-        val floor = LiveFloor(phone.sync)
-        suspend fun log(result: Int, tag: Tag? = null, note: String = ""): Trade {
-            val trade = Trade(result = result, side = Side.short, market = "MNQ", inPlan = tag == null, tag = tag, note = note)
-            phone.ledger.add(trade, null); phone.settle()
-            return trade
-        }
-        suspend fun sees(id: String) = floor.feed().any { it.id.equals(id, true) }
-    }
-    private suspend fun trader(name: String) = Trader(person("${name}_${UUID.randomUUID().toString().take(6)}")).also { it.phone.signIn(it.person) }
-
-    /** These rules aren't in the schema.sql on main yet. */
-    private fun newer() = Assume.assumeTrue(System.getenv("NEWER") == "yes")
-
+class FloorTest : LocalFloor() {
     private suspend fun friends(a: Trader, b: Trader) { a.floor.follow(b.id, true); b.floor.follow(a.id, true) }
-    private suspend fun says(status: Int, work: suspend () -> Unit) { assertEquals(status, assertFailsWith<Server.Failure.Broken> { work() }.status) }
-    private suspend fun refused(work: suspend () -> Unit) { assertFailsWith<Server.Failure.Refused> { work() } }
     private fun List<Phrase>.words() = map { it.text }
     private val Trade.ref get() = FloorItem.Ref(FloorItem.Kind.trade, id)
 

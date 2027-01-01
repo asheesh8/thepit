@@ -6,7 +6,7 @@ import java.io.File
 /** Keeps check-ins on this phone. They are only sent to ThePit if the trader turns that on. */
 class Store(file: File?) {
     @Serializable
-    internal data class Saved(val draft: CheckIn? = null, val signed: List<CheckIn> = emptyList(), val accounts: List<Account> = emptyList(), val habit: Habit? = null)
+    internal data class Saved(val draft: CheckIn? = null, val signed: List<CheckIn> = emptyList(), val accounts: List<Account> = emptyList(), val habit: Habit? = null, val why: String? = null)
 
     private val kept = Kept(file, Saved.serializer()) { Saved() }
     private var saved: Saved
@@ -35,6 +35,11 @@ class Store(file: File?) {
             val draft = saved.draft?.let { if (it.habit == value) it else it.copy(habit = value, habitAnswer = null) }
             saved = saved.copy(habit = value, draft = draft)
         }
+
+    /** Why they trade, in their own words. It stays on this phone until they put it on their page. */
+    var why: String?
+        get() = saved.why
+        set(value) { saved = saved.copy(why = value) }
 
     /** Every signed check-in, oldest first. */
     val signed get() = saved.signed

@@ -10,19 +10,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.FloorMe
 import com.asheesh8.tradejournal.rules.FloorPerson
-import com.asheesh8.tradejournal.rules.app
-import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.of
-import kotlinx.coroutines.CancellationException
 
-/** Who I am here. How often I stuck to the plan comes first, and profit isn't on it. */
+/** My own page: how often I stuck to the plan, and the way to everything else of mine. */
 @Composable
 fun MeView() {
     val pit = LocalPit.current
@@ -30,92 +26,65 @@ fun MeView() {
     val me = floor.me
     val isSignedIn = pit.sync.let { floor.home?.isOpen == true }
     LaunchedEffect(isSignedIn) { if (me == null) floor.enter() }
-    var asOthersSeeMe by remember { mutableStateOf<FloorPerson?>(null) }
-    var following by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(me, floor.top) {
-        if (me == null || floor.top != null) return@LaunchedEffect
-        try {
-            asOthersSeeMe = floor.home?.person(me.id)
-            following = floor.home?.following()
-        } catch (stopped: CancellationException) {
-            throw stopped
-        } catch (_: Exception) {
-            // Only numbers to look at. The page is whole without them, and the next visit asks again.
-        }
-    }
-    var choosing by rememberSaveable { mutableStateOf(false) }
-    Screen(
-        top = {
-            Behind { SettingsButton { pit.open(Page.Settings) } }
-            LocalPlatform.current.Back(choosing) { choosing = false }
-        },
-        panel = {
-            if (choosing && me != null)
-                Options(
-                    "Edit my page" to
-                        {
-                            choosing = false
-                            floor.open(FloorPage.Edit)
-                        },
-                    "See it as others do" to
-                        {
-                            choosing = false
-                            seeMyPosts(floor, me)
-                        },
-                    close = { choosing = false },
-                )
-        },
-    ) {
+    Screen({ Behind { SettingsButton { pit.open(Page.Settings) } } }) {
         Ground {
-            if (me != null) {
-                val person = asOthersSeeMe
-                Block {
-                    val followers = person?.let { "${(it.followers ?: 0).of("follower")}, ${following ?: 0} following" }
-                    Tap(
-                        { choosing = true },
-                        Modifier.fillMaxWidth(),
-                        says = "${me.name}. ${followers.orEmpty()}. Change my page",
-                    ) {
-                        Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { Who(me.name, me.photo, followers.orEmpty()) }
-                            Chevron()
-                        }
-                    }
-                    if (person != null) {
-                        Hair()
-                        StuckToThePlan(person.planned ?: 0, person.judged ?: 0, "shared trades stuck to the plan")
-                    }
-                }
-                Block { Detail("My posts", first = true) { seeMyPosts(floor, me) } }
-            } else {
-                val trades = pit.ledger.book.trades
-                Block { StuckToThePlan(trades.count { it.inPlan }, trades.size, "trades stuck to the plan") }
-                if (floor.home != null && !isSignedIn)
-                    Block {
-                        Words(
-                            listOf(
-                                mine("I’m not signed in."),
-                                app("The journal works without it. The Floor and chats need it."),
-                            ),
-                            18,
-                            Modifier.padding(14.dp),
-                        )
-                        Foot("Sign in") { pit.show(Tab.floor) }
-                    }
+            if (me != null) MyProfile(me)
+            // Nobody is there to show, so the page doesn't pretend to be one.
+            else if (pit.sync.server != null && !isSignedIn)
+                Block { Detail("Sign in", first = true, symbol = Symbol.Person) { pit.open(Page.ThePitAccount) } }
+            Block {
+                if (me != null) Detail("My posts", first = true) { floor.open(FloorPage.MyPosts) }
+                WhyAndBadgesRows(first = me == null)
             }
         }
     }
 }
 
-private fun seeMyPosts(floor: Floor, me: FloorMe) {
-    floor.people[me.id] = me.name
-    floor.open(FloorPage.Person(me.id))
+/** My face, which opens what I can change, and the one large number. */
+@Composable
+private fun MyProfile(me: FloorMe) {
+    val floor = LocalPit.current.floor
+    var person by remember { mutableStateOf<FloorPerson?>(null) }
+    var following by remember { mutableStateOf(0) }
+    val isInFront = floor.top == null
+    LaunchedEffect(me, isInFront) {
+        if (isInFront)
+            tryQuietly {
+                following = floor.home?.following() ?: 0
+                person = floor.home?.person(me.id)
+            }
+    }
+    val followers = person?.let { "${(it.followers ?: 0).of("follower")}, $following following" }.orEmpty()
+    Block {
+        Tap(
+            { floor.open(FloorPage.Edit) },
+            Modifier.fillMaxWidth(),
+            says = "${me.name}. $followers. Edit my page",
+        ) {
+            Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Who(me.name, me.photo, followers) }
+                Chevron()
+            }
+        }
+        person?.let {
+            Hair()
+            MyPlanCount(it)
+        }
+    }
 }
 
+/** Profit isn't here. */
 @Composable
-private fun StuckToThePlan(kept: Int, all: Int, what: String) =
+private fun MyPlanCount(person: FloorPerson) =
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp)) {
-        if (all == 0) return@Column Words(listOf(app("How often I stuck to the plan goes here.")), 18)
-        OneLine("$kept of $all", 60.dp.fixed, tracking = -0.045f)
-        Label(what, 18, Modifier.padding(top = 4.dp), weight = Regular)
+        val judged = person.judged ?: 0
+        if (judged == 0) {
+            OneLine("No shared trades yet", 28.dp.fixed)
+            val why = "Share one from my log, and this counts how often I stuck to the plan."
+            Label(why, 18, Modifier.padding(top = 6.dp), weight = Regular)
+            return@Column
+        }
+        val trades = if (judged == 1) "shared trade" else "shared trades"
+        OneLine("${person.planned ?: 0} of $judged", 60.dp.fixed, tracking = -0.045f)
+        Label("$trades stuck to the plan", 18, Modifier.padding(top = 4.dp), weight = Regular)
     }

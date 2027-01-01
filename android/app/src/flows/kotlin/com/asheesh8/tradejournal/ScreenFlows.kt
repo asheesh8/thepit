@@ -218,9 +218,9 @@ abstract class ScreenFlows {
         launch()
         tap("Skip for now"); offers("Check in"); says("Three small things"); shot("90-empty-today")
         tab("Journal"); says("Nothing logged yet"); shot("91-empty-journal"); part("Days"); says("closed a day"); shot("93-empty-days"); tab("Accounts"); says("No account yet"); shot("92-empty-accounts")
-        tap("My page"); says("How often I stuck to the plan"); shot("93a-me"); tap("Settings"); shot("93b-settings")
+        tap("My page"); offers("Why I trade"); shot("93a-me"); tap("Settings"); shot("93b-settings")
         tap("Extra check-in question, Off"); tap("The gym"); shot("93c-habit"); goBack(); offers("Extra check-in question, The gym")
-        tap("Learn to journal"); says("one line a day"); shot("93d-learn"); goBack(); tap("My data, On this phone"); offers("Save a copy"); shot("94-my-data"); tap("Delete everything"); offers("Cancel"); shot("95-delete"); hold()
+        tap("Learn to journal"); says("one line a day"); shot("93d-learn"); goBack(); tap("My account and data"); tap("My data, On this phone"); offers("Save a copy"); shot("94-my-data"); tap("Delete everything"); offers("Cancel"); shot("95-delete"); hold()
         says("Three small things")
     }
 

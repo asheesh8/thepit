@@ -310,7 +310,10 @@ fun ReportPage(what: Reported) {
     var working by remember { mutableStateOf(false) }
     fun work(job: suspend () -> Unit) { if (!working) { working = true; pit.work { job(); working = false } } }
     /** What was reported is gone for this trader, so its own page goes too. */
-    fun done() { floor.path.removeAll { (it.page as? FloorPage.Item)?.ref?.id == what.id }; leave() }
+    fun done() {
+        floor.path.removeAll { (it.page as? FloorPage.Item)?.ref?.id == what.id || it.page == FloorPage.Request(what.id) }
+        leave()
+    }
     Box(Modifier.settles(0.dp)) {
         if (sent) {
             LocalPlatform.current.Back(true, ::done)

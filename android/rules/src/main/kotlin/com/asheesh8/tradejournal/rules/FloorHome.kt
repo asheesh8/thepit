@@ -21,6 +21,8 @@ interface FloorHome {
     val isOpen: Boolean
     /** Everyone here is made up. */
     val isPretend: Boolean
+    val communityNeeds: CommunityNeedsService
+    val profileDetails: ProfileDetailsService
 
     suspend fun me(): FloorMe
     suspend fun sign(version: Int)
@@ -61,6 +63,8 @@ enum class Relation { all, mutual, blocked }
 class LiveFloor(private val sync: Sync) : FloorHome {
     override val isOpen get() = sync.isOn
     override val isPretend get() = false
+    override val communityNeeds = LiveCommunityNeeds(this)
+    override val profileDetails = LiveProfileDetails(this)
 
     override suspend fun me() = one("floor_me", FloorMe.serializer())?.let { it.copy(photo = ours(it.photo)) } ?: throw Server.Failure.Broken(404)
     override suspend fun sign(version: Int) = write("floor_rules_signed?on_conflict=user_id", row("version" to version), prefer = "resolution=merge-duplicates")
@@ -134,11 +138,11 @@ class LiveFloor(private val sync: Sync) : FloorHome {
 
     // Asking
 
-    private val mine get() = sync.user?.let(::key) ?: throw Server.Failure.Refused()
+    internal val mine get() = sync.user?.let(::key) ?: throw Server.Failure.Refused()
     /** The phone writes ids in capitals and the database doesn't. */
-    private fun key(id: String) = id.lowercase(Locale.ROOT)
+    internal fun key(id: String) = id.lowercase(Locale.ROOT)
 
-    private fun row(vararg values: Pair<String, Any?>) = JsonObject(buildMap {
+    internal fun row(vararg values: Pair<String, Any?>) = JsonObject(buildMap {
         for ((name, value) in values) when (value) {
             null -> {}
             is Boolean -> put(name, JsonPrimitive(value))
@@ -148,13 +152,13 @@ class LiveFloor(private val sync: Sync) : FloorHome {
     })
 
     private suspend fun ask(path: String, body: JsonObject) = sync.ask { server, session -> server.ask(path, body.toString(), session) }
-    private suspend fun call(function: String, vararg arguments: Pair<String, Any?>) = ask("rest/v1/rpc/$function", row(*arguments))
-    private suspend fun <T> one(function: String, form: KSerializer<T>, vararg arguments: Pair<String, Any?>): T? =
+    internal suspend fun call(function: String, vararg arguments: Pair<String, Any?>) = ask("rest/v1/rpc/$function", row(*arguments))
+    internal suspend fun <T> one(function: String, form: KSerializer<T>, vararg arguments: Pair<String, Any?>): T? =
         call(function, *arguments).read { if (it is JsonNull) null else LiveFloor.form.decodeFromJsonElement(form, it) }
     private suspend fun <T> list(function: String, form: KSerializer<T>, vararg arguments: Pair<String, Any?>): List<T> = call(function, *arguments).read { readable(it, form) }
 
     /** Nothing is asked back, because not everything that can be written can be read. */
-    private suspend fun write(path: String, row: JsonObject? = null, method: String = "POST", prefer: String? = null) {
+    internal suspend fun write(path: String, row: JsonObject? = null, method: String = "POST", prefer: String? = null) {
         val wishes = listOfNotNull(prefer, "return=minimal").joinToString(",")
         sync.ask { server, session -> server.ask("rest/v1/$path", row?.toString(), session, method, wishes) }
     }

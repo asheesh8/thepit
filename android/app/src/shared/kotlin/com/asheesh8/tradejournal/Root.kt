@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
@@ -48,6 +49,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Phrase
+import com.asheesh8.tradejournal.rules.SharedStrategy
+import com.asheesh8.tradejournal.rules.TradeDetails
 import com.asheesh8.tradejournal.rules.answers
 import com.asheesh8.tradejournal.rules.json
 import kotlin.math.floor
@@ -157,7 +160,13 @@ private fun Here(pit: Pit) {
         Page.News -> NewsView()
         Page.NewsDates -> NewsDatesView()
         // Pages from the Floor can open over this one: changing it, and seeing it as others do.
-        Page.Me -> CompositionLocalProvider(LocalBase provides "My page") { Box(Modifier.fillMaxSize()) { Over { MeView() }; Trouble() } }
+        Page.Me -> UnderFloorPages("My page") { MeView() }
+        Page.BlockedPeople -> UnderFloorPages("People I blocked") { BlockedPage() }
+        Page.CommunityNeeds -> CompositionLocalProvider(LocalBase provides "Community Needs") { CommunityNeedsView() }
+        Page.WhyITrade -> WhyITradeView()
+        Page.Badges -> BadgesView()
+        Page.AccountAndData -> AccountAndDataView()
+        Page.PrivacyAndHelp -> PrivacyAndHelpView()
         Page.Settings -> SettingsView()
         is Page.TheWeek -> key(page) { TheWeekView(page.week) }
         Page.WhatTheySay -> WhatTheySayView()
@@ -169,6 +178,16 @@ private fun Here(pit: Pit) {
         is Page.WebsiteTrade -> WebsiteTradeView(page.id)
     }
 }
+
+/** A page of the journal that pages from the Floor can open over. */
+@Composable
+private fun UnderFloorPages(name: String, page: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalBase provides name) {
+        Box(Modifier.fillMaxSize()) {
+            Over(page)
+            Trouble()
+        }
+    }
 
 /** Leaves room for the clock and battery. */
 @Composable
@@ -306,5 +325,3 @@ fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit
 @Composable
 fun Many(most: Int, content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.heightIn(max = (most * LocalScale.current).dp).verticalScroll(rememberScrollState()), content = content)
-
-

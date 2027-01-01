@@ -1,5 +1,6 @@
 package com.asheesh8.tradejournal
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -34,7 +35,7 @@ fun OpenDayView(state: DayState) {
         panel = { HowDidItGo() },
         line = {
             when {
-                isOver -> TodayLine(Symbol.PlanDone, "Close the day", "") { pit.page = Page.Close(pit.day) }
+                isOver -> CloseAndMyPlanLines()
                 news != null && newsGoesLast -> NewsSoonLine(news, now)
                 else -> MyPlanLine()
             }
@@ -42,14 +43,30 @@ fun OpenDayView(state: DayState) {
         aside = {
             if (newsGoesLast)
                 Aside("My plan", pit.checkIn.waitingFor ?: "not trading today") { pit.open(Page.Signed(pit.day)) }
-            else WorthKnowing(state, news, now)
+            else WorthKnowing(state, news, now, isOver)
         },
-    ) {
-        Huge(state.left.dollars, if (newsGoesLast) 96 else 156)
+    ) { height ->
+        val isShort = height < 340.dp
+        val isNumberSmaller = newsGoesLast || (stacked && isOver && isShort)
+        Huge(state.left.dollars, if (isNumberSmaller) 96 else 156)
         Words(meaning(state), 24, Modifier.padding(top = 14.dp, bottom = 24.dp))
         val stop = pit.checkIn.stop
         // Until something is lost or made, the ruler would only repeat the number.
-        if (stop != null && state.net != 0 && !stacked) StopRuler(stop.loss, minOf(state.left, stop.loss))
+        val isRulerNeeded = state.net != 0 && !stacked
+        // The second line after New York closes takes the ruler's place on a short phone.
+        val isRoomForRuler = !isOver || !isShort
+        if (stop != null && isRulerNeeded && isRoomForRuler) StopRuler(stop.loss, minOf(state.left, stop.loss))
+    }
+}
+
+/** After New York has closed with trades left, the day can be closed and the plan still opens. */
+@Composable
+private fun CloseAndMyPlanLines() {
+    val pit = LocalPit.current
+    Column {
+        TodayLine(Symbol.PlanDone, "Close the day", "") { pit.page = Page.Close(pit.day) }
+        // What the plan says would fill a small screen in the largest text. It is one tap away.
+        if (stacked) TodayLine(Symbol.Plan, "My plan", "") { pit.open(Page.Signed(pit.day)) } else MyPlanLine()
     }
 }
 
@@ -64,7 +81,7 @@ private fun meaning(state: DayState): List<Phrase> {
 
 /** The one other thing worth knowing now, or nothing. Never two: the number is what this page is for. */
 @Composable
-private fun WorthKnowing(state: DayState, news: Release?, now: Instant) {
+private fun WorthKnowing(state: DayState, news: Release?, now: Instant, isOver: Boolean) {
     val pit = LocalPit.current
     val account = state.account
     val missing = state.missing
@@ -73,8 +90,8 @@ private fun WorthKnowing(state: DayState, news: Release?, now: Instant) {
             Aside("I can’t warn you before ${account.name} fails", "Add its rules") { pit.open(Page.Rules(account.id)) }
         missing != null -> Aside("Why it’s this low", missing)
         news != null -> NewsSoon(news, now)
-        // Last session's advice is for before the first trade.
-        state.count == 0 -> LastNote()
+        // Last session's advice is for before the first trade, while there is still a market to trade.
+        state.count == 0 && !isOver -> LastNote()
     }
 }
 

@@ -50,9 +50,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.FloorPerson
+import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.said
+import com.asheesh8.tradejournal.rules.start
 import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -62,25 +64,56 @@ import kotlinx.coroutines.withContext
 @Composable
 fun FloorView(chats: Boolean) {
     val pit = LocalPit.current
+    val title = if (chats) "Chats" else "Floor"
+    val headline =
+        if (chats) listOf(app("Write to traders"), mine("I follow who follow me back."))
+        else listOf(app("The Floor is where traders"), mine("say what really happened."))
+    FloorGate({ TitleBar(title) }, headline, leave = { pit.show(Tab.today) }) { if (chats) ChatsPage() else FeedPage() }
+}
+
+/**
+ * Shows [page] to a trader who is signed in and has signed the Floor's rules, and the way to both to anyone else.
+ * [headline] says what is behind it.
+ */
+@Composable
+fun FloorGate(top: @Composable () -> Unit, headline: List<Phrase>, leave: () -> Unit, page: @Composable () -> Unit) {
+    val pit = LocalPit.current
     val floor = pit.floor
     // Asked through the journal, which says when someone signs in or out.
-    val open = pit.sync.let { floor.home?.isOpen == true }
-    var signingIn by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(open) { if (open) signingIn = false; floor.enter() }
+    val isOpen = pit.sync.let { floor.home?.isOpen == true }
+    var isSigningIn by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isOpen) {
+        if (isOpen) isSigningIn = false
+        floor.enter()
+    }
     Box(Modifier.fillMaxSize()) {
         val me = floor.me
         when {
-            !open -> if (signingIn) SignInView { signingIn = false } else Door(chats) { signingIn = true }
-            me == null -> Waiting(chats)
-            me.signed < Floor.RULES -> HoldPage(
-                listOf(
-                    app("On the Floor I talk about"), mine("the trade, not the trader."), app("No threats, no hate, no harassment, nothing sexual, no selling."),
-                    app("If I do it anyway,"), mine("it comes down and I’m out."),
-                ), 76f, "Hold to sign", "Sign", "Can’t hold? Tap here to sign", { pit.work { floor.sign() } },
-            ) { TopBar("The Floor") { Small("Cancel") { pit.show(Tab.today) } } }
-            else -> Over { if (chats) ChatsPage() else FeedPage() }
+            !isOpen && isSigningIn -> SignInView { isSigningIn = false }
+            !isOpen -> Door(top, headline) { isSigningIn = true }
+            me == null -> Waiting(top)
+            me.signed < Floor.RULES -> RulesPage(leave)
+            else -> Over(page)
         }
         Trouble()
+    }
+}
+
+/** What everyone signs once before they can read or write. */
+@Composable
+private fun RulesPage(leave: () -> Unit) {
+    val pit = LocalPit.current
+    val rules =
+        listOf(
+            app("On the Floor I talk about"),
+            mine("the trade, not the trader."),
+            app("No threats, no hate, no harassment, nothing sexual, no selling."),
+            app("If I do it anyway,"),
+            mine("it comes down and I’m out."),
+        )
+    val sign = { pit.work { pit.floor.sign() } }
+    HoldPage(rules, 76f, "Hold to sign", "Sign", "Can’t hold? Tap here to sign", sign) {
+        TopBar("The Floor") { Small("Cancel", onClick = leave) }
     }
 }
 
@@ -100,13 +133,17 @@ fun Over(base: @Composable () -> Unit) {
                     is FloorPage.CallOut -> CallOutPage(page.trade, page.name)
                     is FloorPage.Person -> PersonPage(page.id)
                     FloorPage.People -> PeoplePage()
-                    FloorPage.Blocked -> BlockedPage()
-                    FloorPage.Edit -> EditPage()
+                    FloorPage.Edit -> EditMyPage()
+                    FloorPage.MyPosts -> MyPostsPage()
                     is FloorPage.Chat -> ChatView(page.id)
                     FloorPage.NewChat -> NewChatPage()
                     FloorPage.Write -> WritePage(stop)
                     is FloorPage.Share -> SharePage(page.trade)
                     is FloorPage.Report -> ReportPage(page.what)
+                    is FloorPage.Request -> FeatureRequestPage(page.id)
+                    FloorPage.AskForFeature -> AskForFeaturePage()
+                    is FloorPage.ResourceLinks -> ResourceLinksPage(page.person, page.name)
+                    FloorPage.AddResourceLink -> AddResourceLinkPage()
                 }
             }
         }
@@ -134,22 +171,26 @@ fun Trouble() {
 
 /** Before signing in. */
 @Composable
-private fun Door(chats: Boolean, signIn: () -> Unit) = Screen({ TitleBar(if (chats) "Chats" else "Floor") }, { Button("Sign in", onClick = signIn) }) {
-    val name = LocalPlatform.current.appName
-    Scrolling(22) {
-        Words(if (chats) listOf(app("Write to traders"), mine("I follow who follow me back.")) else listOf(app("The Floor is where traders"), mine("say what really happened.")), 50)
-        Words(listOf(app("It needs my $name account, the same one as the website. My journal works without it.")), 22)
-        Words(listOf(app("Signing in also keeps a copy of my journal in that account."), mine("Nobody on the Floor sees a trade until I share it.")), 22)
+private fun Door(top: @Composable () -> Unit, headline: List<Phrase>, signIn: () -> Unit) =
+    Screen(top, { Button("Sign in", onClick = signIn) }) {
+        val name = LocalPlatform.current.appName
+        val needs = "It needs my $name account, the same one as the website. My journal works without it."
+        val copy = "Signing in also keeps a copy of my journal in that account."
+        Scrolling(22) {
+            Words(headline, 50)
+            Words(listOf(app(needs)), 22)
+            Words(listOf(app(copy), mine("Nobody on the Floor sees a trade until I share it.")), 22)
+        }
     }
-}
 
 @Composable
-private fun Waiting(chats: Boolean) {
+private fun Waiting(top: @Composable () -> Unit) {
     val pit = LocalPit.current
-    Screen({ TitleBar(if (chats) "Chats" else "Floor") }) {
+    Screen(top) {
         Ground {
             if (pit.floor.away) Block {
-                Words(listOf(mine("I can’t reach the Floor."), app("My journal still works.")), 18, Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp))
+                val edges = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)
+                Words(listOf(mine("I can’t reach the Floor."), app("My journal still works.")), 18, edges)
                 Foot("Try again") { pit.work { pit.floor.enter() } }
             }
         }

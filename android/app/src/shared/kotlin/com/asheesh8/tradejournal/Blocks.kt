@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.asheesh8.tradejournal.rules.start
 import kotlin.math.floor
 
 // The pieces every screen is made of. A page opens with its name. Facts sit in blocks, a small label over a value.
@@ -98,14 +99,6 @@ fun SettingsButton(open: () -> Unit) = Tap(open, says = "Settings", align = Alig
 fun MoreButton(open: () -> Unit, says: String = "More") = Tap(open, says = says, align = Alignment.CenterEnd) { Dots() }
 @Composable
 private fun Dots() = Sign(20.dp, 4.dp) { ink, _ -> for (i in 0..2) drawRect(ink, Offset(i * 8.dp.toPx(), 0f), Size(4.dp.toPx(), 4.dp.toPx())) }
-/** Nobody is signed in, so there is no photo. */
-@Composable
-private fun Nobody() = Sign(36.dp, 36.dp) { ink, line ->
-    drawRect(ink, Offset(line.width / 2, line.width / 2), Size(size.width - line.width, size.height - line.width), style = line)
-    drawCircle(ink, size.width * 0.15f, Offset(center.x, size.height * 0.38f), style = line)
-    drawPath(Path().apply { moveTo(size.width * 0.24f, size.height * 0.84f); quadraticBezierTo(center.x, size.height * 0.44f, size.width * 0.76f, size.height * 0.84f) }, ink, style = line)
-}
-
 // The top of a page
 
 /** The top of each of the tabs: its name, and my photo, which opens my page. */
@@ -115,7 +108,7 @@ fun TitleBar(title: String, beside: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().page(18.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
         Title(title, null, Modifier.weight(1f))
         beside()
-        Tap({ pit.open(Page.Me) }, says = "My page", align = Alignment.CenterEnd) { pit.floor.me?.let { Photo(it.name, it.photo, 36.dp) } ?: Nobody() }
+        Tap({ pit.open(Page.Me) }, says = "My page", align = Alignment.CenterEnd) { pit.floor.me?.let { Photo(it.name, it.photo, 36.dp) } ?: Picture(Symbol.Person, 32.dp) }
     }
 }
 @Composable

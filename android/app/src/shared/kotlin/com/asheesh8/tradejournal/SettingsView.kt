@@ -18,21 +18,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.CheckIn
+import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.Critique
 import com.asheesh8.tradejournal.rules.Habit
 import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.rules.PitBoss
+import com.asheesh8.tradejournal.rules.Plan
 import com.asheesh8.tradejournal.rules.Strategy
-import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.TestTrade
 import com.asheesh8.tradejournal.rules.WriteUp
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.start
+import kotlin.math.floor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** Addresses nobody has decided yet. A row appears once its address is filled in, so no button goes nowhere. */
-private object Links {
+object Links {
     /** Google Play needs a privacy policy link inside the app before it can be tested in public. */
     val privacy: String? = null
     /** Where a trader can write to the app's makers, such as a mailto link. */
@@ -46,24 +50,47 @@ fun Page(title: String, panel: @Composable ColumnScope.() -> Unit = {}, blocks: 
 @Composable
 fun SettingsView() {
     val pit = LocalPit.current
-    val platform = LocalPlatform.current
     val sync = pit.sync
     Page("Settings") {
         Block {
             val habit = pit.store.habit?.title ?: "Off"
             Detail("Extra check-in question", habit, first = true, symbol = Symbol.Dumbbell) { pit.open(Page.HabitChoice) }
+            val rules = sync.website.rules
+            if (rules.isNotEmpty()) Detail("My rules", "${rules.size}", symbol = Symbol.Plan) { pit.open(Page.Pinned) }
             if (sync.server != null) Detail("Pit Boss", symbol = Symbol.PitBoss) { pit.open(Page.BossSettings) }
         }
         Block {
-            val offered = sync.server != null
-            if (offered) Detail("My ${platform.appName} account", if (sync.isOn) "Signed in" else if (sync.trouble == Sync.Trouble.SignedOut) "Signed out" else "Off", first = true, symbol = Symbol.Person) { pit.open(Page.ThePitAccount) }
-            if (sync.website.rules.isNotEmpty()) Detail("My rules", "${sync.website.rules.size}", first = !offered, symbol = Symbol.Book) { pit.open(Page.Pinned) }
-            Detail("My data", if (sync.isOn) "Here and in my account" else "On this phone", first = !offered && sync.website.rules.isEmpty(), symbol = Symbol.Shield) { pit.open(Page.About) }
+            Detail("My account and data", first = true, symbol = Symbol.Person) { pit.open(Page.AccountAndData) }
+            if (Links.privacy != null || Links.contact != null)
+                Detail("Privacy and help", symbol = Symbol.Shield) { pit.open(Page.PrivacyAndHelp) }
+            Detail("News and sessions", symbol = Symbol.Clock) { pit.open(Page.News) }
+            Detail("Learn to journal", symbol = Symbol.School) { pit.open(Page.Learn) }
+            if (pit.floor.home != null)
+                Detail("Community Needs", symbol = Symbol.Idea) { pit.open(Page.CommunityNeeds) }
         }
-        Block { Detail("Learn to journal", first = true, symbol = Symbol.School) { pit.open(Page.Learn) } }
-        if (Links.privacy != null || Links.contact != null) Block {
-            Links.privacy?.let { link -> Detail("Privacy", first = true, symbol = Symbol.Shield) { platform.open(link) } }
-            Links.contact?.let { link -> Detail("Write to ${platform.appName}", first = Links.privacy == null, symbol = Symbol.Reply) { platform.open(link) } }
+        if (sync.isOn) SignOutBlock()
+    }
+}
+
+/** No chevron, because it does something instead of opening something. */
+@Composable
+private fun SignOutBlock() {
+    val pit = LocalPit.current
+    var isLeaving by remember { mutableStateOf(false) }
+    val signOut = {
+        isLeaving = true
+        pit.work {
+            pit.sync.signOut()
+            isLeaving = false
+        }
+    }
+    Block {
+        Tap(signOut, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !isLeaving) {
+            val edges = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            Row(edges, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                Picture(Symbol.Leave)
+                Label("Sign out", 18, weight = Regular)
+            }
         }
     }
 }
@@ -122,6 +149,7 @@ fun LearnView() {
 
 @Serializable private data class Copy(
     val checkIns: List<CheckIn>,
+    val whyITrade: String?,
     val book: Ledger.Book,
     val strategies: List<Strategy>,
     val tests: List<TestTrade>,
@@ -131,7 +159,7 @@ fun LearnView() {
 
 private fun writeCopy(pit: Pit): String {
     val playbook = pit.playbook.book
-    val copy = Copy(pit.store.signed, pit.ledger.book, playbook.strategies, playbook.tests, playbook.writeUps, pit.boss.critiques)
+    val copy = Copy(pit.store.signed, pit.store.why, pit.ledger.book, playbook.strategies, playbook.tests, playbook.writeUps, pit.boss.critiques)
     return readable.encodeToString(Copy.serializer(), copy)
 }
 

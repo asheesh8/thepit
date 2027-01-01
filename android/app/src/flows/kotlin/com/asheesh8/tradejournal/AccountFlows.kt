@@ -7,7 +7,7 @@ import org.junit.Test
 abstract class AccountFlows {
     protected abstract fun on(largeText: Boolean = false, play: Stage.() -> Unit)
 
-    private fun Stage.toTheAccount(state: String) { tap("My page"); tap("Settings"); tap("My ThePit account, $state") }
+    private fun Stage.toTheAccount(state: String) { tap("My page"); tap("Settings"); tap("My account and data"); tap("My ThePit account, $state") }
 
     @Test fun signingIn() = on {
         launch("-demo", "-signed", "-server")
@@ -19,9 +19,9 @@ abstract class AccountFlows {
         write("correct", into = "Password"); tap("Sign in")
         says("Signed in as"); says("Last sent"); shot("83-account-on")
         tap("Send my check-ins too"); says("My check-ins go too"); shot("84-check-ins-too")
-        goBack(); tap("My rules, 2"); says("first five minutes"); shot("85-rules")
-        goBack(); tap("My data, Here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("86-delete-both")
-        tap("Cancel"); goBack(); goBack(); goBack()
+        goBack(); goBack(); tap("My rules, 2"); says("first five minutes"); shot("85-rules")
+        goBack(); tap("My account and data"); tap("My data, Here and in my account"); tap("Delete everything"); says("from my ThePit account"); shot("86-delete-both")
+        tap("Cancel"); goBack(); goBack(); goBack(); goBack()
         // What was written on the website is in the log, and the day's stop hasn't moved.
         tab("Journal"); says("From the website"); shot("87-journal")
         tap("−$400. Long NQ. From the website."); says("Written on the website"); shot("88-website-trade")
@@ -58,7 +58,7 @@ abstract class AccountFlows {
     /** Without a server the app says nothing about accounts. */
     @Test fun switchedOff() = on {
         launch("-demo", "-signed")
-        tap("My page"); tap("Settings"); offers("My data, On this phone")
+        tap("My page"); tap("Settings"); tap("My account and data"); offers("My data, On this phone")
         check(!sees("My ThePit account, Off"), "The account shows without a server")
     }
 

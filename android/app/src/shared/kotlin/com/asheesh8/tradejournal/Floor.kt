@@ -31,19 +31,28 @@ sealed interface FloorPage {
     data class CallOut(val trade: String, val name: String) : FloorPage
     data class Person(val id: String) : FloorPage
     data object People : FloorPage
-    data object Blocked : FloorPage
     /** Changing what others see of this trader. */
     data object Edit : FloorPage
+    /** What this trader shared, the way it stands in the feed. */
+    data object MyPosts : FloorPage
     data class Chat(val id: String) : FloorPage
     data object NewChat : FloorPage
     data object Write : FloorPage
     data class Share(val trade: String) : FloorPage
     data class Report(val what: Reported) : FloorPage
+    data class Request(val id: String) : FloorPage
+    data object AskForFeature : FloorPage
+    /** Why somebody trades, and what shaped how. */
+    data class ResourceLinks(val person: String, val name: String) : FloorPage
+    data object AddResourceLink : FloorPage
 }
 
 /** What the Floor shows, and where on it the trader is. [kept] remembers which chats were read. */
 class Floor(val home: FloorHome?, private val kept: File) {
     enum class Scope { Everyone, Following }
+
+    val communityNeeds = CommunityNeeds(home?.communityNeeds)
+    val profileDetails = ProfileDetailsStore(home?.profileDetails)
 
     /** One page on top of the feed. [lifted] is what was tapped and [from] where on the screen it was, so the page can start from there. */
     class Stop(val page: FloorPage, val lifted: Any? = null, val from: Float? = null, /** Where the panel began on the page before. */ val panel: Float? = null) {
@@ -101,7 +110,10 @@ class Floor(val home: FloorHome?, private val kept: File) {
         is FloorPage.Person -> people[page.id] ?: "Back"
         is FloorPage.Chat -> chats?.firstOrNull { it.id == page.id }?.name ?: "Chat"
         FloorPage.People -> "Find someone"
-        FloorPage.Blocked -> "People I blocked"
+        FloorPage.Edit -> "Edit my page"
+        FloorPage.MyPosts -> "My posts"
+        is FloorPage.Request -> "This request"
+        is FloorPage.ResourceLinks -> if (page.person == me?.id) "What shaped me" else "What shaped ${page.name}"
         else -> "Back"
     }
     /** Names of the people whose pages were opened. */
@@ -124,7 +136,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
         } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) { away = me == null }
     }
 
-    private fun forget() { me = null; items.clear(); lists.clear(); finished.clear(); chats = null; path.clear(); away = false }
+    private fun forget() { me = null; items.clear(); lists.clear(); finished.clear(); chats = null; path.clear(); away = false; communityNeeds.forget(); profileDetails.forget() }
 
     suspend fun sign() { if (attempt { home?.sign(RULES) }) me = me?.copy(signed = RULES) }
 
@@ -234,6 +246,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
             is Server.Failure.Broken -> when (failure.status) {
                 404 -> "That isn’t there any more."
                 409 -> "Someone already has that name."
+                412 -> "That’s as many as fit. Take one down first."
                 422 -> "There’s a word in that we don’t allow here."
                 423 -> "You can’t post on the Floor any more."
                 429 -> "That was a lot at once. Wait a minute, then try again."
@@ -250,4 +263,15 @@ suspend fun Floor.follow(person: FloorPerson, change: ((List<FloorPerson>) -> Li
     fun set(on: Boolean) = change { people -> people.map { if (it.id == person.id) it.copy(following = on) else it } }
     set(!person.following)
     if (!attempt { home?.follow(person.id, !person.following) }) set(person.following)
+}
+
+/** Runs something nobody asked for, so nothing is said when it fails. The page is whole without it. */
+suspend fun tryQuietly(work: suspend () -> Unit) {
+    try {
+        work()
+    } catch (stopped: CancellationException) {
+        throw stopped
+    } catch (_: Exception) {
+        // The next visit asks again.
+    }
 }

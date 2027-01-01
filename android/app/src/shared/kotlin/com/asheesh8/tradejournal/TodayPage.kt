@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -43,19 +44,21 @@ fun TodayPage(
     line: @Composable () -> Unit = {},
     /** Small words that stand just above that line. */
     aside: @Composable () -> Unit = {},
-    main: @Composable ColumnScope.() -> Unit,
+    /** The large thing, told how much height there is, so that it can leave something out instead of scrolling. */
+    main: @Composable ColumnScope.(height: Dp) -> Unit,
 ) {
     val day = LocalPit.current.day
     Screen(top = { TitleBar(day.name) }, panel = panel) {
         Column {
             BoxWithConstraints(Modifier.weight(1f)) {
+                val height = maxHeight
                 // On a small phone the space above goes before anything has to scroll.
                 val spaceAbove = ((maxHeight - 300.dp) * 0.4f).coerceIn(6.dp, 150.dp)
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).page(20.dp),
                     Arrangement.SpaceBetween,
                 ) {
-                    Column(Modifier.padding(top = spaceAbove, bottom = 16.dp), content = main)
+                    Column(Modifier.padding(top = spaceAbove, bottom = 16.dp)) { main(height) }
                     aside()
                 }
             }

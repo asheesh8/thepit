@@ -28,7 +28,7 @@ compose up -d >/dev/null 2>&1
 wait_for localhost:54322/auth/v1/health 200
 wait_for localhost:54321/storage/v1/status 200
 sql -U postgres < "${SCHEMA:-$root/docs/supabase/schema.sql}"
-for file in function-quotas iphone-journal floor; do sql -U postgres < "$root/docs/supabase/$file.sql"; done
+for file in function-quotas community-needs iphone-journal floor floor-extras; do sql -U postgres < "$root/docs/supabase/$file.sql"; done
 wait_for localhost:54321/rest/v1/ 200
 wait_for localhost:54321/functions/v1/sign-in 405
 wait_for localhost:54321/functions/v1/delete-account 405

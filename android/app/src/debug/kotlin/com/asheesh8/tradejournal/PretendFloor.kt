@@ -32,7 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The Floor with made-up people, for trying the app out and for tests. Nothing leaves the phone. */
-class PretendFloor(private val ledger: Ledger, private val kept: File, signed: Boolean = false, alone: Boolean = false) : FloorHome {
+class PretendFloor(private val ledger: Ledger, private val kept: File, signed: Boolean = false, alone: Boolean = false, isOwner: Boolean = false) : FloorHome {
     private val scope = MainScope()
     private var mine = FloorMe(new(), "me_trading", markets = listOf("futures"), signed = if (signed || kept.exists()) Floor.RULES else 0)
     private val items = mutableListOf<FloorItem>()
@@ -42,6 +42,8 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
     private val lines = mutableMapOf<String, List<FloorMessage>>()
     private val pictures = mutableMapOf<String, ByteArray>()
 
+    override val communityNeeds = PretendCommunityNeeds(mine.id, isOwner)
+    override val profileDetails = PretendProfileDetails(mine.id)
     override val isOpen get() = true
     override val isPretend get() = true
 
@@ -100,7 +102,7 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
         return id
     }
     private fun hidden(id: String) = who.any { it.id == id && it.blocked }
-    private fun check(words: String) { if ("kys" in words.lowercase()) throw Server.Failure.Broken(422) }
+    private fun check(words: String) = refuseRudeWords(words)
     private fun keep(picture: ByteArray) = "kept/${new()}".also { pictures[it] = picture }
 
     override suspend fun me() = mine
@@ -149,6 +151,8 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
     override suspend fun block(id: String, on: Boolean) = person(id) { if (on) it.copy(blocked = true, following = false, followsMe = false) else it.copy(blocked = false) }
     override suspend fun report(what: Reported, reason: ReportReason) {
         items.removeAll { it.id == what.id }
+        communityNeeds.hide(what.id)
+        profileDetails.hide(what.id)
         for (id in said.keys.toList()) { said[id] = said[id].orEmpty().filter { it.id != what.id }; count(id) }
         for (id in lines.keys.toList()) lines[id] = lines[id].orEmpty().filter { it.id != what.id }
     }

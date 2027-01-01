@@ -126,6 +126,14 @@ sealed interface Page {
     @Serializable data object HabitChoice : Page
     @Serializable data object Learn : Page
     @Serializable data object About : Page
+    /** What is kept about the trader: their ThePit account, and what is on this phone. */
+    @Serializable data object AccountAndData : Page
+    @Serializable data object PrivacyAndHelp : Page
+    @Serializable data object BlockedPeople : Page
+    @Serializable data object CommunityNeeds : Page
+    /** Why this trader trades, in their own words. */
+    @Serializable data object WhyITrade : Page
+    @Serializable data object Badges : Page
     @Serializable data object ThePitAccount : Page
     @Serializable data object Pinned : Page
     @Serializable data class WebsiteTrade(val id: String) : Page
@@ -168,7 +176,7 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     fun open(page: Page) { under = under + now; now = page }
     fun back() { now = under.lastOrNull() ?: Page.Tabs; under = under.dropLast(1) }
     /** What the page behind this one is called. */
-    val behind: String get() = if (under.size <= 1 && now is Page.PersonStrategies) (now as Page.PersonStrategies).name else when (val page = under.lastOrNull() ?: Page.Tabs) {
+    val behind: String get() = if (now is Page.PersonStrategies) (now as Page.PersonStrategies).name else when (val page = under.lastOrNull() ?: Page.Tabs) {
         is Page.Day -> page.day.name
         is Page.DayTrades -> "${ledger.trades(page.day).size.of("trade")}"
         is Page.Signed -> "My plan"
@@ -181,6 +189,7 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         is Page.TheWeek -> "The week"
         Page.Me -> "My page"
         Page.Settings -> "Settings"
+        Page.AccountAndData -> "My account and data"
         is Page.OneStrategy -> playbook.findStrategy(page.id)?.name ?: "Strategy"
         is Page.RestOfStrategy -> "The rest of it"
         is Page.StrategyRecord -> "Trades and tests"

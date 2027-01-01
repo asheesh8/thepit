@@ -39,7 +39,7 @@ val HOLD_HEIGHT = 76.dp
 @Composable
 fun HoldPage(
     phrases: List<Phrase>, largest: Float, label: String, says: String, instead: String, done: () -> Unit,
-    change: ((Step) -> Unit)? = null, alwaysInstead: Boolean = false, top: @Composable ColumnScope.() -> Unit,
+    change: ((Step) -> Unit)? = null, alwaysInstead: Boolean = false, /** One small line over the sentence, when there is room for both. */ above: (@Composable () -> Unit)? = null, top: @Composable ColumnScope.() -> Unit,
 ) {
     val still = LocalPlatform.current.still
     val feel = LocalHapticFeedback.current
@@ -54,7 +54,7 @@ fun HoldPage(
     Column(Modifier.fillMaxSize().background(LocalLook.current.paper)) {
         Column(Modifier.fillMaxWidth().weight(1f).belowClock()) {
             top()
-            SentenceView(phrases, largest, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp), scrolls = true, change = change)
+            SentenceUnder(above, phrases, largest, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp), change)
             // For anyone who can't hold.
             if (letGo || alwaysInstead) Tap(::finish, Modifier.fillMaxWidth(), align = Alignment.Center) { Short(instead, 17, Modifier.page()) }
         }

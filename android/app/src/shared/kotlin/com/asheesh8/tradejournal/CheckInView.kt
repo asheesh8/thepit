@@ -32,13 +32,14 @@ import com.asheesh8.tradejournal.rules.Mood
 import com.asheesh8.tradejournal.rules.Own
 import com.asheesh8.tradejournal.rules.Promise
 import com.asheesh8.tradejournal.rules.Push
-import com.asheesh8.tradejournal.rules.Setup
 import com.asheesh8.tradejournal.rules.Sleep
 import com.asheesh8.tradejournal.rules.Step
 import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.dollars
+import com.asheesh8.tradejournal.rules.question
 import com.asheesh8.tradejournal.rules.sentence
+import com.asheesh8.tradejournal.rules.start
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
@@ -110,7 +111,7 @@ fun CheckInView(note: String?) {
 
     if (checkIn.signedAt != null) { Signed(checkIn, pit::leaveCheckIn); return }
     if (step == null && !at.choosing) {
-        HoldPage(checkIn.sentence(paragraphs = true), 42f, "Hold to sign", "Sign", "Can’t hold? Tap here to sign", ::sign, { change(it) }, alwaysInstead = true) {
+        HoldPage(checkIn.sentence(paragraphs = true), 42f, "Hold to sign", "Sign", "Can’t hold? Tap here to sign", ::sign, { change(it) }, alwaysInstead = true, above = lineWithWhy()) {
             TopBar(checkIn.day.name) { Small("Change something") { at = at.copy(choosing = true) } }
         }
         return
@@ -212,7 +213,7 @@ private fun Signed(checkIn: CheckIn, done: () -> Unit) {
     val look = LocalLook.current
     Column(Modifier.fillMaxSize().background(look.paper).belowClock()) {
         TopBar("Signed ${checkIn.day.name}, ${LocalPlatform.current.time(checkIn.signedAt!!)}")
-        SentenceView(checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp + 48.dp), scrolls = true)
+        SentenceUnder(lineWithWhy(), checkIn.sentence(paragraphs = true), 42f, Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(top = 6.dp, bottom = 8.dp + 48.dp))
         // The same height as the panel they held, so nothing moves and the words stay where they were signed.
         On(look.onPanel) {
             Column(Modifier.fillMaxWidth().background(look.panel).padding(bottom = bottomSpace()).heightIn(min = HOLD_HEIGHT)) {
