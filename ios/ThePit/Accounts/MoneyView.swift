@@ -85,10 +85,10 @@ private struct MoneyRow: View {
         let isFee = item.kind == .fee
         let what = isFee ? "Fee" : "Payout"
         Button(action: remove) {
-            TradeRowParts(
-                result: (isFee ? -item.amount : item.amount).signedDollars,
-                what: item.account.isEmpty ? what : item.account,
-                aside: item.account.isEmpty ? item.day.short : "\(what), \(item.day.short)"
+            ResultRow(
+                name: item.account.isEmpty ? what : item.account,
+                note: item.account.isEmpty ? item.day.short : "\(what), \(item.day.short)",
+                result: (isFee ? -item.amount : item.amount).signedDollars
             )
         }
         .buttonStyle(Pressed())

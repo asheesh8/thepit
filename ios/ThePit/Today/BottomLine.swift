@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The one line above the panel on Today, which opens something.
 struct BottomLine: View {
+    var symbol: Symbol?
     var name: String?
     let words: String
     let open: () -> Void
@@ -10,6 +11,7 @@ struct BottomLine: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
+                if let symbol { SymbolPicture(symbol: symbol, size: 20, grows: true) }
                 let layout = textSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                     : AnyLayout(HStackLayout(spacing: 10))

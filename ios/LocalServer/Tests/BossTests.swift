@@ -164,4 +164,18 @@ import Testing
         desk.reopen()
         #expect(desk.boss.critique(of: trade)?.paragraphs.count == 2)
     }
+
+    @Test func aHelpPageOpensWithItsFirstSentence() {
+        func split(_ text: String) -> [String?] {
+            let words = PitBoss.Critique(words: "x", text: text, answeredAt: .now).openingAndRest
+            return [words.opening, words.rest]
+        }
+        #expect(split("This matters more. You aren’t alone.\n\nTalk to someone.")
+            == ["This matters more.", "You aren’t alone.\n\nTalk to someone."])
+        #expect(split("You lost $1.5k today! Rest.") == ["You lost $1.5k today!", "Rest."])
+        #expect(split("Rest now") == ["Rest now", ""])
+        #expect(split("Please rest\nTalk to someone.") == ["Please rest", "Talk to someone."])
+        let long = String(repeating: "on and ", count: 20) + "on. Rest."
+        #expect(split(long) == [nil, long])
+    }
 }

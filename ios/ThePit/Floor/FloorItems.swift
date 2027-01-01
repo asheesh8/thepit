@@ -42,8 +42,6 @@ struct FloorItem: Codable, Identifiable, Equatable {
     /// This trader gave props.
     var mine = false
     var replies = 0
-    /// How their last ten shared trades went with their plan, oldest first: 1 in it, 0 not.
-    var marks: String?
 
     var ref: Ref { Ref(kind: kind, id: id) }
     var chart: URL? { Pictures.url(picture) }
@@ -174,8 +172,6 @@ struct FloorPerson: Codable, Identifiable, Equatable {
     /// Shared trades that were in the plan, out of those where the trader said.
     var planned: Int?
     var judged: Int?
-    /// Their newest shared trades, oldest first: 1 in the plan, 0 not.
-    var marks: String?
 
     /// Only people who follow each other can write to each other.
     var canWrite: Bool { following && followsMe && !blocked }

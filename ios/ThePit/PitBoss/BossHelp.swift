@@ -6,7 +6,7 @@ struct BossHelp: View {
     var body: some View {
         BlockTitle(title: "Free, day and night, in the US")
         Block {
-            HelpLine(name: "988", number: "988", when: "If I’m thinking about hurting myself")
+            HelpLine(name: "988", number: "988", when: "If you’re thinking about hurting yourself")
             Hair()
             HelpLine(
                 name: "1-800-MY-RESET",

@@ -21,7 +21,7 @@ struct AccountsView: View {
                             }
                         }
                     }
-                    Block { BlockRow(name: "Fees and payouts") { pit.page = .money } }
+                    Block { BlockRow(name: "Fees and payouts", symbol: .fees) { pit.page = .money } }
                     if let removed = pit.ledger.returnableAccount {
                         Plain(label: "Bring back \(removed.name)") { pit.ledger.bringBackAccount() }
                     }
@@ -53,6 +53,12 @@ extension PropAccount {
         return 1 - used(on: day)
     }
 
+    /// "50K" for the tile. A funded account can start at $0, so then it is read from the name, if it is there.
+    var sizeLabel: String? {
+        if start >= 1_000 { return AccountTile.shortSize(start) }
+        return name.firstMatch(of: #/\d+K/#).map { String($0.output) }
+    }
+
     /// The big words: dollars, or that it has failed.
     func headline(_ day: TradingDay) -> String {
         if failed { return "Failed" }
@@ -78,7 +84,8 @@ private struct WhatIsLeft: View {
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
+                HStack(spacing: 12) {
+                    if let size = account.sizeLabel { AccountTile(label: size) }
                     Text(account.name).font(.pitButton(17)).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 12)
                     Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)

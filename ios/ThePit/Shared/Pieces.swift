@@ -168,6 +168,10 @@ struct BlockRow: View {
     /// The name over what it says, for words. Otherwise the value stands at the right.
     enum Style { case over, beside }
     let name: String
+    /// A small outline in front of the name, as in Settings. Give it to every row of a block or to none.
+    var symbol: Symbol?
+    /// Stands in the arrow's place when the row does something instead of opening a page, such as calling a helpline.
+    var endSymbol: Symbol?
     var value = ""
     /// The value is the thing to notice, so it is bold ink. Only beside the name; over it, it always is.
     var strong = false
@@ -187,6 +191,9 @@ struct BlockRow: View {
 
     private var row: some View {
         HStack(spacing: 10) {
+            if let symbol {
+                SymbolPicture(symbol: symbol, size: 20, grows: true).frame(minWidth: 28, alignment: .leading)
+            }
             if style == .over {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.pitLabel(13)).foregroundStyle(Color.soft)
@@ -200,7 +207,11 @@ struct BlockRow: View {
                     if !value.isEmpty { Text(value).font(strong ? .pitButton(17) : .pitLabel(17)).foregroundStyle(strong ? Color.ink : .soft) }
                 }
             }
-            if action != nil || opens { Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true) }
+            if let endSymbol {
+                SymbolPicture(symbol: endSymbol, size: 20, grows: true)
+            } else if action != nil || opens {
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
+            }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -234,18 +245,22 @@ struct BottomAction: View {
 /// A button on the panel of an opened page. Put a filled one first and at most one outlined one beside it, in an HStack.
 struct PanelButton: View {
     let label: String
+    var symbol: Symbol?
     var filled = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(label).font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .foregroundStyle(filled ? Color.buttonInk : .panelInk)
-                .background(filled ? Color.button : .clear)
-                .overlay { if !filled { Rectangle().strokeBorder(Color.panelInk, lineWidth: 1.5) } }
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                if let symbol { SymbolPicture(symbol: symbol, size: 19, grows: true) }
+                Text(label).font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .foregroundStyle(filled ? Color.buttonInk : .panelInk)
+            .background(filled ? Color.button : .clear)
+            .overlay { if !filled { Rectangle().strokeBorder(Color.panelInk, lineWidth: 1.5) } }
+            .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
     }

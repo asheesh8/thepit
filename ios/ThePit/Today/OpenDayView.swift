@@ -112,7 +112,7 @@ struct OpenDayView: View {
         if pit.day.newYorkHasClosed() {
             BottomLine(words: "Close the day") { pit.page = .close(pit.day) }
         } else {
-            BottomLine(name: "My plan", words: pit.checkIn.waitingFor ?? "") { pit.page = .plan }
+            BottomLine(symbol: .plan, name: "My plan", words: pit.checkIn.waitingFor ?? "") { pit.page = .plan }
         }
     }
 

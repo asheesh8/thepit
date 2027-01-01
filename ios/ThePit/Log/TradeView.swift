@@ -35,7 +35,10 @@ struct TradeView: View {
                 VStack(spacing: 12) {
                     whatHappened(trade)
                     Block {
-                        BlockRow(name: trade.note.isEmpty ? "Note, chart and more" : "Account, chart and more") {
+                        BlockRow(
+                            name: trade.note.isEmpty ? "Note, chart and more" : "Account, chart and more",
+                            symbol: .chart
+                        ) {
                             pit.page = .moreOfTrade(id)
                         }
                     }
@@ -55,7 +58,7 @@ struct TradeView: View {
 
     @ViewBuilder private var shareButton: some View {
         if pit.floor.home != nil {
-            PanelButton(label: "Share it", filled: false) {
+            PanelButton(label: "Share it", symbol: .share, filled: false) {
                 pit.show(.floor)
                 pit.floor.path = [.init(.share(id))]
             }
@@ -65,10 +68,12 @@ struct TradeView: View {
 
     private func whatHappened(_ trade: Trade) -> some View {
         Block {
-            HStack(alignment: .firstTextBaseline) {
-                Text(trade.name).font(.pitButton(17))
-                Spacer(minLength: 12)
-                Text(trade.time(today: pit.day)).font(.pitLabel(15)).foregroundStyle(Color.soft)
+            HStack(spacing: 12) {
+                MarketTile(market: trade.market)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(trade.name).font(.pitButton(18))
+                    Text(trade.time(today: pit.day)).font(.pitLabel(15)).foregroundStyle(Color.soft)
+                }
             }
             .padding(.horizontal, 14).padding(.top, 14)
             BigNumber(text: trade.result.signedDollars, size: 104, width: max(width - 20, 100))

@@ -19,7 +19,7 @@ struct BossButton: View {
 
     var body: some View {
         if canAsk {
-            PanelButton(label: label) { pit.page = .boss(subject) }.padding(.bottom, 8)
+            PanelButton(label: label, symbol: .pitBoss) { pit.page = .boss(subject) }.padding(.bottom, 8)
         }
     }
 }
@@ -62,7 +62,7 @@ struct BossView: View {
             critique: critique,
             backTo: backTo,
             isNew: hasNewAnswer,
-            isOutOfDate: words.spoken != critique.words,
+            changedNote: changedNote(since: critique),
             back: goBack,
             askAgain: { isAskingAgain = true },
             forget: {
@@ -113,6 +113,11 @@ struct BossView: View {
     }
 
     // MARK: Words
+
+    private func changedNote(since critique: PitBoss.Critique) -> String? {
+        guard words.spoken != critique.words else { return nil }
+        return "I’ve changed this \(subject.kind) since Pit Boss read it."
+    }
 
     private var backTo: String {
         switch subject {

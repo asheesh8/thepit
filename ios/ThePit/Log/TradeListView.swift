@@ -86,18 +86,19 @@ struct TradeListView: View {
     }
 }
 
-/// One trade in a block: the result, which way, and the reason when it wasn't in the plan.
+/// One trade in a block: its market, which way, the reason when it wasn't in the plan, and the result.
 struct TradeRow: View {
     let trade: Trade
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
-            TradeRowParts(
-                result: trade.result.signedDollars,
-                what: "\(trade.side.rawValue.capitalized) \(trade.market)",
-                aside: trade.inPlan ? nil : trade.tag?.label ?? "not in my plan",
-                warns: true
+            ResultRow(
+                market: trade.market,
+                name: trade.name,
+                note: trade.inPlan ? "In my plan" : (trade.tag?.label ?? "not in my plan").capitalizedFirst,
+                warns: !trade.inPlan,
+                result: trade.result.signedDollars
             )
         }
         .buttonStyle(Pressed())
@@ -107,35 +108,36 @@ struct TradeRow: View {
     }
 }
 
-/// How a trade's row is laid out. One under the other at the largest text sizes.
-struct TradeRowParts: View {
-    let result: String
-    let what: String
-    var aside: String?
+/// How a row with a dollar amount is laid out. The amount goes under the words at the largest text sizes.
+struct ResultRow: View {
+    /// Shows this market's tile. Leave it out for a fee or a payout.
+    var market: String?
+    let name: String
+    let note: String
     var warns = false
+    let result: String
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let isLarge = textSize.isAccessibilitySize
         let layout = isLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(spacing: 0))
-        HStack(spacing: 10) {
+            : AnyLayout(HStackLayout(spacing: 12))
+        HStack(spacing: 12) {
+            if let market { MarketTile(market: market) }
             layout {
-                Text(result).font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(width: isLarge ? nil : 100, alignment: .leading)
-                Text(what).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let aside {
-                    Text(aside).font(.pitLabel(16)).foregroundStyle(warns ? Color.mark : .soft)
-                        .lineLimit(2).multilineTextAlignment(isLarge ? .leading : .trailing)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).font(.pitButton(18)).lineLimit(isLarge ? 2 : 1).minimumScaleFactor(0.8)
+                    Text(note).font(.pitLabel(15)).foregroundStyle(warns ? Color.mark : .soft)
                 }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(result).font(.pitButton(20)).tracking(-0.3).lineLimit(1).minimumScaleFactor(0.7)
             }
-            Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).accessibilityHidden(true)
         }
         .foregroundStyle(Color.ink)
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .frame(minHeight: 54)
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .frame(minHeight: 62)
         .contentShape(Rectangle())
     }
 }

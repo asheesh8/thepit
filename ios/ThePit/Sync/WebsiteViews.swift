@@ -18,7 +18,12 @@ struct WebsiteRow: View {
 
     var body: some View {
         Button(action: open) {
-            TradeRowParts(result: entry.amount, what: entry.what, aside: "website")
+            ResultRow(
+                market: entry.symbol.isEmpty ? nil : entry.symbol,
+                name: entry.what.unended,
+                note: "From the website",
+                result: entry.amount
+            )
         }
         .buttonStyle(Pressed())
         .accessibilityElement(children: .ignore)

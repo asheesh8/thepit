@@ -65,7 +65,7 @@ struct HoldView: View {
                         Spacer(minLength: 20)
                         if pit.checkIn.signedAt != nil, let setup = pit.checkIn.waitingFor {
                             Hair()
-                            BottomLine(name: "My plan", words: setup) { pit.page = .plan }
+                            BottomLine(symbol: .plan, name: "My plan", words: setup) { pit.page = .plan }
                         }
                     }
                     .padding(.horizontal, 24)

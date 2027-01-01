@@ -45,6 +45,9 @@ struct SettingsView: View {
                         }
                         BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
                     }
+                    if pit.floor.home?.isOpen == true {
+                        Block { BlockRow(name: "People I blocked") { pit.page = .blocked } }
+                    }
                     if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {
                         Block {
                             if let privacy = Links.privacy { BlockRow(name: "Privacy") { openURL(privacy) }; Hair() }
