@@ -174,14 +174,14 @@ fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier
     BoxWithConstraints(modifier, Alignment.Center) { val side = minOf(336.dp, maxWidth); Drawn(side.value, "$shown. A dial from ${hour(from, time)} to ${hour(from.plusSeconds(86400), time)}. $said", Modifier.width(side), grows = 0f) {
         val c = width / 2
         // The ring leaves room for the hours at its sides, on a small phone too.
-        val k = width / 336 * 0.93f
+        val k = width / 336 * 0.91f
         fun turn(time: Instant) = Duration.between(from, time).toMinutes() / 1440f
         fun x(r: Float, turn: Float) = c + r * k * sin(turn * 2 * PI).toFloat()
         fun y(r: Float, turn: Float) = c - r * k * cos(turn * 2 * PI).toFloat()
         fun ray(turn: Float, r1: Float, r2: Float, color: Color, wide: Float) = line(x(r1, turn), y(r1, turn), x(r2, turn), y(r2, turn), color, wide)
         for (i in 0 until 96) ray(i / 96f, 140f, if (i % 24 == 0) 127f else if (i % 4 == 0) 131f else 135f, if (i % 4 == 0) look.ink else look.soft, if (i % 24 == 0) 2f else if (i % 4 == 0) 1.2f else 0.8f)
         say(c, 18f, hour(from, time)); say(c, width - 6, hour(from.plusSeconds(43200), time))
-        say(width, c + 4, hour(from.plusSeconds(21600), time), 11f, at = 1f); say(0f, c + 4, hour(from.plusSeconds(64800), time), 11f, at = 0f)
+        say(width - 4, c + 4, hour(from.plusSeconds(21600), time), 11f / grow, at = 1f); say(4f, c + 4, hour(from.plusSeconds(64800), time), 11f / grow, at = 0f)
         for (session in Session.entries) session.hours(day)?.let { open -> arc(c, (if (session == Session.newYork) 103f else 117f) * k, turn(open.opens) * 360 - 90, (turn(open.closes) - turn(open.opens)) * 360, if (now >= open.closes) look.panelLine else look.ink, 10f) }
         for (release in releases) dot(x(87f, turn(release)), y(87f, turn(release)), 3f)
         if (turn(now) in 0f..1f) ray(turn(now), 146f, 78f, look.mark, 2.5f)
