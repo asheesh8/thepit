@@ -88,7 +88,7 @@ struct SyncView: View {
     }
 }
 
-private struct SignInView: View {
+struct SignInView: View {
     let done: () -> Void
     @Environment(Pit.self) private var pit
     @State private var email = ""

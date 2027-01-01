@@ -3,7 +3,7 @@
 name: thepit-local
 services:
   db:
-    image: supabase/postgres:17.6.1.063
+    image: supabase/postgres:17.6.1.064
     environment: { POSTGRES_PASSWORD: local, JWT_SECRET: &secret local-only-secret-that-is-long-enough-32, JWT_EXP: 3600 }
     healthcheck: { test: pg_isready -U postgres -h localhost, interval: 2s, retries: 60 }
   auth:
@@ -37,8 +37,6 @@ services:
       PGRST_DB_MAX_ROWS: 1000
   realtime:
     image: supabase/realtime:v2.198.0
-    # It only listens on IPv6, which not every test machine has.
-    entrypoint: [sh, -c, "sed -i 's/socket_opts: \\[:inet6\\]/socket_opts: [:inet]/' /app/releases/*/runtime.exs; exec /usr/bin/tini -s -g -- /app/run.sh /app/bin/server"]
     depends_on: { db: { condition: service_healthy } }
     restart: on-failure
     environment:
@@ -51,12 +49,12 @@ services:
       DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
       DB_ENC_KEY: supabaserealtime
       API_JWT_SECRET: *secret
+      METRICS_JWT_SECRET: *secret
       SECRET_KEY_BASE: local-only-local-only-local-only-local-only-local-only-local-only-local
       ERL_AFLAGS: -proto_dist inet_tcp
       DNS_NODES: "''"
       RLIMIT_NOFILE: "10000"
       APP_NAME: realtime
-      GEN_RPC_SOCKET_IP: 0.0.0.0
       SEED_SELF_HOST: "true"
       RUN_JANITOR: "true"
   gate:

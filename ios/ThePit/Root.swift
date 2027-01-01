@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum Tab: String, CaseIterable { case today = "Today", log = "Log", accounts = "Accounts", review = "Review" }
+enum Tab: String, CaseIterable { case today = "Today", log = "Log", accounts = "Accounts", review = "Review", floor = "Floor" }
 
 enum Page: Equatable {
     case tabs, checkIn
@@ -22,16 +22,18 @@ final class Pit {
     let sync: Sync
     let calls: Calls
     let alerts: Alerts
+    let floor: Floor
     var tab = Tab.today
     var page = Page.tabs
     var day = TradingDay()
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    init(store: Store, ledger: Ledger, sync: Sync, tools: Calls.Tools? = nil, defaults: UserDefaults = .standard) {
+    init(store: Store, ledger: Ledger, sync: Sync, floor: Floor, tools: Calls.Tools? = nil, defaults: UserDefaults = .standard) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
+        self.floor = floor
         calls = Calls(sync: sync, tools: tools)
         alerts = Alerts(sync: sync, defaults: defaults)
         (tools?.bell as? PhoneBell)?.onAddress = { [alerts] in alerts.address(.call, $0) }
@@ -108,6 +110,7 @@ struct RootView: View {
                 case .log: LogListView()
                 case .accounts: AccountsView()
                 case .review: ReviewView()
+                case .floor: FloorView()
                 }
             case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
@@ -152,22 +155,24 @@ struct TabWords: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
+        // The Floor needs a server, so without one it isn't offered.
+        let tabs = Tab.allCases.filter { $0 != .floor || pit.floor.home != nil }
         HStack(spacing: 0) {
-            ForEach(Tab.allCases, id: \.self) { tab in
+            ForEach(tabs, id: \.self) { tab in
                 let here = pit.tab == tab
-                Button { pit.show(tab) } label: {
+                Button { if tab == .floor { pit.floor.path = [] }; pit.show(tab) } label: {
                     Text(tab.rawValue)
                         .font(here ? .pitBold(18) : .custom(PitFont.medium, fixedSize: 18))
                         .fixedSize()
                         .padding(.bottom, 3)
                         .overlay(alignment: .bottom) { if here { Rectangle().frame(height: 3) } }
-                        .frame(minWidth: 44, minHeight: 50, alignment: tab == .today ? .leading : tab == .review ? .trailing : .center)
+                        .frame(minWidth: 44, minHeight: 50, alignment: tab == .today ? .leading : tab == tabs.last ? .trailing : .center)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(Pressed())
                 .accessibilityAddTraits(here ? .isSelected : [])
                 .accessibilityIdentifier("tab \(tab.rawValue)")
-                if tab != .review { Spacer(minLength: 0) }
+                if tab != tabs.last { Spacer(minLength: 0) }
             }
         }
     }

@@ -94,6 +94,7 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
     private var keys: [String: String] = [:]
     private var refusals: [String: Int] = [:]
     private var wanting: Set<String> = []
+    private var offered: [String: Signal.Session] = [:]
     private var jobs: Task<Void, Never>?
     private var over = false
 
@@ -153,7 +154,7 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
     private func drop(_ id: String) {
         peers.removeValue(forKey: id)?.close()
         early[id] = nil
-        keys[id] = nil
+        keys[id] = nil; offered[id] = nil
         described.remove(id); wanting.remove(id)
     }
 
@@ -173,14 +174,18 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
         guard let peer = peers[id] else { return }
         guard peer.settled else { wanting.insert(id); return }
         wanting.remove(id)
-        if let session = try? await peer.offer(), peers[id] === peer { send(Signal(from: me, to: id, .offer(session))) }
+        if let session = try? await peer.offer(), peers[id] === peer { offered[id] = session; send(Signal(from: me, to: id, .offer(session))) }
     }
 
     private func handle(_ signal: Signal) async {
         let id = signal.from
         switch signal.body {
         case .ready:
-            if let peer = peers[id], peer.state != .closed { return }
+            if let peer = peers[id], peer.state != .closed {
+                // They may have come in after my offer went out, and never heard it.
+                if !peer.settled, let session = offered[id] { send(Signal(from: me, to: id, .offer(session))) }
+                return
+            }
             drop(id)
             if me < id { reach(id) }
         case .left:
