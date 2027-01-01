@@ -46,9 +46,9 @@ private struct BadgeTile: View {
     private var state: String { badge.earned.map { "Earned \($0.short)" } ?? "\(badge.have) of \(badge.kind.goal)" }
 
     var body: some View {
-        side(.pit, .white)
-            .overlay { side(.white, .pit).mask { Filling(amount: filled || still ? badge.amount : 0) } }
-            .overlay { Rectangle().strokeBorder(Color.pit, lineWidth: 2) }
+        side(.ink, .paper)
+            .overlay { side(.onInk, .on).mask { Filling(amount: filled || still ? badge.amount : 0) } }
+            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 2) }
             .animation(still ? nil : .easeOut(duration: 0.7), value: filled)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(badge.kind.goal) \(badge.kind.words). \(state).")

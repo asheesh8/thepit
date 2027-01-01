@@ -79,8 +79,8 @@ struct BigTyping: View {
     private var size: CGFloat { text.count < 32 ? largest : text.count < 80 ? largest * 0.75 : largest * 0.5 }
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.pit.opacity(0.45)), axis: .vertical)
-            .font(.pitBold(size)).tracking(-0.025 * size).tint(.pit)
+        TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.soft.opacity(0.45)), axis: .vertical)
+            .font(.pitBold(size)).tracking(-0.025 * size).tint(Color.ink)
             .focused($focused)
             .submitLabel(.done)
             .onChange(of: text) { _, new in
@@ -123,7 +123,7 @@ struct SayPage<Panel: View>: View {
             .scrollDismissesKeyboard(.never)
             Tray { panel }
         }
-        .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .background(Color.paper.ignoresSafeArea())
     }
 }

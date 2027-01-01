@@ -83,7 +83,7 @@ private struct Problem: View {
         if let problem = pit.floor.problem {
             Button { pit.floor.problem = nil } label: {
                 Text(problem).font(.pitButton(18)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24).padding(.vertical, 14).foregroundStyle(.white).background(Color.pit.ignoresSafeArea(edges: .top))
+                    .padding(.horizontal, 24).padding(.vertical, 14).foregroundStyle(Color.panelInk).background(Color.panel.ignoresSafeArea(edges: .top))
             }
             .buttonStyle(Pressed())
         }

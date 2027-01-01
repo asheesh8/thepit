@@ -80,8 +80,8 @@ private struct StatusWord: View {
     var body: some View {
         HStack(spacing: 8) {
             Rectangle().fill(.clear).frame(width: 16, height: 16)
-                .overlay { Filling(amount: amount).fill(Color.pit) }
-                .overlay { Rectangle().strokeBorder(Color.pit, lineWidth: 2) }
+                .overlay { Filling(amount: amount).fill(Color.mark) }
+                .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 2) }
                 .accessibilityHidden(true)
             Text(status.label.prefix(1).uppercased() + status.label.dropFirst()).font(.pitButton(17))
         }
@@ -108,7 +108,7 @@ private struct WantButton: View {
         if !Need.Shelf.wanted.holds(need.status) {
             Text(need.votes == 1 ? "1 wanted it" : "\(need.votes) wanted it").font(.pitButton(17)).frame(minHeight: 44)
         } else if big {
-            FillButton(label: label, on: need.mine, ink: .white, paper: .pit, size: 21, height: 58, wide: true) { pit.floor.extras.want(need, pit.floor) }
+            FillButton(label: label, on: need.mine, ink: .panelInk, paper: .panel, size: 21, height: 58, wide: true) { pit.floor.extras.want(need, pit.floor) }
         } else {
             FillButton(label: label, on: need.mine) { pit.floor.extras.want(need, pit.floor) }
         }
