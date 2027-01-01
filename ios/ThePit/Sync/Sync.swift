@@ -39,13 +39,6 @@ final class Sync {
     @ObservationIgnored private var refreshing: Task<Server.Session, Error>?
     /// Goes up whenever the account changes hands, so an answer that was on its way is thrown out.
     @ObservationIgnored private var turn = 0
-    @ObservationIgnored var companions: [Companion] = []
-    var trader: Trader? {
-        guard isOn, let known else { return nil }
-        return Trader(id: known.user) { path, method, json, prefer in
-            try await self.asking { server, session in try await server.ask(path, method: method, body: json, prefer: prefer, session) }
-        }
-    }
 
     init(server: Server?, file: URL = Sync.home, secrets: Secrets, store: Store, ledger: Ledger) {
         self.server = server; self.file = file; self.secrets = secrets; self.store = store; self.ledger = ledger
@@ -110,10 +103,7 @@ final class Sync {
             await free()
             busy = true
             defer { busy = false }
-            do {
-                if let trader { for companion in companions { try await companion.erase(trader) } }
-                try await asking { server, session in try await server.erase(session) }
-            } catch { return false }
+            do { try await asking { server, session in try await server.erase(session) } } catch { return false }
             await signOut()
         }
         forgetOwner()
@@ -164,15 +154,12 @@ final class Sync {
         guard isOn, !busy else { return }
         busy = true
         defer { busy = false }
-        var failed: Error?
-        if let trader { for companion in companions { do { try await companion.sync(trader) } catch { failed = error } } }
         do {
             for _ in 0..<50 {
                 let changes = changes()
                 try await round(Array(changes.prefix(500)))
                 if self.changes().isEmpty { break }
             }
-            if let failed { throw failed }
             trouble = nil
         } catch Server.Failure.refused { trouble = .signedOut
         } catch Server.Failure.unreachable { trouble = .offline
