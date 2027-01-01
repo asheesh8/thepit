@@ -32,7 +32,11 @@ struct TitleBar<Trailing: View>: View {
             .minimumScaleFactor(0.6)
             .accessibilityAddTraits(.isHeader)
         if let note {
-            Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1)
+            Text(note)
+                .font(.pitLabel(16))
+                .foregroundStyle(Color.soft)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
     }
 }
