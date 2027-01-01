@@ -1,0 +1,89 @@
+import SwiftUI
+
+/// Read it back, then hold. Red fills the page from the bottom while the finger is down.
+struct SignView: View {
+    let checkIn: CheckIn
+    let change: (CheckIn.Step) -> Void
+    let sign: () -> Void
+    @State private var holding = false
+    private let seconds = 1.2
+
+    var body: some View {
+        ZStack {
+            page(ink: .pit, paper: .white, label: "Hold to sign")
+            page(ink: .white, paper: .pit, label: "Keep holding")
+                .mask { Fill(amount: holding ? 1 : 0).ignoresSafeArea() }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .animation(holding ? .linear(duration: seconds) : .easeOut(duration: 0.2), value: holding)
+        .sensoryFeedback(.impact, trigger: holding) { _, now in now }
+    }
+
+    private func page(ink: Color, paper: Color, label: String) -> some View {
+        VStack(spacing: 0) {
+            TopBar(left: checkIn.day.name) {
+                Menu("Change something") {
+                    ForEach(checkIn.steps, id: \.self) { step in Button(step.name) { change(step) } }
+                }
+                .frame(minHeight: 44)
+            }
+            SentenceView(phrases: checkIn.sentence(), largest: 42, ink: ink, change: change)
+                .padding(.leading, 24)
+                .padding(.trailing, 20)
+                .padding(.bottom, 14)
+            Text(label)
+                .font(.pitBold(30))
+                .tracking(-0.7)
+                .frame(maxWidth: .infinity, minHeight: 76)
+                .foregroundStyle(.white)
+                .background(Color.pit.ignoresSafeArea(edges: .bottom))
+                .contentShape(Rectangle())
+                .onLongPressGesture(minimumDuration: seconds, maximumDistance: 60, perform: sign) { holding = $0 }
+                .accessibilityElement()
+                .accessibilityLabel("Sign")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, sign)
+                .accessibilityIdentifier("sign")
+        }
+        .foregroundStyle(ink)
+        .tint(ink)
+        .background(paper.ignoresSafeArea())
+    }
+}
+
+private struct Fill: Shape {
+    var amount: CGFloat
+    var animatableData: CGFloat {
+        get { amount }
+        set { amount = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.maxY - rect.height * amount, width: rect.width, height: rect.height * amount))
+    }
+}
+
+struct SignedView: View {
+    let checkIn: CheckIn
+    let done: () -> Void
+
+    private var signed: String {
+        "Signed \(checkIn.day.name), \((checkIn.signedAt ?? .now).formatted(date: .omitted, time: .shortened))"
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TopBar(left: signed) { EmptyView() }
+            SentenceView(phrases: checkIn.sentence(), largest: 42, ink: .white)
+                .padding(.leading, 24)
+                .padding(.trailing, 20)
+                .padding(.bottom, 14)
+            Main(label: "Open ThePit", action: done).padding(.horizontal, 24).padding(.bottom, 10)
+        }
+        .foregroundStyle(.white)
+        .background(Color.pit.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .sensoryFeedback(.success, trigger: checkIn.signedAt, condition: { _, _ in true })
+    }
+}

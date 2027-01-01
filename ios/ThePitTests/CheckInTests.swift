@@ -1,0 +1,91 @@
+import XCTest
+@testable import ThePit
+
+final class CheckInTests: XCTestCase {
+    private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
+
+    private func full() -> CheckIn {
+        var c = CheckIn(day: TradingDay(date("2027-01-01T13:53:00Z")))
+        c.sleep = .fiveToSix; c.mood = .tired; c.push = .loss
+        c.answer(argument: .madeRight); c.body = .fine
+        c.answer(account: Account(name: "Topstep 50K", room: 700))
+        c.stop = .init(loss: 300, trades: 2)
+        c.answer(setup: .sweep); c.level = .asiaHigh; c.promise = .walkAway
+        return c
+    }
+
+    func testTradingDayTurnsOverAtSixInNewYork() {
+        XCTAssertEqual(TradingDay(date("2027-01-05T22:59:00Z")).name, "Tuesday")
+        XCTAssertEqual(TradingDay(date("2027-01-05T23:00:00Z")).name, "Wednesday")
+        XCTAssertEqual(TradingDay(date("2027-01-08T23:30:00Z")).name, "Monday")
+        XCTAssertEqual(TradingDay(date("2027-01-10T17:00:00Z")), TradingDay(date("2027-01-11T15:00:00Z")))
+    }
+
+    func testDayBefore() {
+        let friday = TradingDay(date("2027-01-08T15:00:00Z"))
+        XCTAssertTrue(TradingDay(date("2027-01-07T15:00:00Z")).isDayBefore(friday))
+        XCTAssertFalse(friday.isDayBefore(TradingDay(date("2027-01-11T15:00:00Z"))))
+    }
+
+    func testWholeSentence() {
+        XCTAssertEqual(full().plainText, "I slept 5 to 6 hours. I’m tired. I want to make back a loss. I argued with someone and made it right. I’m sober and not sick. Topstep 50K has $700 left. I stop at $300 or 2 trades. I’m waiting for a sweep of Asia high, then a 5-minute entry. If I lose two in a row, I walk away for 15 minutes.")
+        XCTAssertNil(full().nextStep)
+    }
+
+    func testNotTradingSkipsThePromise() {
+        var c = full()
+        c.promise = nil
+        c.answer(setup: .none)
+        XCTAssertNil(c.nextStep)
+        XCTAssertTrue(c.plainText.hasSuffix("I’m not trading today."))
+    }
+
+    func testSetupWithoutALevel() {
+        var c = full()
+        c.answer(setup: .fourHourGap)
+        XCTAssertNil(c.nextStep)
+        XCTAssertTrue(c.plainText.contains("I’m waiting for a 4-hour gap, then a 5-minute entry."))
+        c.answer(setup: .failedBreakout)
+        XCTAssertEqual(c.nextStep, .level)
+    }
+
+    func testUnsettledArgumentIsAskedUntilTheyKeepGoing() {
+        var c = full()
+        c.answer(argument: .notRight)
+        XCTAssertEqual(c.nextStep, .argument)
+        c.keptGoing = true
+        XCTAssertNil(c.nextStep)
+    }
+
+    func testLessRoomAsksForTheStopAgain() {
+        var c = full()
+        c.answer(account: Account(name: "Apex", room: 200))
+        XCTAssertEqual(c.nextStep, .stop)
+    }
+
+    func testStoreDropsAnOldDraftAndKeepsTheLastSigned() {
+        let defaults = UserDefaults(suiteName: "tests")!
+        defaults.removePersistentDomain(forName: "tests")
+        var c = full()
+        Store(defaults: defaults).keep(c)
+        XCTAssertEqual(Store(defaults: defaults).today(c.day), c)
+        c.signedAt = date("2027-01-01T13:53:00Z")
+        Store(defaults: defaults).sign(c)
+        let later = TradingDay(date("2027-01-04T15:00:00Z"))
+        let store = Store(defaults: defaults)
+        XCTAssertNil(store.today(later).sleep)
+        XCTAssertEqual(store.previous(to: later), c)
+        XCTAssertEqual(store.accounts.first?.room, 700)
+    }
+
+    func testSentenceFitsAndFontsAreInstalled() {
+        for name in [PitFont.regular, PitFont.medium, PitFont.bold] { XCTAssertNotNil(UIFont(name: name, size: 20), name) }
+        var c = full()
+        c.push = .missingOut; c.body = .off
+        c.answer(setup: .failedBreakout); c.level = .newYorkHigh
+        let area = CGSize(width: 331, height: 500)
+        let layout = SentenceLayout(c.sentence(), in: area, largest: 42)
+        XCTAssertLessThanOrEqual(layout.height, area.height)
+        XCTAssertTrue(layout.words.allSatisfy { $0.x + $0.width <= area.width + 0.5 })
+    }
+}

@@ -1,0 +1,49 @@
+name: iPhone app
+
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone-17, type: "iPhone 17" }
+          - { name: iphone-se, type: "iPhone SE (3rd generation)" }
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the simulator
+        run: |
+          id=$(xcrun simctl create "Pit ${{ matrix.name }}" "${{ matrix.type }}")
+          echo "SIM=$id" >> "$GITHUB_ENV"
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$SIM" -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*\.swift|Test Case|TEST|failed|Executed" 
+      - name: Collect pictures
+        if: always()
+        run: |
+          mkdir -p out
+          xcrun xcresulttool export attachments --path result.xcresult --output-path out || true
+          cp build.log out/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: ios/out
+          retention-days: 7

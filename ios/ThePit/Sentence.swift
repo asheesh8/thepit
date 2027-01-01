@@ -1,0 +1,71 @@
+import Foundation
+
+/// A run of words in the check-in. Thin words are the app's, bold words are the trader's answers.
+struct Phrase: Equatable {
+    var text: String
+    var answers: CheckIn.Step?
+    var isBlank = false
+
+    static func app(_ text: String) -> Phrase { Phrase(text: text) }
+    static func answer(_ text: String, _ step: CheckIn.Step) -> Phrase { Phrase(text: text, answers: step) }
+    static let blank = Phrase(text: "", isBlank: true)
+}
+
+extension CheckIn {
+    /// The sentence so far. `open` is the question being asked, shown as a blank.
+    func sentence(open: Step? = nil) -> [Phrase] {
+        steps.flatMap { step -> [Phrase] in
+            if step == open { return prompt(for: step) + [.blank] }
+            // The level is part of the setup's words, so an open level replaces them.
+            if step == .setup, open == .level { return [] }
+            return isAnswered(step) || (step == .argument && argument != nil) ? words(for: step) : []
+        }
+    }
+
+    var plainText: String { sentence().map(\.text).joined(separator: " ") }
+
+    private func prompt(for step: Step) -> [Phrase] {
+        switch step {
+        case .sleep: [.app("I slept")]
+        case .mood, .body: [.app("I’m")]
+        case .push, .argument, .room: []
+        case .stop: [.app("I stop at")]
+        case .setup: [.app("I’m waiting for")]
+        case .level: [.app("I’m waiting for"), .answer(setup?.levelPrefix ?? "", .setup)]
+        case .promise: [.app("If I lose two in a row,")]
+        }
+    }
+
+    private func words(for step: Step) -> [Phrase] {
+        switch step {
+        case .sleep: return [.app("I slept"), .answer("\(sleep!.label).", step)]
+        case .mood: return [.app("I’m"), .answer("\(mood!.rawValue).", step)]
+        case .push:
+            switch push! {
+            case .nothing: return [.answer("Nothing", step), .app("is pushing me.")]
+            case .loss: return [.app("I want to"), .answer("make back a loss.", step)]
+            case .money: return [.app("I need"), .answer("the money.", step)]
+            case .bored: return [.app("I’m"), .answer("bored.", step)]
+            case .missingOut: return [.app("I’m"), .answer("scared of missing out.", step)]
+            }
+        case .argument:
+            switch argument! {
+            case .no: return [.app("I argued with"), .answer("no one.", step)]
+            case .madeRight: return [.app("I argued with someone and"), .answer("made it right.", step)]
+            case .notRight: return [.app("I argued with someone and"), .answer("it’s not right yet.", step)]
+            }
+        case .body: return [.app("I’m"), .answer("\(body!.label).", step)]
+        case .room: return [.app("\(account!.name) has"), .answer("\(account!.room.dollars) left.", step)]
+        case .stop: return [.app("I stop at"), .answer("\(stop!.label).", step)]
+        case .setup:
+            let setup = setup!
+            if setup == .none { return [.app("I’m"), .answer("not trading today.", step)] }
+            if setup.needsLevel { return level == nil ? [] : [.app("I’m waiting for"), .answer(setup.levelPrefix, step)] }
+            return [.app("I’m waiting for"), .answer("\(setup.label),", step), .app("then a"), entry]
+        case .level: return [.answer("\(level!.label),", step), .app("then a"), entry]
+        case .promise: return [.app("If I lose two in a row, I"), .answer("\(promise!.words).", step)]
+        }
+    }
+
+    private var entry: Phrase { .answer("\(entryMinutes)-minute entry.", setup!.needsLevel ? .level : .setup) }
+}
