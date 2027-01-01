@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where things stand in one futures day, from 0 at 6 PM in New York to 1 at the next 6 PM.
-/// The session clock and the strip on Today are both drawn from this.
+/// The session clock is drawn from this.
 struct FuturesDayScale {
     let day: TradingDay
 

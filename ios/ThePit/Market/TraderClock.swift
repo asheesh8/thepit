@@ -50,6 +50,16 @@ struct TraderClock {
         }
     }
 
+    /// "today at 8:30 AM", "tomorrow at 8:30 AM", "Monday", or "January 27" when that is more than a week away.
+    func shortDayInWords(_ date: Date) -> String {
+        let days = daysUntil(date)
+        if days < 2 { return "\(dayInWords(date)) at \(time(date))" }
+        if days < 7 { return dayInWords(date) }
+        var style = Date.FormatStyle(locale: Locale(identifier: "en_US")).month(.wide).day()
+        style.timeZone = zone
+        return date.formatted(style)
+    }
+
     /// "at 8:30 AM", "tomorrow at 8:30 AM", "Monday at 9:30 AM"
     func dayAndTime(_ date: Date) -> String {
         if daysUntil(date) == 0 { return "at \(time(date))" }

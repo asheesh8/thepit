@@ -2,7 +2,7 @@ import SwiftUI
 import XCTest
 @testable import ThePit
 
-/// Pictures of the session clock and the strip at hours the screen tests don't stop at, for a person to look at.
+/// Pictures of the session clock at hours the screen tests don't stop at, for a person to look at.
 /// They check nothing by themselves.
 final class MarketPictures: XCTestCase {
     private static let moments = [
@@ -13,14 +13,6 @@ final class MarketPictures: XCTestCase {
         (name: "early-close", at: "2027-11-26T15:07:00Z"),
         (name: "summer", at: "2027-07-14T16:40:00Z"),
     ]
-
-    @MainActor func testStripOnASmallIPhone() throws {
-        try takePicture("91m-strips-small", of: strips, width: 375, scheme: .light)
-    }
-
-    @MainActor func testStripAtNight() throws {
-        try takePicture("91m-strips-night", of: strips, width: 402, scheme: .dark)
-    }
 
     @MainActor func testClock() throws {
         for moment in Self.moments {
@@ -33,18 +25,6 @@ final class MarketPictures: XCTestCase {
     @MainActor func testClockWithWideLabelsAtNight() throws {
         let clock = Block { SessionClock(market: market(Self.moments[0].at, zone: "Asia/Kolkata")) }
         try takePicture("93m-clock-india", of: clock, width: 375, scheme: .dark)
-    }
-
-    @MainActor private var strips: some View {
-        VStack(spacing: 12) {
-            ForEach(Self.moments.map(\.at), id: \.self) { moment in
-                Block {
-                    SessionStrip(market: self.market(moment))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                }
-            }
-        }
     }
 
     private func market(_ moment: String, zone: String = "America/New_York") -> Market {

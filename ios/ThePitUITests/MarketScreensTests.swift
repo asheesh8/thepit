@@ -26,6 +26,13 @@ final class MarketScreensTests: XCTestCase {
         button.tap()
     }
 
+    /// A row's label holds its name and what it says.
+    private func tapRow(_ name: String) {
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "No row: \(name)")
+        row.tap()
+    }
+
     private func says(_ text: String) {
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 10), "Not on screen: \(text)")
@@ -48,10 +55,15 @@ final class MarketScreensTests: XCTestCase {
         says("told myself")
         XCTAssertGreaterThanOrEqual(app.buttons["market"].frame.height, 44)
         tap("market")
+        says("New York opens in 1 hour 25 minutes.")
+        says("CPI, today at 8:30")
+        shot("82m-news")
+        tapRow("Next big news")
         says("How fast prices are rising for shoppers.")
         says("London, to 11:30")
-        says("New York opens in 1 hour 25 minutes.")
-        shot("82m-news")
+        shot("82n-news-list")
+        tap("Back to News and sessions")
+        says("Next big news")
         // The corner of the button, above and beside the word.
         app.buttons["Back to Today"].coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.1)).tap()
         XCTAssertTrue(app.buttons["Lost"].waitForExistence(timeout: 5))
@@ -61,17 +73,23 @@ final class MarketScreensTests: XCTestCase {
     func testAQuietDay() {
         launch(["-demo", "-signed"], at: "2027-01-12T07:20:00Z")
         says("$300")
-        shot("83m-today-london")
-        says("London opens in 40 minutes.")
         says("told myself")
-        tap("market")
+        XCTAssertFalse(app.buttons["market"].exists, "Today only speaks up when big news is close")
+        shot("83m-today-quiet")
+        tap("Settings")
+        tapRow("News and sessions")
+        says("London opens in 40 minutes.")
+        says("CPI, tomorrow at 8:30")
+        shot("84m-quiet")
+        tapRow("Next big news")
         says("Nothing on the news lists.")
         says("The next big one. 8:30")
-        says("London opens in 40 minutes.")
-        shot("84m-quiet")
         app.swipeUp()
         says("They can move.")
         shot("84n-sources")
+        tap("Back to News and sessions")
+        tap("Back to Settings")
+        says("Learn to journal")
     }
 
     /// Today looks at the clock every 20 seconds. Once the words have landed, that must not set anything moving again.
@@ -86,10 +104,8 @@ final class MarketScreensTests: XCTestCase {
         tap("my next setup")
         says("$200")
         Thread.sleep(forTimeInterval: 2)
-        // The number and its sentence. The market line below may change its minutes,
-        // and the status bar above is the phone's.
-        let market = app.buttons["market"], lost = app.buttons["Lost"]
-        let bottom = (market.exists ? market : lost).frame.minY - 4
+        // Everything above the buttons, except the status bar, which is the phone's.
+        let bottom = app.buttons["Lost"].frame.minY - 4
         XCTAssertGreaterThan(bottom, 200)
         func look() -> UIImage {
             let image = app.screenshot().image
@@ -146,6 +162,7 @@ final class MarketScreensTests: XCTestCase {
         says("New York opens in")
         shot("88m-large-news")
         app.swipeUp()
+        tapRow("Next big news")
         says("How fast prices")
         shot("88n-large-news-below")
     }

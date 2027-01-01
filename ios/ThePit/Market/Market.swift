@@ -17,7 +17,7 @@ struct Market {
 
     // MARK: News
 
-    /// A big release within the hour, or one that came out in the last 15 minutes. It goes ahead of everything else.
+    /// A big release within the hour, or one that came out in the last 15 minutes. Today gives its one line to it.
     var urgent: String? {
         let bigReleases = Releases.on(day).filter(\.kind.isBig)
         if let next = bigReleases.first(where: { $0.at > now }), next.at <= now + Self.hour {
@@ -41,11 +41,11 @@ struct Market {
         return "\(release.kind.name) is \(clock.dayAndTime(release.at))."
     }
 
-    /// Nil past the end of the release lists, because then the app can't know that a day is quiet.
-    private var todaysNews: String? {
-        if let sentence = urgent ?? bigNewsAhead { return sentence }
-        if Releases.on(day).contains(where: \.kind.isBig) { return "Today’s big news is out." }
-        return Releases.knows(day) ? "No big news today." : nil
+    /// The row under the session clock: "CPI, today at 8:30 AM", "The Fed decision, January 27".
+    var nextBigNews: String {
+        let next = Releases.nextBig(on: day, now: now) ?? Releases.nextBigDay(after: day, now: now).first
+        guard let next else { return "I don’t have the dates yet." }
+        return "\(next.kind.name), \(clock.shortDayInWords(next.at))"
     }
 
     /// "The next big one. 2:00 PM, then the Fed’s news conference at 2:30 PM."
@@ -68,19 +68,15 @@ struct Market {
         let at: Date
     }
 
-    private var nextOpening: Turn {
+    /// Whichever session opens or closes first from now.
+    private var nextTurn: Turn {
         let openings = Session.allCases.map { session in
             Turn(session: session, kind: .opens, at: session.next(after: now).opens)
         }
-        return Self.earliest(openings)
-    }
-
-    /// Whichever session opens or closes first from now.
-    private var nextTurn: Turn {
         let closings = Session.allCases.compactMap { session in
             session.openHours(at: now).map { Turn(session: session, kind: .closes, at: $0.closes) }
         }
-        return Self.earliest(closings + [nextOpening])
+        return Self.earliest(closings + openings)
     }
 
     private static func earliest(_ turns: [Turn]) -> Turn {
@@ -114,44 +110,5 @@ struct Market {
         if turn.kind == .closes { return "\(name) is open for \(clock.wait(until: turn.at)) more." }
         if turn.at <= now + 12 * Self.hour { return "\(name) opens in \(clock.wait(until: turn.at))." }
         return "\(name) opens \(clock.dayAndTime(turn.at))."
-    }
-
-    // MARK: Today
-
-    /// News and sessions in words, where the strip's small letters couldn't be read.
-    var todayInWords: String {
-        if let urgent { return urgent }
-        return joined(todaysNews, nextTurnInWords)
-    }
-
-    /// The same, for VoiceOver.
-    var todaySpoken: String { joined(todaysNews, spokenCountdown) }
-
-    private var nextTurnInWords: String {
-        let turn = nextTurn
-        let name = turn.session.rawValue
-        if turn.kind == .closes { return "\(name) closes \(clock.dayAndTime(turn.at))." }
-        if turn.at <= now + 2 * Self.hour { return "\(name) opens in \(clock.wait(until: turn.at))." }
-        return "\(name) opens \(clock.dayAndTime(turn.at))."
-    }
-
-    /// One short line for the Today page that doesn't have the strip yet. At most one thing at a time:
-    /// news that's close, then a session about to open, then news later on, then where the day is.
-    var line: String {
-        if let urgent { return urgent }
-        let opening = nextOpening
-        let name = opening.session.rawValue
-        if opening.at <= now + 2 * Self.hour { return "\(name) opens in \(clock.wait(until: opening.at))." }
-        if let bigNewsAhead { return bigNewsAhead }
-        for session in Session.allCases.reversed() {
-            guard let hours = session.openHours(at: now) else { continue }
-            return "\(session.rawValue) is open until \(clock.time(hours.closes))."
-        }
-        return "\(name) opens \(clock.dayAndTime(opening.at))."
-    }
-
-    private func joined(_ news: String?, _ sessions: String) -> String {
-        guard let news else { return sessions }
-        return "\(news) \(sessions)"
     }
 }

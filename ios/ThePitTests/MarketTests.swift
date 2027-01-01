@@ -18,8 +18,8 @@ final class MarketTests: XCTestCase {
 
     /// New York changes its clocks on March 14 and London on March 28. In between, London opens at 4:00 AM in New York.
     func testTheWeeksWhenOnlyOneSideHasChanged() {
-        XCTAssertEqual(plain(market("2027-03-12T07:20:00Z").line), "London opens in 40 minutes.")
-        XCTAssertEqual(plain(market("2027-03-18T07:20:00Z").line), "London opens in 40 minutes.")
+        XCTAssertEqual(plain(market("2027-03-12T07:20:00Z").spokenCountdown), "London opens in 40 minutes.")
+        XCTAssertEqual(plain(market("2027-03-18T07:20:00Z").spokenCountdown), "London opens in 40 minutes.")
         XCTAssertEqual(Session.newYork.next(after: date("2027-03-12T05:00:00Z")).opens, date("2027-03-12T14:30:00Z"))
         XCTAssertEqual(Session.newYork.next(after: date("2027-03-18T05:00:00Z")).opens, date("2027-03-18T13:30:00Z"))
         let opening = Session.london.next(after: date("2027-03-18T05:00:00Z")).opens
@@ -35,14 +35,13 @@ final class MarketTests: XCTestCase {
 
     func testHolidaysAndWeekends() {
         // Friday evening in New York: nothing opens until Monday in Tokyo, which is Sunday evening.
-        XCTAssertEqual(plain(market("2027-01-15T23:30:00Z").line), "Asia opens Sunday at 7:00 PM.")
+        XCTAssertEqual(plain(market("2027-01-15T23:30:00Z").spokenCountdown), "Asia opens Sunday at 7:00 PM.")
         // Martin Luther King Jr. Day: London trades, New York doesn't.
         XCTAssertNil(Session.newYork.hours(in: TradingDay(date("2027-01-18T15:00:00Z"))))
-        XCTAssertEqual(plain(market("2027-01-18T15:00:00Z").line), "London is open until 11:30 AM.")
+        XCTAssertNotNil(Session.london.openHours(at: date("2027-01-18T15:00:00Z")))
         XCTAssertEqual(Session.newYork.next(after: date("2027-01-18T15:00:00Z")).opens, date("2027-01-19T14:30:00Z"))
         // Easter Monday: New York trades, London doesn't.
         XCTAssertNil(Session.london.hours(in: TradingDay(date("2027-03-29T15:00:00Z"))))
-        XCTAssertEqual(plain(market("2027-11-26T16:00:00Z").line), "New York is open until 1:00 PM.")
         for session in Session.allCases {
             _ = session.next(after: date("2027-04-28T20:00:00Z"))
             _ = session.next(after: date("2027-12-24T20:00:00Z"))
@@ -51,12 +50,11 @@ final class MarketTests: XCTestCase {
 
     // MARK: News
 
-    func testNewsGoesFirstWhenItIsClose() {
-        XCTAssertEqual(plain(market("2027-01-13T12:20:00Z").line), "CPI is at 8:30 AM.")
+    func testOnlyBigNewsThatIsCloseReachesToday() {
+        XCTAssertNil(market("2027-01-13T12:20:00Z").urgent, "More than an hour away")
         XCTAssertEqual(plain(market("2027-01-13T13:05:00Z").urgent), "CPI in 25 minutes, at 8:30 AM.")
-        XCTAssertEqual(plain(market("2027-01-13T13:30:00Z").line), "CPI came out at 8:30 AM.")
+        XCTAssertEqual(plain(market("2027-01-13T13:30:00Z").urgent), "CPI came out at 8:30 AM.")
         XCTAssertNil(market("2027-01-13T13:45:00Z").urgent)
-        XCTAssertEqual(plain(market("2027-01-13T13:45:00Z").line), "New York opens in 45 minutes.")
         XCTAssertEqual(
             plain(market("2027-01-27T19:05:00Z").urgent),
             "The Fed’s news conference in 25 minutes, at 2:30 PM."
@@ -96,21 +94,19 @@ final class MarketTests: XCTestCase {
         XCTAssertFalse(Releases.knows(TradingDay(date("2028-01-10T15:00:00Z"))))
     }
 
-    /// Today's row says something at any hour: the news, then the next session to open or close.
-    func testTheRowOnToday() {
-        XCTAssertEqual(today("2027-01-15T15:07:00Z"), "No big news today. London closes at 11:30 AM.")
-        XCTAssertEqual(today("2027-01-12T07:20:00Z"), "No big news today. London opens in 40 minutes.")
-        XCTAssertEqual(today("2027-01-12T09:10:00Z"), "No big news today. New York opens at 9:30 AM.")
-        XCTAssertEqual(today("2027-01-12T20:50:00Z"), "No big news today. New York closes at 4:00 PM.")
-        XCTAssertEqual(today("2027-01-13T09:00:00Z"), "CPI is at 8:30 AM. New York opens at 9:30 AM.")
-        XCTAssertEqual(today("2027-01-13T13:05:00Z"), "CPI in 25 minutes, at 8:30 AM.")
-        XCTAssertEqual(today("2027-01-13T17:00:00Z"), "Today’s big news is out. New York closes at 4:00 PM.")
-        // It can’t call a day quiet without its dates.
-        XCTAssertEqual(today("2028-01-11T17:00:00Z"), "New York closes at 4:00 PM.")
+    func testTheNextBigNewsInOneLine() {
+        XCTAssertEqual(nextBigNews("2027-01-15T15:07:00Z"), "The Fed decision, January 27")
+        XCTAssertEqual(nextBigNews("2027-01-13T12:20:00Z"), "CPI, today at 8:30 AM")
+        XCTAssertEqual(nextBigNews("2027-01-12T17:00:00Z"), "CPI, tomorrow at 8:30 AM")
+        XCTAssertEqual(nextBigNews("2027-01-10T17:00:00Z"), "CPI, Wednesday")
+        // Once CPI is out, the next one is the Fed.
+        XCTAssertEqual(nextBigNews("2027-01-13T14:00:00Z"), "The Fed decision, January 27")
+        // Past the end of the lists it says so.
+        XCTAssertEqual(nextBigNews("2028-01-11T17:00:00Z"), "I don’t have the dates yet.")
     }
 
-    private func today(_ moment: String) -> String? {
-        plain(market(moment).todayInWords)
+    private func nextBigNews(_ moment: String) -> String? {
+        plain(market(moment).nextBigNews)
     }
 
     func testSessionsInWords() {
@@ -131,7 +127,6 @@ final class MarketTests: XCTestCase {
         XCTAssertEqual(friday.clock.timeNow, "10:07")
         XCTAssertEqual(friday.shortCountdown, "1 h 23 min of London left")
         XCTAssertEqual(friday.spokenCountdown, "London is open for 1 hour 23 minutes more.")
-        XCTAssertEqual(friday.todaySpoken, "No big news today. London is open for 1 hour 23 minutes more.")
     }
 
     func testTheCountdownBeforeASessionOpens() {
