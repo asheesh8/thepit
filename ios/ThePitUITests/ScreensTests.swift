@@ -258,6 +258,16 @@ final class ScreensTests: XCTestCase {
         tap("Done"); tab("Log"); XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "logged a trade")).firstMatch.exists); shot("97h-log-still-here")
     }
 
+    /// The same pages on an iPhone that is set to dark.
+    func testNight() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        launch("-demo", "-signed")
+        shot("N1-today"); tab("Log"); shot("N2-log"); tab("Accounts"); shot("N3-accounts"); tab("Review"); shot("N4-review")
+        launch()
+        shot("N5-check-in")
+    }
+
     func testLargeTextAndAccessibility() throws {
         launch("-demo", "-signed", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
         func audit(_ page: String) throws {

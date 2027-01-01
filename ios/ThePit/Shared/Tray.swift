@@ -1,16 +1,15 @@
 import SwiftUI
 
-/// The red panel that holds the answers.
+/// The panel that holds the answers.
 struct Tray<Content: View>: View {
     var question: String?
     @ViewBuilder var content: Content
     @Environment(\.pitScale) private var scale
-    @Environment(Motion.self) private var motion: Motion?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let question {
-                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true).onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { motion?.question = $0 }
+                Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 8).modifier(Arrives(part: .question)).id(question).accessibilityAddTraits(.isHeader)
             }
             // Keypads, switches and lines wait until the old answers have gone.
@@ -21,7 +20,7 @@ struct Tray<Content: View>: View {
         .padding(.top, 22)
         // iPhones with a Home button have no space of their own at the bottom.
         .padding(.bottom, scale < 0.9 ? 12 : 4)
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.panelInk)
         .modifier(PanelBack())
     }
 }
@@ -84,9 +83,9 @@ struct Main: View {
                 .modifier(Lifts(id: id, text: label, bare: false))
                 .padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .foregroundStyle(enabled ? Color.pit : .white)
-                .background(enabled ? .white : .clear)
-                .overlay { if !enabled { Rectangle().strokeBorder(.white, lineWidth: 2) } }
+                .foregroundStyle(enabled ? Color.buttonInk : .panelInk)
+                .background(enabled ? Color.button : .clear)
+                .overlay { if !enabled { Rectangle().strokeBorder(Color.panelInk, lineWidth: 2) } }
                 .modifier(Arrives())
                 .contentShape(Rectangle())
         }
@@ -160,7 +159,7 @@ struct Counter: View {
         Button { set(min(max(value + change, range.lowerBound), range.upperBound)) } label: {
             Image(systemName: symbol).font(.system(size: 25, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: max(50, 60 * scale))
-                .overlay { Rectangle().strokeBorder(.white, lineWidth: 2) }
+                .overlay { Rectangle().strokeBorder(Color.panelInk, lineWidth: 2) }
                 .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())

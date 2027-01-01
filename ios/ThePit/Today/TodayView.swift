@@ -193,28 +193,23 @@ extension CheckIn {
     }
 }
 
-/// A full red page. Reading it is the point, so there is little to tap.
-struct RedPage<Content: View, Panel: View>: View {
+/// A page that stops the day. Calm, with the one thing to read in red and little to tap.
+struct StopPage<Content: View, Panel: View>: View {
     @ViewBuilder var content: Content
     @ViewBuilder var panel: Panel
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        GeometryReader { screen in
-            VStack(alignment: .leading, spacing: 0) {
-                TopBar(left: pit.day.name) {
-                    if let at = pit.checkIn.signedAt { Text("Signed \(at.formatted(date: .omitted, time: .shortened))") }
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 22) { content }.padding(.leading, 24).padding(.trailing, 20)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                VStack(alignment: .leading, spacing: 0) { panel; TabWords() }.padding(.horizontal, 24).padding(.bottom, 4)
+        Screen {
+            TopBar(left: pit.day.name) {
+                if let at = pit.checkIn.signedAt { Text("Signed \(at.formatted(date: .omitted, time: .shortened))") }
             }
-            .fitted(to: screen.size)
-        }
-        .foregroundStyle(.white)
-        .background { Paper(red: true) }
+        } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) { content }.padding(.leading, 24).padding(.trailing, 20)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        } panel: { panel }
     }
 }
 
@@ -225,8 +220,8 @@ struct HoldView: View {
 
     var body: some View {
         if hold.promise == .oneMicro {
-            RedPage {
-                Words([.mine("One micro.")], size: 92).padding(.top, 6)
+            StopPage {
+                Words([.mine("One micro.")], size: 92).foregroundStyle(Color.mark).padding(.top, 6)
                 Words(why, size: 36)
             } panel: {
                 Main(label: "I’ve dropped to one micro") { pit.motion.cross(); pit.ledger.change { $0.hold = nil } }
@@ -235,9 +230,9 @@ struct HoldView: View {
         } else {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 let left = max(0, Int(hold.until.timeIntervalSince(Clock.now).rounded(.up)))
-                RedPage {
+                StopPage {
                     if left > 0 {
-                        Huge(text: String(format: "%d:%02d", left / 60, left % 60), largest: 160).padding(.top, 10)
+                        Huge(text: String(format: "%d:%02d", left / 60, left % 60), largest: 160).foregroundStyle(Color.mark).padding(.top, 10)
                             .accessibilityLabel("\(left / 60) minutes \(left % 60) seconds left")
                         Words(why, size: 36)
                     } else {
@@ -275,7 +270,7 @@ struct HoldView: View {
     }
 }
 
-/// A limit was reached, and the page stays red until the next session. Choosing to stop is a calm white page.
+/// A limit was reached, and the page says so in red until the next session. Choosing to stop is said in plain ink.
 struct StoppedView: View {
     let why: DayState.Why
     let state: DayState
@@ -283,7 +278,7 @@ struct StoppedView: View {
 
     var body: some View {
         if why.isRed {
-            RedPage { content } panel: { panel }
+            StopPage { content } panel: { panel }
         } else {
             Screen {
                 TopBar(left: pit.day.name) { EmptyView() }
@@ -296,7 +291,7 @@ struct StoppedView: View {
     private var panel: some View { Main(label: "Close the day") { pit.page = .close(pit.day) }.padding(.bottom, 6) }
 
     @ViewBuilder private var content: some View {
-        Words([.mine(why == .account ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today.")], size: why == .account ? 64 : 88).padding(.top, 6)
+        Words([.mine(why == .account ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today.")], size: why == .account ? 64 : 88).foregroundStyle(why.isRed ? Color.mark : .ink).padding(.top, 6)
         Words(reason, size: 32)
     }
 

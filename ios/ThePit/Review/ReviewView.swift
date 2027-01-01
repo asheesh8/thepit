@@ -48,8 +48,8 @@ struct ReviewView: View {
                     patterns
                     if let unfinished {
                         Button { pit.page = .week(unfinished) } label: {
-                            Text("Finish the week").font(.pitButton(21)).foregroundStyle(.white)
-                                .frame(maxWidth: .infinity, minHeight: 58).background(Color.pit)
+                            Text("Finish the week").font(.pitButton(21)).foregroundStyle(Color.onInk)
+                                .frame(maxWidth: .infinity, minHeight: 58).background(Color.on)
                         }
                         .buttonStyle(Pressed())
                     }
@@ -78,12 +78,12 @@ struct ReviewView: View {
         let said: String? = stop.map { "That morning I said I’d stop at \($0.label)." }
         let written = closing != nil || pit.checkIn(on: day) != nil
         return Button { pit.page = .day(day) } label: { VStack(alignment: .leading, spacing: 0) {
-            Rule().opacity(broke ? 0 : 1)
+            Rule()
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(day.shortName).font(.pitLabel(18)).frame(minWidth: 46, alignment: .leading)
                 Text(text)
                     .font(closing != nil ? .pitBold(31) : .custom(PitFont.regular, fixedSize: 31))
-                    .tracking(-1).lineLimit(1).minimumScaleFactor(0.6)
+                    .tracking(-1).lineLimit(1).minimumScaleFactor(0.6).foregroundStyle(broke ? Color.mark : .ink)
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 45)
@@ -91,10 +91,10 @@ struct ReviewView: View {
                 Text(said).font(.pitLabel(17)).multilineTextAlignment(.leading).padding(.bottom, 12)
             }
         }
-        // The day a limit broke is the one to look at, so it is the red one, edge to edge.
+        // The day a limit broke is the one to look at, so it carries the red mark.
         .padding(.leading, 24).padding(.trailing, 20)
-        .foregroundStyle(broke ? .white : Color.pit)
-        .background(broke ? Color.pit : .white)
+        .foregroundStyle(Color.ink)
+        .modifier(Marked(on: broke))
         .padding(.leading, -24).padding(.trailing, -20)
         .contentShape(Rectangle())
         }

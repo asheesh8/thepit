@@ -6,6 +6,8 @@ struct Phrase: Equatable {
     var answers: CheckIn.Step?
     var isBlank = false
     var startsParagraph = false
+    /// Said in red, where "not in my plan" is the thing to notice.
+    var warns = false
 
     static func app(_ text: String) -> Phrase { Phrase(text: text) }
     static func answer(_ text: String, _ step: CheckIn.Step) -> Phrase { Phrase(text: text, answers: step) }

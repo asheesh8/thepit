@@ -84,9 +84,9 @@ private struct PitField<Field: Hashable>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TextField("", text: $text, prompt: Text(label).foregroundStyle(.white.opacity(0.75)))
+            TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.panelInk.opacity(0.72)))
                 .font(.pitBold(32))
-                .tint(.white)
+                .tint(Color.panelMark)
                 .focused(focus, equals: field)
                 .autocorrectionDisabled()
                 .frame(minHeight: 56)
