@@ -16,11 +16,14 @@ jobs:
   test:
     if: ${{ contains(github.event.head_commit.message, '[calls only]') || contains(github.event.head_commit.message, '[floor only]') || contains(github.event.head_commit.message, '[pages only]') || contains(github.event.head_commit.message, '[community only]') || contains(github.event.head_commit.message, '[symbols only]') || !contains(github.event.head_commit.message, ' only]') }}
     runs-on: ${{ matrix.on || 'macos-26' }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
+      # Leaves Macs for the update check and the release build, which decide whether a version goes on the phone.
+      max-parallel: ${{ contains(github.event.head_commit.message, '[two iphones]') && 2 || 9 }}
       matrix:
         # Each phone runs in three parts at once. A test class that isn't named here still runs, in the first part.
+        # [two iphones] runs everything on an iPhone 17 and an iPhone SE, without the Pro Max.
         # [accounts], [playbook], [pit-boss], [market], [symbols only], [floor only], [calls only], [community only] or [pages only] in a commit message runs only those screens on one iPhone, to leave GitHub's few Macs free.
         include: >-
           ${{ fromJSON(contains(github.event.head_commit.message, '[calls only]') && '[
@@ -43,6 +46,13 @@ jobs:
             {"on": "macos-15", "name": "iphone-17-pit-boss", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/PitBossFlowTests -only-testing:ThePitTests"}
           ]' || contains(github.event.head_commit.message, '[market]') && '[
             {"on": "macos-15", "name": "iphone-se-market", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitTests/MarketTests -only-testing:ThePitTests/MarketPictures -only-testing:ThePitUITests/MarketScreensTests"}
+          ]' || contains(github.event.head_commit.message, '[two iphones]') && '[
+            {"on": "macos-15", "name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/CommunityAndProfileTests"},
+            {"on": "macos-15", "name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
+            {"on": "macos-15", "name": "iphone-17-c", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/FloorTests -only-testing:ThePitUITests/CommunityAndProfileTests"},
+            {"on": "macos-15", "name": "iphone-se-a", "type": "iPhone SE (3rd generation)", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/CommunityAndProfileTests"},
+            {"on": "macos-15", "name": "iphone-se-b", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/ScreensTests"},
+            {"on": "macos-15", "name": "iphone-se-c", "type": "iPhone SE (3rd generation)", "tests": "-only-testing:ThePitUITests/FloorTests -only-testing:ThePitUITests/CommunityAndProfileTests"}
           ]' || '[
             {"name": "iphone-17-a", "type": "iPhone 17", "tests": "-skip-testing:ThePitUITests/ScreensTests -skip-testing:ThePitUITests/FloorTests -skip-testing:ThePitUITests/CommunityAndProfileTests"},
             {"name": "iphone-17-b", "type": "iPhone 17", "tests": "-only-testing:ThePitUITests/ScreensTests"},
@@ -120,13 +130,14 @@ jobs:
   # The version that would go to Apple, built without signing.
   release:
     if: ${{ !contains(github.event.head_commit.message, ' only]') && !contains(github.event.head_commit.message, '[accounts]') && !contains(github.event.head_commit.message, '[playbook]') && !contains(github.event.head_commit.message, '[pit-boss]') && !contains(github.event.head_commit.message, '[market]') }}
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     defaults:
       run:
         working-directory: ios
     steps:
       - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - name: Archive
         run: |
           set -o pipefail
@@ -167,27 +178,19 @@ jobs:
   # Installs the version already on a real iPhone, writes a day in it, installs this one over the top, and looks for that day.
   upgrade:
     if: ${{ (!contains(github.event.head_commit.message, ' only]') && !contains(github.event.head_commit.message, '[accounts]') && !contains(github.event.head_commit.message, '[playbook]') && !contains(github.event.head_commit.message, '[pit-boss]') && !contains(github.event.head_commit.message, '[market]')) || contains(github.event.head_commit.message, '[upgrade') }}
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # What may go on the phone next: the version that was cleared for it, and this one.
+        newer: [c444036c155d151c3f5ee77305b674fc026269d0, "${{ github.sha }}"]
     env:
-      OLD: 5832e786a08e30ae14ab5db9dfe3a4cbd2bbf50e
+      # On the phone since January 1, 2027, 5:39 PM in New York.
+      OLDER: d15a508
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - name: Write in the old one, read in the new one
-        run: |
-          id=$(xcrun simctl create "Pit upgrade" "iPhone 17")
-          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b >/dev/null
-          git worktree add ../old "$OLD"
-          cp ios/ThePitUITests/UpgradeTests.swift ../old/ios/ThePitUITests/
-          set -o pipefail
-          go() {
-            (cd "$1" && TEST_RUNNER_UPGRADE=1 xcodebuild test -project ThePit.xcodeproj -scheme ThePit -destination "id=$id" -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
-              -only-testing:ThePitUITests/UpgradeTests/$2 2>&1 | grep -E "error:|Test Case|TEST|AUDIT")
-          }
-          go ../old/ios testWrite
-          go ios testRead
-          # Once more from an empty phone, with a whole day that was closed.
-          xcrun simctl uninstall "$id" com.asheesh8.tradejournal
-          go ../old/ios testWriteAClosedDay
-          go ios testReadAClosedDay
+        run: ios/UpgradeCheck/run.sh "$OLDER" ${{ matrix.newer }}
