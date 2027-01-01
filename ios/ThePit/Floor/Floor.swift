@@ -13,7 +13,11 @@ final class Floor {
     /// The rules a trader signs once. Raise the number when the words change, and everyone signs again.
     nonisolated static let rules = 1
 
-    enum Scope: String, CaseIterable { case everyone = "Everyone", following = "Following", chats = "Chats" }
+    enum Scope: String, CaseIterable { case everyone = "Everyone", following = "Following", chats = "Chats"
+        /// Chats leave the Floor as soon as the app has a tab for them.
+        @MainActor static var shown: [Scope] { allCases.filter { $0 != .chats || !chatsHaveTab } }
+        @MainActor static var chatsHaveTab: Bool { Tab(rawValue: "Chats") != nil }
+    }
 
     /// One page on top of the feed.
     struct Stop: Identifiable, Equatable {
@@ -22,7 +26,7 @@ final class Floor {
         /// What was tapped, and where on the screen it was, so the page can start from there.
         var lifted: AnyHashable?
         var from: CGFloat?
-        /// Where the red panel began on the page before.
+        /// Where the panel began on the page before.
         var panel: CGFloat?
         init(_ page: FloorPage, lifted: AnyHashable? = nil, from: CGFloat? = nil, panel: CGFloat? = nil) {
             self.page = page; self.lifted = lifted; self.from = from; self.panel = panel
@@ -43,7 +47,7 @@ final class Floor {
     var problem: String?
     /// The Floor couldn't be reached when it was opened.
     private(set) var away = false
-    /// Where the red panel starts on the page now showing.
+    /// Where the panel starts on the page now showing.
     @ObservationIgnored var panel: CGFloat = 0
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var loading: Set<Scope> = []
@@ -210,6 +214,8 @@ final class Floor {
         }
         return true
     }
+
+    var hasNewChats: Bool { chats?.contains(where: isNew) == true }
 
     func isNew(_ chat: FloorChat) -> Bool {
         guard let last = chat.last, last.by != me?.id else { return false }

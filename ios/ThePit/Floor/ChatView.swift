@@ -79,7 +79,7 @@ private struct ChatRow: View {
     }
 }
 
-/// One chat. My words are white on red and come out of the red panel where I typed them.
+/// One chat. My words come out of the panel where I typed them.
 struct ChatView: View {
     let id: UUID
     @Environment(Pit.self) private var pit
@@ -325,7 +325,7 @@ struct NewChatPage: View {
             await pit.floor.attempt {
                 let chat = chosen.count > 1 ? try await home.group(title.trimmed, chosen.map(\.id)) : try await home.chat(with: first.id)
                 await pit.floor.load(.chats)
-                pit.floor.scope = .chats
+                if !Floor.Scope.chatsHaveTab { pit.floor.scope = .chats }
                 leave()
                 pit.floor.open(.chat(chat))
             }

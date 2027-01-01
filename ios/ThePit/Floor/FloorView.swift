@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The Floor: the feed and the chats, with pages that open on top so the trader's place in the feed is kept.
 struct FloorView: View {
+    /// Opens on the chats, for a tab of their own.
+    var chats = false
     @Environment(Pit.self) private var pit
     @State private var signingIn = false
 
@@ -23,7 +25,7 @@ struct FloorView: View {
     private var pages: some View {
         let path = pit.floor.path
         return ZStack {
-            GeometryReader { screen in FeedPage().fitted(to: screen.size) }.accessibilityHidden(!path.isEmpty).allowsHitTesting(path.isEmpty)
+            GeometryReader { screen in Group { if chats { ChatsPage() } else { FeedPage() } }.fitted(to: screen.size) }.accessibilityHidden(!path.isEmpty).allowsHitTesting(path.isEmpty)
             ForEach(path) { stop in
                 let top = stop.id == path.last?.id
                 Arriving(stop: stop) {
@@ -148,8 +150,7 @@ private struct FeedPage: View {
             TitleBar(title: "Floor", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
                 Button { floor.open(.people) } label: { Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(Pressed()).accessibilityLabel("Find someone")
-                Button { floor.open(.me) } label: { Photo(name: floor.me?.name ?? "", address: floor.me?.photo, size: 36).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle()) }
-                    .buttonStyle(Pressed()).accessibilityLabel("My page")
+                MyPhoto()
             }
             scopes
             Hair()
@@ -175,13 +176,13 @@ private struct FeedPage: View {
     private var scopes: some View {
         let floor = pit.floor
         return HStack(spacing: 22) {
-            ForEach(Floor.Scope.allCases, id: \.self) { scope in
+            ForEach(Floor.Scope.shown, id: \.self) { scope in
                 let here = floor.scope == scope
                 Button { withAnimation(.settle) { floor.scope = scope } } label: {
                     Text(scope.rawValue).font(here ? .pitBold(21) : .custom(PitFont.regular, fixedSize: 21)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7)
                         .overlay(alignment: .bottom) { if here { Color.mark.frame(height: 3).offset(y: 3).matchedGeometryEffect(id: "line", in: line) } }
                         .overlay(alignment: .topTrailing) {
-                            if scope == .chats, !here, floor.chats?.contains(where: floor.isNew) == true { Color.mark.frame(width: 8, height: 8).offset(x: 10, y: 3).accessibilityHidden(true) }
+                            if scope == .chats, !here, floor.hasNewChats { Color.mark.frame(width: 8, height: 8).offset(x: 10, y: 3).accessibilityHidden(true) }
                         }
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
@@ -192,6 +193,37 @@ private struct FeedPage: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24).padding(.bottom, 4)
+    }
+}
+
+/// The chats as a page of their own.
+private struct ChatsPage: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        let floor = pit.floor
+        VStack(spacing: 0) {
+            TitleBar(title: "Chats", note: floor.home?.isPretend == true ? "Made-up people" : nil) { MyPhoto() }
+            Hair()
+            ZStack(alignment: .bottom) {
+                ChatList().frame(maxHeight: .infinity)
+                FloorTray(room: 6) {
+                    FoldingAction(label: "New chat", folded: false) { floor.open(.newChat) }
+                    Color.panelLine.frame(height: 1)
+                }
+            }
+        }
+        .task { await floor.load(.chats) }
+    }
+}
+
+/// Opens my page.
+private struct MyPhoto: View {
+    @Environment(Pit.self) private var pit
+    var body: some View {
+        let me = pit.floor.me
+        Button { pit.floor.open(.me) } label: { Photo(name: me?.name ?? "", address: me?.photo, size: 36).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle()) }
+            .buttonStyle(Pressed()).accessibilityLabel("My page")
     }
 }
 

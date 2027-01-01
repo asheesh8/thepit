@@ -110,8 +110,7 @@ struct FloorTop: View {
     }
 }
 
-/// The red panel on the Floor. It grows or shrinks from where it was on the page before, and a thin white line keeps
-/// it apart from a red trade that scrolls up against it.
+/// The panel on the Floor. It grows or shrinks from where it was on the page before.
 struct FloorTray<Content: View>: View {
     var tabs = true
     /// Only as tall as the tabs, with what it holds left standing where it was.

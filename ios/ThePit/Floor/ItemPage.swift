@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Typing on the red panel, as many lines as it takes.
+/// Typing on the panel, as many lines as it takes.
 struct Typing: View {
     let label: String
     @Binding var text: String
