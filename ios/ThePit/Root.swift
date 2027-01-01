@@ -216,14 +216,15 @@ struct TabTitle<Extra: View>: View {
     }
 }
 
-/// The top of Journal, with the names of its three pages under it.
-struct JournalTitle: View {
+/// The top of Journal, with the names of its three pages under it. A page can add its own button, such as a filter.
+struct JournalTitle<Extra: View>: View {
     var note: String?
+    @ViewBuilder var extra: Extra
     @Environment(Pit.self) private var pit
 
     var body: some View {
         VStack(spacing: 0) {
-            TabTitle(title: "Journal", note: note) {}
+            TabTitle(title: "Journal", note: note) { extra }
             HStack(spacing: 24) {
                 ForEach(JournalPart.allCases, id: \.self) { part in
                     let here = pit.journal == part
@@ -245,6 +246,12 @@ struct JournalTitle: View {
             .padding(.horizontal, 24)
             .modifier(Arrives(part: .bar))
         }
+    }
+}
+
+extension JournalTitle where Extra == EmptyView {
+    init(note: String? = nil) {
+        self.init(note: note) { EmptyView() }
     }
 }
 

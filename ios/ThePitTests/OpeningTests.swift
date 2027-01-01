@@ -35,7 +35,7 @@ final class OpeningTests: XCTestCase {
         try setReadable(false)
         let opening = Opening(
             isUnlocked: { !defaults.isLocked },
-            make: { Pit(store: Store(defaults: defaults), ledger: Ledger(file: self.file)) }
+            make: { self.makePit(defaults: defaults, ledger: Ledger(file: self.file)) }
         )
         opening.open()
         XCTAssertNil(opening.pit)
@@ -62,7 +62,7 @@ final class OpeningTests: XCTestCase {
             make: {
                 timesMade += 1
                 let defaults = UserDefaults(suiteName: "opening")!
-                return Pit(store: Store(defaults: defaults), ledger: Ledger(file: nil))
+                return self.makePit(defaults: defaults, ledger: Ledger(file: nil))
             }
         )
         opening.open()
@@ -90,6 +90,25 @@ final class OpeningTests: XCTestCase {
         try setReadable(true)
         ledger.open()
         XCTAssertEqual(ledger.book.trades, [trade])
+    }
+
+    private func makePit(defaults: UserDefaults, ledger: Ledger) -> Pit {
+        let store = Store(defaults: defaults)
+        let noSignIn = Secrets(read: { nil }, save: { _ in true })
+        let sync = Sync(
+            server: nil,
+            file: folder.appending(path: "account.json"),
+            secrets: noSignIn,
+            store: store,
+            ledger: ledger
+        )
+        return Pit(
+            store: store,
+            ledger: ledger,
+            sync: sync,
+            playbook: Playbook(file: nil),
+            floor: Floor(home: nil)
+        )
     }
 
     private func saveOneTrade() -> Trade {
