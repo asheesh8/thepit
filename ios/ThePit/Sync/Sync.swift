@@ -277,7 +277,8 @@ final class Sync {
         }
     }
 
-    private var trader: Trader {
+    /// Only worth asking while `isOn`.
+    var trader: Trader {
         Trader(id: known?.user ?? UUID()) { [weak self] path, method, json, prefer in
             guard let self else { throw CancellationError() }
             return try await self.asking { server, session in try await server.ask(path, method: method, body: json, prefer: prefer, session) }

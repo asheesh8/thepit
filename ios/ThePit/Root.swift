@@ -10,6 +10,7 @@ enum Page: Equatable {
     case week(TradingDay), day(TradingDay)
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
+    case playbook(PlaybookPage)
     case settings, habit, learn, about, sync, pinned
     case websiteTrade(UUID)
 }
@@ -20,6 +21,7 @@ final class Pit {
     let store: Store
     let ledger: Ledger
     let sync: Sync
+    let playbook: Playbook
     @ObservationIgnored let motion = Motion()
     /// What Today last said they can still lose, so the next number can count from it.
     @ObservationIgnored var shown: Int?
@@ -29,10 +31,12 @@ final class Pit {
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    init(store: Store, ledger: Ledger, sync: Sync) {
+    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
+        self.playbook = playbook
+        sync.companions = [playbook]
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -71,6 +75,7 @@ final class Pit {
     func erase() {
         ledger.erase()
         store.erase()
+        playbook.erase()
         show(.today)
     }
 }
@@ -89,7 +94,7 @@ struct RootView: View {
                 case .accounts: AccountsView()
                 case .review: ReviewView()
                 }
-            case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, leave: pit.leaveCheckIn)
+            case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, strategies: pit.playbook.picks(pit.store.signed), leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
             case .trade(let id): TradeView(id: id)
             case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note,
@@ -102,6 +107,7 @@ struct RootView: View {
             case .rules(let id): RulesView(id: id)
             case .money: MoneyView()
             case .entry(let kind): EntryView(kind: kind)
+            case .playbook(let page): PlaybookView(page: page)
             case .settings: SettingsView()
             case .habit: HabitView()
             case .learn: LearnView()
@@ -121,6 +127,7 @@ struct RootView: View {
             if now != .inactive { pit.sync.soon(after: 0) }
         }
         .onChange(of: pit.ledger.book) { pit.sync.soon() }
+        .onChange(of: pit.playbook.book) { pit.sync.soon() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
 }

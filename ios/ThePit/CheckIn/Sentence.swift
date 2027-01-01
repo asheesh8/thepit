@@ -76,6 +76,8 @@ extension CheckIn {
             let setup = setup!
             if setup == .none { return [.app("I’m"), .answer("not trading today.", step)] }
             if setup.needsLevel { return level == nil ? [] : [.app("I’m waiting for"), .answer(setup.levelPrefix, step)] }
+            // A strategy has its own words for the entry.
+            if setup == .own { return [.app("I’m waiting for"), .answer("\(setupName!).", step)] }
             return [.app("I’m waiting for"), .answer("\(setup.label),", step), .app("then a"), entry]
         case .level: return [.answer("\(level!.label),", step), .app("then a"), entry]
         case .promise: return [.app("If I lose two in a row, I"), .answer("\(promise!.words.replacing("15 ", with: "15\u{A0}")).", step)]

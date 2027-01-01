@@ -223,16 +223,17 @@ struct AboutView: View {
     @State private var working = false
     @State private var failed = false
 
-    private struct Copy: Encodable { var checkIns: [CheckIn]; var book: Ledger.Book }
+    private struct Copy: Encodable { var checkIns: [CheckIn]; var book: Ledger.Book; var strategies: [Strategy]; var tests: [TestTrade]; var writeUps: [WriteUp] }
     private var copy: String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        return (try? encoder.encode(Copy(checkIns: pit.store.signed, book: pit.ledger.book))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return (try? encoder.encode(Copy(checkIns: pit.store.signed, book: pit.ledger.book, strategies: pit.playbook.book.strategies,
+                                         tests: pit.playbook.book.tests, writeUps: pit.playbook.book.writeUps))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
     private var what: [Phrase] {
-        let all: [Phrase] = [.app("Delete"), .mine("every check-in, trade, account and note")]
+        let all: [Phrase] = [.app("Delete"), .mine("every check-in, trade, account, strategy and note")]
         if pit.sync.isOn { return all + [.app("from this iPhone and from my \(Bundle.main.appName) account. What I shared or wrote on the website stays there until I delete it there.")] }
         if pit.sync.known != nil { return all + [.app("from this iPhone. I’m signed out, so the copy in my account stays.")] }
         return all + [.app("from this iPhone. \(Bundle.main.appName) has no copy to bring back. An older backup of this iPhone could still have one.")]

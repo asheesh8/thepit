@@ -13,7 +13,7 @@ trap 'docker compose down -v >/dev/null 2>&1' EXIT
 # The app's files, minus the one thing Linux has no word for: pictures and file protection.
 rm -rf Sources && mkdir Sources
 app=../ThePit
-cp $app/Ledger/{Ledger,Entries,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift Sources/
+cp $app/Ledger/{Ledger,Entries,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,Store,Sentence}.swift $app/Shared/{Clock,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift Sources/
 sed -i -e '/^import UIKit/d' -e '/MARK: Charts/,/MARK: Days/{/private func chartFile/,/^    }/!d}' Sources/Ledger.swift
 sed -i 's/\[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/.atomic/' Sources/*.swift
 sed -i '1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif' Sources/Server.swift

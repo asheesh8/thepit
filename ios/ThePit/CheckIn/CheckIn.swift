@@ -61,7 +61,9 @@ struct CheckIn: Codable, Equatable {
     }
 
     enum Setup: String, Codable, CaseIterable {
-        case sweep, failedGap, fourHourGap, openingRange, failedBreakout, none
+        /// `own` is one of the trader's strategies, named in the check-in's `own`.
+        case sweep, failedGap, fourHourGap, openingRange, failedBreakout, own, none
+        static let builtIn: [Setup] = [.sweep, .failedGap, .fourHourGap, .openingRange, .failedBreakout]
         var label: String {
             switch self {
             case .sweep: "a liquidity sweep"
@@ -69,12 +71,19 @@ struct CheckIn: Codable, Equatable {
             case .fourHourGap: "a 4-hour gap"
             case .openingRange: "an opening range break"
             case .failedBreakout: "a failed breakout"
+            case .own: "my own setup"
             case .none: "nothing, no trade today"
             }
         }
         /// The setups that happen at a session high or low.
         var needsLevel: Bool { self == .sweep || self == .failedBreakout }
         var levelPrefix: String { self == .sweep ? "a sweep of" : "a failed breakout at" }
+    }
+
+    /// A strategy as it was called that morning, so an old day reads the same after it is renamed or removed.
+    struct Own: Codable, Equatable, Hashable {
+        var id: UUID
+        var name: String
     }
 
     enum Level: String, Codable, CaseIterable {
@@ -121,6 +130,8 @@ struct CheckIn: Codable, Equatable {
     var account: Account?
     var stop: Stop?
     var setup: Setup?
+    /// Missing from check-ins saved before strategies existed.
+    var own: Own?
     var level: Level?
     var entryMinutes = 5
     var promise: Promise?
@@ -145,6 +156,9 @@ struct CheckIn: Codable, Equatable {
             }
         }
     }
+
+    /// The setup in words, without its level.
+    var setupName: String? { setup == .own ? own?.name ?? setup?.label : setup?.label }
 
     var notTrading: Bool { setup == CheckIn.Setup.none }
 
@@ -221,6 +235,12 @@ struct CheckIn: Codable, Equatable {
     mutating func answer(setup value: Setup) {
         if value != setup { level = nil }
         setup = value
+        own = nil
+    }
+
+    mutating func answer(own value: Own) {
+        answer(setup: .own)
+        own = value
     }
 }
 
