@@ -13,7 +13,8 @@ async function jwt(role: string) {
 }
 
 const hex = (t: string) => [...new TextEncoder().encode(t)].map((x) => x.toString(16)).join('')
-const address = (t: string, platform = 'ios') => (platform === 'ios' ? hex(t) : t).padEnd(40, '0')
+// As long as the real ones can be: Google's are 22 characters.
+const address = (t: string, platform = 'ios') => platform === 'ios' ? hex(t).padEnd(40, '0') : t.padEnd(22, '0')
 const unhex = (path: string) => path.replace(/[0-9a-f]{40}$/, (t) => new TextDecoder().decode(Uint8Array.from(t.match(/../g)!, (x) => parseInt(x, 16))))
 
 type Seen = { path: string; headers: Record<string, string>; body: any }
@@ -137,8 +138,9 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
       assertEquals([apple[0].headers['apns-topic'], apple[0].headers['apns-push-type'], apple[0].headers['apns-expiration']], ['com.example.pit.voip', 'voip', '0'])
       assertEquals(apple[0].body.room, room)
       // An Android phone has one address, so the same one that gets messages has to ring.
-      const { token, data } = google[0].body.message
-      assertEquals([token, data.how, data.room], [address('google', 'android'), 'ring', room])
+      const { fid, data } = google[0].body.message
+      assertEquals([fid, data.how, data.room, data.sender], [address('google', 'android'), 'ring', room, a.id])
+      assert(!('from' in data), 'Google refuses a message with this field')
       assert(apple[0].body.name !== '@liar')
     })
     await t.step('choices are kept to', async () => {
@@ -184,7 +186,7 @@ Deno.test({ name: 'messages and calls reach phones', sanitizeOps: false, sanitiz
     await t.step('only real addresses are taken', async () => {
       const odd = (p_token: string, p_app = 'com.example.pit', p_platform = 'ios') => call('rest/v1/rpc/register_device', { p_token, p_kind: 'alert', p_platform, p_app, p_test: true }, b.token)
       assertEquals((await odd('a'.repeat(64))).status, 204)
-      for (const [token, app, platform] of [['../'.repeat(20)], ['a'.repeat(63) + '?'], ['a'.repeat(64) + '\n'], ['a'.repeat(64), 'com.x\r\ny: z'], ['a b'.repeat(20), 'com.x', 'android']]) assertEquals((await odd(token, app, platform)).status, 400)
+      for (const [token, app, platform] of [['../'.repeat(20)], ['a'.repeat(63) + '?'], ['a'.repeat(64) + '\n'], ['a'.repeat(64), 'com.x\r\ny: z'], ['a b'.repeat(20), 'com.x', 'android'], ['a'.repeat(19), 'com.x', 'android'], ['a'.repeat(22)]]) assertEquals((await odd(token, app, platform)).status, 400)
     })
     await t.step('ways for a call to get through', async () => {
       const ask = async (port: number, token = '') => { const r = await fetch(`http://localhost:${port}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); return { status: r.status, ...(await r.json()) } }

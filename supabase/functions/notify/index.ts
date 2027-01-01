@@ -98,8 +98,10 @@ async function toGoogle(t: Target): Promise<boolean> {
     headers: { authorization: `Bearer ${await googlePass(account)}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       message: {
-        token: t.token,
-        data: { how: t.how, room: t.room_id, from: t.sender, name: t.who, title: t.title ?? '', body: t.body },
+        // Google's name for one installed app. It replaced registration tokens, which this field refuses.
+        fid: t.token,
+        // Google refuses a message with a field called "from".
+        data: { how: t.how, room: t.room_id, sender: t.sender, name: t.who, title: t.title ?? '', body: t.body },
         android: { priority: 'HIGH', ttl: ring ? '0s' : '86400s' },
       },
     }),

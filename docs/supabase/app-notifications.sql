@@ -10,13 +10,15 @@ create extension if not exists pg_net;
 
 -- An iPhone has two addresses, one for alerts and one for calls. An Android phone has one for both, kept as 'alert'.
 create table if not exists public.devices (
-  token      text        primary key check (length(token) between 32 and 4096),
+  token      text        primary key,
   user_id    uuid        not null references public.profiles(id) on delete cascade,
   kind       text        not null check (kind in ('alert', 'call')),
   platform   text        not null check (platform in ('ios', 'android')),
   app        text        not null check (length(app) <= 200),
   is_test    boolean     not null default false,
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  -- Google's installation IDs are 22 characters. Apple's tokens are longer.
+  constraint devices_token_length check (length(token) between (case platform when 'android' then 20 else 32 end) and 4096)
 );
 create index if not exists devices_user_id_idx on public.devices(user_id);
 
@@ -40,7 +42,9 @@ returns void language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'Sign in first.' using errcode = '42501'; end if;
   -- Only what Apple and Google really hand out.
-  if p_token !~ (case p_platform when 'ios' then '^[0-9A-Fa-f]+$' else '^[A-Za-z0-9_:.-]+$' end) or length(p_token) not between 32 and 4096 or p_app !~ '^[A-Za-z0-9.-]{1,155}$' then
+  if p_token !~ (case p_platform when 'ios' then '^[0-9A-Fa-f]+$' else '^[A-Za-z0-9_:.-]+$' end)
+    or length(p_token) not between (case p_platform when 'android' then 20 else 32 end) and 4096
+    or p_app !~ '^[A-Za-z0-9.-]{1,155}$' then
     raise exception 'That is not a phone address.' using errcode = '22023';
   end if;
   insert into public.devices as d (token, user_id, kind, platform, app, is_test)
