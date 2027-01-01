@@ -1,6 +1,8 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { getLocalDateKey } from '../lib/dateKeys'
+import { balanceOr, payoutTotals, ruleAmount, toPercent } from '../lib/vault'
 
 const STATUS_COLORS ={ active: '#2ec4b6', passed: '#4caf50', failed: '#e63946', payout_pending: '#f4a261', withdrawn: '#888' }
 const STATUS_LABELS = { active: 'ACTIVE', passed: 'PASSED', failed: 'FAILED', payout_pending: 'PAYOUT PENDING', withdrawn: 'WITHDRAWN' }
@@ -36,13 +38,14 @@ export default function Vault({ session }) {
   const [showAccountForm, setShowAccountForm] = useState(false)
   const [showPayoutForm, setShowPayoutForm] = useState(false)
   const [editingAccount, setEditingAccount] = useState(null)
+  const [error, setError] = useState('')
 
   const [acctForm, setAcctForm] = useState({
     firm_name: '', account_type: '', account_size: '', entry_fee: '', profit_target_pct: 10,
     max_drawdown_pct: 10, daily_drawdown_pct: 5, current_balance: '', status: 'active', notes: '',
   })
   const [payoutForm, setPayoutForm] = useState({
-    type: 'payout', amount: '', source: '', date: new Date().toISOString().slice(0, 10), notes: '',
+    type: 'payout', amount: '', source: '', date: getLocalDateKey(), notes: '',
   })
 
   useEffect(() => { loadAll() }, [])
@@ -59,33 +62,41 @@ export default function Vault({ session }) {
   // ── accounts ──────────────────────────────────────────────
   const submitAccount = async (e) => {
     e.preventDefault()
+    setError('')
     const size = Number(acctForm.account_size)
+    const before = accounts.find(a => a.id === editingAccount)
+    const rule = (key) => ruleAmount(size, acctForm[`${key}_pct`], before && { size: before.account_size, amount: before[key] })
     const payload = {
       user_id: session.user.id,
       firm_name: acctForm.firm_name,
       account_type: acctForm.account_type,
       account_size: size,
       entry_fee: Number(acctForm.entry_fee) || 0,
-      profit_target: size * (Number(acctForm.profit_target_pct) / 100),
-      max_drawdown: size * (Number(acctForm.max_drawdown_pct) / 100),
-      daily_drawdown: size * (Number(acctForm.daily_drawdown_pct) / 100),
-      current_balance: Number(acctForm.current_balance) || size,
+      profit_target: rule('profit_target'),
+      max_drawdown: rule('max_drawdown'),
+      daily_drawdown: rule('daily_drawdown'),
+      current_balance: balanceOr(acctForm.current_balance, before ? before.current_balance : size),
       status: acctForm.status,
       notes: acctForm.notes,
     }
     if (editingAccount) {
-      const { data } = await supabase.from('prop_accounts').update(payload).eq('id', editingAccount).select().single()
+      const { data, error: saveError } = await supabase.from('prop_accounts').update(payload).eq('id', editingAccount).select().single()
+      if (saveError) { setError(saveError.message); return }
       if (data) setAccounts(prev => prev.map(a => a.id === editingAccount ? data : a))
     } else {
-      const { data } = await supabase.from('prop_accounts').insert(payload).select().single()
+      const { data, error: saveError } = await supabase.from('prop_accounts').insert(payload).select().single()
+      if (saveError) { setError(saveError.message); return }
       if (data) setAccounts(prev => [data, ...prev])
     }
     resetAccountForm()
   }
 
-  const deleteAccount = async (id) => {
-    await supabase.from('prop_accounts').delete().eq('id', id)
-    setAccounts(prev => prev.filter(a => a.id !== id))
+  const deleteAccount = async (acct) => {
+    if (!window.confirm(`Delete your ${acct.firm_name} account? This cannot be undone.`)) return
+    setError('')
+    const { error: deleteError } = await supabase.from('prop_accounts').delete().eq('id', acct.id)
+    if (deleteError) { setError(deleteError.message); return }
+    setAccounts(prev => prev.filter(a => a.id !== acct.id))
   }
 
   const startEditAccount = (acct) => {
@@ -95,9 +106,9 @@ export default function Vault({ session }) {
       account_type: acct.account_type || '',
       account_size: acct.account_size,
       entry_fee: acct.entry_fee,
-      profit_target_pct: ((acct.profit_target / acct.account_size) * 100).toFixed(0),
-      max_drawdown_pct: ((acct.max_drawdown / acct.account_size) * 100).toFixed(0),
-      daily_drawdown_pct: ((acct.daily_drawdown / acct.account_size) * 100).toFixed(0),
+      profit_target_pct: toPercent(acct.profit_target, acct.account_size),
+      max_drawdown_pct: toPercent(acct.max_drawdown, acct.account_size),
+      daily_drawdown_pct: toPercent(acct.daily_drawdown, acct.account_size),
       current_balance: acct.current_balance,
       status: acct.status,
       notes: acct.notes || '',
@@ -106,6 +117,7 @@ export default function Vault({ session }) {
   }
 
   const resetAccountForm = () => {
+    setError('')
     setShowAccountForm(false)
     setEditingAccount(null)
     setAcctForm({ firm_name: '', account_type: '', account_size: '', entry_fee: '', profit_target_pct: 10, max_drawdown_pct: 10, daily_drawdown_pct: 5, current_balance: '', status: 'active', notes: '' })
@@ -122,22 +134,24 @@ export default function Vault({ session }) {
       date: payoutForm.date,
       notes: payoutForm.notes,
     }
-    const { data } = await supabase.from('payouts').insert(payload).select().single()
+    setError('')
+    const { data, error: saveError } = await supabase.from('payouts').insert(payload).select().single()
+    if (saveError) { setError(saveError.message); return }
     if (data) setPayouts(prev => [data, ...prev].sort((a, b) => new Date(b.date) - new Date(a.date)))
-    setPayoutForm({ type: 'payout', amount: '', source: '', date: new Date().toISOString().slice(0, 10), notes: '' })
+    setPayoutForm({ type: 'payout', amount: '', source: '', date: getLocalDateKey(), notes: '' })
     setShowPayoutForm(false)
   }
 
-  const deletePayout = async (id) => {
-    await supabase.from('payouts').delete().eq('id', id)
-    setPayouts(prev => prev.filter(p => p.id !== id))
+  const deletePayout = async (entry) => {
+    if (!window.confirm(`Delete this ${fmtAbs(entry.amount)} entry? This cannot be undone.`)) return
+    setError('')
+    const { error: deleteError } = await supabase.from('payouts').delete().eq('id', entry.id)
+    if (deleteError) { setError(deleteError.message); return }
+    setPayouts(prev => prev.filter(p => p.id !== entry.id))
   }
 
   // ── computed totals ───────────────────────────────────────
-  const totalFees = accounts.reduce((s, a) => s + (a.entry_fee || 0), 0)
-  const totalPayouts = payouts.filter(p => p.type === 'payout').reduce((s, p) => s + p.amount, 0)
-  const totalFeesPaid = payouts.filter(p => p.type === 'fee').reduce((s, p) => s + p.amount, 0)
-  const netPnl = totalPayouts - totalFeesPaid
+  const { received: totalPayouts, paid: totalFeesPaid, net: netPnl } = payoutTotals(payouts)
 
   return (
     <div style={{ paddingTop: 'calc(56px + env(safe-area-inset-top, 0px))', minHeight: '100vh' }}>
@@ -164,6 +178,10 @@ export default function Vault({ session }) {
             </div>
           ))}
         </div>
+
+        {error && (
+          <p role="alert" style={{ marginBottom: '20px', fontFamily: 'Space Mono', fontSize: '10px', color: 'var(--red)', lineHeight: 1.6 }}>{error}</p>
+        )}
 
         {/* tabs */}
         <div style={{ display: 'flex', borderBottom: '1px solid #242424', marginBottom: '24px' }}>
@@ -208,27 +226,27 @@ export default function Vault({ session }) {
                   </div>
                   <div>
                     <label style={lbl}>ACCOUNT SIZE ($)</label>
-                    <input type="number" required value={acctForm.account_size} onChange={e => setAcctForm(p => ({ ...p, account_size: e.target.value }))} placeholder="100000" style={inp} />
+                    <input type="number" step="any" required value={acctForm.account_size} onChange={e => setAcctForm(p => ({ ...p, account_size: e.target.value }))} placeholder="100000" style={inp} />
                   </div>
                   <div>
                     <label style={lbl}>ENTRY FEE ($)</label>
-                    <input type="number" value={acctForm.entry_fee} onChange={e => setAcctForm(p => ({ ...p, entry_fee: e.target.value }))} placeholder="500" style={inp} />
+                    <input type="number" step="any" value={acctForm.entry_fee} onChange={e => setAcctForm(p => ({ ...p, entry_fee: e.target.value }))} placeholder="500" style={inp} />
                   </div>
                   <div>
                     <label style={lbl}>CURRENT BALANCE ($)</label>
-                    <input type="number" value={acctForm.current_balance} onChange={e => setAcctForm(p => ({ ...p, current_balance: e.target.value }))} placeholder="Same as size if new" style={inp} />
+                    <input type="number" step="any" value={acctForm.current_balance} onChange={e => setAcctForm(p => ({ ...p, current_balance: e.target.value }))} placeholder="Same as size if new" style={inp} />
                   </div>
                   <div>
                     <label style={lbl}>PROFIT TARGET (%)</label>
-                    <input type="number" value={acctForm.profit_target_pct} onChange={e => setAcctForm(p => ({ ...p, profit_target_pct: e.target.value }))} style={inp} />
+                    <input type="number" step="any" value={acctForm.profit_target_pct} onChange={e => setAcctForm(p => ({ ...p, profit_target_pct: e.target.value }))} style={inp} />
                   </div>
                   <div>
                     <label style={lbl}>MAX DRAWDOWN (%)</label>
-                    <input type="number" value={acctForm.max_drawdown_pct} onChange={e => setAcctForm(p => ({ ...p, max_drawdown_pct: e.target.value }))} style={inp} />
+                    <input type="number" step="any" value={acctForm.max_drawdown_pct} onChange={e => setAcctForm(p => ({ ...p, max_drawdown_pct: e.target.value }))} style={inp} />
                   </div>
                   <div>
                     <label style={lbl}>DAILY DRAWDOWN (%)</label>
-                    <input type="number" value={acctForm.daily_drawdown_pct} onChange={e => setAcctForm(p => ({ ...p, daily_drawdown_pct: e.target.value }))} style={inp} />
+                    <input type="number" step="any" value={acctForm.daily_drawdown_pct} onChange={e => setAcctForm(p => ({ ...p, daily_drawdown_pct: e.target.value }))} style={inp} />
                   </div>
                 </div>
                 <div>
@@ -272,7 +290,7 @@ export default function Vault({ session }) {
                             {STATUS_LABELS[acct.status]}
                           </span>
                           <button onClick={() => startEditAccount(acct)} style={ghostBtn}>EDIT</button>
-                          <button onClick={() => deleteAccount(acct.id)} style={{ ...ghostBtn, color: 'var(--red)' }}>✕</button>
+                          <button onClick={() => deleteAccount(acct)} style={{ ...ghostBtn, color: 'var(--red)' }}>✕</button>
                         </div>
                       </div>
 
@@ -353,7 +371,7 @@ export default function Vault({ session }) {
                         <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: color, flexShrink: 0 }} />
                         <div>
                           <div style={{ fontFamily: 'Space Mono', fontSize: '10px', color: 'var(--text)' }}>
-                            {p.source || (isPayout ? 'Payout' : 'Fee')}
+                            {p.source || (isPayout ? 'Payout' : p.type === 'reset' ? 'Reset' : 'Fee')}
                           </div>
                           <div style={{ fontFamily: 'Space Mono', fontSize: '8px', color: 'var(--dim)', marginTop: '2px' }}>
                             {p.date} {p.notes ? `· ${p.notes}` : ''}
@@ -364,7 +382,7 @@ export default function Vault({ session }) {
                         <div style={{ fontFamily: 'Bebas Neue', fontSize: '1.3rem', color }}>
                           {isPayout ? '+' : '-'}{fmtAbs(p.amount)}
                         </div>
-                        <button onClick={() => deletePayout(p.id)} style={{ ...ghostBtn, color: 'var(--dim)' }}>✕</button>
+                        <button onClick={() => deletePayout(p)} style={{ ...ghostBtn, color: 'var(--dim)' }}>✕</button>
                       </div>
                     </div>
                   )
