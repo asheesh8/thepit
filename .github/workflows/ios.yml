@@ -21,8 +21,7 @@ jobs:
       matrix:
         # Each phone runs in two halves at once. A test class that isn't named here still runs, in the first half.
         include:
-          - { name: iphone-17-p, type: "iPhone 17", tests: "-only-testing:ThePitUITests/PlaybookFlowTests -only-testing:ThePitTests" }
-          - { name: iphone-se-p, type: "iPhone SE (3rd generation)", tests: "-only-testing:ThePitUITests/PlaybookFlowTests" }
+          - { name: iphone-se-p, type: "iPhone SE (3rd generation)", tests: "-only-testing:ThePitUITests/PlaybookFlowTests -only-testing:ThePitTests" }
     defaults:
       run:
         working-directory: ios
