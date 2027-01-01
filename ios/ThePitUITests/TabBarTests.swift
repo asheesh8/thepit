@@ -32,6 +32,28 @@ final class TabBarTests: XCTestCase {
         openEveryTab(named: "T3-large")
     }
 
+    /// The same square opens my page on all five tabs, and the way back leads to the tab it was opened from.
+    func testMyPageFromEveryTab() {
+        launch()
+        for tab in tabs {
+            // A page on its way out is still there for a moment, so each button is the first of its name.
+            let tabButton = app.buttons["tab \(tab)"].firstMatch
+            XCTAssertTrue(tabButton.waitForExistence(timeout: 10), "No tab: \(tab)")
+            tabButton.tap()
+            let corner = app.buttons["My page"].firstMatch
+            XCTAssertTrue(corner.waitForExistence(timeout: 10), "No way to my page on \(tab)")
+            corner.tap()
+            XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 10), "My page didn't open from \(tab)")
+            XCTAssertTrue(tabButton.isSelected, "My page should stay on \(tab)")
+            if tab == "Today" { takePicture("T4-my-page") }
+            // Journal goes by the page it is open at.
+            let wayBack = app.buttons["Back to \(tab == "Journal" ? "Trades" : tab)"].firstMatch
+            XCTAssertTrue(wayBack.waitForExistence(timeout: 5), "No way back to \(tab)")
+            wayBack.tap()
+            XCTAssertTrue(corner.waitForExistence(timeout: 10), "It didn't go back to \(tab)")
+        }
+    }
+
     private func launch(_ extra: String...) {
         app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed", "-floor"] + extra
         app.launch()
