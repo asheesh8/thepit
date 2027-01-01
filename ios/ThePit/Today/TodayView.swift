@@ -22,10 +22,13 @@ struct TodayView: View {
             TabTitle(title: "Today", note: pit.day.shortName) { signed }
         } content: {
             // The note shows in full or not at all: smaller on a short iPhone, gone when the text is very large.
-            ViewThatFits(in: .vertical) {
-                standing(state, tight: false, note: true)
-                standing(state, tight: true, note: true)
-                ScrollView { standing(state, tight: false, note: false) }.scrollBounceBehavior(.basedOnSize)
+            TimelineView(.periodic(from: .now, by: 20)) { _ in
+                let news = Market(day: pit.day, now: Clock.now).urgent
+                ViewThatFits(in: .vertical) {
+                    standing(state, tight: false, note: true, news: news)
+                    standing(state, tight: true, note: true, news: news)
+                    ScrollView { standing(state, tight: false, note: false, news: news) }.scrollBounceBehavior(.basedOnSize)
+                }
             }
         } panel: {
             Text("Just traded? Tell me how it went.").font(.pitLabel(16)).padding(.bottom, 4)
@@ -41,13 +44,16 @@ struct TodayView: View {
         }
     }
 
-    private func standing(_ state: DayState, tight: Bool, note: Bool) -> some View {
+    private func standing(_ state: DayState, tight: Bool, note: Bool, news: String?) -> some View {
         VStack(alignment: .leading, spacing: tight ? 10 : 18) {
             Tally(value: state.left, largest: tight ? 124 : 176).padding(.top, tight ? 0 : 10)
             Words(meaning(state), size: tight ? 30 : 38)
             Rule().padding(.top, tight ? 2 : 10)
             Words(reminder, size: tight ? 22 : 26)
-            if let account = state.account, account.rule == .unknown {
+            // One small line at most, and big news that's close comes first.
+            if let news {
+                MarketLine(text: news)
+            } else if let account = state.account, account.rule == .unknown {
                 Button { pit.page = .rules(account.id) } label: {
                     Words([.app("I don’t know how \(account.name)’s limit moves, so I can’t warn you before it fails."), .mine("Tell me its rules.")], size: 19)
                 }

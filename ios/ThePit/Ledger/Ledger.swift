@@ -20,6 +20,8 @@ final class Ledger {
         var reopened: Closing?
         /// The last account and room the check-in handed over.
         var taken: Taken?
+        /// The last account taken off the list, kept for the rest of its trading day in case it was a mistake.
+        var removedAccount: PropAccount?
     }
 
     struct Taken: Codable, Equatable { var day: TradingDay; var account: Account }
@@ -34,8 +36,12 @@ final class Ledger {
     /// The file is there and could not be read, so it must not be written over.
     @ObservationIgnored private var isUnread = false
 
-    init(file: URL? = Ledger.home) {
+    /// The build of the app, such as "4". Every update has a new one.
+    @ObservationIgnored private let build: String
+
+    init(file: URL? = Ledger.home, build: String = Ledger.appBuild) {
         self.file = file
+        self.build = build
         book = Book()
         load()
     }
@@ -53,6 +59,7 @@ final class Ledger {
             isUnread = true
             return
         }
+        keepCopy(of: data)
         if let read = try? JSONDecoder().decode(Book.self, from: data) {
             book = read
             unread = false
@@ -62,6 +69,16 @@ final class Ledger {
             try? FileManager.default.copyItem(at: file, to: spare)
         }
     }
+
+    /// The book exactly as it was when this build first opened it, so an update that goes wrong can be put right.
+    private func keepCopy(of data: Data) {
+        guard let file else { return }
+        let copy = file.deletingPathExtension().appendingPathExtension("before-\(build).json")
+        guard !FileManager.default.fileExists(atPath: copy.path) else { return }
+        try? data.write(to: copy, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }
 
     static var home: URL { URL.applicationSupportDirectory.appending(path: "ledger.json") }
 
@@ -93,7 +110,7 @@ final class Ledger {
         saveFailed = false
         isUnread = false
         guard let file else { return }
-        // Also the copies kept when a book could not be read.
+        // Also the copies kept before an update, or when a book could not be read.
         let folder = file.deletingLastPathComponent(), stem = file.deletingPathExtension().lastPathComponent
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(stem) {
             try? FileManager.default.removeItem(at: folder.appending(path: name))
@@ -133,6 +150,7 @@ final class Ledger {
         change { book in
             for i in book.accounts.indices { book.accounts[i].roll(to: day) }
             if let hold = book.hold, hold.day != day { book.hold = nil }
+            if let removed = book.removedAccount, removed.day < day { book.removedAccount = nil }
         }
     }
 
@@ -208,6 +226,28 @@ final class Ledger {
     func update(_ account: UUID, _ edit: (inout PropAccount) -> Void) {
         change { book in
             if let i = book.accounts.firstIndex(where: { $0.id == account }) { edit(&book.accounts[i]) }
+        }
+    }
+
+    /// Takes an account off the list. Its trades stay, and it can be brought back until the next session.
+    func remove(account id: UUID) {
+        change { book in
+            guard let i = book.accounts.firstIndex(where: { $0.id == id }) else { return }
+            book.removedAccount = book.accounts.remove(at: i)
+        }
+    }
+
+    /// The account that can still be brought back. Nil once another one has its name.
+    var returnableAccount: PropAccount? {
+        book.removedAccount.flatMap { account(named: $0.name) == nil ? $0 : nil }
+    }
+
+    /// Puts it back as it was. Its trades still know it, because it keeps its id.
+    func bringBackAccount() {
+        guard let account = returnableAccount else { return }
+        change { book in
+            book.accounts.append(account)
+            book.removedAccount = nil
         }
     }
 

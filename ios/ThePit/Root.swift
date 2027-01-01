@@ -15,7 +15,9 @@ enum Page: Equatable {
     case money, entry(Money.Kind)
     case playbook(PlaybookPage)
     case settings, habit, learn, about, sync, pinned, blocked
+    case market, newsList
     case websiteTrade(UUID)
+    case boss(PitBoss.Subject), bossSettings
     case whyITrade, badges
 }
 
@@ -25,6 +27,7 @@ final class Pit {
     let store: Store
     let ledger: Ledger
     let sync: Sync
+    let boss: PitBoss
     let playbook: Playbook
     let floor: Floor
     @ObservationIgnored let motion = Motion()
@@ -37,22 +40,26 @@ final class Pit {
         willSet {
             guard newValue != page else { return }
             if newValue == .sync { beforeAccount = page }
+            if newValue == .market, page != .newsList { beforeNews = page }
             motion.cross()
         }
     }
     /// The account page opens from Settings and from an empty journal, and goes back to either.
     private(set) var beforeAccount = Page.settings
+    /// News and sessions opens from Today and from Settings, and goes back to either.
+    private(set) var beforeNews = Page.tabs
     var day = TradingDay()
     /// The earlier week being read in Review.
     var earlier: TradingDay?
 
-    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook, floor: Floor) {
+    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook, floor: Floor, boss: PitBoss) {
         self.store = store
         self.ledger = ledger
         self.sync = sync
         self.playbook = playbook
         sync.companions = [playbook]
         self.floor = floor
+        self.boss = boss
         refresh()
         if case .notCheckedIn = state.page { openCheckIn() }
     }
@@ -67,6 +74,7 @@ final class Pit {
         let now = TradingDay()
         if now != day { day = now; page = .tabs; tab = .today }
         ledger.open(day)
+        boss.openIfLocked()
     }
 
     func openCheckIn() {
@@ -103,6 +111,7 @@ final class Pit {
 
     func erase() {
         ledger.erase()
+        boss.erase()
         store.erase()
         playbook.erase()
         show(.today)
@@ -148,9 +157,13 @@ struct RootView: View {
             case .learn: LearnView()
             case .about: AboutView()
             case .sync: SyncView()
+            case .market: MarketView()
+            case .newsList: NewsListView()
             case .pinned: PinnedView()
             case .blocked: BlockedPage()
             case .websiteTrade(let id): WebsiteTradeView(id: id)
+            case .boss(let subject): BossView(subject: subject)
+            case .bossSettings: BossSettings()
             case .whyITrade: WhyITradePage()
             case .badges: BadgesPage()
             }
@@ -164,7 +177,7 @@ struct RootView: View {
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
-        .onChange(of: pit.ledger.book) { pit.sync.soon() }
+        .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.boss.forgetDeletedSubjects() }
         .onChange(of: pit.playbook.book) { pit.sync.soon() }
         .onChange(of: pit.store.signed) { pit.sync.soon() }
     }
@@ -224,14 +237,15 @@ struct TabTitle<Extra: View>: View {
     }
 }
 
-/// The top of Journal, with the names of its three pages under it.
-struct JournalTitle: View {
+/// The top of Journal, with the names of its three pages under it. A page can add its own button, such as a filter.
+struct JournalTitle<Extra: View>: View {
     var note: String?
+    @ViewBuilder var extra: Extra
     @Environment(Pit.self) private var pit
 
     var body: some View {
         VStack(spacing: 0) {
-            TabTitle(title: "Journal", note: note) {}
+            TabTitle(title: "Journal", note: note) { extra }
             HStack(spacing: 24) {
                 ForEach(JournalPart.allCases, id: \.self) { part in
                     let here = pit.journal == part
@@ -253,6 +267,12 @@ struct JournalTitle: View {
             .padding(.horizontal, 24)
             .modifier(Arrives(part: .bar))
         }
+    }
+}
+
+extension JournalTitle where Extra == EmptyView {
+    init(note: String? = nil) {
+        self.init(note: note) { EmptyView() }
     }
 }
 

@@ -31,6 +31,8 @@ struct SettingsView: View {
                     Block {
                         BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
                         Hair()
+                        BlockRow(name: "News and sessions") { pit.page = .market }
+                        Hair()
                         BlockRow(name: "Learn to journal") { pit.page = .learn }
                         if pit.floor.home != nil {
                             Hair()
@@ -39,7 +41,12 @@ struct SettingsView: View {
                         if !pit.sync.website.rules.isEmpty { Hair(); BlockRow(name: "My rules", value: "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
                     }
                     Block {
-                        if pit.sync.server != nil { AccountRow(); Hair() }
+                        if pit.sync.server != nil {
+                            AccountRow()
+                            Hair()
+                            BlockRow(name: "Pit Boss", value: pit.boss.hasAgreed ? "On" : "Off") { pit.page = .bossSettings }
+                            Hair()
+                        }
                         BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
                     }
                     if pit.floor.home?.isOpen == true {

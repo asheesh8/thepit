@@ -14,7 +14,10 @@ struct DayView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         half("What I said", said)
-                        half("What I did", did)
+                        VStack(alignment: .leading, spacing: 0) {
+                            half("What I did", did)
+                            BossButton(subject: .day(day)).padding(.horizontal, 24)
+                        }
                             .foregroundStyle(Color.panelInk)
                             // The panel carries on below the last word, however short the day was.
                             .background(alignment: .top) { Color.panel.frame(height: 3000) }

@@ -26,9 +26,28 @@ enum Samples {
         if arguments.contains("-strategies") { strategies(playbook, store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
-        let account = Secrets(read: { nil }, save: { _ in true })
-        return Pit(store: store, ledger: ledger, sync: Sync(server: arguments.contains("-server") ? pretend : nil, file: file.deletingLastPathComponent().appending(path: "account.json"), secrets: account, store: store, ledger: ledger), playbook: playbook,
-                   floor: Floor(home: arguments.contains("-floor") ? PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), alone: arguments.contains("-nobody"), defaults: defaults) : nil, defaults: defaults))
+        let folder = file.deletingLastPathComponent(), home = folder.appending(path: "account.json")
+        var session: Server.Session?
+        if arguments.contains("-in") {
+            let user = UUID()
+            session = Server.Session(user: user, email: "trader@example.com", access: "a", refresh: "b", until: .distantFuture)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? JSONEncoder().encode(Sync.Known(user: user, email: "trader@example.com")).write(to: home)
+        }
+        let account = Secrets(read: { session }, save: { session = $0; return true })
+        let sync = Sync(server: arguments.contains("-server") ? pretend : nil, file: home, secrets: account, store: store, ledger: ledger)
+        var floorHome: PretendFloor?
+        if arguments.contains("-floor") {
+            floorHome = PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), alone: arguments.contains("-nobody"), defaults: defaults)
+        }
+        return Pit(
+            store: store,
+            ledger: ledger,
+            sync: sync,
+            playbook: playbook,
+            floor: Floor(home: floorHome, defaults: defaults),
+            boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger)
+        )
     }
 
     /// Stands in for ThePit's server in pictures. It knows one password and one taken name, and keeps nothing.
@@ -47,6 +66,11 @@ enum Samples {
                 guard body["password"] as? String == "correct" else { return (Data(#"{"error":"Wrong username or password. You can also sign in with your email."}"#.utf8), 400) }
                 reply = new
             case "signup": reply = new
+            case "pit-boss":
+                // Long enough to see that it is reading.
+                try await Task.sleep(for: .seconds(2))
+                guard let answer = pitBossAnswer else { return (Data(), 429) }
+                reply = answer
             case "profiles": reply = query.contains("eq.taken") ? [["id": UUID().uuidString]] : []
             case "entries" where request.httpMethod != "GET" || query.contains("trade_context=eq.backtest"): reply = [[String: Any]]()
             case "entries":
@@ -70,6 +94,31 @@ enum Samples {
             return (try JSONSerialization.data(withJSONObject: reply), 200)
         }
     }
+
+    /// Nil once Pit Boss is done for the day.
+    private static var pitBossAnswer: [String: Any]? {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-boss-done") { return nil }
+        return arguments.contains("-boss-help") ? kindWords : critique
+    }
+
+    /// Written by hand for pictures. No AI was asked.
+    private static let critique: [String: Any] = [
+        "text": "You had a plan. You chased anyway.",
+        "parts": [
+            "verdict": "You had a plan. You chased anyway.",
+            "happened": "You said you’d wait for a sweep of Asia high, then a 5-minute entry. This trade had neither. "
+                + "You wrote “chased it” yourself, so you knew before the $100 was gone.",
+            "right": "You logged it straight away, and you wanted your next setup, not your money back.",
+            "next": "Before you click, say the setup out loud. If you can’t name it, it isn’t in your plan.",
+        ],
+    ]
+
+    /// What comes back when a trader writes that they are in trouble. Also written by hand.
+    private static let kindWords: [String: Any] = [
+        "text": "This matters more than any trade. You don’t have to carry it alone.\n\n"
+            + "Please talk to someone you trust today, or to one of the people below.",
+    ]
 
     private static func checkIn(_ day: TradingDay, at date: Date? = nil, sleep: CheckIn.Sleep = .sixToSeven, push: CheckIn.Push = .nothing,
                                 argument: CheckIn.Argument = .no, mood: CheckIn.Mood = .calm, habit: Habit.Answer? = nil) -> CheckIn {
