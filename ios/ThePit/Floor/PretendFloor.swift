@@ -63,7 +63,7 @@ import Foundation
     }
 
     private func add(_ name: String, _ bio: String, _ photo: String?, following: Bool, followsMe: Bool, _ planned: Int, _ judged: Int) -> FloorPerson {
-        let person = FloorPerson(id: UUID(), name: name, bio: bio, photo: photo, markets: judged > 0 ? ["futures"] : [], following: following, followsMe: followsMe, followers: judged / 2, planned: planned, judged: judged)
+        let person = FloorPerson(id: UUID(), name: name, bio: bio, photo: photo, markets: judged > 0 ? ["futures"] : [], following: following, followsMe: followsMe, followers: judged / 2, follows: judged / 3, planned: planned, judged: judged)
         who.append(person)
         return person
     }
@@ -133,7 +133,7 @@ import Foundation
     func person(_ id: UUID) async throws -> FloorPerson? {
         if id == mine.id {
             let shared = items.filter { $0.by == id && $0.shared && $0.inPlan != nil }
-            return FloorPerson(id: id, name: mine.name, bio: mine.bio, photo: mine.photo, markets: mine.markets, followers: 3, planned: shared.filter { $0.inPlan == true }.count, judged: shared.count, marks: marks(of: id))
+            return FloorPerson(id: id, name: mine.name, bio: mine.bio, photo: mine.photo, markets: mine.markets, followers: 3, follows: who.filter(\.following).count, planned: shared.filter { $0.inPlan == true }.count, judged: shared.count, marks: marks(of: id))
         }
         return who.first { $0.id == id }.map { var person = $0; person.marks = marks(of: id); return person }
     }

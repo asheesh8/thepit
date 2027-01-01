@@ -169,6 +169,8 @@ struct FloorPerson: Codable, Identifiable, Equatable {
     var followsMe = false
     var blocked = false
     var followers: Int?
+    /// How many they follow.
+    var follows: Int?
     /// Shared trades that were in the plan, out of those where the trader said.
     var planned: Int?
     var judged: Int?

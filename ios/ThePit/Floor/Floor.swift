@@ -3,6 +3,8 @@ import SwiftUI
 enum FloorPage: Hashable {
     case item(FloorItem.Ref), callOut(trade: UUID, name: String)
     case person(UUID), people, blocked, me
+    /// My own page, the way other people see it.
+    case seen
     case chat(UUID), newChat
     case write, share(UUID), report(Reported)
     case needs, need(UUID), askNeed
@@ -15,7 +17,11 @@ final class Floor {
     /// The rules a trader signs once. Raise the number when the words change, and everyone signs again.
     nonisolated static let rules = 1
 
-    enum Scope: String, CaseIterable { case everyone = "Everyone", following = "Following", chats = "Chats" }
+    enum Scope: String, CaseIterable { case everyone = "Everyone", following = "Following", chats = "Chats"
+        /// Chats leave the Floor as soon as the app has a tab for them.
+        @MainActor static var shown: [Scope] { allCases.filter { $0 != .chats || !chatsHaveTab } }
+        @MainActor static var chatsHaveTab: Bool { Tab(rawValue: "Chats") != nil }
+    }
 
     /// One page on top of the feed.
     struct Stop: Identifiable, Equatable {
@@ -23,10 +29,10 @@ final class Floor {
         let page: FloorPage
         /// What was tapped, and where on the screen it was, so the page can start from there.
         var lifted: AnyHashable?
-        var from: CGFloat?
-        /// Where the red panel began on the page before.
+        var from: CGPoint?
+        /// Where the panel began on the page before.
         var panel: CGFloat?
-        init(_ page: FloorPage, lifted: AnyHashable? = nil, from: CGFloat? = nil, panel: CGFloat? = nil) {
+        init(_ page: FloorPage, lifted: AnyHashable? = nil, from: CGPoint? = nil, panel: CGFloat? = nil) {
             self.page = page; self.lifted = lifted; self.from = from; self.panel = panel
         }
     }
@@ -47,7 +53,7 @@ final class Floor {
     var problem: String?
     /// The Floor couldn't be reached when it was opened.
     private(set) var away = false
-    /// Where the red panel starts on the page now showing.
+    /// Where the panel starts on the page now showing.
     @ObservationIgnored var panel: CGFloat = 0
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var loading: Set<Scope> = []
@@ -61,7 +67,7 @@ final class Floor {
 
     // MARK: Getting around
 
-    func open(_ page: FloorPage, lifting: AnyHashable? = nil, from: CGFloat? = nil) {
+    func open(_ page: FloorPage, lifting: AnyHashable? = nil, from: CGPoint? = nil) {
         // This trader's own page is always the one they can change.
         let next: FloorPage = page == me.map { FloorPage.person($0.id) } ? .me : page
         guard path.last?.page != next else { return }
@@ -69,6 +75,30 @@ final class Floor {
     }
 
     func isLifted(_ key: AnyHashable) -> Bool { path.contains { $0.lifted == key } }
+
+    /// What the page under this one is called, for the way back to it.
+    func under(_ stop: Stop?) -> String {
+        let here = path.firstIndex { $0.id == stop?.id } ?? path.count
+        guard here > 0 else { return base }
+        switch path[here - 1].page {
+        case .item(let ref): return ref.kind == .trade ? "Trade" : "Post"
+        case .person(let id): return names[id] ?? "Their page"
+        case .people: return "Find someone"
+        case .blocked: return "People I blocked"
+        case .me, .seen: return "My page"
+        case .chat(let id): return chats?.first { $0.id == id }?.name ?? "Chat"
+        case .needs: return "Community Needs"
+        case .need: return "This request"
+        case .shelf(let id, let name): return id == me?.id ? "What shaped me" : "What shaped \(name)"
+        case .callOut, .newChat, .write, .share, .report, .askNeed, .addLink: return base
+        }
+    }
+    private var base: String { onChats || scope == .chats ? "Chats" : "Floor" }
+    /// The chats are in front, in a tab of their own.
+    var onChats = false
+    /// People whose pages were opened.
+    private(set) var names: [UUID: String] = [:]
+    func met(_ person: FloorPerson) { names[person.id] = person.name }
 
     // MARK: Loading
 
@@ -85,12 +115,12 @@ final class Floor {
         switch error as? Server.Failure {
         case .unreachable: "No connection. Nothing was sent."
         case .refused: "That isn’t allowed any more."
-        case .broken(404): "That isn’t there any more."
-        case .broken(409): "Someone already has that name."
-        case .broken(412): "That’s as many as fit. Take one down first."
-        case .broken(422): "There’s a word in that we don’t allow here."
-        case .broken(423): "You can’t post on the Floor any more."
-        case .broken(429): "That was a lot at once. Wait a minute, then try again."
+        case .broken(404, _): "That isn’t there any more."
+        case .broken(409, _): "Someone already has that name."
+        case .broken(412, _): "That’s as many as fit. Take one down first."
+        case .broken(422, _): "There’s a word in that we don’t allow here."
+        case .broken(423, _): "You can’t post on the Floor any more."
+        case .broken(429, _): "That was a lot at once. Wait a minute, then try again."
         default: "Something went wrong on our side. Try again later."
         }
     }
@@ -217,6 +247,8 @@ final class Floor {
         }
         return true
     }
+
+    var hasNewChats: Bool { chats?.contains(where: isNew) == true }
 
     func isNew(_ chat: FloorChat) -> Bool {
         guard let last = chat.last, last.by != me?.id else { return false }

@@ -18,52 +18,54 @@ enum Home {
 
 struct SettingsView: View {
     @Environment(Pit.self) private var pit
+    @Environment(\.openURL) private var openURL
+    @State private var leaving = false
 
     var body: some View {
         Screen {
-            TopBar(left: "Settings") { Button("Done") { pit.show(.review) }.buttonStyle(Reach(.trailing)) }
+            BackBar(to: pit.under) { pit.page = .tabs } trailing: { EmptyView() }
         } content: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(spacing: 0) {
-                        row("Add a habit question", pit.store.habit?.name.lowercased() ?? "off") { pit.page = .habit }
-                        row("Why I trade", pit.store.why == nil ? "not written" : "") { pit.page = .why }
-                        row("My badges", "\(Badge.all(pit.ledger.book).filter(\.isEarned).count) of \(Badge.Kind.allCases.count)") { pit.page = .badges }
-                        row("Learn to journal", "") { pit.page = .learn }
-                        if pit.sync.server != nil {
-                            row("\(Bundle.main.appName) account", pit.sync.isOn ? "on" : pit.sync.trouble == .signedOut ? "signed out" : "off") { pit.page = .sync }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Settings").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
+                    Block {
+                        BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
+                        Hair()
+                        BlockRow(name: "Learn to journal") { pit.page = .learn }
+                        if !pit.sync.website.rules.isEmpty { Hair(); BlockRow(name: "My rules", value: "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
+                    }
+                    Block {
+                        if pit.sync.server != nil { AccountRow(); Hair() }
+                        BlockRow(name: "My data", value: pit.sync.isOn ? "Here and in my account" : "On this iPhone") { pit.page = .about }
+                    }
+                    Block {
+                        BlockRow(name: "Why I trade") { pit.page = .why }
+                        Hair()
+                        BlockRow(name: "My badges") { pit.page = .badges }
+                        if pit.floor.home != nil { Hair(); BlockRow(name: "Ask for a feature") { pit.floor.extras.open(from: pit) } }
+                    }
+                    if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {
+                        Block {
+                            if let privacy = Links.privacy { BlockRow(name: "Privacy") { openURL(privacy) }; Hair() }
+                            if let contact = Links.contact { BlockRow(name: "Get help") { openURL(contact) }; Hair() }
+                            if pit.sync.isOn { signOut }
                         }
-                        row("My data", pit.sync.isOn ? "here and in my account" : "on this iPhone") { pit.page = .about }
-                        if pit.floor.home != nil { row("Ask for a feature", "") { pit.floor.extras.open(from: pit) } }
-                        if let privacy = Links.privacy { link("Privacy policy", privacy) }
-                        if let contact = Links.contact { link("Write to \(Bundle.main.appName)", contact) }
-                        Rule()
                     }
                 }
-                .padding(.horizontal, 24).padding(.bottom, 24)
+                .padding(.vertical, 12)
             }
+            .background(Color.ground)
         } panel: {}
     }
 
-    private func link(_ label: String, _ url: URL) -> some View {
-        Link(destination: url) { line(label, "") }
-    }
-
-    private func row(_ label: String, _ value: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { line(label, value) }.buttonStyle(Pressed()).accessibilityLabel(value.isEmpty ? label : "\(label), \(value)")
-    }
-
-    private func line(_ label: String, _ value: String) -> some View {
-        VStack(spacing: 0) {
-            Rule()
-            HStack(alignment: .firstTextBaseline) {
-                Text(label).font(.pitBold(28)).tracking(-0.7).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 12)
-                Text(value).font(.pitLabel(17))
-            }
-            .frame(minHeight: 64)
-        }
-        .contentShape(Rectangle())
+    /// No chevron, because it does something instead of opening something.
+    private var signOut: some View {
+        Button {
+            guard !leaving else { return }
+            leaving = true
+            Task { await pit.sync.signOut(); leaving = false }
+        } label: { BlockRow(name: "Sign out") }
+            .buttonStyle(Pressed())
     }
 }
 

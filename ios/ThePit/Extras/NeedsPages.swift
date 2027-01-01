@@ -43,7 +43,7 @@ struct NeedsPage: View {
     }
 
     private func load() async { await pit.floor.attempt { try await pit.floor.extras.loadNeeds() } }
-    private func close() { pit.show(.review); pit.page = .settings; pit.floor.path = [] }
+    private func close() { pit.show(.days); pit.page = .settings; pit.floor.path = [] }
 
     private func empty(_ shelf: Need.Shelf) -> [Phrase] {
         switch shelf {

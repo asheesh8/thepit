@@ -26,9 +26,7 @@ struct ReviewView: View {
         let kept = closings.filter(\.keptLimits).count
         let streak = Pattern.streak(pit.store.signed, pit.ledger.book.closings, today: pit.day)
         Screen {
-            TopBar(left: "\(week[0].short) to \(week[4].short)") {
-                Button("Settings") { pit.page = .settings }.buttonStyle(Reach(.trailing))
-            }
+            JournalTitle(note: "\(week[0].short) to \(week[4].short)")
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -153,7 +151,7 @@ struct ReviewView: View {
                     Words([.app("After 10:30 in New York I went off plan on"), .mine("\(late.off) of \(late.all.of("trade"))."),
                            .app("Before that,"), .mine("\(late.earlyOff) of \(late.earlyAll).")], size: 29)
                 }
-                Text("From \(days) closed days. Only this iPhone has them.").font(.pitLabel(15))
+                Text("From \(days) closed days. They’re worked out on this iPhone.").font(.pitLabel(15))
             }
         }
     }
@@ -212,7 +210,7 @@ struct WeekView: View {
             book.weeks.removeAll { $0.week == week }
             book.weeks.append(WeekNote(week: week, broke: broke == .kept ? nil : broke, change: text))
         }
-        pit.show(.review)
+        pit.show(.days)
     }
 }
 
@@ -223,19 +221,20 @@ struct AboutView: View {
     @State private var working = false
     @State private var failed = false
 
-    private struct Copy: Encodable { var checkIns: [CheckIn]; var book: Ledger.Book }
+    private struct Copy: Encodable { var checkIns: [CheckIn]; var book: Ledger.Book; var strategies: [Strategy]; var tests: [TestTrade]; var writeUps: [WriteUp] }
     private var copy: String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        return (try? encoder.encode(Copy(checkIns: pit.store.signed, book: pit.ledger.book))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        return (try? encoder.encode(Copy(checkIns: pit.store.signed, book: pit.ledger.book, strategies: pit.playbook.book.strategies,
+                                         tests: pit.playbook.book.tests, writeUps: pit.playbook.book.writeUps))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
     private var what: [Phrase] {
-        let all: [Phrase] = [.app("Delete"), .mine("every check-in, trade, account and note")]
-        if pit.sync.isOn { return all + [.app("from this iPhone and from my \(Bundle.main.appName) account. Trades I shared stay on the website until I delete them there.")] }
+        let all: [Phrase] = [.app("Delete"), .mine("every check-in, trade, account, strategy and note")]
+        if pit.sync.isOn { return all + [.app("from this iPhone and from my \(Bundle.main.appName) account. What I shared or wrote on the website stays there until I delete it there.")] }
         if pit.sync.known != nil { return all + [.app("from this iPhone. I’m signed out, so the copy in my account stays.")] }
-        return all + [.app("from this iPhone. \(Bundle.main.appName) has no copy to bring back.")]
+        return all + [.app("from this iPhone. \(Bundle.main.appName) has no copy to bring back. An older backup of this iPhone could still have one.")]
     }
 
     /// The account goes first. If it can't be reached, this iPhone keeps everything too.
@@ -260,8 +259,8 @@ struct AboutView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         if failed { Words([.mine("Couldn’t reach \(Bundle.main.appName), so nothing was deleted.")], size: 25) }
                         if pit.sync.isOn { Words([.app("What I write is on this iPhone"), .mine("and in my account.")], size: 62) } else {
-                            Words([.app("What I write"), .mine("stays on this iPhone.")], size: 62)
-                            Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Bundle.main.appName), and they never reach the feed. Losing this iPhone loses the journal, unless it was backed up.")], size: 25)
+                            Words([.app("What I write"), .mine("is on this iPhone.")], size: 62)
+                            Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Bundle.main.appName), and they never reach the feed. If this iPhone backs up to iCloud or a computer, the journal is in that backup too. Without a backup, losing this iPhone loses the journal.")], size: 25)
                         }
                         Words([.app("\(Bundle.main.appName) is a journal. It places no trades and gives no advice.")], size: 25)
                     }

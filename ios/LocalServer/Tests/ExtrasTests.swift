@@ -8,7 +8,9 @@ import Testing
     private nonisolated static let newer = ProcessInfo.processInfo.environment["NEWER"] == "yes"
 
     private func says(_ status: Int, _ work: () async throws -> Void) async {
-        do { try await work(); Issue.record("It was allowed") } catch { #expect(error as? Server.Failure == .broken(status)) }
+        do { try await work(); Issue.record("It was allowed") } catch {
+            guard case .broken(status, _)? = error as? Server.Failure else { Issue.record("\(error), not \(status)"); return }
+        }
     }
     private func refused(_ work: () async throws -> Void) async {
         do { try await work(); Issue.record("It was allowed") } catch { #expect(error as? Server.Failure == .refused) }

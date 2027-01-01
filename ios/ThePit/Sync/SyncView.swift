@@ -1,80 +1,122 @@
 import SwiftUI
 
-/// The trader's ThePit account: what goes there, and how to stop it.
+/// The row that leads to the trader's ThePit account. Nothing shows until the app has a server.
+struct AccountRow: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        if pit.sync.server != nil {
+            BlockRow(name: "My \(Bundle.main.appName) account", value: pit.sync.isOn ? "Signed in" : pit.sync.trouble == .signedOut ? "Signed out" : "Sign in") { pit.page = .sync }
+        }
+    }
+}
+
+/// On an empty journal, for someone who already writes on the website.
+struct BringWebsiteTrades: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        if pit.sync.server != nil, !pit.sync.isOn {
+            Block { BlockRow(name: "Trades I saved on the website", value: "Bring them in") { pit.page = .sync } }
+        }
+    }
+}
+
+/// The trader's ThePit account: signing in, what goes there, and how to stop it.
 struct SyncView: View {
     @Environment(Pit.self) private var pit
-    @State private var signingIn = false
+    private enum Way { case sent, delete }
+    @State private var way: Way?
     @State private var working = false
     /// Said once, when something the trader tapped didn't work.
     @State private var problem: String?
     private var name: String { Bundle.main.appName }
+    /// An empty journal leads here too.
+    private var to: String { pit.beforeAccount == .settings ? "Settings" : pit.under }
 
     var body: some View {
         let sync = pit.sync
-        if signingIn {
-            SignInView { signingIn = false }
+        if !sync.isOn {
+            // Signing in again starts at the account's own page, not where it was left.
+            SignInView(to: to, back: leave).onAppear { way = nil }
+        } else if way == .delete {
+            HoldPage(left: "\(name) account", phrases: [.app("Delete"), .mine("my \(name) account"), .app("and everything in it on the website: my trades, posts and pictures. What’s on this iPhone stays here.")],
+                     label: "Hold to delete", cancel: { go(nil) }) {
+                work("Couldn’t reach \(name). My account is still there.") { let gone = await sync.deleteAccount(); go(nil); return gone }
+            }
+            .disabled(working)
+        } else if way == .sent {
+            WhatIsSent(to: "My \(name) account") { go(nil) }
         } else {
             Screen {
-                TopBar(left: "\(name) account") { Button("Done") { pit.page = .settings }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                BackBar(to: to, back: leave) { EmptyView() }
             } content: {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        if sync.isOn { on(sync) } else { off(sync) }
-                    }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
-                }
+                ScrollView { VStack(alignment: .leading, spacing: 12) { account(sync) }.padding(.vertical, 12) }.background(Color.ground)
             } panel: {
-                if sync.isOn {
-                    let checkIns = sync.known?.checkIns == true
-                    Plain(label: checkIns ? "Stop sending my check-ins" : "Send my check-ins too") {
-                        work("Couldn’t reach \(name). Nothing has changed.") { await sync.send(checkIns: !checkIns) }
-                    }
-                    Rule(faint: true)
-                    HStack {
-                        Plain(label: "Send now") { work(nil) { await sync.now(); return true } }
-                        Spacer()
-                        Plain(label: "Sign out") { work(nil) { await sync.signOut(); return true } }
-                    }
-                } else {
-                    Main(label: "Sign in") { signingIn = true }.padding(.vertical, 8)
-                }
+                PanelButton(label: "Send now") { work(nil) { await sync.now(everything: true); return true } }.padding(.bottom, 10)
                 Rule(faint: true)
             }
             .disabled(working)
         }
     }
 
-    @ViewBuilder private func on(_ sync: Sync) -> some View {
-        Words([.app("My journal is on this iPhone"), .mine("and in my account.")], size: 56)
-        if let problem { Words([.mine(problem)], size: 25) }
-        Words(status(sync), size: 25)
-        Words(sync.known?.checkIns == true
-              ? [.app("My check-ins go too: sleep, mood, arguments, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here.")]
-              : [.app("My check-ins stay on this iPhone. They say how I slept, how I felt, and whether I was drinking, high or sick."), .mine("If I lose this iPhone, I lose them.")], size: 25)
+    @ViewBuilder private func account(_ sync: Sync) -> some View {
+        Text("My \(name) account").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
+        if let problem { Block { said(problem) } }
+        Block {
+            BlockRow(name: "Signed in as", value: sync.known?.email ?? "", style: .over)
+            Hair()
+            BlockRow(name: "Last sent", value: last(sync), style: .over)
+            if let trouble = trouble(sync) { Hair(); said(trouble) }
+        }
+        Block {
+            Toggle(isOn: Binding { sync.known?.checkIns == true } set: { on in
+                work("Couldn’t reach \(name). Nothing has changed.") { await sync.send(checkIns: on) }
+            }) { Text("Send my check-ins too").font(.custom(PitFont.regular, size: 19, relativeTo: .body)) }
+                .tint(Color.soft)
+                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 52)
+            Hair()
+            said(sync.known?.checkIns == true
+                 ? "They say how I slept, how I felt, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here."
+                 : "They aren’t sent now. If I lose this iPhone, only its own backup can bring them back.")
+        }
+        Block {
+            BlockRow(name: "What gets sent") { go(.sent) }
+            Hair()
+            BlockRow(name: "Delete my account") { go(.delete) }
+        }
+        if !sync.website.trades(besides: pit.ledger.book.trades).isEmpty {
+            Text("Trades I wrote on the website are in my journal too. They don’t count toward my stop.")
+                .font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 26)
+        }
     }
 
-    @ViewBuilder private func off(_ sync: Sync) -> some View {
-        if sync.trouble == .signedOut {
-            Words([.app("I’m signed out."), .mine("Nothing is being sent.")], size: 56)
-        } else {
-            Words([.app("Keep a copy"), .mine("in my \(name) account.")], size: 56)
-        }
-        Words([.app("My trades show in my journal on the website, where only I see them until I share one. My accounts, fees and notes are kept too, so a new iPhone gets everything back.")], size: 25)
-        Words([.app("Check-ins and chart pictures stay on this iPhone."), .mine("If I lose it, I lose them."), .app("I can choose to send the check-ins too.")], size: 25)
-        Words([.app("Other traders can’t see any of it. The people who run \(name)’s server could.")], size: 25)
+    private func said(_ text: String) -> some View {
+        Text(text).font(.custom(PitFont.regular, size: 17, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 12)
     }
 
-    private func status(_ sync: Sync) -> [Phrase] {
-        let who: [Phrase] = [.app("Signed in as"), .mine((sync.known?.email ?? "") + ".")]
-        switch sync.trouble {
-        case .offline: return who + [.app("No connection right now. What I write is kept here and sent later.")]
-        case .broken, .signedOut: return who + [.app("The last try didn’t work. Everything is still on this iPhone.")]
-        case nil: break
-        }
-        guard let at = sync.known?.at else { return who }
+    private func last(_ sync: Sync) -> String {
+        guard let at = sync.known?.at else { return "Not yet" }
         var time = Date.FormatStyle(date: .omitted, time: .shortened)
         if !Calendar.current.isDate(at, inSameDayAs: Clock.now) { time = Date.FormatStyle(date: .abbreviated, time: .shortened) }
-        return who + [.app("Last sent"), .mine(at.formatted(time) + ".")]
+        return at.formatted(time)
+    }
+
+    private func trouble(_ sync: Sync) -> String? {
+        switch sync.trouble {
+        case .offline: "No connection right now. What I write is kept here and sent later."
+        case .broken, .signedOut: "The last try didn’t work. Everything is still on this iPhone."
+        case nil: nil
+        }
+    }
+
+    private func leave() { pit.page = pit.beforeAccount }
+
+    /// Another page takes this one's place.
+    private func go(_ next: Way?) {
+        pit.motion.cross()
+        way = next
     }
 
     private func work(_ failed: String?, _ job: @escaping () async -> Bool) {
@@ -83,57 +125,6 @@ struct SyncView: View {
         problem = nil
         Task {
             if await !job() { problem = failed }
-            working = false
-        }
-    }
-}
-
-struct SignInView: View {
-    let done: () -> Void
-    @Environment(Pit.self) private var pit
-    @State private var email = ""
-    @State private var password = ""
-    @State private var problem: String?
-    @State private var working = false
-    @FocusState private var focus: Field?
-    private enum Field { case email, password }
-
-    private var ready: Bool { email.contains("@") && !password.isEmpty && !working }
-
-    var body: some View {
-        Asking(left: "Sign in", cancel: done, phrases: [.app("I’m"), email.isEmpty ? .blank : .mine(email.trimmingCharacters(in: .whitespaces))], largest: 64) {
-            Tray(question: problem ?? "The email and password I use on the website.") {
-                field { TextField("", text: $email, prompt: prompt("Email")) }
-                    .textContentType(.username).keyboardType(.emailAddress).submitLabel(.next)
-                    .focused($focus, equals: .email).onSubmit { focus = .password }.accessibilityLabel("Email")
-                field { SecureField("", text: $password, prompt: prompt("Password")) }
-                    .textContentType(.password).submitLabel(.go)
-                    .focused($focus, equals: .password).onSubmit(signIn).accessibilityLabel("Password")
-                Main(label: working ? "Signing in" : "Sign in", action: signIn).disabled(!ready).padding(.vertical, 12)
-            }
-        }
-        .onAppear { focus = .email }
-    }
-
-    private func prompt(_ text: String) -> Text { Text(text).foregroundStyle(Color.panelInk.opacity(0.72)) }
-
-    private func field<F: View>(@ViewBuilder _ field: () -> F) -> some View {
-        field().font(.pitBold(26)).tint(Color.panelMark).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight: 52)
-            .overlay(alignment: .bottom) { Rectangle().frame(height: 2).accessibilityHidden(true) }
-    }
-
-    private func signIn() {
-        guard ready else { return }
-        working = true
-        problem = nil
-        Task {
-            switch await pit.sync.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password) {
-            case nil: done()
-            case .wrong: password = ""; problem = "That email and password don’t match."
-            case .offline: problem = "Couldn’t reach \(Bundle.main.appName). Try again when there’s a connection."
-            case .someoneElse(let other): problem = "This iPhone holds the journal of \(other). Delete it under My data before signing in as someone else."
-            case .broken: problem = "Something went wrong on \(Bundle.main.appName)’s side. Try again later."
-            }
             working = false
         }
     }

@@ -43,7 +43,7 @@ final class UpgradeTests: XCTestCase {
     func testRead() {
         app.launch()
         says("$150")
-        tap("tab Log"); says("I lost $50"); says("MNQ")
+        tap("tab Journal"); tap("Trades"); says("I lost $50"); says("MNQ")
         tap("tab Accounts"); says("Apex 50K")
         tap("tab Today")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Signed")).firstMatch.tap()

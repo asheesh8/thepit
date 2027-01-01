@@ -19,7 +19,7 @@ struct TodayView: View {
 
     private func open(_ state: DayState) -> some View {
         Screen {
-            TopBar(left: pit.day.name) { signed }
+            TabTitle(title: "Today", note: pit.day.shortName) { signed }
         } content: {
             // The note shows in full or not at all: smaller on a short iPhone, gone when the text is very large.
             ViewThatFits(in: .vertical) {
@@ -105,7 +105,7 @@ struct TodayView: View {
 
     private func morning(_ started: Bool) -> some View {
         Screen {
-            TopBar(left: pit.day.name) { EmptyView() }
+            TabTitle(title: "Today", note: pit.day.shortName) {}
         } content: {
             page {
                 Words(started ? [.app("I haven’t"), .mine("finished"), .app("checking in.")] : [.app("I haven’t"), .mine("checked in"), .app("yet.")], size: 80)
@@ -127,7 +127,7 @@ struct TodayView: View {
 
     private var resting: some View {
         Screen {
-            TopBar(left: pit.day.name) { signed }
+            TabTitle(title: "Today", note: pit.day.shortName) { signed }
         } content: {
             page {
                 Words([.app("I’m"), .mine("not trading"), .app("today.")], size: 80)
@@ -145,7 +145,7 @@ struct TodayView: View {
         var words: [Phrase] = [.app("I didn’t trade, and I"), .mine("kept my limits.")]
         if let closing, closing.traded { words = [.app(trades.isEmpty ? "I traded and" : "I traded \(trades.count.times) and")] + closing.result + trades.outsidePlan }
         return Screen {
-            TopBar(left: pit.day.name) { signed }
+            TabTitle(title: "Today", note: pit.day.shortName) { signed }
         } content: {
             page {
                 Words([.mine(pit.day.name), .app("is closed.")], size: 80)
@@ -153,7 +153,7 @@ struct TodayView: View {
                 if let note = closing?.note, !note.isEmpty { Words([.app("Next session:"), .mine(note.ended)], size: 30) }
             }
         } panel: {
-            Plain(label: "See the week") { pit.show(.review) }
+            Plain(label: "See the week") { pit.show(.days) }
             Rule(faint: true)
         }
     }
@@ -183,11 +183,12 @@ extension CheckIn {
     /// "a sweep of Asia high", "a 4-hour gap"
     var waitingFor: String? {
         guard let setup, setup != .none else { return nil }
-        return setup.needsLevel ? "\(setup.levelPrefix) \(level?.label ?? "a level")" : setup.label
+        return setup.needsLevel ? "\(setup.levelPrefix) \(level?.label ?? "a level")" : setupName
     }
 
     var plan: [Phrase] {
         guard let waitingFor else { return [.app("I planned"), .mine("no trade today.")] }
+        if setup == .own { return [.app("I’m waiting for"), .mine(waitingFor.ended)] }
         return [.app("I’m waiting for"), .mine(waitingFor + ","), .app("then a"), .mine("\(entryMinutes)-minute entry.")]
     }
 }
@@ -200,7 +201,7 @@ struct StopPage<Content: View, Panel: View>: View {
 
     var body: some View {
         Screen {
-            TopBar(left: pit.day.name) {
+            TabTitle(title: "Today", note: pit.day.shortName) {
                 if let at = pit.checkIn.signedAt { Text("Signed \(at.formatted(date: .omitted, time: .shortened))") }
             }
         } content: {
@@ -280,7 +281,7 @@ struct StoppedView: View {
             StopPage { content } panel: { panel }
         } else {
             Screen {
-                TopBar(left: pit.day.name) { EmptyView() }
+                TabTitle(title: "Today", note: pit.day.shortName) {}
             } content: {
                 ScrollView { VStack(alignment: .leading, spacing: 22) { content }.padding(.leading, 24).padding(.trailing, 20) }.scrollBounceBehavior(.basedOnSize)
             } panel: { panel }

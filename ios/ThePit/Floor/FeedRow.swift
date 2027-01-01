@@ -8,8 +8,10 @@ struct FloorRow: View {
     var opens = true
     /// Just to look at, before it is shared.
     var still = false
+    /// On its own page, where the replies are counted under it.
+    var callOut: (() -> Void)?
     @Environment(Pit.self) private var pit
-    @State private var top: CGFloat = 0
+    @State private var place = CGPoint.zero
 
     private var key: AnyHashable { AnyHashable(item.ref) }
 
@@ -24,11 +26,11 @@ struct FloorRow: View {
             }
             if !still { Hair(); ending }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place = $0 }
         .opacity(opens && pit.floor.isLifted(key) ? 0 : 1)
     }
 
-    private func open() { pit.floor.open(.item(item.ref), lifting: key, from: top) }
+    private func open() { pit.floor.open(.item(item.ref), lifting: key, from: place) }
 
     private var kind: String { item.kind == .post ? "Wrote a post" : item.practice == true ? "Shared a backtest" : "Shared a trade" }
     /// Only in the feed. Its own page has all of it.
@@ -66,7 +68,9 @@ struct FloorRow: View {
         HStack(spacing: 0) {
             let replies = Text(item.replies == 0 ? (opens ? "Reply" : "No replies yet") : item.replies == 1 ? "1 reply" : "\(item.replies) replies")
                 .font(.pitButton(16)).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText()).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
-            if opens { Button(action: open) { replies }.buttonStyle(Pressed()) } else { replies }
+            if opens { Button(action: open) { replies }.buttonStyle(Pressed()) } else if let callOut {
+                Button(action: callOut) { Text("Call it out").font(.pitButton(16)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle()) }.buttonStyle(Pressed())
+            } else { replies }
             Color.line.frame(width: 1, height: 46).accessibilityHidden(true)
             FillButton(label: item.props == 0 ? "Props" : "Props \(item.props)", on: item.mine, paper: .card, size: 16, height: 54, wide: true, edge: false) { pit.floor.props(item.ref) }
         }
@@ -150,7 +154,8 @@ struct PlanMarks: View {
     var tall: CGFloat = 12
 
     var body: some View {
-        if !marks.isEmpty {
+        // One or two would look like a stray dot, or like something new.
+        if marks.count >= 3 {
             HStack(alignment: .bottom, spacing: 2.5) {
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
                     (mark == "1" ? Color.ink : .mark).frame(width: 4.5, height: mark == "1" ? tall : 6)
@@ -163,7 +168,6 @@ struct PlanMarks: View {
     }
 
     private var spoken: String {
-        let kept = marks.filter { $0 == "1" }.count
-        return marks.count == 1 ? "Their last shared trade was \(kept == 1 ? "in" : "not in") the plan" : "In the plan on \(kept) of their last \(marks.count) shared trades"
+        "In the plan on \(marks.filter { $0 == "1" }.count) of their last \(marks.count) shared trades"
     }
 }
