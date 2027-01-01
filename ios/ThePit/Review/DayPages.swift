@@ -13,7 +13,7 @@ struct DayTradesView: View {
         } else {
             DayPage(day: day, title: "\(trades.count.of("trade")), \(trades.net.signedDollars)") {
                 Block {
-                    StepsView(steps: DaySteps(trades, stop: pit.checkIn(on: day)?.stop?.loss))
+                    StepsView(steps: DaySteps(trades, stop: pit.checkIn(on: day)?.stop))
                         .padding(.horizontal, 14).padding(.top, 18).padding(.bottom, 14)
                 }
                 Block {

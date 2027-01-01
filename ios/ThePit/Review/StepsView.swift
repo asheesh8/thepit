@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The day as steps: across for waiting, down for a loss, up for a win. Steps outside my plan are red.
+/// The day as steps: across for waiting, down for a loss, up for a win. Red is only for a trade outside my plan,
+/// and for my stop once I went past it.
 struct StepsView: View {
     let steps: DaySteps
 
@@ -39,9 +40,10 @@ struct StepsView: View {
         var line = Path()
         line.move(to: CGPoint(x: 0, y: y(-stop)))
         line.addLine(to: CGPoint(x: width, y: y(-stop)))
-        context.stroke(line, with: .color(.mark), style: StrokeStyle(lineWidth: 1.2, dash: [3, 4]))
+        let color = steps.wentPastStop ? Color.mark : .ink
+        context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 1.2, dash: [3, 4]))
         let word = Text("my stop, \(stop.dollars)")
-            .font(.custom(PitFont.bold, fixedSize: 13)).foregroundStyle(Color.mark)
+            .font(.custom(PitFont.bold, fixedSize: 13)).foregroundStyle(color)
         context.draw(word, at: CGPoint(x: width, y: y(-stop) - 4), anchor: .bottomTrailing)
     }
 

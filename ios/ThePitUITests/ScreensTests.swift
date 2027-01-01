@@ -107,6 +107,15 @@ final class ScreensTests: XCTestCase {
     }
 
     /// Only the trades outside my plan, and then all of them again.
+    /// "Other" lists the markets that aren't offered yet, and the code is what lands in the sentence.
+    func testAnotherMarket() {
+        launch("-demo", "-signed")
+        tab("Trades"); tap("Log a trade"); tap("made money"); type("20"); tap("I made $20"); shot("47a-markets")
+        tap("Other"); shot("47b-other-markets"); tap("Another one"); says("Which market?"); tap("Back")
+        tapButton(startingWith: "Micro Dow"); says("MYM."); tap("in my plan"); tap("left it alone")
+        tab("Trades"); shot("47c-trades-with-dow")
+    }
+
     func testShowOnly() {
         launch("-demo", "-signed")
         tab("Trades"); tap("Show only"); shot("49a-show-only")

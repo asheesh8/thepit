@@ -66,13 +66,19 @@ struct TradeView: View {
         }
     }
 
+    /// "Micro Nasdaq, 10:07 AM"
+    private func marketAndTime(_ trade: Trade) -> String {
+        let time = trade.time(today: pit.day)
+        return MarketFamily.fullName(of: trade.market).map { "\($0), \(time)" } ?? time
+    }
+
     private func whatHappened(_ trade: Trade) -> some View {
         Block {
             HStack(spacing: 12) {
                 MarketTile(market: trade.market)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(trade.name).font(.pitButton(18))
-                    Text(trade.time(today: pit.day)).font(.pitLabel(15)).foregroundStyle(Color.soft)
+                    Text(marketAndTime(trade)).font(.pitLabel(15)).foregroundStyle(Color.soft)
                 }
             }
             .padding(.horizontal, 14).padding(.top, 14)

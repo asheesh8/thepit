@@ -12,9 +12,9 @@ enum Symbol: CaseIterable {
     // People and calls.
     case call, hangUp, mute, speaker, camera
     // A trade and the plan.
-    case share, pitBoss, plan, chart, fees
+    case share, pitBoss, plan, sleep, news, chart, fees
     // Settings.
-    case habit, news, person, privacy, learn, idea, signOut
+    case habit, person, privacy, learn, idea, signOut
 
     /// The outline of this picture, which is how it normally looks.
     var outline: Picture {
@@ -37,10 +37,11 @@ enum Symbol: CaseIterable {
         case .share: .apple("square.and.arrow.up")
         case .pitBoss: .ours("pit-boss")
         case .plan: .apple("list.clipboard")
+        case .sleep: .apple("moon")
+        case .news: .apple("clock")
         case .chart: .apple("chart.xyaxis.line")
         case .fees: .apple("dollarsign.circle")
         case .habit: .apple("dumbbell")
-        case .news: .apple("newspaper")
         case .person: .apple("person.crop.circle")
         case .privacy: .apple("checkmark.shield")
         case .learn: .apple("graduationcap")

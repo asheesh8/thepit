@@ -183,6 +183,8 @@ struct BlockRow: View {
     let name: String
     /// A small outline in front of the name, as in Settings. Give it to every row of a block or to none.
     var symbol: Symbol?
+    /// An account's size, such as "50K", in a tile in front of the name.
+    var accountSize: String?
     /// Stands in the arrow's place when the row does something instead of opening a page, such as calling a helpline.
     var endSymbol: Symbol?
     var value = ""
@@ -207,6 +209,7 @@ struct BlockRow: View {
             if let symbol {
                 SymbolPicture(symbol: symbol, size: 20, grows: true).frame(minWidth: 32)
             }
+            if let accountSize { AccountTile(label: accountSize).padding(.trailing, 2) }
             if style == .over {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.pitLabel(13)).foregroundStyle(Color.soft)

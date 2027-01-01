@@ -118,7 +118,7 @@ final class DaysTests: XCTestCase {
     // MARK: Steps
 
     func testStepsRunFromEvenToTheStop() {
-        let day = DaySteps([trade(-90), trade(-65), trade(60)], stop: 300)
+        let day = DaySteps([trade(-90), trade(-65), trade(60)], stop: .init(loss: 300, trades: 3))
         XCTAssertEqual(day.steps.map(\.from), [0, -90, -155])
         XCTAssertEqual(day.steps.map(\.to), [-90, -155, -95])
         XCTAssertEqual(day.place(0), 0)
@@ -127,7 +127,15 @@ final class DaysTests: XCTestCase {
     }
 
     func testStepsPastTheStopAndEvenTradesStillFit() {
-        XCTAssertEqual(DaySteps([trade(-500)], stop: 300).place(-500), 1)
+        XCTAssertEqual(DaySteps([trade(-500)], stop: .init(loss: 300, trades: 3)).place(-500), 1)
         XCTAssertEqual(DaySteps([trade(0)], stop: nil).place(0), 0)
+    }
+
+    func testTheStopIsOnlyPastOnceIWentPastIt() {
+        let stop = CheckIn.Stop(loss: 300, trades: 3)
+        XCTAssertFalse(DaySteps([trade(-100), trade(-200)], stop: stop).wentPastStop)
+        XCTAssertFalse(DaySteps([trade(-320)], stop: stop).wentPastStop, "A little past on the last trade is slippage")
+        XCTAssertTrue(DaySteps([trade(-370)], stop: stop).wentPastStop)
+        XCTAssertTrue(DaySteps([trade(-300), trade(50)], stop: stop).wentPastStop, "I traded again after it")
     }
 }

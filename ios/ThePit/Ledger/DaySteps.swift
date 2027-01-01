@@ -12,19 +12,22 @@ struct DaySteps {
     let steps: [Step]
     /// What I said I'd stop at, in dollars below even.
     let stop: Int?
+    /// Going a little past on the last trade is slippage, the same as when a day is closed.
+    let wentPastStop: Bool
     private let highest: Int
     private let lowest: Int
 
-    init(_ trades: [Trade], stop: Int?) {
+    init(_ trades: [Trade], stop signed: CheckIn.Stop?) {
         var total = 0
         steps = trades.map { trade in
             let before = total
             total += trade.result
             return Step(trade: trade, from: before, to: total)
         }
-        self.stop = stop
+        stop = signed?.loss
+        wentPastStop = Closing.broken(trades, stop: signed) == .pastLoss
         highest = max(0, steps.map(\.to).max() ?? 0)
-        lowest = min(0, steps.map(\.to).min() ?? 0, -(stop ?? 0))
+        lowest = min(0, steps.map(\.to).min() ?? 0, -(signed?.loss ?? 0))
     }
 
     /// 0 at the highest the day stood, 1 at the lowest it stood or could have.
