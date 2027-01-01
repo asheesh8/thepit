@@ -2,7 +2,7 @@ import SwiftUI
 
 enum FloorPage: Hashable {
     case item(FloorItem.Ref), callOut(trade: UUID, name: String)
-    case person(UUID), people, blocked, me
+    case person(UUID), people, me, editMe, myPosts
     /// My own page, the way other people see it.
     case seen
     case chat(UUID), newChat
@@ -77,8 +77,9 @@ final class Floor {
         case .item(let ref): return ref.kind == .trade ? "Trade" : "Post"
         case .person(let id): return names[id] ?? "Their page"
         case .people: return "Find someone"
-        case .blocked: return "People I blocked"
         case .me, .seen: return "My page"
+        case .editMe: return "Edit my page"
+        case .myPosts: return "My posts"
         case .chat(let id): return chats?.first { $0.id == id }?.name ?? "Chat"
         case .callOut, .newChat, .write, .share, .report: return base
         }

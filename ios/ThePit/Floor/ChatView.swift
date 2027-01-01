@@ -175,7 +175,8 @@ struct ChatView: View {
                             .background(Color.card).overlay { Rectangle().strokeBorder(Color.panelLine, lineWidth: 1).allowsHitTesting(false) }
                             .accessibilityLabel(chat.map { "Message \($0.name)" } ?? "Message")
                         Button(action: send) {
-                            Text("Send").font(.pitButton(17)).lineLimit(1).padding(.horizontal, 18).frame(minHeight: 48).foregroundStyle(Color.buttonInk).background(Color.button).contentShape(Rectangle())
+                            // The same size and padding as the field, so the two stay level at every text size.
+                            Text("Send").font(.pitButton(18)).lineLimit(1).padding(.horizontal, 18).padding(.vertical, 11).frame(minHeight: 48).foregroundStyle(Color.buttonInk).background(Color.button).contentShape(Rectangle())
                         }
                         .buttonStyle(Pressed()).disabled(text.trimmed.isEmpty).opacity(text.trimmed.isEmpty ? 0.35 : 1)
                     }
