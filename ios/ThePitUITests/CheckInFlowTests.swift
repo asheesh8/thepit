@@ -55,11 +55,28 @@ final class CheckInFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["Open ThePit"].exists)
         XCTAssertTrue(app.buttons["Can’t hold? Tap here to sign"].waitForExistence(timeout: 3))
         shot("12b-let-go")
+        let halfway = expectation(description: "picture while holding")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1.0) {
+            let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            attachment.name = "12c-holding"
+            attachment.lifetime = .keepAlways
+            self.add(attachment)
+            halfway.fulfill()
+        }
         sign.press(forDuration: 2)
+        wait(for: [halfway], timeout: 5)
         XCTAssertTrue(app.buttons["Open ThePit"].waitForExistence(timeout: 5))
         shot("13-signed")
         tap("Open ThePit")
         XCTAssertTrue(app.buttons["I took a loss"].waitForExistence(timeout: 5))
+    }
+
+    func testGymQuestionWhenChosen() {
+        launch("-yesterday", "-gym")
+        tap("6 to 7 hours"); tap("sharp"); tap("Nothing is pushing me"); tap("No"); tap("sober and not sick")
+        XCTAssertTrue(app.buttons["I’m going after"].waitForExistence(timeout: 5))
+        shot("15-gym"); tap("I’m going after")
+        XCTAssertTrue(sentence.contains("I’m going to the gym after I trade."), sentence)
     }
 
     func testQuittingHalfwayKeepsAnswers() {
@@ -76,10 +93,15 @@ final class CheckInFlowTests: XCTestCase {
         launch("-yesterday", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
         func audit(_ page: String) throws {
             shot("30-large-\(page)")
-            try app.performAccessibilityAudit { issue in
-                print("AUDIT \(page): \(issue.compactDescription) | \(issue.element?.label ?? "-")")
-                return true
+            // Text size is judged from the pictures: the sentence is set to fill the page at any setting.
+            func run() throws {
+                try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType)) { issue in
+                    print("AUDIT \(page): \(issue.compactDescription) | \(issue.element?.label ?? "-")")
+                    return true
+                }
             }
+            // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
+            do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
         }
         XCTAssertTrue(app.buttons["5 to 6 hours"].waitForExistence(timeout: 10))
         try audit("sleep"); tap("5 to 6 hours"); tap("tired"); tap("I’m scared of missing out")

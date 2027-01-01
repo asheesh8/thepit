@@ -11,6 +11,7 @@ struct RoomTray: View {
     @State private var amount: String
     @FocusState private var focus: Field?
     @Environment(\.pitScale) private var scale
+    @Environment(\.pitWidth) private var width
     private enum Field { case name, amount }
 
     init(accounts: [Account], done: @escaping (Account) -> Void) {
@@ -31,12 +32,7 @@ struct RoomTray: View {
         switch mode {
         case .confirm:
             Tray(question: "Is this the room you have left on \(name)?") {
-                Text(accounts[0].room.dollars)
-                    .font(.pitBold(124 * scale))
-                    .tracking(-0.055 * 124 * scale)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .frame(height: 112 * scale)
+                BigNumber(text: accounts[0].room.dollars, size: 124 * scale, width: width)
                     .padding(.bottom, 16)
                 Main(label: "Yes, \(accounts[0].room.dollars) left") { done(accounts[0]) }
                 HStack {
@@ -64,7 +60,6 @@ struct RoomTray: View {
                     }
                 Main(label: typed.map { "\($0.room.dollars) left" } ?? "Fill in both") { if let typed { done(typed) } }
                     .disabled(typed == nil)
-                    .opacity(typed == nil ? 0.5 : 1)
                     .padding(.top, 14)
                     .padding(.bottom, 8)
             }
@@ -117,7 +112,6 @@ struct StopTray: View {
             }
             Main(label: ready ? "Stop at \(stop.label)" : "Set both numbers") { done(stop) }
                 .disabled(!ready)
-                .opacity(ready ? 1 : 0.5)
                 .padding(.top, 8)
                 .padding(.bottom, 8)
         }

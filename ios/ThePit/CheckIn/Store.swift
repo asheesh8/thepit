@@ -8,6 +8,7 @@ final class Store {
         var draft: CheckIn?
         var signed: [CheckIn] = []
         var accounts: [Account] = []
+        var habit: Habit?
     }
 
     private static let key = "check-in"
@@ -30,11 +31,23 @@ final class Store {
     func today(_ day: TradingDay = TradingDay()) -> CheckIn {
         if let draft = saved.draft, draft.day == day { return draft }
         if let last = saved.signed.last, last.day == day { return last }
-        return CheckIn(day: day, entryMinutes: saved.signed.last?.entryMinutes ?? 5)
+        return CheckIn(day: day, habit: saved.habit, entryMinutes: saved.signed.last?.entryMinutes ?? 5)
     }
 
     /// The last signed check-in from before `day`.
     func previous(to day: TradingDay) -> CheckIn? { saved.signed.last { $0.day != day } }
+
+    /// The habit to ask about, chosen in preferences. Changing it also changes today's unfinished check-in.
+    var habit: Habit? {
+        get { saved.habit }
+        set {
+            saved.habit = newValue
+            if saved.draft?.habit != newValue {
+                saved.draft?.habit = newValue
+                saved.draft?.habitAnswer = nil
+            }
+        }
+    }
 
     /// Every signed check-in, oldest first.
     var signed: [CheckIn] { saved.signed }

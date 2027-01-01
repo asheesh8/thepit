@@ -49,7 +49,7 @@ struct LogView: View {
                 Tray {
                     Keypad(digits: $digits)
                     Main(label: amount > 0 ? "I \(kind == .lost ? "lost" : "made") \(amount.dollars)" : "How much?") { go(.market) }
-                        .disabled(amount == 0).opacity(amount == 0 ? 0.5 : 1).padding(.vertical, 8)
+                        .disabled(amount == 0).padding(.vertical, 8)
                 }
             case .market: marketTray
             case .plan:

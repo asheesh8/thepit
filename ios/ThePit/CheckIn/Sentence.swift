@@ -11,6 +11,13 @@ struct Phrase: Equatable {
     static let blank = Phrase(text: "", isBlank: true)
 }
 
+extension [Phrase] {
+    /// Plain words, for VoiceOver and for storing.
+    var spoken: String {
+        map { $0.isBlank ? "blank" : $0.text }.joined(separator: " ").replacing("\u{A0}", with: " ")
+    }
+}
+
 extension CheckIn {
     /// The sentence so far. `open` is the question being asked, shown as a blank.
     func sentence(open: Step? = nil) -> [Phrase] {
@@ -22,13 +29,13 @@ extension CheckIn {
         }
     }
 
-    var plainText: String { sentence().map(\.text).joined(separator: " ") }
+    var plainText: String { sentence().spoken }
 
     private func prompt(for step: Step) -> [Phrase] {
         switch step {
         case .sleep: [.app("I slept")]
         case .mood, .body: [.app("I’m")]
-        case .push, .argument, .room: []
+        case .push, .argument, .habit, .room: []
         case .stop: [.app("I stop at")]
         case .setup: [.app("I’m waiting for")]
         case .level: [.app("I’m waiting for"), .answer(setup?.levelPrefix ?? "", .setup)]
@@ -38,7 +45,7 @@ extension CheckIn {
 
     private func words(for step: Step) -> [Phrase] {
         switch step {
-        case .sleep: return [.app("I slept"), .answer("\(sleep!.label).", step)]
+        case .sleep: return [.app("I slept"), .answer("\(sleep!.label.replacing(" to ", with: "\u{A0}to\u{A0}")).", step)]
         case .mood: return [.app("I’m"), .answer("\(mood!.rawValue).", step)]
         case .push:
             switch push! {
@@ -55,15 +62,16 @@ extension CheckIn {
             case .notRight: return [.app("I argued with someone and"), .answer("it’s not right yet.", step)]
             }
         case .body: return [.app("I’m"), .answer("\(body!.label).", step)]
-        case .room: return [.app("\(account!.name) has"), .answer("\(account!.room.dollars) left.", step)]
-        case .stop: return [.app("I stop at"), .answer("\(stop!.label).", step)]
+        case .habit: return habit!.words(habitAnswer!)
+        case .room: return [.app("\(account!.name) has"), .answer("\(account!.room.dollars)\u{A0}left.", step)]
+        case .stop: return [.app("I stop at"), .answer("\(stop!.label.replacing("\(stop!.trades) tr", with: "\(stop!.trades)\u{A0}tr")).", step)]
         case .setup:
             let setup = setup!
             if setup == .none { return [.app("I’m"), .answer("not trading today.", step)] }
             if setup.needsLevel { return level == nil ? [] : [.app("I’m waiting for"), .answer(setup.levelPrefix, step)] }
             return [.app("I’m waiting for"), .answer("\(setup.label),", step), .app("then a"), entry]
         case .level: return [.answer("\(level!.label),", step), .app("then a"), entry]
-        case .promise: return [.app("If I lose two in a row, I"), .answer("\(promise!.words).", step)]
+        case .promise: return [.app("If I lose two in a row, I"), .answer("\(promise!.words.replacing("15 ", with: "15\u{A0}")).", step)]
         }
     }
 

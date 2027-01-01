@@ -14,9 +14,9 @@ struct MoneyView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Words([.app("This year I’ve paid")], size: 32)
-                    BigNumber(text: total(items, .fee).dollars, largest: 128)
+                    Huge(text: total(items, .fee).dollars, largest: 128)
                     Words([.app("in fees and been paid")], size: 32).padding(.top, 8)
-                    BigNumber(text: total(items, .payout).dollars, largest: 128)
+                    Huge(text: total(items, .payout).dollars, largest: 128)
                     VStack(spacing: 0) {
                         ForEach(items.sorted { $0.day > $1.day }) { item in row(item) }
                     }
@@ -87,7 +87,7 @@ struct EntryView: View {
                 Tray {
                     Keypad(digits: $digits)
                     Main(label: amount > 0 ? "\(amount.dollars)" : "How much?") { if pit.ledger.book.accounts.isEmpty { save("") } else { choosing = true } }
-                        .disabled(amount == 0).opacity(amount == 0 ? 0.5 : 1).padding(.vertical, 8)
+                        .disabled(amount == 0).padding(.vertical, 8)
                 }
             }
         }

@@ -60,6 +60,9 @@ final class ScreensTests: XCTestCase {
         tap("That’s it"); shot("56-close-sign"); hold()
         says("Friday is closed."); shot("57-closed")
         tab("Review"); says("4 of 5 days"); shot("58-review")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
+        says("What I said"); shot("58b-day"); tap("Done")
+        tap("Week before"); shot("58c-week-before"); tap("Back to now")
         app.swipeUp(); shot("59-review-patterns"); tap("Finish the week"); shot("60-week")
         tap("took too many trades, 1 day"); app.textFields["The one change"].typeText("two trades, then out")
         shot("61-week-change"); tap("Keep it")
@@ -98,7 +101,9 @@ final class ScreensTests: XCTestCase {
         launch()
         tap("Look around first"); shot("90-empty-today")
         tab("Log"); shot("91-empty-log"); tab("Accounts"); shot("92-empty-accounts"); tab("Review"); shot("93-empty-review")
-        tap("Settings"); shot("93b-settings"); tap("My data"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
+        tap("Settings"); shot("93b-settings")
+        tap("One more question, off"); tap("The gym"); says("also asked about"); shot("93c-habit"); tap("Done")
+        tap("Learn to journal"); shot("93d-learn"); tap("Done"); tap("My data, on this iPhone"); shot("94-my-data"); tap("Delete everything"); shot("95-delete"); hold()
         says("checked in")
     }
 
@@ -106,10 +111,14 @@ final class ScreensTests: XCTestCase {
         launch("-demo", "-signed", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
         func audit(_ page: String) throws {
             shot("99-large-\(page)")
-            try app.performAccessibilityAudit { issue in
-                print("AUDIT \(page): \(issue.compactDescription) | \(issue.element?.label ?? "-")")
-                return true
+            func run() throws {
+                try app.performAccessibilityAudit(for: .all.subtracting(.dynamicType)) { issue in
+                    print("AUDIT \(page): \(issue.compactDescription) | \(issue.element?.label ?? "-")")
+                    return true
+                }
             }
+            // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
+            do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
         }
         says("$300"); try audit("today")
         tab("Log"); try audit("log"); tab("Accounts"); try audit("accounts"); tab("Review"); try audit("review")

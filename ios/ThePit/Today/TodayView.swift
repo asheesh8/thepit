@@ -22,7 +22,7 @@ struct TodayView: View {
             TopBar(left: pit.day.name) { signed }
         } content: {
             page {
-                BigNumber(text: state.left.dollars).padding(.top, 10)
+                Huge(text: state.left.dollars).padding(.top, 10)
                 Words(meaning(state), size: 38)
                 Rule().padding(.top, 10)
                 Words(reminder, size: 26)
@@ -167,7 +167,7 @@ struct RedPage<Content: View, Panel: View>: View {
                 .scrollBounceBehavior(.basedOnSize)
                 VStack(alignment: .leading, spacing: 0) { panel; TabWords() }.padding(.horizontal, 24).padding(.bottom, 4)
             }
-            .environment(\.pitScale, min(1, max(0.7, screen.size.height / 780)))
+            .fitted(to: screen.size)
         }
         .foregroundStyle(.white)
         .background(Color.pit.ignoresSafeArea())
@@ -193,7 +193,7 @@ struct HoldView: View {
                 let left = max(0, Int(hold.until.timeIntervalSince(Clock.now).rounded(.up)))
                 RedPage {
                     if left > 0 {
-                        BigNumber(text: String(format: "%d:%02d", left / 60, left % 60), largest: 160).padding(.top, 10)
+                        Huge(text: String(format: "%d:%02d", left / 60, left % 60), largest: 160).padding(.top, 10)
                             .accessibilityLabel("\(left / 60) minutes \(left % 60) seconds left")
                         Words(why, size: 36)
                     } else {

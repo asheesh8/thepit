@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// The name people see inside the app. The name under the icon is set in the Xcode project.
+enum Brand { static let name = "ThePit" }
+
 enum Tab: String, CaseIterable { case today = "Today", log = "Log", accounts = "Accounts", review = "Review" }
 
 enum Page: Equatable {
@@ -7,10 +10,10 @@ enum Page: Equatable {
     case log(LogView.Kind?)
     case trade(UUID)
     case close(TradingDay)
-    case week(TradingDay)
+    case week(TradingDay), day(TradingDay)
     case account(UUID), addAccount, balance(UUID), rules(UUID)
     case money, entry(Money.Kind)
-    case settings, about
+    case settings, habit, learn, about
 }
 
 /// Where the trader is, and what the app knows. One per app.
@@ -21,6 +24,8 @@ final class Pit {
     var tab = Tab.today
     var page = Page.tabs
     var day = TradingDay()
+    /// The earlier week being read in Review.
+    var earlier: TradingDay?
 
     init(store: Store, ledger: Ledger) {
         self.store = store
@@ -51,7 +56,7 @@ final class Pit {
         show(.today)
     }
 
-    func show(_ tab: Tab) { self.tab = tab; page = .tabs }
+    func show(_ tab: Tab) { self.tab = tab; page = .tabs; earlier = nil }
 
     /// A day that was traded or checked in and never closed: today, or the trading day before.
     var unclosed: TradingDay? {
@@ -90,11 +95,12 @@ struct RootView: View {
                 case .accounts: AccountsView()
                 case .review: ReviewView()
                 }
-            case .checkIn: CheckInView(store: pit.store, leave: pit.leaveCheckIn)
+            case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, leave: pit.leaveCheckIn)
             case .log(let kind): LogView(kind: kind)
             case .trade(let id): TradeView(id: id)
             case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note)
             case .week(let week): WeekView(week: week)
+            case .day(let day): DayView(day: day)
             case .account(let id): AccountView(id: id)
             case .addAccount: AddAccountView()
             case .balance(let id): BalanceView(id: id)
@@ -102,6 +108,8 @@ struct RootView: View {
             case .money: MoneyView()
             case .entry(let kind): EntryView(kind: kind)
             case .settings: SettingsView()
+            case .habit: HabitView()
+            case .learn: LearnView()
             case .about: AboutView()
             }
         }
@@ -162,7 +170,7 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
                     TabWords()
                 }
             }
-            .environment(\.pitScale, min(1, max(0.7, screen.size.height / 780)))
+            .fitted(to: screen.size)
         }
         .foregroundStyle(Color.pit)
         .background(Color.white.ignoresSafeArea())

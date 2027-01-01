@@ -93,11 +93,11 @@ struct CloseView: View {
                 Tray {
                     Keypad(digits: $digits, minus: account.start == 0)
                     Main(label: typed.map { "It closed at \($0.balance)" } ?? "Where did it close?") { balance = typed; fixing = false; go(.note) }
-                        .disabled(typed == nil).opacity(typed == nil ? 0.5 : 1).padding(.vertical, 8)
+                        .disabled(typed == nil).padding(.vertical, 8)
                 }
             } else {
                 Tray(question: "Is this where \(account.name) closed?") {
-                    BigNumber(text: account.balance.balance, largest: 110).padding(.vertical, 10)
+                    Huge(text: account.balance.balance, largest: 110).padding(.vertical, 10)
                     Main(label: "Yes, \(account.balance.balance)") { balance = account.balance; go(.note) }
                     Plain(label: "No, fix it") { digits = ""; fixing = true }
                 }

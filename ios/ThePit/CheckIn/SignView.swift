@@ -35,16 +35,20 @@ struct SignView: View {
             SentenceView(phrases: checkIn.sentence(), largest: 42, ink: ink, change: change)
                 .padding(.leading, 24)
                 .padding(.trailing, 20)
-                .padding(.bottom, 14)
-            if letGo {
-                Button("Can’t hold? Tap here to sign", action: sign)
-                    .font(.pitLabel(17))
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
+                .padding(.top, 6)
+                .padding(.bottom, 8)
+            // Its space is always kept, so the sentence never moves.
+            Button("Can’t hold? Tap here to sign", action: sign)
+                .font(.pitLabel(17))
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .opacity(letGo ? 1 : 0)
+                .disabled(!letGo)
+                .accessibilityHidden(!letGo)
             Text(label)
                 .font(.pitBold(30))
                 .tracking(-0.7)
-                .frame(maxWidth: .infinity, minHeight: 76)
+                .frame(maxWidth: .infinity)
+                .frame(height: 76)
                 .foregroundStyle(.white)
                 .background(Color.pit.ignoresSafeArea(edges: .bottom))
                 .contentShape(Rectangle())
@@ -90,12 +94,16 @@ struct SignedView: View {
             SentenceView(phrases: checkIn.sentence(), largest: 42, ink: .white)
                 .padding(.leading, 24)
                 .padding(.trailing, 20)
-                .padding(.bottom, 14)
-            Main(label: "Open ThePit", action: done).padding(.horizontal, 24).padding(.bottom, 10)
+                .padding(.top, 6)
+                .padding(.bottom, 8)
+            // The same height as the page they signed, so the words stay where they were.
+            Main(label: "Open \(Brand.name)", action: done)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 10)
+                .frame(height: 48 + 76, alignment: .bottom)
         }
         .foregroundStyle(.white)
         .background(Color.pit.ignoresSafeArea())
-        .preferredColorScheme(.dark)
         .sensoryFeedback(.success, trigger: checkIn.signedAt, condition: { _, _ in true })
     }
 }

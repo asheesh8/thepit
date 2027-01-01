@@ -16,14 +16,16 @@ enum Samples {
         let store = Store(defaults: defaults), ledger = Ledger(file: file)
         let day = TradingDay()
         if arguments.contains("-yesterday") { yesterday(store, ledger, day.previous) }
+        if arguments.contains("-gym") { store.habit = .gym }
         if arguments.contains("-demo") { demo(store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         return Pit(store: store, ledger: ledger)
     }
 
     private static func checkIn(_ day: TradingDay, at date: Date? = nil, sleep: CheckIn.Sleep = .sixToSeven, push: CheckIn.Push = .nothing,
-                                argument: CheckIn.Argument = .no, mood: CheckIn.Mood = .calm) -> CheckIn {
+                                argument: CheckIn.Argument = .no, mood: CheckIn.Mood = .calm, habit: Habit.Answer? = nil) -> CheckIn {
         var c = CheckIn(day: day)
+        if let habit { c.habit = .gym; c.habitAnswer = habit }
         c.sleep = sleep; c.mood = mood; c.push = push
         c.answer(argument: argument); c.keptGoing = true
         c.body = .fine
@@ -43,7 +45,7 @@ enum Samples {
             var account = PropAccount(name: "Topstep 50K", start: 50_000, maxLoss: 2_000, rule: .highestClose, lock: 50_000, balance: 50_200, highest: 51_500, now: day.middle)
             account.type(balance: 50_200, closed: true, now: day.middle)
             book.accounts = [account]
-            book.closings = [Closing(day: day, traded: false, signedAt: day.middle)]
+            book.closings = [Closing(day: day, traded: false, note: "Don’t touch the first five minutes.", signedAt: day.middle)]
         }
     }
 
@@ -55,7 +57,7 @@ enum Samples {
         let short: Set = [1, 4, 7, 11, 15, 18, 24], broke: [Int: Closing.Kept] = [1: .pastLoss, 4: .tooMany, 6: .movedStop, 11: .tooMany, 18: .pastLoss, 24: .tooMany]
         let topstep = Plan.all.first { $0.name == "50K Combine" }!.account(balance: 50_200, highest: 51_500)
         for (i, day) in days.enumerated() {
-            store.sign(checkIn(day, sleep: short.contains(i) ? .fiveToSix : .sevenPlus, push: i % 4 == 1 ? .loss : .nothing))
+            store.sign(checkIn(day, sleep: short.contains(i) ? .fiveToSix : .sevenPlus, push: i % 4 == 1 ? .loss : .nothing, habit: i % 3 == 0 ? .later : i % 3 == 1 ? .done : .notToday))
             let rest = i == 2 || i == 10 || i == 23
             ledger.change { book in
                 if !rest {

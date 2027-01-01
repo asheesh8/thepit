@@ -67,28 +67,32 @@ private struct Lines: Layout {
     }
 }
 
-/// One number, as large as the width allows.
-struct BigNumber: View {
+/// One number, as large as `largest` or as the page is wide. Its height follows its size, so a long
+/// number leaves no hole around it.
+struct Huge: View {
     let text: String
     var largest: CGFloat = 176
+    @Environment(\.pitWidth) private var width
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            ForEach(Array(stride(from: largest, through: 40, by: -8)), id: \.self) { size in
-                Text(verbatim: text)
-                    .font(.pitBold(size))
-                    .tracking(-0.06 * size)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize()
-                    // The digits are about 0.7 of the size; the font's own box leaves a hole above and below.
-                    .frame(height: size * 0.86)
-                    .padding(.leading, -0.045 * size)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement()
-        .accessibilityLabel(text)
+        let widest = String(text.map { $0.isNumber ? "0" : $0 })
+        let size = min(largest, width / max(SentenceLayout.measure(widest, bold: true), 0.1))
+        (Text(verbatim: String(text.dropLast())).tracking(-0.045 * size) + Text(verbatim: String(text.suffix(1))))
+            .font(.pitBold(size))
+            .monospacedDigit()
+            .fixedSize()
+            // The digits are about 0.7 of the size; the font's own box leaves a hole above and below.
+            .frame(height: size * 0.86)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement()
+            .accessibilityLabel(text)
+    }
+}
+
+extension View {
+    /// Tells a page's parts how big the iPhone is.
+    func fitted(to screen: CGSize) -> some View {
+        environment(\.pitScale, min(1, max(0.7, screen.height / 780))).environment(\.pitWidth, screen.width - 48)
     }
 }
 
@@ -197,7 +201,7 @@ struct Asking<Answers: View>: View {
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
                     .padding(.bottom, 14)
-                answers.environment(\.pitScale, min(1, max(0.7, screen.size.height / 780)))
+                answers.fitted(to: screen.size)
             }
         }
         .foregroundStyle(Color.pit)

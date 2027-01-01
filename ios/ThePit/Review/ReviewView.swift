@@ -4,8 +4,10 @@ import SwiftUI
 struct ReviewView: View {
     @Environment(Pit.self) private var pit
 
+    private var week: [TradingDay] { pit.earlier?.week ?? latest }
+
     /// This week, or last week while this one is still empty.
-    private var week: [TradingDay] {
+    private var latest: [TradingDay] {
         let this = pit.day.week, last = this[0].previous.week
         func any(_ week: [TradingDay]) -> Bool { week.contains { pit.ledger.closing($0) != nil || pit.checkIn(on: $0) != nil } }
         return !any(this) && any(last) ? last : this
@@ -30,12 +32,14 @@ struct ReviewView: View {
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Words(closings.isEmpty ? [.app("I haven’t"), .mine("closed a day"), .app("this week.")]
+                    Words(closings.isEmpty ? [.app("I haven’t"), .mine("closed a day"), .app(pit.earlier == nil ? "this week." : "that week.")]
                           : [.app("I kept my limits on"), .mine("\(kept) of \(closings.count.of("day")).")], size: 62)
                     VStack(spacing: 0) {
                         ForEach(week, id: \.self) { day in row(day) }
                         Rule()
+                        weeks
                     }
+                    if let habit { Words(habit, size: 27) }
                     if streak > 1 { Words([.app("I’ve opened and closed"), .mine("\(streak) days in a row.")], size: 27) }
                     ForEach(mistakes, id: \.self) { text in Words([.app(text.said), .mine(text.count)], size: 27) }
                     patterns
@@ -49,6 +53,9 @@ struct ReviewView: View {
             } else if let unfinished {
                 Shout(label: "Finish the week", size: 44) { pit.page = .week(unfinished) }
                 Rule(faint: true)
+            } else if pit.ledger.book.closings.isEmpty {
+                Plain(label: "Learn to journal") { pit.page = .learn }
+                Rule(faint: true)
             }
         }
     }
@@ -59,7 +66,8 @@ struct ReviewView: View {
             else if day > pit.day { "" }
             else if day == pit.day { "still open" }
             else { pit.checkIn(on: day) == nil ? "nothing written" : "never closed it" }
-        return VStack(spacing: 0) {
+        let written = closing != nil || pit.checkIn(on: day) != nil
+        return Button { pit.page = .day(day) } label: { VStack(spacing: 0) {
             Rule()
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(day.shortName).font(.pitLabel(18)).frame(minWidth: 46, alignment: .leading)
@@ -69,9 +77,32 @@ struct ReviewView: View {
                 Spacer(minLength: 0)
             }
             .frame(minHeight: 45)
-        }
-        .accessibilityElement(children: .ignore)
+            .contentShape(Rectangle())
+        } }
+        .buttonStyle(Pressed())
+        .disabled(!written)
         .accessibilityLabel("\(day.name), \(text.isEmpty ? "not yet" : text)")
+    }
+
+    /// Earlier weeks, one at a time.
+    private var weeks: some View {
+        let before = pit.ledger.book.closings.contains { $0.day < week[0] }
+        return HStack {
+            if before { Plain(label: "Week before") { pit.earlier = week[0].previous.week[0] } }
+            Spacer()
+            if pit.earlier != nil { Plain(label: "Back to now") { pit.earlier = nil } }
+        }
+    }
+
+    /// What they said about the habit they chose, counted and not scored.
+    private var habit: [Phrase]? {
+        let answers = week.compactMap { pit.checkIn(on: $0) }.filter { $0.habitAnswer != nil }
+        guard let habit = answers.last?.habit else { return nil }
+        let went = answers.filter { $0.habitAnswer == .done }.count, later = answers.filter { $0.habitAnswer == .later }.count
+        guard went + later > 0 else { return nil }
+        if went == 0 { return [.app("I planned \(habit.name.lowercased()) for after trading on"), .mine(later.of("day") + ".")] }
+        return [.app("I got \(habit.name.lowercased()) in before trading on"), .mine(went.of("day") + (later > 0 ? "," : "."))]
+            + (later > 0 ? [.app("and planned it for after on"), .mine("\(later).")] : [])
     }
 
     private struct Pair: Hashable { var said: String; var count: String }
@@ -146,8 +177,7 @@ struct WeekView: View {
                    phrases: [.app("This week I mostly"), .mine((broke?.label ?? "") + ".")] + money + [.app("Next week I change one thing:"), change.isEmpty ? .blank : .mine(change)], largest: 48) {
                 Tray(question: "One thing, small enough to do every day.") {
                     Line(label: "The one change", text: $change, done: save)
-                    Main(label: "Keep it", action: save).disabled(change.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .opacity(change.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1).padding(.vertical, 12)
+                    Main(label: "Keep it", action: save).disabled(change.trimmingCharacters(in: .whitespaces).isEmpty).padding(.vertical, 12)
                 }
             }
         }
@@ -186,7 +216,7 @@ struct AboutView: View {
 
     var body: some View {
         if erasing {
-            HoldPage(left: "My data", phrases: [.app("Delete"), .mine("every check-in, trade, account and note"), .app("from this iPhone. ThePit has no copy to bring back.")],
+            HoldPage(left: "My data", phrases: [.app("Delete"), .mine("every check-in, trade, account and note"), .app("from this iPhone. \(Brand.name) has no copy to bring back.")],
                      label: "Hold to delete", cancel: { erasing = false }, done: pit.erase)
         } else {
             Screen {
@@ -195,8 +225,8 @@ struct AboutView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Words([.app("What I write"), .mine("stays on this iPhone.")], size: 62)
-                        Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to ThePit, and they never reach the feed. They’re in this phone’s backups if I make them.")], size: 25)
-                        Words([.app("ThePit is a journal. It places no trades and gives no advice.")], size: 25)
+                        Words([.app("My sleep, my mood, my arguments and my trades aren’t sent to \(Brand.name), and they never reach the feed. They’re in this phone’s backups if I make them.")], size: 25)
+                        Words([.app("\(Brand.name) is a journal. It places no trades and gives no advice.")], size: 25)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
                 }

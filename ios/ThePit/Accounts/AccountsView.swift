@@ -63,7 +63,7 @@ private struct Band: View {
             VStack(alignment: .leading, spacing: 0) {
                 Rule(faint: true)
                 Text(account.name).font(.pitLabel(20)).lineLimit(1).padding(.top, 12).padding(.horizontal, 24)
-                BigNumber(text: account.headline(day), largest: 88).padding(.top, 10).padding(.horizontal, 24)
+                Huge(text: account.headline(day), largest: 88).padding(.top, 10).padding(.horizontal, 24)
                 Text(account.line(day)).font(.pitLabel(18)).multilineTextAlignment(.leading).minimumScaleFactor(0.7)
                     .padding(.top, 12).padding(.horizontal, 24)
                 Spacer(minLength: 0)
@@ -114,7 +114,7 @@ struct AccountView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Words([.app(account.failed || account.room(on: pit.day) == nil ? account.name : "\(account.name) has")], size: 38)
-                BigNumber(text: account.headline(pit.day)).padding(.vertical, 4)
+                Huge(text: account.headline(pit.day)).padding(.vertical, 4)
                 if account.room(on: pit.day) != nil, !account.failed { Words([.app(account.rule == .highestBalance && !account.isLocked ? "left at most." : "left before it fails.")], size: 38) }
                 VStack(alignment: .leading, spacing: 14) {
                     Words(explain(account), size: 25)
@@ -166,7 +166,7 @@ struct BalanceView: View {
                    phrases: [.app("\(account.name) is at"), typed.map { .mine($0.balance) } ?? .blank], largest: 76) {
                 Tray(question: "It was at \(account.balance.balance).") {
                     Keypad(digits: $digits, minus: account.start == 0)
-                    Main(label: "It closed there") { save(true) }.disabled(typed == nil).opacity(typed == nil ? 0.5 : 1).padding(.top, 6)
+                    Main(label: "It closed there") { save(true) }.disabled(typed == nil).padding(.top, 6)
                     Plain(label: "I’m still in the session") { save(false) }.disabled(typed == nil).frame(maxWidth: .infinity)
                 }
             }
@@ -288,7 +288,7 @@ struct RulesView: View {
         return Asking(left: account.name, cancel: { editing = nil }, phrases: [.app(words), typed.map { .mine($0.balance) } ?? .blank], largest: 72) {
             Tray(question: question) {
                 Keypad(digits: $digits, minus: account.start == 0 && (field == .limit || field == .highest))
-                Main(label: "Keep it") { keep(field, typed, account) }.disabled(typed == nil).opacity(typed == nil ? 0.5 : 1).padding(.top, 6).padding(.bottom, optional ? 0 : 8)
+                Main(label: "Keep it") { keep(field, typed, account) }.disabled(typed == nil).padding(.top, 6).padding(.bottom, optional ? 0 : 8)
                 if optional { Plain(label: field == .lock ? "It never stops" : "There isn’t one") { keep(field, nil, account) }.frame(maxWidth: .infinity) }
             }
         }

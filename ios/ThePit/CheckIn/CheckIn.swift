@@ -104,6 +104,9 @@ struct CheckIn: Codable, Equatable {
     /// The trader has read "Make it right before you trade" and chosen to keep going.
     var keptGoing = false
     var body: Body?
+    /// The habit they chose to be asked about, if any.
+    var habit: Habit?
+    var habitAnswer: Habit.Answer?
     var account: Account?
     var stop: Stop?
     var setup: Setup?
@@ -113,7 +116,7 @@ struct CheckIn: Codable, Equatable {
     var signedAt: Date?
 
     enum Step: String, Codable, CaseIterable {
-        case sleep, mood, push, argument, body, room, stop, setup, level, promise
+        case sleep, mood, push, argument, body, habit, room, stop, setup, level, promise
 
         var name: String {
             switch self {
@@ -122,6 +125,7 @@ struct CheckIn: Codable, Equatable {
             case .push: "What’s pushing me"
             case .argument: "Argument"
             case .body: "Sober and well"
+            case .habit: "Habit"
             case .room: "Room left"
             case .stop: "My stop"
             case .setup: "Setup"
@@ -137,6 +141,7 @@ struct CheckIn: Codable, Equatable {
     var steps: [Step] {
         Step.allCases.filter {
             switch $0 {
+            case .habit: habit != nil
             case .level: setup?.needsLevel ?? false
             case .promise: !notTrading
             default: true
@@ -151,6 +156,7 @@ struct CheckIn: Codable, Equatable {
         case .push: push != nil
         case .argument: argument != nil && (argument != .notRight || keptGoing)
         case .body: body != nil
+        case .habit: habitAnswer != nil
         case .room: account != nil
         case .stop: stop != nil
         case .setup: setup != nil
