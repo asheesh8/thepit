@@ -19,6 +19,8 @@ services:
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:local@db:5432/postgres
       GOTRUE_JWT_SECRET: *secret
       GOTRUE_JWT_EXP: 3600
+      # The rule for pictures reads the server's address from the sign-in.
+      GOTRUE_JWT_ISSUER: http://localhost:54321/auth/v1
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"

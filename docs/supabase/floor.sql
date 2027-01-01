@@ -454,6 +454,7 @@ create or replace function public.floor_person(who uuid)
 returns jsonb language sql stable set search_path = '' as $$
   select public.floor_who(p) || jsonb_build_object(
     'followers', (select count(*) from public.follows f where f.following_id = p.id),
+    'follows', (select count(*) from public.follows f where f.follower_id = p.id),
     'marks', public.floor_marks(p.id, 24),
     'planned', (select count(*) from public.entries e where e.user_id = p.id and e.is_public and e.tags && array['planned', 'followed_rules'] and not e.tags && array['unplanned', 'fomo', 'revenge', 'chased', 'boredom']),
     'judged', (select count(*) from public.entries e where e.user_id = p.id and e.is_public and e.tags && array['planned', 'followed_rules', 'unplanned', 'fomo', 'revenge', 'chased', 'boredom']))
