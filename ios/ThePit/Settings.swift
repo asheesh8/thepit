@@ -23,11 +23,10 @@ struct SettingsView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Review") { pit.show(.review) } trailing: { EmptyView() }
+            OpenedTop(title: "Settings", to: "Review") { pit.show(.review) }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Settings").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
                     Block {
                         BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
                         Hair()

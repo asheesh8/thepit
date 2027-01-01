@@ -49,7 +49,7 @@ struct SyncView: View {
             WhatIsSent(to: "My \(name) account") { go(nil) }
         } else {
             Screen {
-                BackBar(to: to, back: leave) { EmptyView() }
+                OpenedTop(title: "My \(name) account", to: to, back: leave)
             } content: {
                 ScrollView { VStack(alignment: .leading, spacing: 12) { account(sync) }.padding(.vertical, 12) }.background(Color.ground)
             } panel: {
@@ -61,7 +61,6 @@ struct SyncView: View {
     }
 
     @ViewBuilder private func account(_ sync: Sync) -> some View {
-        Text("My \(name) account").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
         if let problem { Block { said(problem) } }
         Block {
             BlockRow(name: "Signed in as", value: sync.known?.email ?? "", style: .over)

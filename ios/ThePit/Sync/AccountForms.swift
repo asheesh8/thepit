@@ -216,6 +216,8 @@ private struct SignUpForm: View {
     @State private var problem: String?
     @State private var working = false
     @State private var checkEmail = false
+    /// Said at the name itself.
+    @State private var taken: String?
     @FocusState private var focus: Place?
     private enum Place { case name, email, password }
 
@@ -235,10 +237,10 @@ private struct SignUpForm: View {
         } else {
             FormPage(to: "Sign in", back: back, title: "Make an account", gives: "It works here and on the website.",
                      problem: problem, button: working ? "Making it" : "Make my account", ready: ready, action: make) {
-                Field(label: "Username", active: focus == .name, note: note, focus: { focus = .name }) {
+                Field(label: "Username", active: focus == .name, note: note, problem: taken, focus: { focus = .name }) {
                     TextField("", text: $wanted)
                         .textContentType(.username).keyboardType(.asciiCapable).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.next)
-                        .onChange(of: wanted) { problem = nil }
+                        .onChange(of: wanted) { taken = nil }
                         .focused($focus, equals: .name).onSubmit { focus = .email }
                 }
                 Field(label: "Email", active: focus == .email, focus: { focus = .email }) {
@@ -271,9 +273,12 @@ private struct SignUpForm: View {
         problem = nil
         Task {
             defer { working = false }
-            if let taken = await pit.sync.isTaken(name) {
-                problem = taken.words
-                if taken == .taken { focus = .name }
+            if let why = await pit.sync.isTaken(name) {
+                if why == .taken {
+                    taken = why.words
+                    focus = .name
+                    AccessibilityNotification.Announcement(why.words).post()
+                } else { problem = why.words }
                 return
             }
             switch await pit.sync.signUp(username: name, email: email, password: password) {
@@ -301,11 +306,10 @@ struct WhatIsSent: View {
 
     var body: some View {
         Screen {
-            BackBar(to: to, back: back) { EmptyView() }
+            OpenedTop(title: "What gets sent", to: to, back: back)
         } content: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("What gets sent").font(.pitButton(34)).tracking(-1).padding(.horizontal, 24).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 12) {
                     Block {
                         ForEach(Array(parts.enumerated()), id: \.element.name) { index, part in
                             if index > 0 { Hair() }

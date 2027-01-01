@@ -6,6 +6,8 @@ struct Field<Input: View>: View {
     let active: Bool
     /// Something short about what was typed, such as how the name will look.
     var note = ""
+    /// What is wrong with it, in place of the note. It stays in sight above the keyboard.
+    var problem: String?
     /// Called when the box is tapped anywhere, not just on its words.
     let focus: () -> Void
     @ViewBuilder var input: Input
@@ -17,7 +19,8 @@ struct Field<Input: View>: View {
                 .font(.custom(PitFont.regular, size: 20, relativeTo: .body)).tint(Color.mark)
                 .frame(minHeight: 26)
                 .accessibilityLabel(label)
-            if !note.isEmpty { Text(note).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
+            if let problem { Text(problem).font(.pitButton(15)).fixedSize(horizontal: false, vertical: true) }
+            else if !note.isEmpty { Text(note).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -26,5 +29,22 @@ struct Field<Input: View>: View {
         .overlay { Rectangle().strokeBorder(active ? Color.ink : .line, lineWidth: 1.5).allowsHitTesting(false).accessibilityHidden(true) }
         .contentShape(Rectangle())
         .onTapGesture(perform: focus)
+    }
+}
+
+/// The top of an opened page that is made of blocks: the way back, then its name, and a line before the blocks start.
+struct OpenedTop: View {
+    let title: String
+    let to: String
+    let back: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            BackBar(to: to, back: back) { EmptyView() }
+            Text(title).font(.pitButton(34)).tracking(-1).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 24).padding(.bottom, 12).accessibilityAddTraits(.isHeader)
+            Hair()
+        }
+        .foregroundStyle(Color.ink)
     }
 }
