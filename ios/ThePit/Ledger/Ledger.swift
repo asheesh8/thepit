@@ -20,6 +20,8 @@ final class Ledger {
         var reopened: Closing?
         /// The last account and room the check-in handed over.
         var taken: Taken?
+        /// The last account taken off the list, kept for the rest of its trading day in case it was a mistake.
+        var removedAccount: PropAccount?
     }
 
     struct Taken: Codable, Equatable { var day: TradingDay; var account: Account }
@@ -34,14 +36,19 @@ final class Ledger {
     /// The journal is there but couldn't be opened, so an empty book is not what the trader wrote.
     var isLocked: Bool { file?.isLocked ?? false }
 
-    init(file: URL? = Ledger.home) {
+    /// The build of the app, such as "4". Every update has a new one.
+    @ObservationIgnored private let build: String
+
+    init(file: URL? = Ledger.home, build: String = Ledger.appBuild) {
         self.file = file.map { SavedFile($0) }
+        self.build = build
         book = Book()
         load()
     }
 
     private func load() {
         guard let file, let data = file.read() else { return }
+        file.keepCopy(before: build)
         do {
             book = try JSONDecoder().decode(Book.self, from: data)
             hasNoReadableBook = false
@@ -50,6 +57,8 @@ final class Ledger {
             file.setAside()
         }
     }
+
+    static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }
 
     static var home: URL { URL.applicationSupportDirectory.appending(path: "ledger.json") }
 
@@ -117,6 +126,7 @@ final class Ledger {
         change { book in
             for i in book.accounts.indices { book.accounts[i].roll(to: day) }
             if let hold = book.hold, hold.day != day { book.hold = nil }
+            if let removed = book.removedAccount, removed.day < day { book.removedAccount = nil }
         }
     }
 
@@ -209,6 +219,28 @@ final class Ledger {
             if book.taken?.account.name == oldName {
                 book.taken?.account.name = newName
             }
+        }
+    }
+
+    /// Takes an account off the list. Its trades stay, and it can be brought back until the next session.
+    func remove(account id: UUID) {
+        change { book in
+            guard let i = book.accounts.firstIndex(where: { $0.id == id }) else { return }
+            book.removedAccount = book.accounts.remove(at: i)
+        }
+    }
+
+    /// The account that can still be brought back. Nil once another one has its name.
+    var returnableAccount: PropAccount? {
+        book.removedAccount.flatMap { account(named: $0.name) == nil ? $0 : nil }
+    }
+
+    /// Puts it back as it was. Its trades still know it, because it keeps its id.
+    func bringBackAccount() {
+        guard let account = returnableAccount else { return }
+        change { book in
+            book.accounts.append(account)
+            book.removedAccount = nil
         }
     }
 

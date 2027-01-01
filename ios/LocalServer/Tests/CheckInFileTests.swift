@@ -22,8 +22,39 @@ struct CheckInFileTests {
             #expect(store.accounts.map(\.name) == ["Apex", "Topstep 50K"])
             #expect(store.habit == .gym)
         }
-        #expect(defaults.data(forKey: "check-in") == nil)
-        #expect(defaults.data(forKey: "check-in-moved") != nil, "kept for one more version")
+        #expect(defaults.data(forKey: "check-in") == Data(Self.savedByTheFirstVersion.utf8), "an older version finds it")
+    }
+
+    /// The old value stays where it is, so it must not undo what was changed since.
+    @Test func whatWasBroughtOverIsNotBroughtTwice() {
+        putOldCheckIns()
+        open().habit = nil
+        open().replace(accounts: [])
+        #expect(open().habit == nil)
+        #expect(open().accounts.isEmpty)
+    }
+
+    /// Someone goes back to the first version, signs a day there, and updates again.
+    @Test func aDaySignedInAnOlderVersionComesAlong() throws {
+        open().habit = .walk
+        putOldCheckIns()
+        #expect(open().signed.count == 2)
+        let later = Self.savedByTheFirstVersion.replacingOccurrences(of: #""day":30}"#, with: #""day":29}"#)
+        #expect(later != Self.savedByTheFirstVersion)
+        defaults.set(Data(later.utf8), forKey: "check-in")
+        #expect(open().signed.count == 3)
+    }
+
+    @Test func anUpdateKeepsTheCheckInsAsItFoundThem() throws {
+        Store(file: file, defaults: defaults, build: "4").habit = .gym
+        let before = try Data(contentsOf: file)
+        Store(file: file, defaults: defaults, build: "5").habit = .run
+        _ = Store(file: file, defaults: defaults, build: "5")
+
+        let copy = file.deletingLastPathComponent().appending(path: "check-ins.before-5.json")
+        #expect(try Data(contentsOf: copy) == before)
+        open().erase()
+        #expect(!FileManager.default.fileExists(atPath: copy.path))
     }
 
     /// iOS 17 can show nothing at one launch and everything at the next.
@@ -78,7 +109,7 @@ struct CheckInFileTests {
         putOldCheckIns()
         open().erase()
         #expect(open().signed.isEmpty)
-        #expect(defaults.data(forKey: "check-in-moved") == nil)
+        #expect(defaults.data(forKey: "check-in") == nil)
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 

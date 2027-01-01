@@ -11,9 +11,10 @@ final class Store {
         var habit: Habit?
     }
 
-    /// Where check-ins were kept before they had a file, and the name that value gets once it was moved.
+    /// Where check-ins were kept before they had a file. The value stays there, so an older version still finds it.
     private static let oldKey = "check-in"
-    private static let movedKey = "check-in-moved"
+    /// The old value as it was when it was last brought over, so the same one isn't brought twice.
+    private static let broughtKey = "check-in-brought"
 
     private let file: SavedFile
     private let defaults: UserDefaults
@@ -26,16 +27,17 @@ final class Store {
 
     static var home: URL { URL.applicationSupportDirectory.appending(path: "check-ins.json") }
 
-    init(file: URL = Store.home, defaults: UserDefaults = .standard) {
+    init(file: URL = Store.home, defaults: UserDefaults = .standard, build: String = Ledger.appBuild) {
         let file = SavedFile(file)
         self.file = file
         self.defaults = defaults
-        saved = Self.read(file)
+        saved = Self.read(file, build: build)
         bringOldCheckIns()
     }
 
-    private static func read(_ file: SavedFile) -> Saved {
+    private static func read(_ file: SavedFile, build: String) -> Saved {
         guard let data = file.read() else { return Saved() }
+        file.keepCopy(before: build)
         do {
             return try JSONDecoder().decode(Saved.self, from: data)
         } catch {
@@ -49,12 +51,12 @@ final class Store {
     /// the iPhone was unlocked, so this looks again at every launch and takes nothing there to mean nothing.
     private func bringOldCheckIns() {
         guard !file.isLocked, let data = defaults.data(forKey: Self.oldKey) else { return }
+        guard data != defaults.data(forKey: Self.broughtKey) else { return }
         // One this version can't read stays where it is. A later version may understand it.
         guard let old = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         saved = Self.join(saved, old: old)
         guard !saveFailed else { return }
-        defaults.set(data, forKey: Self.movedKey)
-        defaults.removeObject(forKey: Self.oldKey)
+        defaults.set(data, forKey: Self.broughtKey)
     }
 
     /// What the file already has always wins. The old value only fills in what is missing.
@@ -157,7 +159,7 @@ final class Store {
         saveFailed = false
         // Also the old value and every copy of it.
         let keys = defaults.dictionaryRepresentation().keys.filter { $0.hasPrefix(Self.oldKey) }
-        for key in keys + [Self.oldKey, Self.movedKey] {
+        for key in keys + [Self.oldKey, Self.broughtKey] {
             defaults.removeObject(forKey: key)
         }
     }

@@ -7,24 +7,33 @@ struct ChatList: View {
     var body: some View {
         let floor = pit.floor
         ScrollView {
-            LazyVStack(spacing: 0) {
-                if floor.chats?.isEmpty == true {
-                    VStack(alignment: .leading, spacing: 20) {
-                        Words([.app("No chats"), .mine("yet.")], size: 60)
-                        Words([.app("I can write to people I follow who follow me back.")], size: 25)
+            VStack(spacing: 12) {
+                if let chats = floor.chats {
+                    Block {
+                        if chats.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("No chats yet").font(.pitButton(20))
+                                Text("I can write to people I follow who follow me back.").font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(14)
+                        }
+                        ForEach(chats) { chat in
+                            if chat.id != chats.first?.id { Hair() }
+                            ChatRow(chat: chat)
+                        }
                     }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
                 }
-                ForEach(floor.chats ?? []) { ChatRow(chat: $0) }
             }
+            .padding(.top, 12)
         }
+        .background(Color.ground)
         .contentMargins(.bottom, 130, for: .scrollContent)
-        .refreshable { await floor.load(.chats) }
+        .refreshable { await floor.loadChats() }
         // Keeps up while it is being looked at.
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(10))
-                if !Task.isCancelled, floor.path.isEmpty { await floor.load(.chats) }
+                if !Task.isCancelled, floor.path.isEmpty { await floor.loadChats() }
             }
         }
         .transition(.opacity)
@@ -33,38 +42,51 @@ struct ChatList: View {
 
 /// A chat's face and name, the same size in the list and on its own page, so it can travel between them.
 private struct ChatName: View {
-    let name: String
-    var photo: String?
-    var bold = true
+    let chat: FloorChat?
     var body: some View {
         HStack(spacing: 12) {
-            Photo(name: name, address: photo, size: 44)
-            Text(name).font(bold ? .pitBold(24) : .custom(PitFont.regular, fixedSize: 24)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+            if let chat {
+                if chat.group, chat.people.count > 1 {
+                    // Two of the people in it.
+                    ZStack {
+                        Photo(name: chat.people[0].name, address: chat.people[0].photo, size: 29).frame(width: 44, height: 44, alignment: .topLeading)
+                        Photo(name: chat.people[1].name, address: chat.people[1].photo, size: 29).padding(2).background(Color.card).padding(-2).frame(width: 44, height: 44, alignment: .bottomTrailing)
+                    }
+                } else {
+                    Photo(name: chat.name, address: chat.photo, size: 44)
+                }
+                Text(chat.name).font(.pitButton(19)).tracking(-0.2).lineLimit(1).minimumScaleFactor(0.6)
+            }
         }
+        .frame(minHeight: 44)
     }
 }
 
 private struct ChatRow: View {
     let chat: FloorChat
     @Environment(Pit.self) private var pit
-    @State private var top: CGFloat = 0
+    @State private var place = CGPoint.zero
 
     var body: some View {
         let floor = pit.floor, new = floor.isNew(chat), key = AnyHashable(chat.id)
-        Button { floor.open(.chat(chat.id), lifting: key, from: top) } label: {
-            VStack(alignment: .leading, spacing: 2) {
+        Button { floor.open(.chat(chat.id), lifting: key, from: place) } label: {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    ChatName(name: chat.name, photo: chat.photo, bold: new)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
+                    ChatName(chat: chat)
+                        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place = $0 }
                         .opacity(floor.isLifted(key) ? 0 : 1)
                     Spacer(minLength: 12)
-                    Text(new ? "New" : chat.at.onTheFloor).font(new ? .pitButton(14) : .pitLabel(14)).foregroundStyle(new ? Color.mark : Color.soft)
+                    Text(chat.at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft)
                 }
-                Text(line).font(new ? .pitButton(17) : .custom(PitFont.regular, size: 17, relativeTo: .body)).foregroundStyle(new ? Color.ink : Color.soft).lineLimit(1).padding(.leading, 56)
+                HStack(spacing: 10) {
+                    Text(line).font(new ? .pitButton(16) : .custom(PitFont.regular, size: 16, relativeTo: .body)).foregroundStyle(new ? Color.ink : Color.soft).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if new { Text("New").font(.pitButton(13)).foregroundStyle(Color.onInk).padding(.horizontal, 7).padding(.vertical, 2).background(Color.on) }
+                }
+                .padding(.leading, 56)
             }
-            .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 12)
+            .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .top) { Hair() }
             .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
@@ -84,6 +106,7 @@ struct ChatView: View {
     let id: UUID
     @Environment(Pit.self) private var pit
     @Environment(\.leave) private var leave
+    @Environment(\.stop) private var stop
     @Environment(\.accessibilityReduceMotion) private var still
     @State private var lines: [Line]?
     @State private var text = ""
@@ -103,29 +126,28 @@ struct ChatView: View {
     var body: some View {
         let floor = pit.floor, chat = floor.chats?.first { $0.id == id }
         VStack(spacing: 0) {
-            HStack(alignment: .center) {
-                Button { if let chat, !chat.group, let who = chat.people.first { floor.open(.person(who.id)) } } label: { ChatName(name: chat?.name ?? "", photo: chat?.photo).modifier(Lead()) }
+            HStack(alignment: .center, spacing: 4) {
+                Button(action: leave) { Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold)).frame(width: 32, height: 44, alignment: .leading).contentShape(Rectangle()) }
+                    .buttonStyle(Pressed()).accessibilityLabel("Back to \(floor.under(stop))").modifier(Settles(by: 0))
+                Button { if let chat, !chat.group, let who = chat.people.first { floor.open(.person(who.id)) } } label: { ChatName(chat: chat).modifier(Lead()) }
                     .buttonStyle(Pressed()).disabled(chat?.group != false)
                 Spacer(minLength: 12)
-                // The Call button goes here, between the name and the way back.
-                Button("Done", action: leave).font(.pitLabel(15)).buttonStyle(Reach(.trailing)).modifier(Settles(by: 0))
+                // The Call button goes here.
+                if let chat, chat.group, !chat.mine { MoreMenu { Button("Leave the group", role: .destructive) { leaving = true } }.modifier(Settles(by: 0)) }
             }
-            .padding(.horizontal, 24).padding(.top, 4)
+            .padding(.leading, 18).padding(.trailing, 24).padding(.vertical, 6)
             if let chat, chat.group {
-                HStack(alignment: .center, spacing: 12) {
-                    Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    if !chat.mine { Button("Leave") { leaving = true }.buttonStyle(Reach(.trailing)) }
-                }
-                .font(.pitLabel(15)).padding(.horizontal, 24).padding(.bottom, 4).modifier(Settles(by: 0))
-                .confirmationDialog("Leave \(chat.name)?", isPresented: $leaving, titleVisibility: .visible) {
-                    Button("Leave it", role: .destructive) { Task { if let me = floor.me, await floor.part(chat, from: me.id) { leave() } } }
-                } message: { Text("I won’t see what they write after that.") }
+                Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 24).padding(.bottom, 8).modifier(Settles(by: 0))
+                    .confirmationDialog("Leave \(chat.name)?", isPresented: $leaving, titleVisibility: .visible) {
+                        Button("Leave it", role: .destructive) { Task { if let me = floor.me, await floor.part(chat, from: me.id) { leave() } } }
+                    } message: { Text("I won’t see what they write after that.") }
             }
             Hair().modifier(Settles(by: 0))
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(spacing: 6) {
-                        if lines?.isEmpty == true { Words([.app("Nothing written yet.")], size: 25).padding(.leading, 24) }
+                        if lines?.isEmpty == true { Text("Nothing written yet.").font(.pitLabel(16)).foregroundStyle(Color.soft).padding(.vertical, 20) }
                         ForEach(Array((lines ?? []).enumerated()), id: \.element.id) { i, line in
                             row(line, after: i > 0 ? lines![i - 1] : nil, in: chat?.group == true ? chat : nil)
                                 .transition(still ? .opacity : line.message.by == floor.me?.id ? .offset(y: 90) : .offset(y: 14).combined(with: .opacity))
@@ -138,17 +160,26 @@ struct ChatView: View {
                 .defaultScrollAnchor(.bottom)
                 .scrollDismissesKeyboard(.interactively)
                 .modifier(Settles())
+                .modifier(Grounded())
                 .onChange(of: lines?.last?.id) { old, _ in if old != nil { withAnimation(.settle) { scroll.scrollTo("end", anchor: .bottom) } } }
             }
-            FloorTray(tabs: false) {
+            FloorTray(tabs: false, room: 10) {
                 if closed {
                     Text("We can’t write to each other unless we both follow each other.").font(.pitButton(20)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 14)
                 } else {
-                    HStack(alignment: .bottom, spacing: 14) {
-                        FloorTyping(label: chat.map { "Message \($0.name)" } ?? "Message", text: $text, limit: 2000, focus: false)
-                        Button("Send", action: send).font(.pitButton(21)).buttonStyle(Reach(.trailing)).disabled(text.trimmed.isEmpty).opacity(text.trimmed.isEmpty ? 0.6 : 1)
+                    HStack(alignment: .bottom, spacing: 10) {
+                        TextField("", text: $text, prompt: Text(chat.map { "Message \($0.name)" } ?? "Message").foregroundStyle(Color.soft), axis: .vertical)
+                            .lineLimit(1...5).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).foregroundStyle(Color.ink).tint(.mark)
+                            .onChange(of: text) { _, new in if new.count > 2000 { text = String(new.prefix(2000)) } }
+                            .padding(.horizontal, 14).padding(.vertical, 11).frame(minHeight: 48)
+                            .background(Color.card).overlay { Rectangle().strokeBorder(Color.panelLine, lineWidth: 1).allowsHitTesting(false) }
+                            .accessibilityLabel(chat.map { "Message \($0.name)" } ?? "Message")
+                        Button(action: send) {
+                            Text("Send").font(.pitButton(17)).lineLimit(1).padding(.horizontal, 18).frame(minHeight: 48).foregroundStyle(Color.buttonInk).background(Color.button).contentShape(Rectangle())
+                        }
+                        .buttonStyle(Pressed()).disabled(text.trimmed.isEmpty).opacity(text.trimmed.isEmpty ? 0.35 : 1)
                     }
-                    .padding(.bottom, 14)
+                    .padding(.horizontal, -12).padding(.bottom, 10)
                 }
             }
         }
@@ -157,7 +188,7 @@ struct ChatView: View {
             if let person = try? await floor.home?.person(other.id) { closed = !person.canWrite }
         }
         .task {
-            if floor.chats?.contains(where: { $0.id == id }) != true { await floor.load(.chats) }
+            if floor.chats?.contains(where: { $0.id == id }) != true { await floor.loadChats() }
             while !Task.isCancelled {
                 if floor.path.last?.page == .chat(id) { await load() }
                 try? await Task.sleep(for: .seconds(3))
@@ -174,11 +205,12 @@ struct ChatView: View {
                 HStack(spacing: 0) {
                     Spacer(minLength: 64)
                     VStack(alignment: .trailing, spacing: 4) {
-                        Text(message.body).font(.custom(PitFont.medium, size: 20, relativeTo: .body)).tracking(-0.2).multilineTextAlignment(.leading)
-                            .padding(.leading, 16).padding(.trailing, 20).padding(.vertical, 10).foregroundStyle(Color.saidInk).background(Color.said)
-                        if line.state == .failed { Button("Not sent. Try again") { again(line) }.font(.pitButton(15)).buttonStyle(Reach()).padding(.trailing, 20) }
+                        Text(message.body).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).multilineTextAlignment(.leading)
+                            .padding(.horizontal, 14).padding(.vertical, 10).foregroundStyle(Color.saidInk).background(Color.said)
+                        if line.state == .failed { Button("Not sent. Try again") { again(line) }.font(.pitButton(15)).buttonStyle(Reach()) }
                     }
                 }
+                .padding(.trailing, 12)
                 .accessibilityElement(children: line.state == .failed ? .contain : .ignore)
                 .accessibilityLabel("Me: \(message.body)")
             } else {
@@ -191,14 +223,16 @@ struct ChatView: View {
                         .padding(.top, 6)
                     }
                     Button { withAnimation(.settle) { open = open == line.id ? nil : line.id } } label: {
-                        Text(message.body).font(.custom(PitFont.regular, size: 20, relativeTo: .body)).tracking(-0.2).multilineTextAlignment(.leading).padding(.vertical, 6).contentShape(Rectangle())
+                        Text(message.body).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).multilineTextAlignment(.leading)
+                            .padding(.horizontal, 14).padding(.vertical, 10).background(Color.card)
+                            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1) }.contentShape(Rectangle())
                     }
                     .buttonStyle(Pressed()).accessibilityLabel("\(message.name): \(message.body)").accessibilityHint("Shows a way to report it")
                     if open == line.id {
                         Button("Report") { open = nil; pit.floor.open(.report(Reported(.message, message.id, by: message.by, name: message.name))) }.font(.pitButton(17)).buttonStyle(Reach()).transition(.opacity)
                     }
                 }
-                .padding(.leading, 24).padding(.trailing, 64).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 12).padding(.trailing, 64).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -249,7 +283,7 @@ struct ChatView: View {
         Task {
             var sent: FloorMessage?
             await pit.floor.attempt {
-                do { sent = try await home.send(line.message.body, to: id) } catch Server.Failure.refused where pit.floor.chats?.first(where: { $0.id == id })?.group == false { closed = true }
+                do { sent = try await home.send(line.message.body, to: id) } catch FloorProblem.notAllowed where pit.floor.chats?.first(where: { $0.id == id })?.group == false { closed = true }
             }
             guard let i = lines?.firstIndex(where: { $0.id == line.id }) else { return }
             if let sent {
@@ -324,8 +358,7 @@ struct NewChatPage: View {
         Task {
             await pit.floor.attempt {
                 let chat = chosen.count > 1 ? try await home.group(title.trimmed, chosen.map(\.id)) : try await home.chat(with: first.id)
-                await pit.floor.load(.chats)
-                if !Floor.Scope.chatsHaveTab { pit.floor.scope = .chats }
+                await pit.floor.loadChats()
                 leave()
                 pit.floor.open(.chat(chat))
             }

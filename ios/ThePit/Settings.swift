@@ -33,6 +33,10 @@ struct SettingsView: View {
                             // Moves to My plan once that page is built.
                             BlockRow(name: "My rules") { pit.page = .pinned }
                         }
+                        if pit.sync.server != nil {
+                            Hair()
+                            BlockRow(name: "Pit Boss") { pit.page = .bossSettings }
+                        }
                     }
                     Block {
                         BlockRow(name: "My account and data") { pit.page = .accountAndData }
@@ -40,6 +44,8 @@ struct SettingsView: View {
                             Hair()
                             BlockRow(name: "Privacy and help") { pit.page = .privacyAndHelp }
                         }
+                        Hair()
+                        BlockRow(name: "News and sessions") { pit.page = .market }
                         Hair()
                         BlockRow(name: "Learn to journal") { pit.page = .learn }
                     }
