@@ -20,7 +20,14 @@ import XCTest
             if close { book.closings = [Closing(day: day, traded: !trades.isEmpty, kept: .kept, hit: .hard, note: "wait for it", logged: .tooMany)] }
         }
         let sync = Sync(server: nil, secrets: Secrets(read: { nil }, save: { _ in true }), store: store, ledger: ledger)
-        return Pit(store: store, ledger: ledger, sync: sync, boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger))
+        return Pit(
+            store: store,
+            ledger: ledger,
+            sync: sync,
+            playbook: Playbook(file: folder.appending(path: "playbook.json")),
+            floor: Floor(home: nil),
+            boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger)
+        )
     }
 
     /// The page promises these never leave the phone.

@@ -1,0 +1,233 @@
+import SwiftUI
+
+enum FloorPage: Hashable {
+    case item(FloorItem.Ref), callOut(trade: UUID, name: String)
+    case person(UUID), people, blocked, me
+    case chat(UUID), newChat
+    case write, share(UUID), report(Reported)
+}
+
+/// What the Floor shows, and where on it the trader is.
+@MainActor @Observable
+final class Floor {
+    /// The rules a trader signs once. Raise the number when the words change, and everyone signs again.
+    nonisolated static let rules = 1
+
+    enum Scope: String, CaseIterable { case everyone = "Everyone", following = "Following", chats = "Chats"
+        /// Chats leave the Floor as soon as the app has a tab for them.
+        @MainActor static var shown: [Scope] { allCases.filter { $0 != .chats || !chatsHaveTab } }
+        @MainActor static var chatsHaveTab: Bool { Tab(rawValue: "Chats") != nil }
+    }
+
+    /// One page on top of the feed.
+    struct Stop: Identifiable, Equatable {
+        let id = UUID()
+        let page: FloorPage
+        /// What was tapped, and where on the screen it was, so the page can start from there.
+        var lifted: AnyHashable?
+        var from: CGFloat?
+        /// Where the panel began on the page before.
+        var panel: CGFloat?
+        init(_ page: FloorPage, lifted: AnyHashable? = nil, from: CGFloat? = nil, panel: CGFloat? = nil) {
+            self.page = page; self.lifted = lifted; self.from = from; self.panel = panel
+        }
+    }
+
+    let home: FloorHome?
+    var path: [Stop] = []
+    var scope = Scope.everyone
+    private(set) var me: FloorMe?
+    /// Every trade and post seen so far, so giving props in one place shows everywhere.
+    private(set) var items: [FloorItem.Ref: FloorItem] = [:]
+    private(set) var lists: [Scope: [FloorItem.Ref]] = [:]
+    private(set) var finished: Set<Scope> = []
+    private(set) var chats: [FloorChat]?
+    private(set) var read: [String: Double]
+    /// Something the trader tried that didn't work, in words.
+    var problem: String?
+    /// The Floor couldn't be reached when it was opened.
+    private(set) var away = false
+    /// Where the panel starts on the page now showing.
+    @ObservationIgnored var panel: CGFloat = 0
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var loading: Set<Scope> = []
+
+    init(home: FloorHome?, defaults: UserDefaults = .standard) {
+        self.home = home
+        self.defaults = defaults
+        read = defaults.dictionary(forKey: "floor.read") as? [String: Double] ?? [:]
+    }
+
+    // MARK: Getting around
+
+    func open(_ page: FloorPage, lifting: AnyHashable? = nil, from: CGFloat? = nil) {
+        // This trader's own page is always the one they can change.
+        let next: FloorPage = page == me.map { FloorPage.person($0.id) } ? .me : page
+        guard path.last?.page != next else { return }
+        path.append(Stop(next, lifted: lifting, from: from, panel: panel))
+    }
+
+    func isLifted(_ key: AnyHashable) -> Bool { path.contains { $0.lifted == key } }
+
+    // MARK: Loading
+
+    /// Runs something that talks to the server. Says what went wrong and returns false when it didn't work.
+    @discardableResult
+    func attempt(_ work: () async throws -> Void) async -> Bool {
+        do { try await work(); return true } catch is CancellationError { return false } catch {
+            problem = Self.words(for: error)
+            return false
+        }
+    }
+
+    static func words(for error: Error) -> String {
+        switch error as? Server.Failure {
+        case .unreachable: "No connection. Nothing was sent."
+        case .refused: "That isn’t allowed any more."
+        case .broken(404, _): "That isn’t there any more."
+        case .broken(409, _): "Someone already has that name."
+        case .broken(422, _): "There’s a word in that we don’t allow here."
+        case .broken(423, _): "You can’t post on the Floor any more."
+        case .broken(429, _): "That was a lot at once. Wait a minute, then try again."
+        default: "Something went wrong on our side. Try again later."
+        }
+    }
+
+    /// Someone else may have signed in since.
+    func enter() async {
+        guard let home, home.isOpen else { forget(); return }
+        do {
+            let new = try await home.me()
+            if let me, me.id != new.id { forget() }
+            me = new
+            away = false
+        } catch is CancellationError {} catch { away = me == nil }
+    }
+
+    private func forget() {
+        me = nil; items = [:]; lists = [:]; finished = []; chats = nil; path = []; away = false
+    }
+
+    func sign() async {
+        guard let home else { return }
+        if await attempt({ try await home.sign(version: Self.rules) }) { me?.signed = Self.rules }
+    }
+
+    func save(_ new: FloorMe) async -> Bool {
+        guard let home else { return false }
+        guard await attempt({ try await home.save(new) }) else { return false }
+        me = new
+        return true
+    }
+
+    func save(photo: Data) async {
+        guard let home else { return }
+        await attempt { try await home.save(photo: photo); me = try await home.me() }
+    }
+
+    func load(_ scope: Scope, more: Bool = false) async {
+        guard let home, !loading.contains(scope) else { return }
+        loading.insert(scope)
+        defer { loading.remove(scope) }
+        if scope == .chats {
+            do { chats = try await home.chats() } catch is CancellationError {} catch { chats = chats ?? []; problem = Self.words(for: error) }
+            return
+        }
+        let last = more ? lists[scope]?.last.flatMap { items[$0]?.at } : nil
+        if more, last == nil || finished.contains(scope) { return }
+        do {
+            let new = try await home.feed(of: nil, following: scope == .following, before: last)
+            keep(new)
+            if new.isEmpty || new.count < 30 { finished.insert(scope) } else { finished.remove(scope) }
+            let refs = new.map(\.ref), old = more ? lists[scope] ?? [] : []
+            lists[scope] = old + refs.filter { !old.contains($0) }
+        } catch is CancellationError {} catch {
+            if lists[scope] == nil { lists[scope] = [] }
+            problem = Self.words(for: error)
+        }
+    }
+
+    /// Something new of this trader's own goes in at the top, and the rest moves down for it.
+    func arrive() async {
+        guard let home, let new = try? await home.feed(of: nil, following: false, before: nil) else { return }
+        keep(new)
+        let refs = new.map(\.ref), old = lists[.everyone] ?? []
+        withAnimation(.settle) { lists[.everyone] = refs + old.filter { !refs.contains($0) && items[$0]?.by != me?.id } }
+    }
+
+    func keep(_ new: [FloorItem]) { for item in new { items[item.ref] = item } }
+
+    func thread(_ ref: FloorItem.Ref) async throws -> FloorThread? {
+        let thread = try await home?.thread(ref)
+        if let thread { keep([thread.item]) }
+        return thread
+    }
+
+    // MARK: Doing
+
+    /// Follows or unfollows someone in a list. Shows at once, and goes back if it didn't work.
+    func follow(_ person: FloorPerson, in people: Binding<[FloorPerson]?>) {
+        guard let home else { return }
+        func set(_ on: Bool) { if let i = people.wrappedValue?.firstIndex(where: { $0.id == person.id }) { people.wrappedValue![i].following = on } }
+        set(!person.following)
+        Task { if await !attempt({ try await home.follow(person.id, on: !person.following) }) { set(person.following) } }
+    }
+
+    /// Shows at once, and goes back if the server says no.
+    func props(_ ref: FloorItem.Ref) {
+        guard let home, let item = items[ref] else { return }
+        let on = !item.mine
+        set(ref, on)
+        Task { if await !attempt({ try await home.props(ref, on: on) }) { set(ref, !on) } }
+    }
+
+    private func set(_ ref: FloorItem.Ref, _ on: Bool) {
+        guard var item = items[ref], item.mine != on else { return }
+        item.mine = on
+        item.props = max(0, item.props + (on ? 1 : -1))
+        items[ref] = item
+    }
+
+    /// Takes something off this trader's screen.
+    func drop(_ ref: FloorItem.Ref) {
+        for scope in lists.keys { lists[scope]?.removeAll { $0 == ref } }
+    }
+
+    func drop(person: UUID) {
+        for scope in lists.keys { lists[scope]?.removeAll { items[$0]?.by == person } }
+        chats?.removeAll { !$0.group && $0.people.first?.id == person }
+    }
+
+    func countReply(on ref: FloorItem.Ref, _ change: Int) { items[ref]?.replies += change }
+
+    // MARK: Chats
+
+    /// Groups this trader is in with someone.
+    func groups(with person: UUID) -> [FloorChat] { chats?.filter { $0.group && $0.people.contains { $0.id == person } } ?? [] }
+
+    /// Leaves a group, or takes someone out of one this trader made.
+    func part(_ chat: FloorChat, from person: UUID) async -> Bool {
+        guard let home, let me else { return false }
+        guard await attempt({ try await home.take(chat.mine ? person : me.id, outOf: chat.id) }) else { return false }
+        withAnimation(.settle) {
+            if chat.mine, let i = chats?.firstIndex(where: { $0.id == chat.id }) { chats![i].people.removeAll { $0.id == person } } else { chats?.removeAll { $0.id == chat.id } }
+        }
+        return true
+    }
+
+    var hasNewChats: Bool { chats?.contains(where: isNew) == true }
+
+    func isNew(_ chat: FloorChat) -> Bool {
+        guard let last = chat.last, last.by != me?.id else { return false }
+        return last.at.timeIntervalSince1970 > read[chat.id.uuidString] ?? 0
+    }
+
+    func saw(_ message: FloorMessage, in chat: UUID) {
+        let at = message.at.timeIntervalSince1970
+        if at > read[chat.uuidString] ?? 0 {
+            read[chat.uuidString] = at
+            defaults.set(read, forKey: "floor.read")
+        }
+        if let i = chats?.firstIndex(where: { $0.id == chat }), chats![i].last.map({ $0.at < message.at }) ?? true { chats![i].last = message; chats![i].at = message.at }
+    }
+}

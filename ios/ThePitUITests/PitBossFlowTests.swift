@@ -33,7 +33,7 @@ final class PitBossFlowTests: XCTestCase {
     private func chase() {
         tap("Lost"); for digit in "100" { tap(String(digit)) }
         tap("I lost $100"); tap("short"); tap("MNQ"); tap("not in my plan"); tap("chased it"); tap("my next setup")
-        tap("tab Log"); tap("I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup.")
+        tap("tab Journal"); tap("Trades"); tap("I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup.")
     }
 
     func testATradeAndADay() {
@@ -52,19 +52,20 @@ final class PitBossFlowTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.typeText("fomo"); tap("Keep the note")
         tap("What Pit Boss said"); says("I’ve changed this since."); shot("976-changed"); tap("Ask again"); says("fomo"); tap("Back to Trade")
         // A closed day.
-        tap("Done"); tap("tab Review")
+        tap("Done"); tap("Days")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
         says("What I did"); app.swipeUp(); shot("977-day"); tap("Ask Pit Boss")
         says("I traded 4 times."); shot("978-day-words"); tap("Send these words"); says("You had a plan."); tap("Back to Wednesday"); tap("Done")
         // The way out.
-        tap("Settings"); tap("Pit Boss, on"); shot("979-settings"); tap("Turn it off and delete its answers"); says("Pit Boss is off."); tap("Back to Settings")
-        says("Pit Boss, off")
-        tap("Done"); tap("tab Log"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I lost $100 short MNQ")).firstMatch.tap()
+        tap("Settings"); tap("Pit Boss, On"); shot("979-settings"); tap("Turn it off and delete its answers"); says("Pit Boss is off."); tap("Back to Settings")
+        says("Pit Boss, Off")
+        tap("Back to Days"); tap("Trades"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I lost $100 short MNQ")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Ask Pit Boss"].waitForExistence(timeout: 5))
     }
 
     func testSignedOutAndDoneForToday() {
-        launch("-server"); chase(); tap("Ask Pit Boss"); says("my ThePit account."); shot("980-signed-out"); app.terminate()
+        launch("-server"); chase(); tap("Ask Pit Boss"); says("my ThePit account."); shot("980-signed-out")
+        tap("Sign in"); tap("Back to Pit Boss"); says("my ThePit account."); app.terminate()
         launch("-server", "-in", "-boss-done"); chase(); tap("Ask Pit Boss"); tap("I agree, show me the words"); tap("Send these words")
         says("done for today"); XCTAssertFalse(app.buttons["Done for today"].isEnabled); shot("981-done-for-today"); app.terminate()
         // Someone who needs help gets words and people to call, and no critique.
