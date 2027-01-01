@@ -1064,6 +1064,7 @@ grant execute on function public.take_quota(text, integer, integer) to service_r
 -- =============================================================================
 -- Room passwords are checked in the database.
 -- Run after function-quotas.sql and group-chat-access.sql. Safe to re-run.
+-- If you run group-chat-access.sql again later, run this again after it.
 --
 -- live_rooms.room_password only says whether a room is locked: '' or '********'.
 
@@ -1160,6 +1161,33 @@ as $$
   );
 $$;
 
+-- A locked room stays out of sight until the password is right.
+drop policy if exists "Users can read visible rooms" on public.live_rooms;
+create policy "Users can read visible rooms"
+  on public.live_rooms for select
+  using (
+    auth.uid() = host_id
+    or auth.uid() = dm_peer_id
+    or (room_type not in ('dm', 'group') and room_password = '')
+    or public.can_enter_live_room(id)
+  );
+
+-- Lets the website show the password form. Says nothing about groups and DMs.
+create or replace function public.live_room_is_locked(p_room_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.live_rooms r
+    where r.id = p_room_id
+      and r.room_type not in ('dm', 'group')
+      and r.room_password <> ''
+  ) and not public.can_enter_live_room(p_room_id);
+$$;
+
 -- Returns true and remembers the caller when the password is right.
 create or replace function public.unlock_live_room(p_room_id uuid, p_password text)
 returns boolean
@@ -1190,6 +1218,71 @@ $$;
 
 revoke all on function public.unlock_live_room(uuid, text) from public, anon;
 grant execute on function public.unlock_live_room(uuid, text) to authenticated;
+
+
+-- =============================================================================
+-- SECTION 22B · LIVE CHANNEL ACCESS
+-- =============================================================================
+-- Live channels: room updates, call signals and call invites.
+-- Run after group-chat-access.sql, and before the matching website version is live.
+-- Safe to re-run.
+--
+-- Topics: room:<room id>, call:<room id>, user-calls-<user id>
+-- Leave "Allow public access" on in Realtime settings: channels that only listen
+-- to table changes still use it, and those follow the table rules.
+
+
+create or replace function public.can_use_live_topic(p_topic text, p_sending boolean)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  if auth.uid() is null
+    or p_topic !~ '^(room:|call:|user-calls-)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return false;
+  end if;
+  v_id := right(p_topic, 36)::uuid;
+
+  if p_topic like 'user-calls-%' then
+    -- Only you hear your own invites. Only people you share a DM with can send one.
+    if not p_sending then
+      return v_id = auth.uid();
+    end if;
+    return exists (
+      select 1 from public.live_rooms r
+      where r.room_type = 'dm'
+        and ((r.host_id = auth.uid() and r.dm_peer_id = v_id)
+          or (r.dm_peer_id = auth.uid() and r.host_id = v_id))
+    );
+  end if;
+
+  return public.can_enter_live_room(v_id);
+end;
+$$;
+
+revoke all on function public.can_use_live_topic(text, boolean) from public, anon;
+grant execute on function public.can_use_live_topic(text, boolean) to authenticated;
+
+drop policy if exists "Live topics can be heard" on realtime.messages;
+create policy "Live topics can be heard"
+  on realtime.messages for select to authenticated
+  using (
+    extension in ('broadcast', 'presence')
+    and public.can_use_live_topic((select realtime.topic()), false)
+  );
+
+drop policy if exists "Live topics can be sent to" on realtime.messages;
+create policy "Live topics can be sent to"
+  on realtime.messages for insert to authenticated
+  with check (
+    extension in ('broadcast', 'presence')
+    and public.can_use_live_topic((select realtime.topic()), true)
+  );
 
 
 -- =============================================================================
