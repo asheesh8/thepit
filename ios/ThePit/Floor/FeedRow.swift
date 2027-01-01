@@ -202,19 +202,27 @@ struct Byline: View {
     var note: String?
     let at: Date
     var size: CGFloat = 40
+    @Environment(\.dynamicTypeSize) private var type
+
     var body: some View {
+        // At the largest text sizes the time gets its own line, so the note isn't cut off.
+        let isLarge = type.isAccessibilitySize
         HStack(spacing: 10) {
             Photo(name: name, address: photo, size: size)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).font(.pitButton(17)).lineLimit(1)
                 if let note { Text(note).font(.pitLabel(14)).foregroundStyle(Color.soft).lineLimit(1) }
+                if isLarge { time }
             }
             Spacer(minLength: 8)
-            Text(at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft)
-                .frame(maxHeight: note == nil ? nil : .infinity, alignment: .top)
+            if !isLarge { time.frame(maxHeight: note == nil ? nil : .infinity, alignment: .top) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: size).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var time: some View {
+        Text(at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft)
     }
 }
