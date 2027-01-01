@@ -26,8 +26,8 @@ struct BossReply: View {
     let backTo: String
     /// It came in while this page was open, so its parts arrive one after another.
     let isNew: Bool
-    /// The trade or day was changed after this was written.
-    let isOutOfDate: Bool
+    /// Says that the trade or day was changed after this was written. Nil when it wasn't.
+    let changedNote: String?
     let back: () -> Void
     let askAgain: () -> Void
     let forget: () -> Void
@@ -50,7 +50,7 @@ struct BossReply: View {
                 helpPage
             }
         }
-        .confirmationDialog("Delete what Pit Boss said?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+        .confirmationDialog("Delete this answer?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete it", role: .destructive, action: forget)
         }
         .task { await bringInParts() }
@@ -63,21 +63,26 @@ struct BossReply: View {
             titleSize: 50, isTitleShown: shownCount > 0
         ) {
             MoreMenu {
-                if isOutOfDate { Button("Ask again", action: askAgain) }
                 Button("What it read") { open(.whatItRead) }
-                Button("Delete it", role: .destructive) { isConfirmingDelete = true }
+                deleteChoice
             }
         } content: {
             Block { BossText(parts.nextTime, label: "Next time", size: 22) }
                 .opacity(shownCount > 1 ? 1 : 0)
             reasonRows(parts.reasons)
                 .opacity(shownCount > 2 ? 1 : 0)
-            if isOutOfDate { BossNote("I’ve changed this since.") }
+            if let changedNote { BossNote(changedNote) }
             BossNote("An AI wrote this. It can be wrong, and it isn’t financial advice.")
             notSavedNote
         } panel: {
-            EmptyView()
+            if changedNote != nil {
+                Main(label: "Ask again", carries: false, action: askAgain).padding(.bottom, 8)
+            }
         }
+    }
+
+    private var deleteChoice: some View {
+        Button("Delete this answer", role: .destructive) { isConfirmingDelete = true }
     }
 
     private func reasonRows(_ reasons: [PitBoss.Reason]) -> some View {
@@ -89,15 +94,19 @@ struct BossReply: View {
         }
     }
 
-    /// No critique, so no headline and no labels. The trader may need help, so nothing here waits to appear.
+    /// No critique, so no labels and no verdict. The trader may need help, so nothing here waits to appear,
+    /// and the people to call are the only thing to tap.
     private var helpPage: some View {
-        BossPage(to: backTo, back: back, title: nil) {
-            Block { BossText(critique.paragraphs.joined(separator: "\n\n")) }
+        let words = critique.openingAndRest
+        return BossPage(to: backTo, back: back, title: words.opening, titleSize: 28) {
+            MoreMenu { deleteChoice }
+        } content: {
+            if !words.rest.isEmpty { Block { BossText(words.rest) } }
             BossHelp()
             BossNote("Pit Boss is an AI. Nobody at \(Bundle.main.appName) has read this.")
             notSavedNote
         } panel: {
-            PanelButton(label: "Delete it", filled: false) { isConfirmingDelete = true }.padding(.bottom, 8)
+            EmptyView()
         }
     }
 

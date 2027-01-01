@@ -53,7 +53,7 @@ final class PitBossFlowTests: XCTestCase {
         tap("Add a note")
         let field = app.textFields["What do you want to remember?"]
         XCTAssertTrue(field.waitForExistence(timeout: 5)); field.typeText("fomo"); tap("Keep the note")
-        tap("What Pit Boss said"); says("I’ve changed this since."); shot("976-changed"); tap("More"); tap("Ask again"); says("fomo"); tap("Back to Trade")
+        tap("What Pit Boss said"); says("I’ve changed this trade since Pit Boss read it."); shot("976-changed"); tap("Ask again"); says("fomo"); tap("Back to Trade")
         // A closed day.
         tap("Done"); tap("Days")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wednesday")).firstMatch.tap()
@@ -74,7 +74,10 @@ final class PitBossFlowTests: XCTestCase {
         // Someone who needs help gets words and people to call, and no critique.
         launch("-server", "-in", "-boss-help"); chase(); tap("Ask Pit Boss"); tap("I agree, show me the words"); tap("Send these words")
         says("This matters more"); shot("982-help")
-        XCTAssertFalse(app.buttons["What happened"].exists || app.buttons["More"].exists)
+        XCTAssertFalse(app.buttons["What happened"].exists || app.buttons["Ask again"].exists)
+        tap("More"); XCTAssertTrue(app.buttons["Delete this answer"].waitForExistence(timeout: 5)); shot("982b-help-more")
+        // Tapping beside the menu closes it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Call or text 988")).firstMatch.tap()
         XCTAssertTrue(app.buttons["Call"].waitForExistence(timeout: 5) && app.buttons["Text"].exists); app.terminate()
         // Without a server there is nothing to ask, so there is no button.

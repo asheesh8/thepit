@@ -32,12 +32,6 @@ struct SettingsView: View {
                         BlockRow(name: "Extra check-in question", value: pit.store.habit?.name ?? "Off") { pit.page = .habit }
                         Hair()
                         BlockRow(name: "News and sessions") { pit.page = .market }
-                        Hair()
-                        BlockRow(name: "Learn to journal") { pit.page = .learn }
-                        if pit.floor.home != nil {
-                            Hair()
-                            BlockRow(name: "Ask for a feature") { pit.openCommunityNeeds() }
-                        }
                         if !pit.sync.website.rules.isEmpty { Hair(); BlockRow(name: "My rules", value: "\(pit.sync.website.rules.count)") { pit.page = .pinned } }
                     }
                     Block {
@@ -54,6 +48,13 @@ struct SettingsView: View {
                     } else {
                         // With an account these two are on my page.
                         Block { WhyAndBadgesRows() }
+                    }
+                    Block {
+                        BlockRow(name: "Learn to journal", symbol: .learn) { pit.page = .learn }
+                        if pit.floor.home != nil {
+                            Hair()
+                            BlockRow(name: "Ask for a feature", symbol: .idea) { pit.openCommunityNeeds() }
+                        }
                     }
                     if Links.privacy != nil || Links.contact != nil || pit.sync.isOn {
                         Block {
