@@ -180,33 +180,62 @@ struct RootView: View {
     }
 }
 
-/// The tabs, as words at the bottom of the panel.
+extension Tab {
+    var symbol: Symbol {
+        switch self {
+        case .today: .today
+        case .journal: .journal
+        case .accounts: .accounts
+        case .floor: .floor
+        case .chats: .chats
+        }
+    }
+}
+
+/// The tabs at the bottom of the panel, each a symbol over its word. The open one is solid and bold.
 struct TabWords: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        let tabs = pit.tabs
         HStack(spacing: 0) {
-            ForEach(tabs, id: \.self) { tab in
-                let here = pit.tab == tab
-                Button { if tab == .floor || tab == .chats { pit.floor.path = [] }; pit.show(tab) } label: {
-                    Text(tab.rawValue)
-                        .font(here ? .pitBold(18) : .custom(PitFont.medium, fixedSize: 18))
-                        .fixedSize()
-                        .padding(.bottom, 3)
-                        .overlay(alignment: .bottom) { if here { Color.panelMark.frame(height: 3) } }
-                        .overlay(alignment: .topTrailing) {
-                            if tab == .chats, !here, pit.floor.hasNewChats { Color.mark.frame(width: 8, height: 8).offset(x: 9, y: 2).accessibilityHidden(true) }
-                        }
-                        .frame(minWidth: 44, minHeight: 50, alignment: tab == tabs.first ? .leading : tab == tabs.last ? .trailing : .center)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(Pressed())
-                .accessibilityAddTraits(here ? .isSelected : [])
-                .accessibilityIdentifier("tab \(tab.rawValue)")
-                if tab != tabs.last { Spacer(minLength: 0) }
+            ForEach(pit.tabs, id: \.self) { tab in
+                Button { open(tab) } label: { label(of: tab) }
+                    .buttonStyle(Pressed())
+                    .accessibilityAddTraits(pit.tab == tab ? .isSelected : [])
+                    .accessibilityIdentifier("tab \(tab.rawValue)")
+                    // The words don't grow with the text size, so holding a tab shows it large, as in Apple's own bars.
+                    .accessibilityShowsLargeContentViewer {
+                        SymbolPicture(symbol: tab.symbol, size: 28, isFilled: pit.tab == tab)
+                        Text(tab.rawValue)
+                    }
             }
         }
+    }
+
+    private func label(of tab: Tab) -> some View {
+        let isOpen = pit.tab == tab
+        return VStack(spacing: 3) {
+            SymbolPicture(symbol: tab.symbol, size: 20, isFilled: isOpen)
+                .frame(height: 26)
+                .overlay(alignment: .topTrailing) {
+                    if tab == .chats, !isOpen, pit.floor.hasNewChats {
+                        Color.mark.frame(width: 8, height: 8).offset(x: 6, y: -1).accessibilityHidden(true)
+                    }
+                }
+            Text(tab.rawValue)
+                .font(isOpen ? .pitBold(12) : .custom(PitFont.medium, fixedSize: 12))
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .foregroundStyle(isOpen ? Color.panelInk : .soft)
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .contentShape(Rectangle())
+    }
+
+    /// Floor and Chats share one path, so each starts at its own first page.
+    private func open(_ tab: Tab) {
+        if tab == .floor || tab == .chats { pit.floor.path = [] }
+        pit.show(tab)
     }
 }
 
