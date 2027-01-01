@@ -76,7 +76,8 @@ abstract class FloorFlows {
     @Test fun rulesAndLargestText() = on(largeText = true) {
         floor("-unsigned")
         says("the trade, not the trader"); shot("140-rules"); hold()
-        says("No trade is a trade."); shot("141-large-feed")
+        // On a small phone the first post fills the page.
+        says("Shared a trade"); shot("141-large-feed")
         open("I lost $150"); shot("142-large-post"); goBack(); tab("Chats"); shot("143-large-chats"); open("holding you to that"); shot("144-large-chat")
     }
 

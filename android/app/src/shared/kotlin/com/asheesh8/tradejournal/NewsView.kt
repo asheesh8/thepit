@@ -32,7 +32,7 @@ fun NewsView() {
                 Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), Alignment.Center) { SessionDial(day, now, today.map { it.at }) }
                 Facts(*Session.entries.map { session ->
                     val hours = session.hours(day)
-                    Fact(session.title, if (hours == null) "Closed today" else if (now < hours.opens) "at ${time(hours.opens)}" else if (now < hours.closes) "to ${time(hours.closes)}" else "Closed", if (session == Session.asia) 1f else 1.2f)
+                    Fact(session.title, if (hours == null) "Closed" else if (now < hours.opens) "at ${time(hours.opens)}" else if (now < hours.closes) "to ${time(hours.closes)}" else "Closed", if (session == Session.asia) 1f else 1.2f)
                 }.toTypedArray())
             }
             Block {

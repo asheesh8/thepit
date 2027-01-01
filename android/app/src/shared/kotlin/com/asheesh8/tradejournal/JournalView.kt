@@ -183,7 +183,7 @@ private fun DayName(day: TradingDay, trades: List<Trade>) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp).semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Ink(LocalSurface.current.soft) {
             Box(Modifier.weight(1f)) { Short(if (day == pit.day) "Today, ${day.name}" else "${day.name}, ${day.short}", 15, weight = Bold) }
-            if (trades.isNotEmpty()) DaySteps(trades, pit.checkIn(day)?.stop?.loss, large = false, Modifier.width(84.dp))
+            if (trades.isNotEmpty()) DaySteps(trades, pit.checkIn(day)?.stop?.loss, large = false, Modifier.width(if (LocalWidth.current < 330.dp) 60.dp else 84.dp))
             if (end.isNotEmpty()) Box(Modifier.widthIn(min = 112.dp), Alignment.CenterEnd) { Short(end, 15, weight = Bold) }
         }
     }

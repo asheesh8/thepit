@@ -154,6 +154,8 @@ fun TabWords() {
     val floor = pit.floor
     // Two of them need a server, so without one they aren't offered.
     val tabs = Tab.entries.filter { !it.shared || floor.home != null }
+    // All five fit beside each other on the smallest phones too.
+    val letters = if (tabs.size > 3 && LocalWidth.current < 300.dp) 14.5.dp else 18.dp
     Ends {
         for (tab in tabs) {
             val here = pit.tab == tab
@@ -161,7 +163,7 @@ fun TabWords() {
             Tap({ pit.show(tab) }, says = if (new) "${tab.title}, something new" else tab.title, tag = "tab ${tab.title}", chosen = here, align = when (tab) { tabs.first() -> Alignment.CenterStart; tabs.last() -> Alignment.CenterEnd; else -> Alignment.Center }) {
                 val mark = LocalSurface.current.mark
                 Column(Modifier.width(IntrinsicSize.Max).drawBehind { if (new) drawRect(mark, Offset(size.width + 2.dp.toPx(), 0f), Size(7.dp.toPx(), 7.dp.toPx())) }) {
-                    BasicText(tab.title, style = style(18.dp.fixed, if (here) Bold else Medium), softWrap = false, maxLines = 1)
+                    BasicText(tab.title, style = style(letters.fixed, if (here) Bold else Medium), softWrap = false, maxLines = 1)
                     Box(Modifier.padding(top = 1.dp).fillMaxWidth().height(3.dp).background(if (here) mark else Color.Transparent))
                 }
             }

@@ -1,5 +1,6 @@
 package com.asheesh8.tradejournal
 
+import android.app.ActivityManager
 import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -125,6 +126,8 @@ class Phone(private val activity: ComponentActivity) : Platform {
     @Composable override fun night() = isSystemInDarkTheme()
 
     @Composable override fun Bars(darkPage: Boolean, darkPanel: Boolean) = SideEffect {
-        WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = !darkPage; isAppearanceLightNavigationBars = !darkPanel }
+        // Older phones with little memory keep these bars black, whatever the app asks for, so there the signs stay white.
+        val black = Build.VERSION.SDK_INT < 29 && activity.getSystemService(ActivityManager::class.java).isLowRamDevice
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = !darkPage && !black; isAppearanceLightNavigationBars = !darkPanel && !black }
     }
 }

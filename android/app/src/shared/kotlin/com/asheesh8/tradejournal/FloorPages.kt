@@ -237,7 +237,7 @@ fun WritePage(stop: Floor.Stop) {
     }) {
         Column(Modifier.fillMaxSize().settles(0.dp).clickable(remember { MutableInteractionSource() }, null, onClickLabel = null) { asks.requestFocus() }.verticalScroll(rememberScrollState()).padding(bottom = 20.dp), Arrangement.spacedBy(16.dp)) {
             BasicTextField(
-                text, { text = it.take(MOST) }, Modifier.fillMaxWidth().page(20.dp).heightIn(min = 76.dp).focusRequester(asks).semantics { contentDescription = "What happened?" },
+                text, { text = it.take(MOST); floor.problem = null }, Modifier.fillMaxWidth().page(20.dp).heightIn(min = 76.dp).focusRequester(asks).semantics { contentDescription = "What happened?" },
                 textStyle = style(size.dp.fixed, Regular, -0.01f).copy(lineHeight = 1.15.em), cursorBrush = SolidColor(look.mark), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
                 decorationBox = { typed -> Box { if (text.isEmpty()) Ink(look.soft) { OneLine("What happened?", size.dp.fixed, weight = Regular) }; typed() } },
             )
