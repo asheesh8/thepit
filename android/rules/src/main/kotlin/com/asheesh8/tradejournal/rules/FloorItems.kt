@@ -74,7 +74,32 @@ data class FloorItem(
             if (did.isNotEmpty()) { add(app("I")); add(mine("$did.")) }
         }
 
+    /** How a long post begins, for the feed. Null when all of it fits there. */
+    val beginning: String?
+        get() {
+            val lines = body.lines().filter { it.isNotBlank() }
+            if (body.length <= 320 && lines.size <= 8) return null
+            val start = lines.take(6).joinToString("\n").take(240)
+            return start.substringBeforeLast(' ') + "…"
+        }
+
+    /** "Short MNQ". */
+    val what: String?
+        get() = listOfNotNull(side.takeIf { it != "flat" }?.replaceFirstChar(Char::uppercase), symbol).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { null }
+
+    private val told get() = if (inPlan == false) faults.firstOrNull { tags?.contains(it.first) == true } else null
+    /** Why it wasn't in the plan, in a word or two. */
+    val fault: String? get() = told?.second
+    /** What else the trader marked on it: "Went too big and moved my stop." */
+    val more: String?
+        get() {
+            if (kind == Kind.post) return null
+            val words = did.filter { tags?.contains(it.first) == true && it.first != told?.first }.take(2).joinToString(" and ") { it.second }
+            return if (words.isEmpty()) null else words.replaceFirstChar(Char::uppercase) + "."
+        }
+
     companion object {
+        private val faults = listOf("chased" to "chased it", "revenge" to "revenge", "fomo" to "FOMO", "boredom" to "bored")
         private val off = setOf("unplanned", "fomo", "revenge", "chased", "boredom")
         private val did = listOf(
             "chased" to "chased it", "revenge" to "was getting it back", "fomo" to "was scared of missing it", "boredom" to "was bored",
@@ -90,6 +115,7 @@ data class FloorReply(
     val id: String,
     val by: String,
     val name: String,
+    val photo: String? = null,
     val body: String = "",
     val reason: String? = null,
     /** The callout this answers. */
@@ -169,8 +195,9 @@ data class FloorChat(
     @Serializable(Millis::class) val at: Instant,
     val last: FloorMessage? = null,
 ) {
-    @Serializable data class Who(val id: String, val name: String)
+    @Serializable data class Who(val id: String, val name: String, val photo: String? = null)
     val name get() = if (group) title else people.firstOrNull()?.name ?: "someone who left"
+    val photo get() = if (group) null else people.firstOrNull()?.photo
 }
 
 enum class ReportReason(val label: String) {

@@ -239,6 +239,29 @@ val CheckIn.plan: List<Phrase>
     get() = waitingFor?.let { listOf(app("I’m waiting for"), mine("$it,"), app("then a"), mine("$entryMinutes-minute entry.")) }
         ?: listOf(app("I planned"), mine("no trade today."))
 
+/** What was signed, as a name and an answer on each line: the part of it that the day is held to. */
+val CheckIn.promised: List<Pair<String, String>>
+    get() = buildList {
+        stop?.let { add("Stop" to it.label) }
+        addAll(waiting)
+        promise?.let { add("Two losses" to if (it == Promise.walkAway) "walk away, 15 minutes" else it.words) }
+    }
+private val CheckIn.waiting get() = waitingFor?.let { listOf("Wait for" to it, "Get in" to "off the $entryMinutes-minute") } ?: listOf("Wait for" to "no trade today")
+
+/** All of it. How they slept and felt is only ever shown to them. */
+val CheckIn.answers: List<Pair<String, String>>
+    get() = buildList {
+        sleep?.let { add("Slept" to it.label) }
+        mood?.let { add("I feel" to it.name) }
+        push?.let { add("Pushing me" to when (it) { Push.nothing -> "nothing"; Push.loss -> "making back a loss"; Push.money -> "needing the money"; Push.bored -> "being bored"; Push.missingOut -> "fear of missing out" }) }
+        argument?.let { add("Argued" to when (it) { Argument.no -> "with no one"; Argument.madeRight -> "and made it right"; Argument.notRight -> "and it’s not right yet" }) }
+        body?.let { add("Body" to it.label) }
+        habitAnswer?.let { add((habit?.title ?: "Habit") to when (it) { HabitAnswer.done -> "already went"; HabitAnswer.later -> "going after"; HabitAnswer.notToday -> "not today" }) }
+        addAll(waiting)
+        account?.let { add("Room left" to "${it.room.dollars}, ${it.name}") }
+        addAll(promised.filter { it.first == "Stop" || it.first == "Two losses" })
+    }
+
 /** The morning in the past tense, short enough to read beside what happened. */
 val CheckIn.said: List<Phrase>
     get() = buildList {

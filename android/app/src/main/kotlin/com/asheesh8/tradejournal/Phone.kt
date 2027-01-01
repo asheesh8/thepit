@@ -40,9 +40,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The longest side of a chart picture that is kept. */
-private const val CHART = 1600
-
 /** What the screens ask of a real phone. Made before the activity starts, as its two pickers have to be. */
 class Phone(private val activity: ComponentActivity) : Platform {
     override val appName = activity.getString(R.string.app_name)
@@ -75,38 +72,47 @@ class Phone(private val activity: ComponentActivity) : Platform {
     }
 
     private var picked: ((ByteArray?) -> Unit)? = null
+    private var side = CHART
     private val picker = activity.registerForActivityResult(PickVisualMedia()) { picture ->
         val then = picked ?: return@registerForActivityResult
         picked = null
-        if (picture != null) activity.lifecycleScope.launch { then(withContext(Dispatchers.IO) { small(picture) }) }
+        if (picture != null) activity.lifecycleScope.launch { then(withContext(Dispatchers.IO) { small(picture, side) }) }
     }
-    override fun pickChart(picked: (ByteArray?) -> Unit) { this.picked = picked; picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+    override fun pickPicture(side: Int, picked: (ByteArray?) -> Unit) { this.picked = picked; this.side = side; picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
 
     override fun picture(file: File): ImageBitmap? = BitmapFactory.decodeFile(file.path)?.asImageBitmap()
 
-    /** The picture as a JPEG no longer than [CHART] on any side, the right way up. */
-    private fun small(picture: Uri): ByteArray? = try {
-        val bitmap = if (Build.VERSION.SDK_INT >= 28) decode(picture) else decodeOnOldPhones(picture)
+    override fun picture(bytes: ByteArray, side: Int): ImageBitmap? {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+        // Halved while reading until it is less than twice as large as it is shown.
+        val half = Integer.highestOneBit((maxOf(size.outWidth, size.outHeight) / side).coerceAtLeast(1))
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = half })?.asImageBitmap()
+    }
+
+    /** The picture as a JPEG no longer than [side] on any side, the right way up. */
+    private fun small(picture: Uri, side: Int): ByteArray? = try {
+        val bitmap = if (Build.VERSION.SDK_INT >= 28) decode(picture, side) else decodeOnOldPhones(picture, side)
         bitmap?.let { ByteArrayOutputStream().also { out -> it.compress(Bitmap.CompressFormat.JPEG, 80, out) }.toByteArray() }
     } catch (_: IOException) { null } catch (_: SecurityException) { null }
 
     @androidx.annotation.RequiresApi(28)
-    private fun decode(picture: Uri) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(activity.contentResolver, picture)) { decoder, info, _ ->
+    private fun decode(picture: Uri, side: Int) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(activity.contentResolver, picture)) { decoder, info, _ ->
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        val scale = CHART.toFloat() / maxOf(info.size.width, info.size.height)
+        val scale = side.toFloat() / maxOf(info.size.width, info.size.height)
         if (scale < 1) decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
     }
 
-    private fun decodeOnOldPhones(picture: Uri): Bitmap? {
+    private fun decodeOnOldPhones(picture: Uri, side: Int): Bitmap? {
         fun <T> read(what: (java.io.InputStream) -> T): T? = activity.contentResolver.openInputStream(picture)?.use(what)
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         read { BitmapFactory.decodeStream(it, null, size) }
         val longest = maxOf(size.outWidth, size.outHeight)
         if (longest <= 0) return null
         // Halved while reading, so a large photo doesn't run out of memory, then brought to size.
-        val rough = read { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((longest / CHART).coerceAtLeast(1)) }) } ?: return null
+        val rough = read { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((longest / side).coerceAtLeast(1)) }) } ?: return null
         val turn = when (read { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
-        val scale = minOf(1f, CHART.toFloat() / maxOf(rough.width, rough.height))
+        val scale = minOf(1f, side.toFloat() / maxOf(rough.width, rough.height))
         return Bitmap.createBitmap(rough, 0, 0, rough.width, rough.height, Matrix().apply { postScale(scale, scale); postRotate(turn) }, true)
     }
 

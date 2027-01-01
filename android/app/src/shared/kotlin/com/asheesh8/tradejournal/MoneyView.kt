@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,9 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.asheesh8.tradejournal.rules.Money
 import com.asheesh8.tradejournal.rules.MoneyKind
 import com.asheesh8.tradejournal.rules.app
+import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
@@ -29,31 +32,44 @@ import com.asheesh8.tradejournal.rules.signedDollars
 fun MoneyView() {
     val pit = LocalPit.current
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
-    val items = pit.ledger.book.money.filter { it.day.year == pit.day.year }
+    val items = pit.ledger.book.money.filter { it.day.year == pit.day.year }.sortedByDescending { it.day }
     fun total(kind: MoneyKind) = items.filter { it.kind == kind }.sumOf { it.amount }
-    LocalPlatform.current.Back(true) { if (removing != null) removing = null else pit.show(Tab.accounts) }
-    Screen({ TopBar("${pit.day.year}") { Small("Accounts") { pit.show(Tab.accounts) } } }, {
+    LocalPlatform.current.Back(true) { if (removing != null) removing = null else pit.money = false }
+    Screen({ TitleBar("Accounts"); AccountParts() }, {
         val item = items.firstOrNull { it.id == removing }
         if (item != null) Sure("Remove this ${item.amount.dollars}?", no = { removing = null }) { pit.ledger.remove(item); removing = null }
-        else Choices("I paid a fee" to { pit.page = Page.Entry(MoneyKind.fee) }, "I got paid" to { pit.page = Page.Entry(MoneyKind.payout) })
-        Rule()
+        else { Beside({ Button("I paid a fee", it, outlined = true) { pit.page = Page.Entry(MoneyKind.fee) } }, { Button("I got paid", it, outlined = true) { pit.page = Page.Entry(MoneyKind.payout) } }); Gap(4) }
     }) {
-        Scrolling(10) {
-            Words(listOf(app("This year I’ve paid")), 32)
-            Huge(total(MoneyKind.fee).dollars, 128)
-            Words(listOf(app("in fees and been paid")), 32, Modifier.padding(top = 8.dp))
-            Huge(total(MoneyKind.payout).dollars, 128)
-            Column(Modifier.padding(top = 14.dp)) {
-                for (item in items.sortedByDescending { it.day }) Tap({ removing = item.id }, Modifier.fillMaxWidth()) {
-                    Column {
-                        Rule()
-                        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(vertical = 6.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                            Box(Modifier.width(124.dp)) { OneLine((if (item.kind == MoneyKind.fee) -item.amount else item.amount).signedDollars, 32.dp.fixed, tracking = -0.04f, smallest = 0.5f) }
-                            Label((if (item.kind == MoneyKind.fee) "Fee" else "Payout") + if (item.account.isEmpty()) "" else ", ${item.account}", 18, Modifier.weight(1f))
-                            Label(item.day.short, 16)
-                        }
-                    }
+        Ground {
+            Block {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Ink(LocalSurface.current.soft) { Label("This year", 13) }
+                    Words(listOf(app("I’ve paid"), mine(total(MoneyKind.fee).dollars), app("and been paid"), mine("${total(MoneyKind.payout).dollars}.")), 25, Modifier.padding(top = 2.dp))
                 }
+            }
+            for ((month, paid) in items.groupBy { it.day.month }) {
+                Group(paid.first().day.long.substringBefore(' '))
+                // Tapping one only asks whether to take it out, so there is no chevron.
+                Block { paid.forEachIndexed { i, item -> MoneyRow(item, i == 0) { removing = item.id } } }
+            }
+            if (items.isEmpty()) Ink(LocalSurface.current.soft) { Label("Write down each evaluation fee and each payout, and this page says what trading has really paid.", 16, Modifier.padding(horizontal = 2.dp)) }
+            else Ink(LocalSurface.current.soft) { Label("Tap one to remove it.", 15, Modifier.padding(horizontal = 2.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun MoneyRow(item: Money, first: Boolean, tap: () -> Unit) {
+    if (!first) Hair()
+    val amount = (if (item.kind == MoneyKind.fee) -item.amount else item.amount).signedDollars
+    val what = (if (item.kind == MoneyKind.fee) "Fee" else "Payout") + ", ${item.day.short}"
+    Tap(tap, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            if (stacked) Column { Label(amount, 20, weight = Bold); if (item.account.isNotEmpty()) Label(item.account, 18); Ink(LocalSurface.current.soft) { Label(what, 16) } }
+            else {
+                Box(Modifier.width(76.dp)) { OneLine(amount, 20.sp, tracking = -0.02f) }
+                Box(Modifier.weight(1f)) { Short(item.account.ifEmpty { "Something else" }, 18, weight = Regular) }
+                Ink(LocalSurface.current.soft) { Short(what, 16) }
             }
         }
     }
@@ -67,7 +83,7 @@ fun EntryView(kind: MoneyKind) {
     val amount = digits.toIntOrNull() ?: 0
     val fee = kind == MoneyKind.fee
     val words = listOf(app(if (fee) "I paid" else "I got paid"))
-    val cancel = { pit.page = Page.MoneyList }
+    val cancel = { pit.page = Page.Tabs }
     fun save(account: String) { pit.ledger.add(Money(kind = kind, amount = amount, account = account, day = pit.day)); cancel() }
     if (choosing) Asking("", words + listOf(mine(amount.dollars), app(if (fee) "for" else "from"), blank), 72, cancel, { choosing = false }) {
         Tray(if (fee) "What was it for?" else "Which account? Its balance goes down by ${amount.dollars}.") {

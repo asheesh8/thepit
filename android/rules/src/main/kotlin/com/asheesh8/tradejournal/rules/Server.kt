@@ -12,6 +12,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -132,6 +133,21 @@ class Server(
         /** An answer that isn't what was asked for is the server's fault, not the connection's. */
         internal fun <T> String.read(what: (kotlinx.serialization.json.JsonElement) -> T): T =
             try { what(json.parseToJsonElement(this)) } catch (_: IllegalArgumentException) { throw Failure.Broken(200) } catch (_: NoSuchElementException) { throw Failure.Broken(200) }
+
+        /** A picture anyone with its address can see. Nothing about this trader goes along. */
+        suspend fun picture(address: String): ByteArray? = withContext(Dispatchers.IO) {
+            try {
+                val connection = URL(address).openConnection() as HttpURLConnection
+                try {
+                    connection.connectTimeout = 30_000
+                    connection.readTimeout = 30_000
+                    // Only from our own server, so it may not point anywhere else either.
+                    connection.instanceFollowRedirects = false
+                    if (connection.responseCode == 200 && connection.contentLengthLong <= LARGEST) connection.inputStream.use { it.readBytes() } else null
+                } finally { connection.disconnect() }
+            } catch (_: IOException) { null }
+        }
+        private const val LARGEST = 20_000_000L
 
         suspend fun overTheNetwork(request: Request): Answer = withContext(Dispatchers.IO) {
             val connection = URL(request.address).openConnection() as HttpURLConnection

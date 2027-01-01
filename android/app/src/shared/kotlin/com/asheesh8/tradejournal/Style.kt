@@ -1,5 +1,6 @@
 package com.asheesh8.tradejournal
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -11,8 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,12 +26,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -89,12 +99,19 @@ fun Label(text: String, size: Int, modifier: Modifier = Modifier, weight: FontWe
 fun OneLine(text: String, size: TextUnit, modifier: Modifier = Modifier, weight: FontWeight = Bold, tracking: Float = -0.025f, smallest: Float = 0.6f) =
     BasicText(text, modifier.shrinks(smallest), style(size, weight, tracking), softWrap = false, maxLines = 1, overflow = TextOverflow.Visible)
 
-fun Modifier.shrinks(smallest: Float) = layout { measurable, constraints ->
-    val placeable = measurable.measure(Constraints(maxHeight = constraints.maxHeight))
-    val scale = if (constraints.hasBoundedWidth && placeable.width > constraints.maxWidth) (constraints.maxWidth.toFloat() / placeable.width).coerceAtLeast(smallest) else 1f
-    val width = (placeable.width * scale).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
-    val height = (placeable.height * scale).roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
-    layout(width, height) { placeable.placeWithLayer(0, 0) { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) } }
+fun Modifier.shrinks(smallest: Float) = this then Shrinks(smallest)
+
+private data class Shrinks(val smallest: Float) : LayoutModifier {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(Constraints())
+        val scale = if (constraints.hasBoundedWidth && placeable.width > constraints.maxWidth) (constraints.maxWidth.toFloat() / placeable.width).coerceAtLeast(smallest) else 1f
+        val width = (placeable.width * scale).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = (placeable.height * scale).roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
+        return layout(width, height) { placeable.placeWithLayer(0, 0) { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) } }
+    }
+    // Asked how tall it is before it knows its width, it answers with a whole line.
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.minIntrinsicHeight(Constraints.Infinity)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.maxIntrinsicHeight(Constraints.Infinity)
 }
 
 @Composable

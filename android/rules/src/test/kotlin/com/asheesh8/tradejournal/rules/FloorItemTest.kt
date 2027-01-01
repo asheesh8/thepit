@@ -6,6 +6,7 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** What the app makes of the server's answers, without a server. */
 class FloorItemTest {
@@ -38,5 +39,20 @@ class FloorItemTest {
         assertEquals("I made $1,220 long MES. It was in my plan.", says(1_220, listOf("planned")))
         assertEquals("I broke even long MES. It was not in my plan. I was scared of missing it and went too big.", says(0, listOf("planned", "fomo", "oversized", "hesitated")))
         assertEquals("In a backtest, I traded a trade.", says(null, null, "flat", "", true))
+    }
+
+    @Test fun whatItsBlockSays() {
+        fun trade(tags: List<String>?, side: String? = "short", market: String? = "MNQ") = FloorItem(FloorItem.Kind.trade, "1", Clock.now, "2", "bo", result = -150, tags = tags, side = side, symbol = market)
+        assertEquals(listOf("Short MNQ", "chased it", "Went too big."), trade(listOf("unplanned", "chased", "oversized")).let { listOf(it.what, it.fault, it.more) })
+        // In the plan there is no fault to give, and what else they marked is still said.
+        assertEquals(listOf("MNQ", null, "Got a clean entry."), trade(listOf("planned", "clean_entry"), side = "flat").let { listOf(it.what, it.fault, it.more) })
+        assertEquals(listOf(null, null, null), trade(null, side = null, market = null).let { listOf(it.what, it.fault, it.more) })
+    }
+
+    @Test fun onlyALongPostIsCutShort() {
+        fun post(body: String) = FloorItem(FloorItem.Kind.post, "1", Clock.now, "2", "bo", body = body).beginning
+        assertEquals(null, post("No trade is a trade."))
+        val cut = post("one two three ".repeat(40))!!
+        assertTrue(cut.length <= 241 && cut.endsWith("…") && !cut.endsWith(" …"), cut)
     }
 }

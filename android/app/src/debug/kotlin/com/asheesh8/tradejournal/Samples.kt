@@ -1,6 +1,50 @@
 package com.asheesh8.tradejournal
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.getValue
 import com.asheesh8.tradejournal.rules.*
+import com.asheesh8.tradejournal.rules.Account
+import com.asheesh8.tradejournal.rules.Argument
+import com.asheesh8.tradejournal.rules.Body
+import com.asheesh8.tradejournal.rules.CheckIn
+import com.asheesh8.tradejournal.rules.Clock
+import com.asheesh8.tradejournal.rules.Closing
+import com.asheesh8.tradejournal.rules.Habit
+import com.asheesh8.tradejournal.rules.HabitAnswer
+import com.asheesh8.tradejournal.rules.Handled
+import com.asheesh8.tradejournal.rules.Hit
+import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.rules.Level
+import com.asheesh8.tradejournal.rules.LimitRule
+import com.asheesh8.tradejournal.rules.Limits
+import com.asheesh8.tradejournal.rules.Money
+import com.asheesh8.tradejournal.rules.MoneyKind
+import com.asheesh8.tradejournal.rules.Mood
+import com.asheesh8.tradejournal.rules.Plan
+import com.asheesh8.tradejournal.rules.Promise
+import com.asheesh8.tradejournal.rules.PropAccount
+import com.asheesh8.tradejournal.rules.Push
+import com.asheesh8.tradejournal.rules.Secrets
+import com.asheesh8.tradejournal.rules.Server
+import com.asheesh8.tradejournal.rules.Session
+import com.asheesh8.tradejournal.rules.Setup
+import com.asheesh8.tradejournal.rules.Side
+import com.asheesh8.tradejournal.rules.Sleep
+import com.asheesh8.tradejournal.rules.Stop
+import com.asheesh8.tradejournal.rules.Store
+import com.asheesh8.tradejournal.rules.Sync
+import com.asheesh8.tradejournal.rules.Tag
+import com.asheesh8.tradejournal.rules.Trade
+import com.asheesh8.tradejournal.rules.TradingDay
+import com.asheesh8.tradejournal.rules.balance
+import com.asheesh8.tradejournal.rules.json
+import com.asheesh8.tradejournal.rules.session
+import com.asheesh8.tradejournal.rules.wait
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import kotlin.math.floor
 import kotlinx.coroutines.MainScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -8,9 +52,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.io.File
-import java.time.Duration
-import java.time.Instant
 
 /** Made-up days for pictures and tests. Nothing here belongs to a real trader, and none of it is in the app people install. */
 object Samples {
@@ -29,7 +70,8 @@ object Samples {
         if ("-demo" in arguments) store.today(day).account?.let { ledger.take(it) }
         val scope = MainScope()
         val secrets = object : Secrets { override fun read(): Server.Session? = null; override fun save(session: Server.Session?) = true }
-        return Pit(store, ledger, Sync(if ("-server" in arguments) pretend else null, File(folder, "account.json"), secrets, store, ledger, scope), scope)
+        return Pit(store, ledger, Sync(if ("-server" in arguments) pretend else null, File(folder, "account.json"), secrets, store, ledger, scope),
+            Floor(if ("-floor" in arguments) PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments) else null, File(folder, "floor.json")), scope)
     }
 
     /**

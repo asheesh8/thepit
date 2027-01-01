@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,14 +19,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -33,16 +36,24 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Phrase
+import com.asheesh8.tradejournal.rules.answers
 import com.asheesh8.tradejournal.rules.json
+import kotlin.math.floor
+import kotlin.math.max
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.serializer
 
 /** Half-finished answers, kept if Android closes the app in the background. */
 @Composable
@@ -75,18 +86,22 @@ fun Root(pit: Pit, platform: Platform) {
 
 @Composable
 private fun Here(pit: Pit) {
+    // For my photo at the top of each tab. It says nothing when it doesn't come.
+    LaunchedEffect(pit) { if (pit.floor.home?.isOpen == true && pit.floor.me == null) pit.floor.enter() }
     val page = pit.page
     if (page == Page.Tabs) LocalPlatform.current.Back(pit.tab != Tab.today) { if (pit.earlier != null) pit.earlier = null else pit.show(Tab.today) }
     when (page) {
         Page.Tabs -> when (pit.tab) {
             Tab.today -> TodayView()
-            Tab.log -> LogListView()
+            Tab.journal -> JournalView()
             Tab.accounts -> AccountsView()
-            Tab.review -> ReviewView()
+            // Both are the same page with another list at the bottom, so what is open on one is never lost to the other.
+            Tab.floor -> FloorView(chats = false)
+            Tab.chats -> FloorView(chats = true)
         }
         Page.CheckingIn -> key(pit.day) { CheckInView(pit.ledger.noteForToday(pit.day)?.second) }
         is Page.Logging -> LogView(page.kind)
-        is Page.OneTrade -> TradeView(page.id)
+        is Page.OneTrade -> key(page) { TradeView(page.id) }
         is Page.Close -> CloseView(page.day)
         is Page.Week -> WeekView(page.week)
         is Page.Day -> DayView(page.day)
@@ -94,9 +109,14 @@ private fun Here(pit: Pit) {
         Page.AddAccount -> AddAccountView()
         is Page.Balance -> BalanceView(page.id)
         is Page.Rules -> RulesView(page.id)
-        Page.MoneyList -> MoneyView()
         is Page.Entry -> EntryView(page.kind)
+        is Page.Signed -> SignedView(page.day)
+        Page.News -> NewsView()
+        // Pages from the Floor can open over this one: changing it, and seeing it as others do.
+        Page.Me -> CompositionLocalProvider(LocalBase provides "My page") { Box(Modifier.fillMaxSize()) { Over { MeView() }; Trouble() } }
         Page.Settings -> SettingsView()
+        is Page.TheWeek -> key(page) { TheWeekView(page.week) }
+        Page.WhatTheySay -> WhatTheySayView()
         Page.HabitChoice -> HabitView()
         Page.Learn -> LearnView()
         Page.About -> AboutView()
@@ -127,24 +147,29 @@ fun Choices(vararg buttons: Pair<String, () -> Unit>) = Row(Modifier.fillMaxWidt
     }
 }
 
-/** The four screens, as words at the bottom of the panel. */
+/** The tabs, as words at the bottom of the panel. */
 @Composable
 fun TabWords() {
     val pit = LocalPit.current
+    val floor = pit.floor
+    // Two of them need a server, so without one they aren't offered.
+    val tabs = Tab.entries.filter { !it.shared || floor.home != null }
     Ends {
-        for (tab in Tab.entries) {
+        for (tab in tabs) {
             val here = pit.tab == tab
-            Tap({ pit.show(tab) }, tag = "tab ${tab.title}", chosen = here, align = when (tab) { Tab.today -> Alignment.CenterStart; Tab.review -> Alignment.CenterEnd; else -> Alignment.Center }) {
-                Column(Modifier.width(IntrinsicSize.Max)) {
-                    androidx.compose.foundation.text.BasicText(tab.title, style = style(18.dp.fixed, if (here) Bold else Medium), softWrap = false, maxLines = 1)
-                    Box(Modifier.padding(top = 1.dp).fillMaxWidth().height(3.dp).background(if (here) LocalSurface.current.mark else Color.Transparent))
+            val new = tab == Tab.chats && !here && floor.waiting
+            Tap({ pit.show(tab) }, says = if (new) "${tab.title}, something new" else tab.title, tag = "tab ${tab.title}", chosen = here, align = when (tab) { tabs.first() -> Alignment.CenterStart; tabs.last() -> Alignment.CenterEnd; else -> Alignment.Center }) {
+                val mark = LocalSurface.current.mark
+                Column(Modifier.width(IntrinsicSize.Max).drawBehind { if (new) drawRect(mark, Offset(size.width + 2.dp.toPx(), 0f), Size(7.dp.toPx(), 7.dp.toPx())) }) {
+                    BasicText(tab.title, style = style(18.dp.fixed, if (here) Bold else Medium), softWrap = false, maxLines = 1)
+                    Box(Modifier.padding(top = 1.dp).fillMaxWidth().height(3.dp).background(if (here) mark else Color.Transparent))
                 }
             }
         }
     }
 }
 
-/** The page, the panel, four words. */
+/** The page, the panel, the tabs. */
 @Composable
 fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
     val pit = LocalPit.current
@@ -177,10 +202,11 @@ private fun Modifier.wholeOrNothing() = layout { measurable, constraints ->
 
 /** A question: the sentence so far on the page, the answers on the panel. */
 @Composable
-fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit, back: (() -> Unit)? = null, answers: @Composable () -> Unit) {
+fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit, back: (() -> Unit)? = null, /** Which question this is, and of how many. */ at: Pair<Int, Int>? = null, answers: @Composable () -> Unit) {
     LocalPlatform.current.Back(true, back ?: cancel)
     Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         TopBar(if (back != null) "Back" else left, back) { Small("Cancel", onClick = cancel) }
+        if (at != null) Ticks(at.first, at.second)
         SentenceView(phrases, largest.toFloat(), Modifier.weight(1f).wholeOrNothing().fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true)
         answers()
     }

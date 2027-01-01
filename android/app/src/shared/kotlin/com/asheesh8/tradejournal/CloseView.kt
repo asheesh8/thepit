@@ -1,35 +1,28 @@
 package com.asheesh8.tradejournal
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.Closing
 import com.asheesh8.tradejournal.rules.Goal
 import com.asheesh8.tradejournal.rules.Hit
+import com.asheesh8.tradejournal.rules.Hold
 import com.asheesh8.tradejournal.rules.LimitRule
 import com.asheesh8.tradejournal.rules.Limits
 import com.asheesh8.tradejournal.rules.Phrase
-import com.asheesh8.tradejournal.rules.Promise
 import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.Waited
+import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
@@ -38,12 +31,14 @@ import com.asheesh8.tradejournal.rules.ended
 import com.asheesh8.tradejournal.rules.low
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.rules.outsidePlan
 import com.asheesh8.tradejournal.rules.said
+import com.asheesh8.tradejournal.rules.sentence
+import com.asheesh8.tradejournal.rules.session
 import com.asheesh8.tradejournal.rules.times
 import com.asheesh8.tradejournal.rules.unended
 import com.asheesh8.tradejournal.rules.waitingFor
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
 private enum class Turn { goal, traded, waited, kept, hit, balance, note, sign }
 
@@ -121,7 +116,9 @@ fun CloseView(day: TradingDay) {
         }
     }
 
-    @Composable fun ask(largest: Int, tray: @Composable () -> Unit) = Asking(day.name, sentence(), largest, cancel, back, tray)
+    /** How many questions there are, by what has been said so far. The last one is signing. */
+    val all = (if (closing.goalNote != null) 1 else 0) + (if (count == 0) 1 else 0) + 2 + if (closing.traded) (if (account == null) 2 else 3) else if (waitingFor == null) 0 else 1
+    @Composable fun ask(largest: Int, tray: @Composable () -> Unit) = Asking(day.name, sentence(), largest, cancel, back, at.path.size to all, tray)
     fun answer(next: Turn, set: (Closing) -> Closing) { at = at.copy(closing = set(closing)).go(next) }
 
     when (at.turn) {
@@ -169,56 +166,5 @@ fun CloseView(day: TradingDay) {
                 TopBar("Back", { at = at.back() }) { Small("Cancel", onClick = cancel) }
             }
         }
-    }
-}
-
-/** One day: what they said, then what they did on the panel. */
-@Composable
-fun DayView(day: TradingDay) {
-    val pit = LocalPit.current
-    LocalPlatform.current.Back(true) { pit.page = Page.Tabs }
-    Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
-        TopBar("${day.name}, ${day.short}") { Small("Done") { pit.page = Page.Tabs } }
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val tall = maxHeight
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Half("What I said", pit.checkIn(day)?.said ?: listOf(app("I"), mine("didn’t check in.")))
-                // The panel carries on to the bottom, however short the day was.
-                On(LocalLook.current.onPanel) { Half("What I did", did(pit, day), Modifier.background(LocalLook.current.panel).heightIn(min = tall).padding(bottom = bottomSpace())) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Half(title: String, phrases: List<Phrase>, modifier: Modifier = Modifier) =
-    Column(modifier.fillMaxWidth().page(20.dp).padding(top = 16.dp, bottom = 26.dp), Arrangement.spacedBy(10.dp)) {
-        Label(title, 16, Modifier.semantics { heading() })
-        Words(phrases, 38)
-    }
-
-private fun did(pit: Pit, day: TradingDay): List<Phrase> {
-    val trades = pit.ledger.trades(day)
-    val closing = pit.ledger.closing(day) ?: return (if (trades.isEmpty()) emptyList() else listOf(app("I traded"), mine("${trades.size.times}."))) + app("I") + mine("never closed the day.")
-    val next = if (closing.note.isEmpty()) emptyList() else listOf(app("Next time,"), mine(closing.note.ended))
-    if (!closing.traded) return listOf(app("I"), mine("didn’t trade."), app("That counts.")) + next
-    return buildList {
-        if (trades.isEmpty()) { add(app("I traded and")); addAll(closing.result) } else {
-            addAll(listOf(app("I traded"), mine(trades.size.times), app("and")))
-            addAll(closing.result)
-            addAll(trades.outsidePlan)
-            // What happened to the promise about two losses in a row. Said plainly, kept or not.
-            val minutes = pit.ledger.minutesAway(day)
-            if (minutes != null) when (pit.checkIn(day)?.promise) {
-                Promise.walkAway -> { add(app("After two losses in a row I")); add(mine(if (minutes < 15) "logged another trade ${maxOf(1, minutes).of("minute")} later." else "logged nothing for ${minutes.of("minute")}.")) }
-                Promise.stopForDay -> { add(app("After two losses in a row I")); add(mine("kept trading.")) }
-                else -> {}
-            }
-        }
-        closing.hit?.let { add(app("It hit me")); add(mine("${it.label}.")) }
-        val note = closing.goalNote
-        val goal = closing.goal
-        if (note != null && goal != null) addAll(listOf(app("I’d told myself"), mine("${note.unended},"), app("and"), mine("${goal.label}.")))
-        addAll(next)
     }
 }

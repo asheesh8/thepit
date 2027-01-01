@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,14 +15,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Clock
+import com.asheesh8.tradejournal.rules.Hold
 import com.asheesh8.tradejournal.rules.Phrase
+import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.opens
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -59,45 +65,46 @@ fun SyncView() {
         null -> {}
     }
 
-    Page("$name account", Page.Settings, {
-        if (sync.isOn) {
-            val checkIns = sync.known?.checkIns == true
-            Plain(if (checkIns) "Stop sending my check-ins" else "Send my check-ins too", Modifier.fillMaxWidth()) { work("Couldn’t reach $name. Nothing has changed.") { sync.send(!checkIns) } }
-            Rule()
-            Choices("Send now" to { work { sync.now(everything = true); true } }, "Sign out" to { work { sync.signOut(); true } })
-        } else {
-            Main("Sign in", Modifier.padding(vertical = 8.dp)) { way = Way.SignIn }
+    Page("$name account", {
+        if (sync.isOn) Button("Send now") { work { sync.now(everything = true); true } }
+        else {
+            Button("Sign in") { way = Way.SignIn }
             // This phone already holds someone's journal when they are only signed out.
-            if (sync.known == null) Plain("Make an account", Modifier.fillMaxWidth()) { way = Way.SignUp }
+            if (sync.known == null) Linked("Make an account", Modifier.fillMaxWidth()) { way = Way.SignUp }
         }
-        Rule()
-    }) { Scrolling { if (sync.isOn) On(sync, problem) { way = Way.Delete } else Off(sync) } }
+        Gap(4)
+    }) {
+        if (!sync.isOn) return@Page Off(sync)
+        val checkIns = sync.known?.checkIns == true
+        problem?.let { Block(marked = true) { Said(it) } }
+        Block {
+            Words(status(sync), 22, Modifier.padding(14.dp))
+            Hair()
+            Said(if (checkIns) "My check-ins go too: sleep, mood, arguments, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here." else "My check-ins aren’t sent. They say how I slept, how I felt, and whether I was drinking, high or sick. $LOST")
+            Foot(if (checkIns) "Stop sending my check-ins" else "Send my check-ins too") { work("Couldn’t reach $name. Nothing has changed.") { sync.send(!checkIns) } }
+        }
+        if (sync.website.trades(besides = pit.ledger.book.trades).isNotEmpty()) Block { Said("Trades I wrote on the website are in my journal too. They don’t count toward my stop.") }
+        Block {
+            Detail("Sign out", first = true) { work { sync.signOut(); true } }
+            Detail("Delete my $name account") { way = Way.Delete }
+        }
+    }
 }
 
 private const val LOST = "If I lose this phone, only its own backup can bring them back."
 
 @Composable
-private fun On(sync: Sync, problem: String?, delete: () -> Unit) {
-    val name = LocalPlatform.current.appName
-    Words(listOf(app("My journal is on this phone"), mine("and in my account.")), 56)
-    if (problem != null) Words(listOf(mine(problem)), 25)
-    Words(status(sync), 25)
-    Words(
-        if (sync.known?.checkIns == true) listOf(app("My check-ins go too: sleep, mood, arguments, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here."))
-        else listOf(app("My check-ins aren’t sent. They say how I slept, how I felt, and whether I was drinking, high or sick."), mine(LOST)), 25,
-    )
-    if (sync.website.trades(besides = LocalPit.current.ledger.book.trades).isNotEmpty()) Words(listOf(app("Trades I wrote on the website are in my log too. They don’t count toward my stop.")), 25)
-    Rule()
-    Plain("Delete my $name account", Modifier.fillMaxWidth(), onClick = delete)
-}
-
-@Composable
 private fun Off(sync: Sync) {
     val name = LocalPlatform.current.appName
-    Words(if (sync.trouble == Sync.Trouble.SignedOut) listOf(app("I’m signed out."), mine("Nothing is being sent.")) else listOf(app("Keep a copy"), mine("in my $name account.")), 56)
-    Words(listOf(app("My trades show in my journal on the website, where only I see them until I share one. A new phone gets everything back.")), 25)
-    Words(listOf(app("Check-ins and chart pictures aren’t sent."), mine(LOST), app("I can choose to send the check-ins too.")), 25)
-    Words(listOf(app("Other traders can’t see any of it. The people who run $name’s server could.")), 25)
+    Block {
+        Words(if (sync.trouble == Sync.Trouble.SignedOut) listOf(app("I’m signed out."), mine("Nothing is being sent.")) else listOf(app("Keep a copy"), mine("in my $name account.")), 25, Modifier.padding(14.dp))
+        Hair()
+        Said("My trades show in my journal on the website, where only I see them until I share one. A new phone gets everything back.")
+        Hair()
+        Said("Check-ins and chart pictures aren’t sent. $LOST I can choose to send the check-ins too.")
+        Hair()
+        Said("Other traders can’t see any of it. The people who run $name’s server could.")
+    }
 }
 
 @Composable
@@ -144,7 +151,7 @@ private class Form(private val pit: Pit) {
 @Composable private fun rememberForm(): Form { val pit = LocalPit.current; return remember { Form(pit) } }
 
 @Composable
-private fun SignInView(done: () -> Unit) {
+fun SignInView(done: () -> Unit) {
     val sync = LocalPit.current.sync
     val app = LocalPlatform.current.appName
     val form = rememberForm()

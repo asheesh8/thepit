@@ -12,7 +12,10 @@ fun newId() = UUID.randomUUID().toString().uppercase()
 @Serializable
 enum class Tag(val label: String) {
     chased("chased it"), gettingBack("was getting it back"), tooBig("went too big"), movedStop("moved my stop"),
-    bored("was bored"), missingIt("was scared of missing it"),
+    bored("was bored"), missingIt("was scared of missing it");
+
+    /** Short enough for a list: "No, chased it". */
+    val reason get() = when (this) { gettingBack -> "getting it back"; tooBig -> "too big"; movedStop -> "moved stop"; missingIt -> "fear of missing it"; else -> label }
 }
 
 @Serializable enum class Want(val label: String) { nextSetup("my next setup"), moneyBack("my money back") }

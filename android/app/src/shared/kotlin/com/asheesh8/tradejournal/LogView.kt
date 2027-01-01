@@ -2,19 +2,16 @@ package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,26 +26,31 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.Account
 import com.asheesh8.tradejournal.rules.Handled
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Side
+import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.Tag
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.Want
 import com.asheesh8.tradejournal.rules.app
+import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.plan
+import com.asheesh8.tradejournal.rules.said
+import com.asheesh8.tradejournal.rules.sentence
 import com.asheesh8.tradejournal.rules.signedDollars
-import com.asheesh8.tradejournal.rules.spoken
 import com.asheesh8.tradejournal.rules.waitingFor
+import kotlin.math.floor
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
 private enum class Ask { kind, amount, market, plan, tag, handled, want }
 private enum class Choosing { market, other, account }
@@ -107,7 +109,8 @@ fun LogView(kind: Kind?) {
     fun useTyped() { val name = at.typed.trim().uppercase(); if (name.isNotEmpty()) set(at.copy(market = name).go(Ask.plan)) }
 
     val largest = when (at.step) { Ask.kind -> 124; Ask.amount -> 112; Ask.market -> 84; Ask.plan -> 72; else -> 56 }
-    Asking(pit.day.name, at.sentence, largest, { pit.page = Page.Tabs }, if (at.path.size > 1 || at.choosing != Choosing.market) ({ at = at.back() }) else null) {
+    Asking(pit.day.name, at.sentence, largest, pit::back, if (at.path.size > 1 || at.choosing != Choosing.market) ({ at = at.back() }) else null,
+        at.path.size to (if (at.path.first() == Ask.kind) 1 else 0) + when (at.kind) { Kind.even -> 3; Kind.made -> 4; else -> 5 }) {
         when (at.step) {
             Ask.kind -> Tray("How did it go?") { for (option in Kind.entries) Answer(option.label, 46, 76) { set(at.copy(kind = option).go(if (option == Kind.even) Ask.market else Ask.amount)) } }
             Ask.amount -> Tray {
@@ -130,7 +133,6 @@ fun LogView(kind: Kind?) {
                         Answer(name, 40, 62, modifier) { if (name == "Other") at = at.copy(choosing = Choosing.other) else set(at.copy(market = name).go(Ask.plan)) }
                     }
                     pit.ledger.account(at.account)?.let {
-                        Rule(Modifier.padding(top = 6.dp))
                         Choice("On ${it.name}") { at = at.copy(choosing = Choosing.account) }
                     }
                 }
@@ -156,95 +158,70 @@ fun LogView(kind: Kind?) {
     }
 }
 
-/** Every trade is a sentence, newest first. */
-@Composable
-fun LogListView() {
-    val pit = LocalPit.current
-    val here = pit.ledger.book.trades.groupBy { it.day }
-    // Trades written on the website sit under the ones logged here on the same day.
-    val there = pit.sync.website.trades(besides = pit.ledger.book.trades).groupBy { it.day }
-    val days = (here.keys + there.keys).sortedDescending().map { Triple(it, here[it].orEmpty().reversed(), there[it].orEmpty()) }
-    Screen({ TopBar("Log") }, {
-        Shout("Log a trade", 44) { pit.page = Page.Logging(null) }
-        Rule()
-    }) {
-        if (days.isEmpty()) Scrolling(22) {
-            Words(listOf(app("I haven’t"), mine("logged a trade"), app("yet.")), 72)
-            Words(listOf(app("It takes about ten seconds: how much, which way, and whether it was in my plan.")), 26)
-        } else LazyColumn(Modifier.fillMaxSize()) {
-            for ((day, trades, website) in days) {
-                item {
-                    Ends(Modifier.page().padding(top = 14.dp, bottom = 8.dp).semantics(mergeDescendants = true) { heading() }) {
-                        Ink(LocalSurface.current.soft) {
-                        Label(if (day in pit.day.week) day.name else "${day.name}, ${day.short}", 16)
-                        Label(listOfNotNull(trades.size.of("trade").takeIf { trades.isNotEmpty() }, "${website.size} from the website".takeIf { website.isNotEmpty() }).joinToString(", "), 16)
-                        }
-                    }
-                }
-                items(trades, key = { it.id }) { TradeRow(it) { pit.page = Page.OneTrade(it.id) } }
-                items(website, key = { "web ${it.id}" }) { WebsiteRow(it) { pit.page = Page.WebsiteTrade(it.id) } }
-            }
-            item { Gap(20) }
-        }
-    }
-}
-
-/** Trades outside the plan carry the red mark, the same as a broken limit in Review. */
-@Composable
-private fun TradeRow(trade: Trade, open: () -> Unit) =
-    Tap(open, Modifier.fillMaxWidth().marked(!trade.inPlan), says = trade.sentence.spoken) {
-        Column(Modifier.page()) {
-            Rule()
-            Row(Modifier.padding(top = 9.dp, bottom = 13.dp), Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.width(124.dp).height(38.dp), Alignment.CenterStart) { OneLine(trade.result.signedDollars, 36.dp.fixed, tracking = -0.045f, smallest = 0.5f) }
-                Column(Modifier.weight(1f).padding(top = 8.dp), Arrangement.spacedBy(2.dp)) {
-                    Words(trade.short, 19)
-                    if (trade.note.isNotEmpty()) Label(trade.note, 15)
-                }
-            }
-        }
-    }
-
-/** One trade, with room for a note. */
+/** One trade: what it came to, whether it was in the plan, and what was written down about it. */
 @Composable
 fun TradeView(id: String) {
     val pit = LocalPit.current
     val platform = LocalPlatform.current
     val trade = pit.ledger.book.trades.firstOrNull { it.id == id }
-    if (trade == null) { LaunchedEffect(Unit) { pit.page = Page.Tabs }; return }
+    if (trade == null) { LaunchedEffect(Unit) { pit.back() }; return }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     var removing by rememberSaveable { mutableStateOf(false) }
+    var more by rememberSaveable { mutableStateOf(false) }
     var chartFailed by remember { mutableStateOf(false) }
     var charts by remember { mutableStateOf(0) }
-    platform.Back(true) { if (note != null) note = null else if (removing) removing = false else pit.page = Page.Tabs }
+    val write = { more = false; note = trade.note }
+    val pick = { more = false; platform.pickPicture(CHART) { picture -> chartFailed = !pit.ledger.keepChart(picture, id); charts++ } }
     fun keep() {
         val text = (note ?: "").trim()
         pit.ledger.change { book -> book.copy(trades = book.trades.map { if (it.id == id) it.copy(note = text) else it }) }
         note = null
     }
-    Screen({ TopBar("${trade.day.name}, ${platform.time(trade.at)}") { Small("Done") { pit.page = Page.Tabs } } }, {
+    Screen({
+        Behind({ more = !more; note = null; removing = false })
+        platform.Back(more || removing || note != null) { more = false; removing = false; note = null }
+    }, {
         val text = note
-        if (removing) Sure("Remove this trade?", "The account’s balance goes back too, unless you typed it after this trade.", { removing = false }) { pit.ledger.remove(trade); pit.page = Page.Tabs }
+        if (removing) Sure("Remove this trade?", "The account’s balance goes back too, unless you typed it after this trade.", { removing = false }) { pit.ledger.remove(trade); pit.back() }
         else if (text != null) {
             Line("What do you want to remember?", text, 200, done = ::keep) { note = it }
-            Main("Keep the note", Modifier.padding(vertical = 12.dp), onClick = ::keep)
-        } else Choices(
-            (if (trade.note.isEmpty()) "Add a note" else "Change note") to { note = trade.note },
-            (if (trade.hasChart == true) "New chart" else "Add a chart") to { platform.pickChart { picture -> chartFailed = !pit.ledger.keepChart(picture, id); charts++ } },
-            "Remove" to { removing = true },
+            Button("Keep the note", Modifier.padding(top = 12.dp, bottom = 4.dp), onClick = ::keep)
+        } else if (more) Options(
+            (if (trade.note.isEmpty()) "Add a note" else "Change the note") to write, (if (trade.hasChart == true) "Choose another chart" else "Add a chart") to pick,
+            "Remove this trade" to { more = false; removing = true }, close = { more = false },
         )
-        Rule()
+        // The Floor needs a server, so without one it isn't offered.
+        else if (pit.floor.home != null) { Button("Share it") { pit.show(Tab.floor); pit.floor.path += Floor.Stop(FloorPage.Share(id)) }; Gap(4) }
     }) {
-        Scrolling {
-            Words(trade.sentence, 50)
-            if (trade.note.isNotEmpty() && note == null) { Rule(); Words(listOf(app(trade.note)), 26) }
-            pit.ledger.account(trade.account)?.let { Label("On ${it.name}", 16) }
-            val chart = remember(id, trade.hasChart, charts) { if (trade.hasChart == true) pit.ledger.chartFile(id)?.let(platform::picture) else null }
-            if (chart != null) Image(chart, "The chart for this trade", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
-            if (chartFailed) Label("That picture couldn’t be saved. Try another one.", 16)
+        Ground {
+            Block(marked = !trade.inPlan) {
+                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp)) {
+                    Ends {
+                        Short("${trade.side.name.replaceFirstChar(Char::uppercase)} ${trade.market}", 17, weight = Bold)
+                        Ink(LocalSurface.current.soft) { Short("${trade.day.name}, ${platform.time(trade.at)}", 15) }
+                    }
+                    Huge(trade.result.signedDollars, 84, Modifier.padding(top = 20.dp), LocalWidth.current - 4.dp)
+                }
+                val last = trade.want?.let { Fact("Then I wanted", it.label) } ?: trade.handled?.let { Fact("Once in, I", it.label) }
+                Facts(*listOfNotNull(Fact("In the plan?", if (trade.inPlan) "Yes" else trade.tag?.let { "No, ${it.reason}" } ?: "No", 1.1f, warns = !trade.inPlan), last).toTypedArray())
+                if (trade.want != null && trade.handled != null) Told("Once in, I", trade.handled!!.label)
+                if (trade.note.isNotEmpty() && note == null) { Hair(); Said(trade.note) }
+            }
+            val account = pit.ledger.account(trade.account)
+            Block {
+                if (trade.note.isEmpty()) Detail("Note", "Add", first = true, open = write)
+                if (account != null) Detail("Account", account.name, first = trade.note.isNotEmpty()) { pit.open(Page.OneAccount(account.id)) }
+                Detail("Chart", if (trade.hasChart == true) "Change" else "Add a picture", first = trade.note.isNotEmpty() && account == null, open = pick)
+                val chart = remember(id, trade.hasChart, charts) { if (trade.hasChart == true) pit.ledger.chartFile(id)?.let(platform::picture) else null }
+                if (chart != null) Image(chart, "The chart for this trade", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                if (chartFailed) { Hair(); Said("That picture couldn’t be saved. Try another one.") }
+            }
         }
     }
 }
+
+/** The longest side of a chart that is kept. */
+const val CHART = 1600
 
 /** Asked before anything is thrown away. */
 @Composable

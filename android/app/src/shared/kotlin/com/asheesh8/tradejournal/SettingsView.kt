@@ -1,15 +1,18 @@
 package com.asheesh8.tradejournal
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,15 +20,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.CheckIn
+import com.asheesh8.tradejournal.rules.FloorPerson
 import com.asheesh8.tradejournal.rules.Habit
+import com.asheesh8.tradejournal.rules.Hold
 import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.rules.Plan
 import com.asheesh8.tradejournal.rules.Sync
+import com.asheesh8.tradejournal.rules.answers
 import com.asheesh8.tradejournal.rules.app
+import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.plan
+import kotlin.math.floor
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** Addresses nobody has decided yet. A row appears once its address is filled in, so no button goes nowhere. */
@@ -36,40 +48,73 @@ private object Links {
     val contact: String? = null
 }
 
+/** A page of settings: its way back, its name, and blocks. */
 @Composable
-fun Page(title: String, back: Page?, panel: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+fun Page(title: String, panel: @Composable ColumnScope.() -> Unit = {}, blocks: @Composable ColumnScope.() -> Unit) = Screen({ Behind(); Heading(title) }, panel) { Ground(content = blocks) }
+
+/** Who I am here. How often I stuck to the plan comes first, and profit isn't on it. */
+@Composable
+fun MeView() {
     val pit = LocalPit.current
-    val done = { if (back == null) pit.show(Tab.review) else pit.page = back }
-    LocalPlatform.current.Back(true, done)
-    Screen({ TopBar(title) { Small("Done", onClick = done) } }, { panel() }) { content() }
+    val floor = pit.floor
+    val me = floor.me
+    val open = pit.sync.let { floor.home?.isOpen == true }
+    LaunchedEffect(open) { if (me == null) floor.enter() }
+    // By the Floor when there is one, because that is what others see. By the journal on this phone when there isn't.
+    var found by remember { mutableStateOf<FloorPerson?>(null) }
+    LaunchedEffect(me, floor.top) { if (me != null && floor.top == null) try { found = floor.home?.person(me.id); floor.mark(me.id, again = true) } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) {} }
+    Screen({ Behind { SettingsButton { pit.open(Page.Settings) } } }) {
+        Ground {
+            val trades = pit.ledger.book.trades
+            if (me != null) Block {
+                Who(me.name, me.photo, about(me.bio, me.markets))
+                found?.let { person ->
+                    Hair()
+                    if ((person.judged ?: 0) == 0) Ink(LocalSurface.current.soft) { Label("How often I stuck to the plan goes here, once I share trades.", 15, Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) }
+                    else Stuck("Stuck to the plan, trades I shared", person.planned ?: 0, person.judged ?: 0, floor.marks[me.id].orEmpty())
+                    Facts(Fact("Followers", "${person.followers ?: 0}"))
+                }
+                Hair()
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    Tap({ floor.open(FloorPage.Edit) }, Modifier.weight(1f), align = Alignment.Center) { Short("Edit my page", 16, weight = Bold) }
+                    Upright()
+                    Tap({ floor.people[me.id] = me.name; floor.open(FloorPage.Person(me.id)) }, Modifier.weight(1f), align = Alignment.Center) { Short("See it as others do", 16, weight = Bold) }
+                }
+            } else if (trades.isNotEmpty()) Block { Stuck("Stuck to the plan, every trade I logged", trades.count { it.inPlan }, trades.size, trades.map { it.inPlan }) }
+            if (me == null && floor.home != null && !open) Block {
+                Words(listOf(mine("I’m not signed in."), app("The journal works without it. The Floor and chats need it.")), 18, Modifier.padding(14.dp))
+                Foot("Sign in") { pit.show(Tab.floor) }
+            }
+            Block { Detail("Learn to journal", first = true) { pit.open(Page.Learn) } }
+        }
+    }
+}
+
+@Composable
+private fun Stuck(name: String, kept: Int, all: Int, marks: List<Boolean>) = Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 14.dp)) {
+    Ink(LocalSurface.current.soft) { Label(name, 13) }
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { OneLine("$kept of $all", 38.dp.fixed, tracking = -0.04f) }
+        if (!stacked) Marks(marks.takeLast(22), 30.dp, silent = true)
+    }
 }
 
 @Composable
 fun SettingsView() {
     val pit = LocalPit.current
     val platform = LocalPlatform.current
-    Page("Settings", null) {
-        Scrolling(0) {
-            Row("Add a habit question", pit.store.habit?.title?.lowercase() ?: "off") { pit.page = Page.HabitChoice }
-            Row("Learn to journal") { pit.page = Page.Learn }
-            val sync = pit.sync
-            if (sync.server != null) Row("${platform.appName} account", if (sync.isOn) "on" else if (sync.trouble == Sync.Trouble.SignedOut) "signed out" else "off") { pit.page = Page.ThePitAccount }
-            if (sync.website.rules.isNotEmpty()) Row("My rules", "${sync.website.rules.size}") { pit.page = Page.Pinned }
-            Row("My data", if (sync.isOn) "here and in my account" else "on this phone") { pit.page = Page.About }
-            Links.privacy?.let { link -> Row("Privacy policy") { platform.open(link) } }
-            Links.contact?.let { link -> Row("Write to ${platform.appName}") { platform.open(link) } }
-            Rule()
+    val sync = pit.sync
+    Page("Settings") {
+        Block { Detail("Extra check-in question", pit.store.habit?.title ?: "Off", first = true) { pit.open(Page.HabitChoice) } }
+        Block {
+            val offered = sync.server != null
+            if (offered) Detail("My ${platform.appName} account", if (sync.isOn) "Signed in" else if (sync.trouble == Sync.Trouble.SignedOut) "Signed out" else "Off", first = true) { pit.open(Page.ThePitAccount) }
+            if (sync.website.rules.isNotEmpty()) Detail("My rules", "${sync.website.rules.size}", first = !offered) { pit.open(Page.Pinned) }
+            Detail("My data", if (sync.isOn) "Here and in my account" else "On this phone", first = !offered && sync.website.rules.isEmpty()) { pit.open(Page.About) }
         }
-    }
-}
-
-@Composable
-private fun Row(label: String, value: String = "", onClick: () -> Unit) = Tap(onClick, Modifier.fillMaxWidth(), says = if (value.isEmpty()) label else "$label, $value") {
-    Column {
-        Rule()
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { OneLine(label, 28.dp.fixed) }
-            if (value.isNotEmpty()) Label(value, 17, lines = 1)
+        if (Links.privacy != null || Links.contact != null) Block {
+            Links.privacy?.let { link -> Detail("Privacy", first = true) { platform.open(link) } }
+            Links.contact?.let { link -> Detail("Write to ${platform.appName}", first = Links.privacy == null) { platform.open(link) } }
         }
     }
 }
@@ -79,25 +124,16 @@ private fun Row(label: String, value: String = "", onClick: () -> Unit) = Tap(on
 fun HabitView() {
     val pit = LocalPit.current
     val habit = pit.store.habit
-    Page("Habit question", Page.Settings, {
-        for (option in listOf(null) + Habit.entries) {
-            val chosen = habit == option
-            Tap({ pit.store.habit = option }, Modifier.fillMaxWidth().heightIn(min = 54.dp), chosen = chosen) {
-                Ends {
-                    OneLine(option?.title ?: "Nothing else", 36.dp.fixed, weight = if (chosen) Bold else Regular, tracking = -0.028f)
-                    val ink = LocalInk.current
-                    if (chosen) Canvas(Modifier.size(22.dp, 18.dp)) {
-                        drawLine(ink, Offset(0f, size.height * 0.55f), Offset(size.width * 0.36f, size.height), 3.5.dp.toPx())
-                        drawLine(ink, Offset(size.width * 0.33f, size.height), Offset(size.width, 0f), 3.5.dp.toPx())
-                    }
+    Page("Extra question") {
+        Ink(LocalSurface.current.ink) { Typed("When I check in, I can also be asked about one thing outside trading. It has three answers: I already went, I’m going after, not today. There’s no score.", 18, Modifier.padding(horizontal = 2.dp)) }
+        Block {
+            (listOf(null) + Habit.entries).forEachIndexed { i, option ->
+                val chosen = habit == option
+                if (i > 0) Hair()
+                Tap({ pit.store.habit = option }, Modifier.fillMaxWidth().heightIn(min = 56.dp), chosen = chosen) {
+                    Ends(Modifier.padding(horizontal = 14.dp)) { Label(option?.title ?: "Nothing else", 20, weight = if (chosen) Bold else Regular); if (chosen) Check() }
                 }
             }
-        }
-        Rule(Modifier.padding(top = 8.dp))
-    }) {
-        Scrolling {
-            Words(if (habit == null) listOf(app("When I check in, I’m asked about trading and"), mine("nothing else.")) else listOf(app("When I check in, I’m also asked about"), mine("${habit.title.lowercase()}.")), 56)
-            Words(listOf(app("It’s one question with three answers: I already went, I’m going after, not today. There’s no score.")), 25)
         }
     }
 }
@@ -118,19 +154,20 @@ private val lessons = listOf(
 @Composable
 fun LearnView() {
     val platform = LocalPlatform.current
-    Page("Learn to journal", Page.Settings) {
-        Scrolling(0) {
-            Words(listOf(app("Start with"), mine("one line a day.")), 62, Modifier.padding(bottom = 22.dp))
-            for (lesson in lessons) Tap({ platform.open(lesson.link) }, Modifier.fillMaxWidth(), says = "${lesson.what} ${lesson.who}. ${lesson.kind}. Opens outside the app.") {
-                Column(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
-                    Rule()
-                    Words(listOf(mine(lesson.what)), 28)
-                    Label("${lesson.who}. ${lesson.kind}.", 16)
+    Page("Learn to journal") {
+        Words(listOf(app("Start with"), mine("one line a day.")), 34, Modifier.padding(horizontal = 2.dp, vertical = 4.dp))
+        Block {
+            lessons.forEachIndexed { i, lesson ->
+                if (i > 0) Hair()
+                Tap({ platform.open(lesson.link) }, Modifier.fillMaxWidth(), says = "${lesson.what} ${lesson.who}. ${lesson.kind}. Opens outside the app.") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) { Typed(lesson.what, 19, weight = Bold); Ink(LocalSurface.current.soft) { Label("${lesson.who}. ${lesson.kind}.", 15) } }
+                        Chevron()
+                    }
                 }
             }
-            Rule()
-            Label("These open outside the app. ${platform.appName} isn’t connected to any of these people.", 16, Modifier.padding(top = 12.dp))
         }
+        Ink(LocalSurface.current.soft) { Label("These open outside the app. ${platform.appName} isn’t connected to any of these people.", 15, Modifier.padding(horizontal = 2.dp)) }
     }
 }
 
@@ -160,20 +197,17 @@ fun AboutView() {
         }
         return
     }
-    Page("My data", Page.Settings, {
-        Choices(
-            "Save a copy" to { platform.saveCopy(readable.encodeToString(Copy.serializer(), Copy(pit.store.signed, pit.ledger.book))) },
-            "Delete everything" to { erasing = true },
-        )
-        Rule()
+    Page("My data", {
+        Button("Save a copy") { platform.saveCopy(readable.encodeToString(Copy.serializer(), Copy(pit.store.signed, pit.ledger.book))) }
+        Linked("Delete everything", Modifier.fillMaxWidth()) { erasing = true }
     }) {
-        Scrolling {
-            if (failed) Words(listOf(mine("Couldn’t reach $name, so nothing was deleted.")), 25)
-            if (sync.isOn) Words(listOf(app("What I write is on this phone"), mine("and in my account.")), 62)
-            else Words(listOf(app("What I write"), mine("is on this phone.")), 62)
-            if (!sync.isOn) Words(listOf(app("My sleep, my mood, my arguments and my trades aren’t sent to $name, and they never reach the feed.")), 25)
-            Words(listOf(app("If this phone’s own Google backup is on, it keeps a copy of my entries in my Google account, without the chart pictures. If it’s off, losing this phone loses the journal.")), 25)
-            Words(listOf(app("$name is a journal. It places no trades and gives no advice.")), 25)
+        if (failed) Block(marked = true) { Said("Couldn’t reach $name, so nothing was deleted.") }
+        Block {
+            Words(listOf(app("What I write is on this phone"), if (sync.isOn) mine("and in my account.") else mine("and nowhere else.")), 25, Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp))
+            if (!sync.isOn) { Hair(); Said("My sleep, my mood, my arguments and my trades aren’t sent to $name, and they never reach the feed.") }
+            Hair()
+            Said("If this phone’s own Google backup is on, it keeps a copy of my entries in my Google account, without the chart pictures. If it’s off, losing this phone loses the journal.")
         }
+        Ink(LocalSurface.current.soft) { Label("$name is a journal. It places no trades and gives no advice.", 15, Modifier.padding(horizontal = 2.dp)) }
     }
 }

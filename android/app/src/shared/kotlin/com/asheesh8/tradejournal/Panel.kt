@@ -16,21 +16,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -39,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -64,7 +71,9 @@ fun Tray(question: String? = null, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 fun Answer(label: String, size: Int, height: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val scale = LocalScale.current
-    Tap(onClick, modifier.fillMaxWidth().heightIn(min = maxOf(48.dp, (height * scale).dp))) { OneLine(label, (size * maxOf(scale, 0.8f)).dp.fixed) }
+    val line = LocalSurface.current.line
+    // A thin line under each answer, so it's plain where one ends.
+    Tap(onClick, modifier.fillMaxWidth().heightIn(min = maxOf(48.dp, (height * scale).dp)).drawBehind { drawRect(line, Offset(0f, this.size.height - 1.dp.toPx()), Size(this.size.width, 1.dp.toPx())) }) { OneLine(label, (size * maxOf(scale, 0.8f)).dp.fixed) }
 }
 
 /** The one button a page is waiting for. */

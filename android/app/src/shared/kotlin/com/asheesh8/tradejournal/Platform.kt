@@ -20,9 +20,11 @@ interface Platform {
     fun open(link: String)
     /** Lets the trader choose where to keep a copy of everything. */
     fun saveCopy(text: String)
-    /** Lets the trader choose a picture, then hands back a JPEG small enough to keep, or null if it couldn't be read. */
-    fun pickChart(picked: (ByteArray?) -> Unit)
+    /** Lets the trader choose a picture, then hands back a JPEG no longer than [side] on any side, or null if it couldn't be read. */
+    fun pickPicture(side: Int, picked: (ByteArray?) -> Unit)
     fun picture(file: File): ImageBitmap?
+    /** A picture read from its bytes, about this large on its longest side. */
+    fun picture(bytes: ByteArray, side: Int): ImageBitmap?
     /** Lets the phone's password manager fill in a field. */
     fun fills(what: Fill): Modifier = Modifier
     /** The system's Back. */

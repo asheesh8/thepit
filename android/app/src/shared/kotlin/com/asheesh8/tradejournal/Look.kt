@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -12,6 +14,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.app
+import com.asheesh8.tradejournal.rules.said
 
 /**
  * Every color in the app, named for what it is for. The names and values are the same as in the iPhone app's Colors.swift,
@@ -32,6 +36,8 @@ class Look(
 
     /** A block that stands on the page, such as one post in the feed. Its words are ink, its edge is line. */
     val card: Color,
+    /** What a run of cards stands on, a shade off the page so their edges show. */
+    val ground: Color,
 
     /** The panel at the bottom, and the words on it. */
     val panel: Color,
@@ -57,25 +63,26 @@ class Look(
     // What words are written on, put together from the names above.
 
     val onPaper = Surface(paper, ink, soft, line, mark, on, onInk)
+    val onCard = Surface(card, ink, soft, line, mark, on, onInk)
     val onPanel = Surface(panel, panelInk, panelInk, panelLine, panelMark, button, buttonInk)
 
     companion object {
         val day = Look(
             paper = Color(0xFFF5F5F4), ink = Color(0xFF1B1C1E), soft = Color(0xFF5F6266), line = Color(0xFFD3D4D6),
-            card = Color(0xFFFFFFFF),
+            card = Color(0xFFFFFFFF), ground = Color(0xFFE9EAEA),
             panel = Color(0xFFE5E6E7), panelInk = Color(0xFF1B1C1E), panelLine = Color(0xFFC6C8CA), panelMark = Color(0xFFC92A37),
             button = Color(0xFF1B1C1E), buttonInk = Color(0xFFF5F5F4), on = Color(0xFF1B1C1E), onInk = Color(0xFFF5F5F4),
-            said = Color(0xFFE1E2E4), saidInk = Color(0xFF1B1C1E),
+            said = Color(0xFF1B1C1E), saidInk = Color(0xFFF5F5F4),
             mark = Color(0xFFC92A37),
         )
 
         /** For a phone that is set to dark. */
         val night = Look(
             paper = Color(0xFF17181A), ink = Color(0xFFDEDEDB), soft = Color(0xFF9A9DA1), line = Color(0xFF34363A),
-            card = Color(0xFF202225),
+            card = Color(0xFF202225), ground = Color(0xFF111214),
             panel = Color(0xFF232528), panelInk = Color(0xFFDEDEDB), panelLine = Color(0xFF3D4044), panelMark = Color(0xFFEE6068),
             button = Color(0xFFDEDEDB), buttonInk = Color(0xFF17181A), on = Color(0xFFDEDEDB), onInk = Color(0xFF17181A),
-            said = Color(0xFF303337), saidInk = Color(0xFFDEDEDB),
+            said = Color(0xFF3A3E43), saidInk = Color(0xFFDEDEDB),
             mark = Color(0xFFEE6068),
         )
     }

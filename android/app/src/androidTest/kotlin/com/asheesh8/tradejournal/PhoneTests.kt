@@ -86,6 +86,11 @@ class PhoneAccountTest : AccountFlows() {
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
+class PhoneFloorTest : FloorFlows() {
+    @get:Rule val rule = createEmptyComposeRule()
+    override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
+}
+
 /** The sign-in, locked with the phone's own key store. */
 class PhoneSecretsTest {
     private val app = instruments.targetContext

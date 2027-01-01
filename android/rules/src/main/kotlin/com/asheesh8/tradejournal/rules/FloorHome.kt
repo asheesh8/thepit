@@ -49,6 +49,8 @@ interface FloorHome {
     suspend fun group(title: String, people: List<String>): String
     /** Takes someone out of a group: the trader themselves, or anyone in a group they made. */
     suspend fun take(person: String, outOf: String)
+    /** One of the pictures the Floor named, or null when it isn't there. */
+    suspend fun picture(address: String): ByteArray?
 }
 
 enum class Relation { all, mutual, blocked }
@@ -67,7 +69,7 @@ class LiveFloor(private val sync: Sync) : FloorHome {
     override suspend fun thread(ref: FloorItem.Ref): FloorThread? {
         val answer = call("floor_item", "kind" to ref.kind.name, "id" to key(ref.id))
         return answer.read { all ->
-            if (all is JsonNull) null else FloorThread(safe(form.decodeFromJsonElement(FloorItem.serializer(), all.jsonObject.getValue("item"))), readable(all.jsonObject.getValue("replies"), FloorReply.serializer()))
+            if (all is JsonNull) null else FloorThread(safe(form.decodeFromJsonElement(FloorItem.serializer(), all.jsonObject.getValue("item"))), readable(all.jsonObject.getValue("replies"), FloorReply.serializer()).map { it.copy(photo = ours(it.photo)) })
         }
     }
 
@@ -117,13 +119,15 @@ class LiveFloor(private val sync: Sync) : FloorHome {
         write("profiles?id=eq.$mine", row("avatar_url" to address), "PATCH")
     }
 
-    override suspend fun chats() = list("floor_chats", FloorChat.serializer())
+    override suspend fun chats() = list("floor_chats", FloorChat.serializer()).map { chat -> chat.copy(people = chat.people.map { it.copy(photo = ours(it.photo)) }) }
     override suspend fun messages(chat: String, since: Instant?) = list("floor_messages", FloorMessage.serializer(), "room" to key(chat), "since" to since?.toEpochMilli())
     override suspend fun send(body: String, chat: String) = one("floor_say", FloorMessage.serializer(), "room" to key(chat), "body" to body) ?: throw Server.Failure.Broken(200)
     override suspend fun chatWith(person: String) = call("open_chat", "peer" to key(person)).read { it.jsonPrimitive.content }
     override suspend fun group(title: String, people: List<String>) =
         ask("rest/v1/rpc/open_group", JsonObject(row("title" to title) + ("people" to JsonArray(people.map { JsonPrimitive(key(it)) })))).read { it.jsonPrimitive.content }
     override suspend fun take(person: String, outOf: String) = write("live_room_members?room_id=eq.${key(outOf)}&user_id=eq.${key(person)}", method = "DELETE")
+
+    override suspend fun picture(address: String) = ours(address)?.let { Server.picture(it) }
 
     // Asking
 

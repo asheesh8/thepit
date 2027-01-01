@@ -1,6 +1,7 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -11,11 +12,15 @@ import com.asheesh8.tradejournal.rules.LimitRule
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Plan
 import com.asheesh8.tradejournal.rules.PropAccount
+import com.asheesh8.tradejournal.rules.answers
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.plan
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
 private enum class Part { firm, plan, called, start, maxLoss, rule, balance, highest }
 
@@ -37,7 +42,7 @@ fun AddAccountView() {
     val back = if (at.path.size > 1) ({ at = at.copy(path = at.path.dropLast(1), digits = "") }) else null
     val cancel = { pit.show(Tab.accounts) }
 
-    @Composable fun ask(phrases: List<Phrase>, largest: Int, tray: @Composable () -> Unit) = Asking("New account", phrases, largest, cancel, back, tray)
+    @Composable fun ask(phrases: List<Phrase>, largest: Int, tray: @Composable () -> Unit) = Asking("New account", phrases, largest, cancel, back, answers = tray)
 
     @Composable fun number(words: String, question: String, suggest: Int? = null, says: String = "", above: Int? = null, done: (Int) -> Unit) {
         val typed = at.digits.toIntOrNull()

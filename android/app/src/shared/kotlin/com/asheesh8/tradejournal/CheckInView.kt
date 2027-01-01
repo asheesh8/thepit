@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Account
@@ -25,6 +27,7 @@ import com.asheesh8.tradejournal.rules.Body
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.HabitAnswer
+import com.asheesh8.tradejournal.rules.Hold
 import com.asheesh8.tradejournal.rules.Level
 import com.asheesh8.tradejournal.rules.Mood
 import com.asheesh8.tradejournal.rules.Promise
@@ -33,9 +36,12 @@ import com.asheesh8.tradejournal.rules.Setup
 import com.asheesh8.tradejournal.rules.Sleep
 import com.asheesh8.tradejournal.rules.Step
 import com.asheesh8.tradejournal.rules.Stop
+import com.asheesh8.tradejournal.rules.answer
+import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.sentence
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
 @Serializable
 private data class Checking(
@@ -119,6 +125,7 @@ fun CheckInView(note: String?) {
             return@Column
         }
         TopBar(checkIn.day.name) { Small("Skip for now", onClick = pit::leaveCheckIn) }
+        Ticks(checkIn.steps.indexOf(step) + 1, checkIn.steps.size)
         val reply = checkIn.needsReply(step)
         val largest = when (step) {
             Step.sleep -> 124; Step.mood -> 90; Step.push -> if (reply) 56 else 76; Step.argument -> if (reply) 45 else 62
@@ -159,7 +166,7 @@ fun CheckInView(note: String?) {
                     Level.entries.chunked(2).forEach { pair ->
                         Row(Modifier.fillMaxWidth()) { pair.forEachIndexed { i, option -> Answer(option.label, 27, 56, Modifier.weight(if (i == 0) 1.15f else 1f)) { answer { it.copy(level = option) } } } }
                     }
-                    Rule(Modifier.padding(top = 8.dp))
+                    Gap(8)
                     Choice("Entry off the ${checkIn.entryMinutes}-minute") { at = at.copy(choosingEntry = true) }
                 }
                 Step.promise -> Tray("What will you do?" + last(previous?.promise != null, "first")) {

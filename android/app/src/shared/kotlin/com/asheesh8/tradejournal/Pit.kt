@@ -4,22 +4,39 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.asheesh8.tradejournal.rules.Account
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.DayState
+import com.asheesh8.tradejournal.rules.Journal
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.MoneyKind
 import com.asheesh8.tradejournal.rules.Server
+import com.asheesh8.tradejournal.rules.Session
 import com.asheesh8.tradejournal.rules.Store
 import com.asheesh8.tradejournal.rules.Sync
+import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.json
+import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.plan
+import com.asheesh8.tradejournal.rules.session
+import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
-enum class Tab(val title: String) { today("Today"), log("Log"), accounts("Accounts"), review("Review") }
+/** The tabs, in order. This is the only list of them. */
+enum class Tab(val title: String, /** Needs ThePit's server. */ val shared: Boolean = false) { today("Today"), journal("Journal"), accounts("Accounts"), floor("Floor", true), chats("Chats", true) }
 
 enum class Kind(val label: String) { lost("lost money"), made("made money"), even("broke even") }
+
+/** What the list of trades is narrowed to. Null is everything. */
+@Serializable
+data class Sift(val plan: Boolean? = null, val session: Session? = null, val account: String? = null) {
+    val isOn get() = this != Sift()
+    fun takes(trade: Trade) = (plan == null || trade.inPlan == plan) && (session == null || trade.session == session) && (account == null || trade.account == account)
+}
 
 @Serializable
 sealed interface Page {
@@ -34,9 +51,15 @@ sealed interface Page {
     @Serializable data object AddAccount : Page
     @Serializable data class Balance(val id: String) : Page
     @Serializable data class Rules(val id: String) : Page
-    @Serializable data object MoneyList : Page
     @Serializable data class Entry(val kind: MoneyKind) : Page
+    /** The check-in signed for a day. */
+    @Serializable data class Signed(val day: TradingDay) : Page
+    @Serializable data object News : Page
+    @Serializable data object Me : Page
     @Serializable data object Settings : Page
+    /** One week in limits kept. The latest one when it isn't said. */
+    @Serializable data class TheWeek(val week: TradingDay? = null) : Page
+    @Serializable data object WhatTheySay : Page
     @Serializable data object HabitChoice : Page
     @Serializable data object Learn : Page
     @Serializable data object About : Page
@@ -56,7 +79,7 @@ object Home {
 }
 
 /** Where the trader is, and what the app knows. One per app. */
-class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val scope: CoroutineScope) {
+class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, val floor: Floor, private val scope: CoroutineScope) {
     /** Goes up with every change to what is kept, so the screens draw again. */
     private var changes by mutableStateOf(0)
     val store: Store get() { changes; return kept }
@@ -66,10 +89,34 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     fun work(job: suspend () -> Unit) { scope.launch { job() } }
 
     var tab by mutableStateOf(Tab.today)
-    var page by mutableStateOf<Page>(Page.Tabs)
+    /** Which part of Journal is open: trades or days. */
+    var days by mutableStateOf(false)
+    /** Which part of Accounts is open: the accounts, or fees and payouts. */
+    var money by mutableStateOf(false)
+    private var now by mutableStateOf<Page>(Page.Tabs)
+    /** The pages under this one, oldest first. Back goes to the last of them. */
+    private var under by mutableStateOf(emptyList<Page>())
+    var page: Page
+        get() = now
+        set(value) { now = value; if (value == Page.Tabs) under = emptyList() }
+    /** Opens a page to read, on top of this one. */
+    fun open(page: Page) { under = under + now; now = page }
+    fun back() { now = under.lastOrNull() ?: Page.Tabs; under = under.dropLast(1) }
+    /** What the page behind this one is called. */
+    val behind: String get() = when (val page = under.lastOrNull() ?: Page.Tabs) {
+        is Page.Day -> page.day.name
+        is Page.OneTrade -> "Trade"
+        is Page.OneAccount -> ledger.account(page.id)?.name ?: "Account"
+        is Page.TheWeek -> "The week"
+        Page.Me -> "My page"
+        Page.Settings -> "Settings"
+        else -> tab.title
+    }
+    /** Which trades Journal shows. */
+    var sift by mutableStateOf(Sift())
     var day by mutableStateOf(TradingDay.at())
         private set
-    /** The earlier week being read in Review. */
+    /** A day of the earlier month being read in Journal. */
     var earlier by mutableStateOf<TradingDay?>(null)
 
     init {
@@ -104,7 +151,7 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         show(Tab.today)
     }
 
-    fun show(tab: Tab) { this.tab = tab; page = Page.Tabs; earlier = null }
+    fun show(tab: Tab) { this.tab = tab; page = Page.Tabs; earlier = null; floor.path.clear() }
 
     /** They chose to stop for the day. */
     fun stop() = ledger.stop(day)
@@ -115,15 +162,15 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     val unclosed: TradingDay?
         get() = listOf(day.previous, day).lastOrNull { ledger.closing(it) == null && (checkIn(it) != null || ledger.trades(it).isNotEmpty()) }
 
-    fun erase() { ledger.erase(); store.erase(); show(Tab.today) }
+    fun erase() { ledger.erase(); store.erase(); floor.erase(); show(Tab.today) }
 
     // Android may close an app in the background. This brings the trader back to the page they were on.
 
-    @Serializable private data class Place(val tab: Tab, val page: Page, val day: TradingDay, val earlier: TradingDay?)
-    val place: String get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier))
+    @Serializable private data class Place(val tab: Tab, val page: Page, val day: TradingDay, val earlier: TradingDay?, val days: Boolean = false, val money: Boolean = false, val under: List<Page> = emptyList(), val sift: Sift = Sift())
+    val place: String get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier, days, money, under, sift))
     fun restore(place: String) {
         val was = try { json.decodeFromString(Place.serializer(), place) } catch (_: IllegalArgumentException) { return }
-        if (was.day == day) { tab = was.tab; page = was.page; earlier = was.earlier }
+        if (was.day == day) { tab = was.tab; page = was.page; earlier = was.earlier; days = was.days; money = was.money; under = was.under; sift = was.sift }
     }
 
 }

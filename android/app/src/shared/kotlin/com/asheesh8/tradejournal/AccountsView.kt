@@ -1,16 +1,13 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,11 +16,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.LimitRule
-import com.asheesh8.tradejournal.rules.Phrase
+import com.asheesh8.tradejournal.rules.MoneyKind
 import com.asheesh8.tradejournal.rules.PropAccount
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.app
@@ -31,103 +29,129 @@ import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
+import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.session
+import com.asheesh8.tradejournal.rules.signedDollars
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
 
-/** A red line grows under each account as its room runs out. */
+/** What is left on each account before it fails. */
 @Composable
 fun AccountsView() {
     val pit = LocalPit.current
+    if (pit.money) return MoneyView()
     val accounts = pit.ledger.book.accounts
-    Screen({ TopBar("Accounts") { Small("Fees and payouts") { pit.page = Page.MoneyList } } }, {
-        Shout("Add an account", if (accounts.isEmpty()) 44 else 28) { pit.page = Page.AddAccount }
-        Rule()
-    }) {
-        if (accounts.isEmpty()) Scrolling(22) {
-            Words(listOf(app("I haven’t"), mine("added an account"), app("yet.")), 72)
-            Words(listOf(app("Add one and I’ll say how many dollars are left before it fails.")), 26)
-        } else BoxWithConstraints(Modifier.fillMaxSize()) {
-            val each = maxOf(176.dp, maxHeight / accounts.size)
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                for (account in accounts) Tap({ pit.page = Page.OneAccount(account.id) }, Modifier.fillMaxWidth(), says = "${account.name}, ${account.headline(pit.day)} ${account.line(pit.day)}") {
-                    Band(account, pit.day, Modifier.heightIn(min = each))
+    Screen({ TitleBar("Accounts"); AccountParts() }, { Go("Add an account") { pit.page = Page.AddAccount } }) {
+        Ground {
+            if (accounts.isEmpty()) Block {
+                Ink(LocalSurface.current.soft) { Column(Modifier.padding(14.dp).clearAndSetSemantics {}) { Short("Topstep 50K", 17); Gap(10); OneLine("$2,000", 46.dp.fixed, weight = Medium, tracking = -0.05f) } }
+                Hair()
+                Words(listOf(mine("No account yet."), app("Add one and I’ll say how many dollars are left before it fails.")), 18, Modifier.padding(14.dp))
+            }
+            for (account in accounts) {
+                val open = { pit.open(Page.OneAccount(account.id)) }
+                Block {
+                    Tap(open, Modifier.fillMaxWidth(), says = "${account.name}, ${account.headline(pit.day)} ${account.line(pit.day)}") {
+                        Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+                            Ends { Box(Modifier.weight(1f)) { Short(account.name, 17, weight = Bold) }; Chevron() }
+                            if (account.room(pit.day) == null && !account.failed) Typed(account.line(pit.day), 18, Modifier.padding(top = 6.dp)) else {
+                                Big(account.headline(pit.day), account.line(pit.day), 62)
+                                Scale(account, full = false, Modifier.padding(top = 16.dp))
+                            }
+                        }
+                    }
+                    if (account.rule == LimitRule.unknown) Foot("Add its rules") { pit.page = Page.Rules(account.id) }
                 }
             }
         }
     }
 }
 
-/** How much room is gone. Null for an account nobody can work out, which says so instead. */
-private fun PropAccount.gone(day: TradingDay) = if (room(day) == null && !failed) null else used(day).toFloat()
+@Composable
+fun AccountParts() { val pit = LocalPit.current; Segments(listOf("My accounts", "Fees and payouts"), if (pit.money) 1 else 0) { pit.money = it == 1 } }
 
-private fun PropAccount.headline(day: TradingDay) = if (failed) "Failed" else room(day)?.dollars ?: "No idea"
+private fun PropAccount.headline(day: TradingDay) = if (failed) "Failed" else room(day)?.dollars ?: ""
 
 private fun PropAccount.line(day: TradingDay): String {
     val limit = limit
     return when {
-        limit == null && failed -> "Nothing left, by the number I typed. I don’t know its rules."
-        limit == null -> if (room(day) == null) "Tell me how its limit moves and I’ll work it out." else "left, the way I typed it. I don’t know its rules."
-        failed -> "It reached ${limit.balance}."
-        rule == LimitRule.highestBalance && !isLocked -> "left at most. It fails at ${limit.balance} or higher."
-        else -> "left. It fails at ${limit.balance}."
+        limit == null && failed -> "nothing left, by the number I typed"
+        limit == null -> if (room(day) == null) "I can’t say what’s left until I know how its limit moves." else "left, the way I typed it"
+        failed -> "it reached ${limit.balance}"
+        rule == LimitRule.highestBalance && !isLocked -> "left at most before it fails"
+        else -> "left before it fails"
+    }
+}
+
+/** The number, and what it is a number of beside it, or under it when there is no room. */
+@Composable
+private fun Big(number: String, words: String, size: Int) {
+    if (stacked || size > 80) { Huge(number, size, Modifier.padding(top = 12.dp), LocalWidth.current - 4.dp); Label(words, if (size > 80) 20 else 17, Modifier.padding(top = 12.dp), Regular) }
+    else Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.alignByBaseline()) { OneLine(number, size.dp.fixed, tracking = -0.055f) }
+        Box(Modifier.weight(1f).alignByBaseline()) { Short(words, 17, weight = Regular) }
     }
 }
 
 @Composable
-private fun RoomBar(account: PropAccount, day: TradingDay, modifier: Modifier) { account.gone(day)?.let { Filling(LocalSurface.current.line, modifier) { it } } }
-
-@Composable
-private fun Band(account: PropAccount, day: TradingDay, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
-    Rule()
-    Column(Modifier.page().padding(top = 12.dp, bottom = 18.dp)) {
-        Short(account.name, 20)
-        Huge(account.headline(day), 88, Modifier.padding(top = 10.dp))
-        Label(account.line(day), 18, Modifier.padding(top = 14.dp))
-        RoomBar(account, day, Modifier.padding(top = 16.dp))
-    }
+private fun Scale(account: PropAccount, full: Boolean, modifier: Modifier = Modifier) {
+    val fails = account.limit ?: return
+    if (!account.failed) AccountScale(fails, account.balance, account.mark, account.target?.let { account.start + it }?.takeIf { it > account.balance }, full, modifier)
 }
 
 @Composable
 fun AccountView(id: String) {
     val pit = LocalPit.current
     val account = pit.ledger.account(id)
-    if (account == null) { LaunchedEffect(Unit) { pit.show(Tab.accounts) }; return }
-    LocalPlatform.current.Back(true) { pit.show(Tab.accounts) }
+    if (account == null) { LaunchedEffect(Unit) { pit.back() }; return }
     val room = account.room(pit.day)
     val unknown = account.rule == LimitRule.unknown
-    Screen({}, {
-        Main(if (unknown) "Tell me its rules" else "Update the balance", Modifier.padding(bottom = 4.dp)) { pit.page = if (unknown) Page.Rules(id) else Page.Balance(id) }
+    val rules = { pit.page = Page.Rules(id) }
+    var more by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    Screen({
+        Behind({ more = !more; removing = false })
+        LocalPlatform.current.Back(more || removing) { more = false; removing = false }
+        Heading(account.name)
+    }, {
+        if (removing) Sure("Remove ${account.name}?", "Its trades stay in the journal.", { removing = false }) {
+            pit.ledger.change { book -> book.copy(accounts = book.accounts.filter { it.id != id }) }
+            pit.back()
+        }
+        else if (more) Options("Change its rules" to rules, "Remove this account" to { more = false; removing = true }, close = { more = false })
+        else { Button(if (unknown) "Add its rules" else "Update the balance") { pit.page = if (unknown) Page.Rules(id) else Page.Balance(id) }; Gap(4) }
     }) {
-        Column(Modifier.fillMaxSize()) {
-            TopBar("Accounts", { pit.show(Tab.accounts) }) { Small("Change rules") { pit.page = Page.Rules(id) } }
-            Scrolling(14) {
-                Words(listOf(app(if (account.failed || room == null) account.name else "${account.name} has")), 38)
-                Huge(account.headline(pit.day), modifier = Modifier.padding(vertical = 4.dp))
-                if (room != null && !account.failed) Words(listOf(app(if (account.rule == LimitRule.highestBalance && !account.isLocked) "left at most." else "left before it fails.")), 38)
-                RoomBar(account, pit.day, Modifier.padding(top = 4.dp, end = 4.dp))
-                Gap(0)
-                Words(explain(account), 25)
-                val more = account.toTarget
-                if (more != null && !unknown && !account.failed) Words(if (more == 0) listOf(app("It’s at"), mine("the target.")) else listOf(app("I need"), mine(more.dollars), app("more to pass.")), 25)
-                account.dailyLoss?.let { Words(listOf(app("The firm stops me at"), mine(it.dollars), app("lost in one day.")), 25) }
-                account.rulesChecked?.let { Label("Rules read on the firm’s site on $it.", 15) }
+        Ground {
+            Block {
+                Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)) {
+                    if (room == null && !account.failed) Typed("I can’t say what’s left until I know how its limit moves. The firm’s dashboard shows it as maximum loss limit or trailing drawdown.", 18)
+                    else { Big(account.headline(pit.day), account.line(pit.day), 104); Scale(account, full = true, Modifier.padding(top = 20.dp)) }
+                }
+                if (!unknown) Facts(*listOfNotNull(
+                    Fact("Balance", account.balance.balance), if (room != null && account.maxLoss > room) Fact("Room gone", (account.maxLoss - room).dollars) else null,
+                    account.toTarget?.takeIf { !account.failed }?.let { Fact("To pass", if (it == 0) "Done" else it.dollars) },
+                ).toTypedArray())
+            }
+            val trades = pit.ledger.book.trades.count { it.account == id }
+            val paid = pit.ledger.book.money.filter { it.account == account.name }
+            Block {
+                if (!unknown) Told("How the limit moves", moves(account), first = true, weight = Medium, open = rules)
+                Detail("Rules", if (unknown) "not known yet" else account.rulesChecked?.let { "read on $it" } ?: "typed by me", first = unknown, open = rules)
+                account.dailyLoss?.let { Detail("The firm stops my day at", it.dollars, open = rules) }
+                Detail("Trades on it", "$trades", open = if (trades == 0) null else ({ pit.sift = Sift(account = id); pit.days = false; pit.show(Tab.journal) }))
+                if (paid.isNotEmpty()) Detail("Fees and payouts", paid.sumOf { if (it.kind == MoneyKind.fee) -it.amount else it.amount }.signedDollars) { pit.money = true; pit.show(Tab.accounts) }
             }
         }
     }
 }
 
-private fun explain(account: PropAccount): List<Phrase> {
-    val limit = account.limit ?: return listOf(app("I don’t know how its limit moves, so I won’t guess. The firm’s dashboard shows it as maximum loss limit or trailing drawdown."))
-    return buildList {
-        addAll(listOf(app("It’s at"), mine(account.balance.balance), app("and fails at"), mine("${limit.balance}.")))
-        if (account.isLocked) { add(app("That line has")); add(mine("stopped moving.")); return@buildList }
-        add(app("That line"))
-        if (!account.rule.follows) { add(mine("never moves.")); return@buildList }
-        val lock = account.lock
-        add(mine("${account.rule.label},"))
-        add(app(account.mark.balance + if (lock == null) "." else ","))
-        if (lock != null) { add(app("and stops rising at")); add(mine("${lock.balance}.")) }
-        if (account.rule == LimitRule.highestBalance) add(app("Open profit counts, so check it after a big winner."))
-    }
+private fun moves(account: PropAccount): String {
+    val limit = account.limit ?: return ""
+    if (account.isLocked) return "It has stopped moving, at ${limit.balance}."
+    if (!account.rule.follows) return "It never moves. It stays at ${limit.balance}."
+    val lock = account.lock?.let { ", and stops rising at ${it.balance}" } ?: ""
+    return if (account.rule == LimitRule.highestBalance) "It follows the highest it’s been, ${account.mark.balance}$lock. Open profit counts, so check it after a big winner."
+    else "It follows my highest close, ${account.mark.balance}$lock."
 }
 
 /** What the firm shows right now, or where it closed. */
@@ -158,7 +182,7 @@ private enum class Field { called, rule, maxLoss, limit, balance, highest, lock,
 
 @Serializable
 private data class Changing(
-    val editing: Field? = null, val digits: String = "", val name: String = "", val removing: Boolean = false,
+    val editing: Field? = null, val digits: String = "", val name: String = "",
     /** An account known only by its room, while its rules are being told. Nothing is kept until they add up. */
     val draft: PropAccount? = null, val left: Int? = null,
 )
@@ -219,28 +243,23 @@ fun RulesView(id: String) {
 
     when (val field = at.editing) {
         null -> {
-            LocalPlatform.current.Back(true) { if (at.removing) at = Changing() else pit.page = Page.OneAccount(id) }
-            Screen({ TopBar(account.name) { Small("Done") { pit.page = Page.OneAccount(id) } } }, {
-                if (at.removing) Sure("Remove ${account.name}?", "Its trades stay in the log.", cancel) {
-                    pit.ledger.change { book -> book.copy(accounts = book.accounts.filter { it.id != id }) }
-                    pit.show(Tab.accounts)
-                } else Plain("Remove this account") { at = Changing(removing = true) }
-                Rule()
-            }) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).page().padding(bottom = 20.dp)) {
-                    Setting("Name", account.name) { at = Changing(Field.called, name = account.name) }
-                    Setting("The limit", account.rule.label) { open(Field.rule) }
-                    if (account.rule != LimitRule.unknown) {
-                        Setting("Most it can lose", account.maxLoss.dollars) { open(Field.maxLoss) }
-                        Setting("It fails at", account.limit?.balance ?: "") { open(Field.limit) }
-                        if (account.rule.follows) {
-                            Setting(if (account.rule == LimitRule.highestClose) "Highest close" else "Highest balance", account.mark.balance) { open(Field.highest) }
-                            Setting("The limit stops at", account.lock?.balance ?: "never") { open(Field.lock) }
+            LocalPlatform.current.Back(true) { pit.page = Page.OneAccount(id) }
+            Screen({ BackBar(account.name, { pit.page = Page.OneAccount(id) }); Heading("Its rules") }) {
+                Ground {
+                    Block {
+                        Setting("Name", account.name, first = true) { at = Changing(Field.called, name = account.name) }
+                        Setting("The limit", account.rule.label) { open(Field.rule) }
+                        if (account.rule != LimitRule.unknown) {
+                            Setting("Most it can lose", account.maxLoss.dollars) { open(Field.maxLoss) }
+                            Setting("It fails at", account.limit?.balance ?: "") { open(Field.limit) }
+                            if (account.rule.follows) {
+                                Setting(if (account.rule == LimitRule.highestClose) "Highest close" else "Highest balance", account.mark.balance) { open(Field.highest) }
+                                Setting("The limit stops at", account.lock?.balance ?: "never") { open(Field.lock) }
+                            }
                         }
+                        Setting("Profit target", account.target?.dollars ?: "none") { open(Field.target) }
+                        Setting("Firm’s daily limit", account.dailyLoss?.dollars ?: "none") { open(Field.daily) }
                     }
-                    Setting("Profit target", account.target?.dollars ?: "none") { open(Field.target) }
-                    Setting("Firm’s daily limit", account.dailyLoss?.dollars ?: "none") { open(Field.daily) }
-                    Rule()
                 }
             }
         }
@@ -282,15 +301,7 @@ fun RulesView(id: String) {
 
 /** One line of a list that can be changed. */
 @Composable
-private fun Setting(label: String, value: String, onClick: () -> Unit) = Tap(onClick, Modifier.fillMaxWidth(), says = "$label, $value") {
-    Column {
-        Rule()
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Label(label, 17)
-            BasicText(value, Modifier.weight(1f), style(23.dp.fixed, Bold, -0.02f).copy(textAlign = TextAlign.End), maxLines = 2)
-        }
-    }
-}
+private fun Setting(label: String, value: String, first: Boolean = false, onClick: () -> Unit) = Detail(label, value, first, open = onClick)
 
 @Composable
 fun RuleQuestion(name: String, maxLoss: Int, cancel: () -> Unit, back: (() -> Unit)? = null, choose: (LimitRule) -> Unit) = Asking(

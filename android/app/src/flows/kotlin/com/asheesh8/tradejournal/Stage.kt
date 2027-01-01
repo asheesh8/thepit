@@ -1,13 +1,16 @@
 package com.asheesh8.tradejournal
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.key
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onFirst
@@ -17,8 +20,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Density
+import com.asheesh8.tradejournal.rules.plan
+import com.asheesh8.tradejournal.rules.said
+import com.asheesh8.tradejournal.rules.sentence
+import com.asheesh8.tradejournal.rules.wait
+import kotlinx.coroutines.launch
 
 private val SemanticsNodeInteraction.exists get() = try { fetchSemanticsNode(); true } catch (_: AssertionError) { false } catch (_: IllegalStateException) { false }
 
@@ -61,6 +68,13 @@ abstract class Stage(private val nodes: SemanticsNodeInteractionsProvider) {
     }
     fun tap(label: String) = press(button(label) { it == label }, label)
     fun tapStarting(start: String) = press(button(start) { it.startsWith(start) }, "$start…")
+    /** Any button that says this somewhere. */
+    fun open(text: String) = press(button(text) { text in it }, "…$text…")
+    /** The way back at the top of a page. */
+    fun goBack() = press(nodes.onNode(hasTestTag("back")), "Back")
+    fun part(name: String) = press(nodes.onNode(hasTestTag("part $name")), "part $name")
+    /** A list keeps a few old rows to use again, which aren't placed anywhere. */
+    fun gone(text: String) = wait("Still on screen: $text") { !nodes.onAllNodes(SemanticsMatcher(text) { text in words(it) && it.layoutInfo.isPlaced }).onFirst().exists }
     fun tab(name: String) = press(nodes.onNode(hasTestTag("tab $name")), "tab $name")
     fun tapTag(tag: String) = press(nodes.onNode(hasTestTag(tag)), tag)
     fun type(digits: String) { for (digit in digits) tapTag("key $digit") }
@@ -85,7 +99,7 @@ abstract class Stage(private val nodes: SemanticsNodeInteractionsProvider) {
     val sentence: String get() { val at = nodes.onNode(hasTestTag("sentence")); wait("No sentence") { at.exists }; return words(at.fetchSemanticsNode()) }
     /** Taps the sentence this far along its first line. */
     fun tapSentence(along: Float) = touch(nodes.onNode(hasTestTag("sentence"))) { width -> Offset(width * along, 26 * density.density) }
-    fun up() = nodes.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
+    open fun up() { nodes.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performTouchInput { swipeUp() } }
 
     /** Holds the button for this long. [during] runs just before letting go. */
     fun hold(millis: Long = 1500, during: () -> Unit = {}) {
