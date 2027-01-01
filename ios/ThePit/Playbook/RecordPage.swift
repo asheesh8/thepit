@@ -84,12 +84,12 @@ struct RecordPage: View {
 
     /// The Journal's trade row, with the day on it, because these are from many days.
     private func row(_ trade: Trade) -> some View {
-        let reason = trade.inPlan ? "In my plan" : (trade.tag?.label ?? "not in my plan").capitalizedFirst
+        let fault = (trade.tag?.label ?? "not in my plan").capitalizedFirst
         return Button { pit.page = .trade(trade.id) } label: {
             ResultRow(
                 market: trade.market,
                 name: trade.name,
-                note: "\(reason), \(trade.day.short)",
+                note: trade.inPlan ? trade.day.short : "\(fault), \(trade.day.short)",
                 warns: !trade.inPlan,
                 result: trade.result.signedDollars
             )
