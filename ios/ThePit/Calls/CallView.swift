@@ -266,9 +266,9 @@ private struct Talking: View {
     private var panel: some View {
         VStack(spacing: 12) {
             HStack(spacing: 1) {
-                SwitchButton(label: "Mute", isOn: call.muted) { calls.mute(!call.muted) }
-                SwitchButton(label: "Speaker", isOn: call.loud) { calls.loud(!call.loud) }
-                SwitchButton(label: "Camera", isOn: call.camera) { Task { await calls.camera(!call.camera) } }
+                SwitchButton(label: "Mute", symbol: .mute, isOn: call.muted) { calls.mute(!call.muted) }
+                SwitchButton(label: "Speaker", symbol: .speaker, isOn: call.loud) { calls.loud(!call.loud) }
+                SwitchButton(label: "Camera", symbol: .camera, isOn: call.camera) { Task { await calls.camera(!call.camera) } }
             }
             .padding(1)
             .background(Color.panelLine)
@@ -282,20 +282,25 @@ private struct Talking: View {
 /// One thing I can turn on or off. Dark means on.
 private struct SwitchButton: View {
     let label: String
+    let symbol: Symbol
     let isOn: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(label)
-                .font(.pitButton(17))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: 58)
-                .foregroundStyle(isOn ? Color.onInk : .ink)
-                .background(isOn ? Color.on : .card)
-                .contentShape(Rectangle())
+            VStack(spacing: 4) {
+                SymbolPicture(symbol: symbol, size: 20)
+                    .frame(height: 26)
+                Text(label)
+                    .font(.pitButton(15))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 66)
+            .foregroundStyle(isOn ? Color.onInk : .ink)
+            .background(isOn ? Color.on : .card)
+            .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
         .accessibilityValue(isOn ? "on" : "off")

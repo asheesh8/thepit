@@ -25,17 +25,6 @@ final class CallScreenTests: XCTestCase {
         button.tap()
     }
 
-    /// The keyboard may still be moving after the field before, and a tap can get lost.
-    private func fill(_ field: XCUIElement, _ text: String) {
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
-        for _ in 0..<4 {
-            field.tap()
-            Thread.sleep(forTimeInterval: 0.7)
-            if field.value(forKey: "hasKeyboardFocus") as? Bool == true { break }
-        }
-        field.typeText(text)
-    }
-
     func testCallingFromAChat() {
         launch()
         tap("tab Chats")
@@ -96,19 +85,31 @@ final class CallScreenTests: XCTestCase {
         XCTAssertFalse(app.buttons["Their screen"].frame.intersects(find("$300").frame), "The picture covers what I can still lose")
     }
 
-    func testNotices() {
-        launch("-server")
-        tap("Settings"); tap("What can interrupt me"); says("Close the day"); shot("01n-interrupt")
+    func testWhatCanInterruptMeWithoutAnAccount() {
+        launch()
+        tap("Settings")
+        tap("What can interrupt me")
+        says("Close the day")
+        XCTAssertFalse(app.buttons["Calls"].exists, "Nobody can call without an account")
+        shot("01n-interrupt")
         tap("Back to Settings")
-        app.buttons.matching(NSPredicate(format: "label CONTAINS 'ThePit account'")).firstMatch.tap()
-        fill(app.textFields["Email or username"], "asia_high")
-        fill(app.secureTextFields["Password"], "correct")
-        tap("Sign in"); says("Signed in as")
-        tap("Back to Settings"); tap("Back to Today"); shot("04n-bell")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Notices'")).firstMatch.tap()
-        says("You waited for the sweep"); shot("02n-notices")
-        tap("What can interrupt me"); says("Direct messages"); shot("03n-interrupt")
-        tap("Calls"); XCTAssertEqual(app.buttons["Calls"].firstMatch.value as? String, "off")
-        tap("Back to Notices"); says("You waited for the sweep")
+        tap("Back to Today")
+    }
+
+    func testNotices() {
+        launch("-server", "-in")
+        let bell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Notices'")).firstMatch
+        XCTAssertTrue(bell.waitForExistence(timeout: 8))
+        shot("04n-bell")
+        bell.tap()
+        says("You waited for the sweep")
+        shot("02n-notices")
+        tap("What can interrupt me")
+        says("Direct messages")
+        shot("03n-interrupt")
+        tap("Calls")
+        XCTAssertEqual(app.buttons["Calls"].firstMatch.value as? String, "off")
+        tap("Back to Notices")
+        says("You waited for the sweep")
     }
 }

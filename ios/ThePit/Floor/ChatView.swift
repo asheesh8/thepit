@@ -136,7 +136,7 @@ struct ChatView: View {
                 Spacer(minLength: 12)
                 if let chat, pit.calls.canCall {
                     Button { call(chat) } label: {
-                        Image(systemName: "phone").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                        SymbolPicture(symbol: .call).frame(width: 44, height: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(Pressed()).accessibilityLabel("Call \(chat.name)").modifier(Settles(by: 0))
                 }

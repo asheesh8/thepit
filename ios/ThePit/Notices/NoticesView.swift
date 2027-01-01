@@ -8,7 +8,7 @@ struct NoticesBell: View {
         if pit.sync.isOn {
             let new = !pit.notices.new().isEmpty
             Button { pit.page = .notices } label: {
-                Image(systemName: "bell").font(.system(size: 21, weight: .semibold))
+                SymbolPicture(symbol: .notices, size: 21)
                     .overlay(alignment: .topTrailing) { if new { Color.mark.frame(width: 9, height: 9).offset(x: 4, y: -3) } }
             }
             .buttonStyle(Reach(.center))
