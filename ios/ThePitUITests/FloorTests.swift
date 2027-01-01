@@ -70,7 +70,7 @@ final class FloorTests: XCTestCase {
         tap("Reply"); write("See you at the open.", in: "What do you want to say?"); app.buttons.matching(NSPredicate(format: "label == 'Reply'")).allElementsBoundByIndex.last!.tap()
         says("See you at the open."); shot("76f-replied")
         back(); says("4 replies"); shot("77f-back")
-        tap("Props 4"); says("Props 5")
+        tap("Props, 4"); says("Props, 5, given"); shot("77g-props")
     }
 
     func testPosting() {

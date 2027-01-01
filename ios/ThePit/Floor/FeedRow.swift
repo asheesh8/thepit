@@ -88,15 +88,15 @@ struct FloorRow: View {
     private var ending: some View {
         HStack(spacing: 0) {
             if opens {
-                FootButton(label: repliesLabel, action: open)
+                FootButton(symbol: .reply, words: count(item.replies), spoken: spokenReplies, action: open)
                 footDivider
             } else if let callOut {
-                FootButton(label: "Call it out", action: callOut)
+                FootButton(words: "Call it out", spoken: "Call it out", action: callOut)
                 footDivider
             }
             FillButton(
-                label: item.props == 0 ? "Props" : "Props \(item.props)",
-                on: item.mine, paper: .card, size: 16, height: 54, wide: true, edge: false
+                label: count(item.props), symbol: .props, spoken: spokenProps,
+                on: item.mine, paper: .card, size: 16, height: 54, wide: true, selected: false, edge: false
             ) { pit.floor.props(item.ref) }
         }
         .padding(.trailing, 1).padding(.bottom, 1)
@@ -106,29 +106,40 @@ struct FloorRow: View {
         Color.line.frame(width: 1, height: 46).accessibilityHidden(true)
     }
 
-    private var repliesLabel: String {
+    /// A zero beside every quiet post would only be noise.
+    private func count(_ number: Int) -> String { number == 0 ? "" : "\(number)" }
+
+    private var spokenReplies: String {
         switch item.replies {
         case 0: "Reply"
-        case 1: "1 reply"
-        default: "\(item.replies) replies"
+        case 1: "Reply, 1 reply"
+        default: "Reply, \(item.replies) replies"
         }
+    }
+
+    private var spokenProps: String {
+        let counted = item.props == 0 ? "Props" : "Props, \(item.props)"
+        return item.mine ? counted + ", given" : counted
     }
 }
 
 /// A plain button in the foot of a post, beside Props.
 private struct FootButton: View {
-    let label: String
+    var symbol: Symbol?
+    let words: String
+    let spoken: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(label)
-                .font(.pitButton(16)).lineLimit(1).minimumScaleFactor(0.7)
-                .contentTransition(.numericText())
+            SymbolAndWords(symbol: symbol, words: words)
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -149,6 +160,7 @@ private struct TradeRow: View {
         VStack(spacing: 0) {
             Hair()
             layout {
+                if let market = item.symbol, !market.isEmpty { MarketTile(market: market) }
                 trade.frame(maxWidth: .infinity, alignment: .leading)
                 if let result { Text(result).font(.pitButton(20)).tracking(-0.3).monospacedDigit() }
             }
