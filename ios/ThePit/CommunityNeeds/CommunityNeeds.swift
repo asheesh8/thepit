@@ -128,14 +128,14 @@ extension Pit {
     @MainActor func openCommunityNeeds() {
         floor.communityNeeds.openedFromTab = tab
         floor.communityNeeds.openedFromPath = floor.path
-        floor.path = []
-        floor.open(.communityNeeds)
         if floor.home?.isOpen == true {
+            floor.path = []
             page = .communityNeeds
         } else {
             // Signing in happens on the Floor's own tab. Community Needs is there right after it.
             show(.floor)
         }
+        floor.open(.communityNeeds)
     }
 
     @MainActor func closeCommunityNeeds() {

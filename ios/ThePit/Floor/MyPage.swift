@@ -2,11 +2,14 @@ import PhotosUI
 import SwiftUI
 
 /// The trader's own page: how often they stuck to the plan, and the way to everything else of theirs.
+/// Signed out there is no profile, only the way to sign in and what is kept on this iPhone.
 struct MyPage: View {
     @Environment(Pit.self) private var pit
     @Environment(\.leave) private var leave
     @Environment(\.stop) private var stop
     @State private var person: FloorPerson?
+
+    private var isSignedIn: Bool { pit.floor.home?.isOpen == true }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,10 +17,17 @@ struct MyPage: View {
                 Button("Settings") { pit.page = .settings }.buttonStyle(Reach(.trailing))
             }
             .modifier(Settles(by: 0))
-            Hair().modifier(Settles(by: 0))
+            Group {
+                if isSignedIn { Hair() } else { PageTitle(text: "My page") }
+            }
+            .modifier(Settles(by: 0))
             ScrollView {
                 VStack(spacing: 12) {
-                    if let me = pit.floor.me {
+                    if !isSignedIn {
+                        // Without a server there is nothing to sign in to.
+                        if pit.sync.server != nil { Block { AccountRow() } }
+                        Block { WhyAndBadgesRows() }
+                    } else if let me = pit.floor.me {
                         Block {
                             Button { pit.floor.open(.editMe) } label: {
                                 Face(name: me.name, photo: me.photo, about: followersLine, opens: true)
@@ -39,7 +49,18 @@ struct MyPage: View {
             .modifier(Grounded())
             FloorTray(room: TrayRoom.tabsAlone) {}
         }
-        .task(id: pit.floor.path.last?.page) { if pit.floor.path.last?.page == .me { await load() } }
+        .task(id: Visit(isOnTop: pit.floor.path.last?.page == .me, isSignedIn: isSignedIn)) {
+            guard pit.floor.path.last?.page == .me, pit.floor.home != nil else { return }
+            // Opened from another tab, the Floor may not know yet who is signed in.
+            await pit.floor.enter()
+            await load()
+        }
+    }
+
+    /// What makes the page ask the server again: coming back to it, and signing in or out.
+    private struct Visit: Equatable {
+        let isOnTop: Bool
+        let isSignedIn: Bool
     }
 
     private var followersLine: String {

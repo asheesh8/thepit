@@ -113,6 +113,36 @@ final class FloorTests: XCTestCase {
         tap("Unblock"); says("I haven’t blocked anyone."); back(); back(); back(); says("shared trades stuck to the plan")
     }
 
+    /// My page opens over any tab and goes back to it.
+    func testMyPageOverToday() {
+        launch("-my-page")
+        says("shared trades stuck to the plan")
+        XCTAssertTrue(app.buttons["tab Today"].isSelected, "It stays on the tab it was opened from")
+        tap("My posts")
+        says("Waited for the London high")
+        back()
+        open("Badges")
+        tap("Back to My page")
+        tap("Settings")
+        tap("Back to My page")
+        shot("86k-me-over-today")
+        tap("Back to Today")
+        gone("stuck to the plan")
+    }
+
+    func testMyPageSignedOut() {
+        app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed", "-server", "-my-page"]
+        app.launch()
+        says("My ThePit account")
+        says("Why I trade")
+        says("Badges")
+        shot("86l-me-signed-out")
+        open("My ThePit account")
+        tap("Back to My page")
+        tap("Back to Today")
+        gone("My ThePit account")
+    }
+
     /// A strategy opened from someone's page goes back there, not to the list under Journal.
     func testStrategiesOnAPage() {
         launch("-server", "-in")

@@ -48,10 +48,10 @@ struct PersonStrategiesPage: View {
 
 // MARK: Getting back
 
-/// Somebody's strategy opens from the list under Journal, and from their page on the Floor or in Chats.
+/// Somebody's strategy opens from the list under Journal, and from their page.
 /// It goes back to where it was opened.
 extension Pit {
-    private var cameFromPersonsPage: Bool { tab == .floor || tab == .chats }
+    private var cameFromPersonsPage: Bool { !floor.path.isEmpty }
 
     var othersStrategyWayBackName: String { cameFromPersonsPage ? "Strategies" : "Shared by others" }
 
