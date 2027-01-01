@@ -144,19 +144,18 @@ private struct RulesPage: View {
 private struct FeedPage: View {
     @Environment(Pit.self) private var pit
     @Namespace private var line
-    /// Reading, further down: "Say something" is folded into a small button, so there is more room to read.
+    /// Reading, further down: the words and the panel behind "Say something" go, so there is more room to read.
     @State private var folded = false
 
     var body: some View {
         let floor = pit.floor, chats = floor.scope == .chats
         VStack(spacing: 0) {
-            HStack {
-                Button(floor.home?.isPretend == true ? "Made-up people" : floor.me?.name ?? "Me") { floor.open(.me) }
-                    .lineLimit(1).buttonStyle(Reach()).accessibilityLabel("My page")
-                Spacer()
-                Button("Find someone") { floor.open(.people) }.buttonStyle(Reach())
+            TitleBar(title: "Floor", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
+                Button { floor.open(.people) } label: { Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .buttonStyle(Pressed()).accessibilityLabel("Find someone")
+                Button { floor.open(.me) } label: { Photo(name: floor.me?.name ?? "", address: floor.me?.photo, size: 36).frame(width: 44, height: 44, alignment: .trailing).contentShape(Rectangle()) }
+                    .buttonStyle(Pressed()).accessibilityLabel("My page")
             }
-            .font(.pitLabel(15)).foregroundStyle(Color.soft).padding(.horizontal, 24)
             scopes
             Hair()
             // The feed goes on behind the panel and never changes its own size, so no post moves when the panel does.
@@ -168,22 +167,9 @@ private struct FeedPage: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
-                VStack(alignment: .trailing, spacing: 0) {
-                    if folded {
-                        Button { floor.open(.write) } label: {
-                            Image(systemName: "plus").font(.system(size: 24, weight: .bold)).frame(width: 54, height: 54).foregroundStyle(Color.card).background(Color.ink)
-                        }
-                        .buttonStyle(Pressed()).accessibilityLabel("Say something").padding(.trailing, 12).padding(.bottom, 12).transition(.turn)
-                    }
-                    FloorTray(snug: folded) {
-                        if !folded {
-                            VStack(spacing: 0) {
-                                Shout(label: chats ? "New chat" : "Say something", size: 28) { floor.open(chats ? .newChat : .write) }
-                                Color.panelLine.frame(height: 1)
-                            }
-                            .transition(.turn)
-                        }
-                    }
+                FloorTray(snug: folded, room: 6) {
+                    FoldingAction(label: chats ? "New chat" : "Say something", folded: folded) { floor.open(chats ? .newChat : .write) }
+                    Color.panelLine.frame(height: 1).opacity(folded ? 0 : 1)
                 }
             }
         }
@@ -197,7 +183,7 @@ private struct FeedPage: View {
             ForEach(Floor.Scope.allCases, id: \.self) { scope in
                 let here = floor.scope == scope
                 Button { withAnimation(.settle) { floor.scope = scope } } label: {
-                    Text(scope.rawValue).font(here ? .pitBold(24) : .custom(PitFont.regular, fixedSize: 24)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(scope.rawValue).font(here ? .pitBold(21) : .custom(PitFont.regular, fixedSize: 21)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7)
                         .overlay(alignment: .bottom) { if here { Color.mark.frame(height: 3).offset(y: 3).matchedGeometryEffect(id: "line", in: line) } }
                         .overlay(alignment: .topTrailing) {
                             if scope == .chats, !here, floor.chats?.contains(where: floor.isNew) == true { Color.mark.frame(width: 8, height: 8).offset(x: 10, y: 3).accessibilityHidden(true) }
@@ -211,6 +197,35 @@ private struct FeedPage: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 24).padding(.bottom, 4)
+    }
+}
+
+/// The shared bottom action, drawn so that it can fold: the words and the panel go, and the square stays exactly where it is.
+private struct FoldingAction: View {
+    let label: String
+    let folded: Bool
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: action) {
+                Text(label).font(.pitBold(27)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.6)
+                    .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(Pressed())
+            .opacity(folded ? 0 : 1).allowsHitTesting(!folded)
+            .animation(.easeOut(duration: folded ? 0.12 : 0.25), value: folded)
+            // The square says the same, and it is always there.
+            .accessibilityHidden(true)
+            Button(action: action) {
+                Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.buttonInk)
+                    .frame(width: 36, height: 36).background(Color.button)
+                    // Keeps it apart from a dark picture or a filled button that scrolls under it.
+                    .padding(3).background(Color.ground.opacity(folded ? 1 : 0)).padding(-3)
+                    .frame(width: 56, height: 56, alignment: .trailing).contentShape(Rectangle())
+            }
+            .buttonStyle(Pressed()).accessibilityLabel(label).accessibilityIdentifier(folded ? "folded" : "unfolded")
+        }
     }
 }
 
@@ -273,7 +288,7 @@ private struct NobodyYet: View {
             if let people {
                 VStack(alignment: .leading, spacing: 14) {
                     Words(some ? [.app("Nobody I follow has"), .mine("said anything"), .app("yet.")] : [.app("I don’t follow"), .mine("anyone"), .app("yet.")], size: 40)
-                    if people.contains(where: \.following) { FillButton(label: "See what they’ve said", on: false) { Task { await floor.load(.following) } }.transition(.opacity) }
+                    if people.contains(where: \.following) { FillButton(label: "See what they’ve said", on: false) { Task { await look() } }.transition(.opacity) }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10).padding(.bottom, 20)
                 ForEach(people) { person in
@@ -292,6 +307,13 @@ private struct NobodyYet: View {
                 withAnimation(.settle) { people = Array(all.filter { !$0.following }.prefix(6)) }
             }
         }
+    }
+
+    /// With something to read, the feed takes this page's place. Without, it says so, and the others are still here to follow.
+    private func look() async {
+        await pit.floor.load(.following)
+        guard pit.floor.lists[.following]?.isEmpty == true else { return }
+        withAnimation(.settle) { some = true; people?.removeAll(where: \.following) }
     }
 }
 

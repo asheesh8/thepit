@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One day: what they said on white, what they did on red.
+/// One day: what they said on the page, what they did on the panel.
 struct DayView: View {
     let day: TradingDay
     @Environment(Pit.self) private var pit
@@ -15,17 +15,17 @@ struct DayView: View {
                     VStack(spacing: 0) {
                         half("What I said", said)
                         half("What I did", did)
-                            .foregroundStyle(.white)
-                            // Red carries on below the last word, however short the day was.
-                            .background(alignment: .top) { Color.pit.frame(height: 3000) }
+                            .foregroundStyle(Color.panelInk)
+                            // The panel carries on below the last word, however short the day was.
+                            .background(alignment: .top) { Color.panel.frame(height: 3000) }
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
             .fitted(to: screen.size)
         }
-        .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .background(Color.paper.ignoresSafeArea())
     }
 
     private func half(_ title: String, _ phrases: [Phrase]) -> some View {

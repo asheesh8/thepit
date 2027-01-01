@@ -58,16 +58,16 @@ final class ExtrasTests: XCTestCase {
         write("I sleep through it.", in: "I trade London"); shot("65x-because"); tap("Ask for it")
         says("A widget for London open"); says("I asked"); shot("66x-asked")
         open("A widget for London open"); says("I sleep through it."); shot("67x-mine")
-        tap("Take it down"); app.sheets.buttons["Take it down"].firstMatch.tap(); gone("I asked")
-        open("Bring trades in"); says("Typing twelve trades"); shot("68x-need"); tap("Report"); says("wrote something that’s"); tap("Cancel"); tap("Done")
+        tap("More"); tap("Take it down"); app.sheets.buttons["Take it down"].firstMatch.tap(); gone("I asked")
+        open("Bring trades in"); says("Typing twelve trades"); shot("68x-need"); tap("More"); tap("Report"); says("wrote something that’s"); tap("Cancel"); tap("Back to Community Needs")
         tap("Built"); says("9 wanted it"); shot("69x-built"); tap("Not now"); says("Copy trades")
-        tap("Done"); says("Learn to journal")
+        tap("Back to Settings"); says("Learn to journal")
     }
 
     func testTheOwnerDecides() {
         needs("-owner")
-        open("A widget with"); tap("Change its status"); shot("70x-status"); app.sheets.buttons["Being built"].firstMatch.tap()
-        says("Being built"); shot("71x-owner"); tap("Done")
+        open("A widget with"); tap("More"); tap("Change its status"); shot("70x-status"); app.sheets.buttons["Being built"].firstMatch.tap()
+        says("Being built"); shot("71x-owner"); tap("Back to Community Needs")
     }
 
     func testWhyITrade() {
@@ -76,7 +76,7 @@ final class ExtrasTests: XCTestCase {
         app.buttons["Can’t hold? Tap here to sign"].firstMatch.tap(); tap("Start the day")
         tap("tab Review"); tap("Settings"); open("Why I trade"); shot("72x-why-empty")
         write("to be home when my daughter gets out of school", in: "to buy a house"); shot("73x-why-writing"); tap("Keep it")
-        says("Nobody else sees it."); shot("74x-why"); tap("Show it on my page"); says("It’s on my page too."); tap("Done")
+        says("Nobody else sees it."); shot("74x-why"); tap("Show it on my page"); says("It’s on my page too."); tap("Back to Settings")
         tap("tab Floor"); tap("My page"); says("I do this to be home"); says("My badges"); shot("75x-my-page")
         tap("Edit"); shot("76x-edit"); tap("Why I trade"); tap("Change it"); tap("Delete it"); says("My badges"); gone("I do this to be home")
     }
@@ -91,14 +91,14 @@ final class ExtrasTests: XCTestCase {
     func testBadges() {
         launch("-signed")
         tap("tab Review"); tap("Settings"); open("My badges"); says("Only I see them."); shot("79x-badges", after: 1.5)
-        app.swipeUp(); shot("80x-badges-rest"); app.swipeUp(); shot("81x-badges-end"); tap("Done"); says("Learn to journal")
+        app.swipeUp(); shot("80x-badges-rest"); app.swipeUp(); shot("81x-badges-end"); tap("Back to Settings"); says("Learn to journal")
     }
 
     func testWhatShapedSomeone() {
         launch("-signed")
         tap("tab Floor"); tap("Find someone"); open("lena_es"); says("does this to be home"); shot("82x-person")
         open("What shaped lena_es"); says("Trading in the Zone"); shot("83x-shelf")
-        tap("Report Trading in the Zone"); says("wrote something that’s"); tap("Cancel"); tap("Done"); tap("Done"); tap("Done")
+        tap("Report Trading in the Zone"); says("wrote something that’s"); tap("Cancel"); tap("Back to lena_es"); tap("Done"); tap("Done")
         tap("My page"); tap("Edit"); tap("What shaped me"); says("A video, a book, a teacher."); shot("84x-shelf-empty")
         tap("Add something"); XCTAssertFalse(app.buttons["Next"].firstMatch.isEnabled)
         write("youtube.com/watch?v=abc", in: "youtube.com/…"); shot("85x-link"); tap("Next"); write("Marking up a chart", in: "the mentorship"); tap("Next")
@@ -108,8 +108,8 @@ final class ExtrasTests: XCTestCase {
 
     func testTheLargestText() {
         needs("-why", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"); shot("88x-large-needs")
-        open("See my trades by session"); shot("89x-large-need"); tap("Done"); tap("Done")
-        open("My badges"); shot("90x-large-badges", after: 1.5); tap("Done"); open("Why I trade"); shot("91x-large-why")
+        open("See my trades by session"); shot("89x-large-need"); tap("Back to Community Needs"); tap("Back to Settings")
+        open("My badges"); shot("90x-large-badges", after: 1.5); tap("Back to Settings"); open("Why I trade"); shot("91x-large-why")
     }
 
     /// Apple's own accessibility checker, on the main pages.
@@ -123,8 +123,8 @@ final class ExtrasTests: XCTestCase {
             }
         }
         needs(); try audit("needs")
-        open("Bring trades in"); says("Typing twelve trades"); try audit("need"); tap("Done"); tap("Done")
-        open("My badges"); says("Only I see them."); try audit("badges"); tap("Done")
+        open("Bring trades in"); says("Typing twelve trades"); try audit("need"); tap("Back to Community Needs"); tap("Back to Settings")
+        open("My badges"); says("Only I see them."); try audit("badges"); tap("Back to Settings")
         tap("tab Floor"); tap("Find someone"); open("lena_es"); open("What shaped lena_es"); says("Trading in the Zone"); try audit("shelf")
     }
 }

@@ -114,38 +114,45 @@ struct FloorTop: View {
 /// it apart from a red trade that scrolls up against it.
 struct FloorTray<Content: View>: View {
     var tabs = true
-    /// Nothing but the tabs.
+    /// Only as tall as the tabs, with what it holds left standing where it was.
     var snug = false
+    var room: CGFloat = 16
     @ViewBuilder var content: Content
     @Environment(Pit.self) private var pit
     @Environment(\.here) private var here
     @Environment(\.stop) private var stop
     @Environment(\.pitScale) private var scale
     @State private var top: CGFloat?
+    /// How tall the content is, so the panel can stand below it.
+    @State private var tall: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) { content }.modifier(Comes(here: here))
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
             if tabs { TabWords() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 24)
-        .padding(.top, snug ? 2 : 16)
+        .padding(.top, room)
         .padding(.bottom, scale < 0.9 ? 12 : 4)
         .foregroundStyle(Color.panelInk)
         .background(alignment: .bottom) {
             Color.panel
                 .overlay(alignment: .top) { Color.panelLine.frame(height: 1) }
-                .padding(.top, here ? 0 : inset)
+                .padding(.top, here ? lower : inset)
                 .ignoresSafeArea(edges: .bottom)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { new in
             top = new
-            if here { pit.floor.panel = new }
+            if here { pit.floor.panel = new + lower }
         }
-        .onChange(of: here) { if here, let top { pit.floor.panel = top } }
+        .onChange(of: here) { if here, let top { pit.floor.panel = top + lower } }
+        .onChange(of: snug) { if here, let top { pit.floor.panel = top + lower } }
     }
 
+    /// Nothing in it moves when the panel is only as tall as the tabs: its top comes down behind what it held.
+    private var lower: CGFloat { snug ? tall + room - 2 : 0 }
     /// How far below or above its own top the red starts while the page comes in.
     private var inset: CGFloat { stop?.panel.flatMap { old in top.map { old - $0 } } ?? 0 }
 }

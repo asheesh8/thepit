@@ -107,7 +107,7 @@ import Testing
         try await bo.floor.follow(ann.id, on: true)
         try await bo.floor.follow(ann.id, on: true)
         let seen = try #require(try await bo.floor.person(ann.id))
-        #expect(seen.planned == 2 && seen.judged == 3 && seen.followers == 1 && seen.bio == "NY open only" && seen.markets == ["futures"] && seen.following && !seen.canWrite)
+        #expect(seen.marks == "110" && seen.planned == 2 && seen.judged == 3 && seen.followers == 1 && seen.bio == "NY open only" && seen.markets == ["futures"] && seen.following && !seen.canWrite)
         #expect(try await bo.floor.people(String(ann.id.key.prefix(6)).uppercased(), .all).map(\.id) == [ann.id])
         #expect(try await bo.floor.people("", .mutual).isEmpty)
         try await ann.floor.follow(bo.id, on: true)

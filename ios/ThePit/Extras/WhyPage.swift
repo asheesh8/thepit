@@ -27,7 +27,8 @@ struct WhyPage: View {
                 }
             } else if let why = pit.store.why {
                 Screen {
-                    TopBar(left: "Why I trade") { Button("Done", action: done).buttonStyle(Reach(.trailing)) }
+                    BackBar(to: pit.tab == .floor ? "My page" : "Settings", back: done) { EmptyView() }
+                    TitleBar(title: "Why I trade") { EmptyView() }
                 } content: {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 20) {
@@ -37,9 +38,12 @@ struct WhyPage: View {
                         .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
                     }
                 } panel: {
-                    Main(label: "Change it") { text = why; writing = true }.padding(.bottom, me == nil ? 8 : 0)
-                    if me != nil { Plain(label: shown ? "Take it off my page" : "Show it on my page") { show(shown ? "" : why) }.disabled(working) }
-                    Rule(faint: true)
+                    HStack(spacing: 12) {
+                        PanelButton(label: "Change it") { text = why; writing = true }
+                        if me != nil { PanelButton(label: shown ? "Take it off my page" : "Show it on my page", filled: false) { show(shown ? "" : why) }.disabled(working) }
+                    }
+                    .padding(.bottom, 10)
+                    Color.panelLine.frame(height: 1)
                 }
             }
         }

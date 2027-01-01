@@ -19,23 +19,14 @@ struct PersonExtras: View {
     }
 }
 
-/// A row that opens something, on a page that is otherwise words.
+/// A row that opens something, with its own edge, on a page that is otherwise words.
 private struct BoxRow: View {
     let label: String
     let value: String
     let action: () -> Void
     var body: some View {
-        Button(action: action) {
-            HStack {
-                Text(label).font(.pitButton(17)).multilineTextAlignment(.leading)
-                Spacer(minLength: 12)
-                Text(value).font(.pitLabel(15)).foregroundStyle(Color.soft)
-            }
-            .padding(.horizontal, 14).frame(minHeight: 50).background(Color.card)
-            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).accessibilityHidden(true) }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(Pressed())
+        BlockRow(name: label, value: value, action: action).background(Color.card)
+            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }
 
@@ -68,7 +59,7 @@ struct ShelfPage: View {
     var body: some View {
         let links = pit.floor.extras.pages[id]?.links, mine = id == pit.floor.me?.id
         VStack(spacing: 0) {
-            FloorTop()
+            BackBar(to: mine ? "My page" : name, back: leave) { EmptyView() }.modifier(Settles(by: 0))
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Words(headline(mine, empty: links?.isEmpty ?? false), size: 40).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
@@ -84,9 +75,9 @@ struct ShelfPage: View {
             .modifier(Settles())
             FloorTray {
                 if mine {
-                    Shout(label: "Add something", size: 28) { pit.floor.open(.addLink) }
+                    BottomAction(label: "Add something") { pit.floor.open(.addLink) }
                 }
-                Rule(faint: true)
+                Color.panelLine.frame(height: 1)
             }
         }
         .task(id: pit.floor.path.last?.page) { if pit.floor.path.last?.page == .shelf(id, name: name) { await pit.floor.attempt { try await pit.floor.extras.loadPage(of: id) } } }
@@ -98,7 +89,7 @@ struct ShelfPage: View {
     }
 
     private func row(_ link: ShelfLink, _ mine: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Block {
             HStack {
                 Text(link.category.tag).accessibilityHidden(true)
                 Spacer(minLength: 12)
@@ -116,10 +107,6 @@ struct ShelfPage: View {
             .buttonStyle(Pressed())
             .accessibilityLabel("\(link.title). \(link.category.tag) on \(link.place)").accessibilityAddTraits(.isLink).accessibilityHint("Opens outside the app")
         }
-        .foregroundStyle(Color.ink)
-        .background(Color.card)
-        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
-        .padding(.horizontal, 12)
     }
 
     private func remove(_ link: ShelfLink) {

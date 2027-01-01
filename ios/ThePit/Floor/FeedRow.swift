@@ -1,15 +1,5 @@
 import SwiftUI
 
-extension Color {
-    /// What the blocks stand on, a shade off the page so their edges show.
-    static let ground = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.09, green: 0.094, blue: 0.102, alpha: 1) : UIColor(red: 0.914, green: 0.918, blue: 0.918, alpha: 1) })
-}
-
-/// A thin line between parts.
-struct Hair: View {
-    var body: some View { Color.line.frame(height: 1).accessibilityHidden(true) }
-}
-
 /// One post, as a square block. Every one has the same parts in the same order: who and when, the picture, what the
 /// trade was, the words, then replies and props.
 struct FloorRow: View {
@@ -24,8 +14,8 @@ struct FloorRow: View {
     private var key: AnyHashable { AnyHashable(item.ref) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button { pit.floor.open(.person(item.by)) } label: { Byline(name: item.name, photo: item.photo, note: kind, at: item.at).padding(.horizontal, 14).padding(.vertical, 11) }
+        Block(marked: item.inPlan == false) {
+            Button { pit.floor.open(.person(item.by)) } label: { Byline(name: item.name, photo: item.photo, note: kind, at: item.at, marks: item.marks).padding(.horizontal, 14).padding(.vertical, 11) }
                 .buttonStyle(Pressed()).disabled(still)
             if opens {
                 Button(action: open) { middle }.buttonStyle(Pressed()).accessibilityLabel(spoken).accessibilityHint("Opens it")
@@ -34,11 +24,6 @@ struct FloorRow: View {
             }
             if !still { Hair(); ending }
         }
-        .foregroundStyle(Color.ink)
-        .background(Color.card)
-        .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
-        .modifier(Marked(on: item.inPlan == false))
-        .padding(.horizontal, 12)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
         .opacity(opens && pit.floor.isLifted(key) ? 0 : 1)
     }
@@ -93,6 +78,7 @@ struct FloorRow: View {
 private struct Facts: View {
     let item: FloorItem
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.pitScale) private var scale
 
     var body: some View {
         let result = item.result.map { $0 == 0 ? "Even" : ($0 < 0 ? "−" : "+") + abs($0).dollars } ?? "Not said"
@@ -102,9 +88,9 @@ private struct Facts: View {
                 VStack(spacing: 0) { cell("Result", result); Hair(); cell("Trade", item.what ?? "Not said"); Hair(); plan }
             } else {
                 HStack(spacing: 0) {
-                    cell("Result", result).frame(width: 104)
+                    cell("Result", result).frame(width: scale < 0.9 ? 92 : 104)
                     between
-                    cell("Trade", item.what ?? "Not said").frame(width: 126)
+                    cell("Trade", item.what ?? "Not said").frame(width: scale < 0.9 ? 116 : 126)
                     between
                     plan
                 }
@@ -122,7 +108,7 @@ private struct Facts: View {
     private func cell(_ name: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(name).font(.pitLabel(13)).foregroundStyle(Color.soft)
-            Text(value).font(.pitButton(20)).tracking(-0.3).lineLimit(1).minimumScaleFactor(0.6)
+            Text(value).font(.pitButton(scale < 0.9 ? 18 : 20)).tracking(-0.3).lineLimit(1).minimumScaleFactor(0.6)
         }
         .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -136,6 +122,7 @@ struct Byline: View {
     var note: String?
     let at: Date
     var size: CGFloat = 40
+    var marks: String?
     var body: some View {
         HStack(spacing: 10) {
             Photo(name: name, address: photo, size: size)
@@ -144,10 +131,39 @@ struct Byline: View {
                 if let note { Text(note).font(.pitLabel(14)).foregroundStyle(Color.soft).lineLimit(1) }
             }
             Spacer(minLength: 8)
-            Text(at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft).frame(maxHeight: note == nil ? nil : .infinity, alignment: .top)
+            VStack(alignment: .trailing, spacing: 7) {
+                Text(at.onTheFloor).font(.pitLabel(14)).foregroundStyle(Color.soft)
+                if let marks { PlanMarks(marks: marks) }
+            }
+            .frame(maxHeight: note == nil ? nil : .infinity, alignment: .top)
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: size).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// One small mark for each of someone's newest shared trades, the newest at the right: tall is in the plan, short and
+/// red is not. Only what they shared, and only as many as there are.
+struct PlanMarks: View {
+    let marks: String
+    var tall: CGFloat = 12
+
+    var body: some View {
+        if !marks.isEmpty {
+            HStack(alignment: .bottom, spacing: 2.5) {
+                ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
+                    (mark == "1" ? Color.ink : .mark).frame(width: 4.5, height: mark == "1" ? tall : 6)
+                }
+            }
+            .frame(height: tall, alignment: .bottom)
+            .accessibilityElement()
+            .accessibilityLabel(spoken)
+        }
+    }
+
+    private var spoken: String {
+        let kept = marks.filter { $0 == "1" }.count
+        return marks.count == 1 ? "Their last shared trade was \(kept == 1 ? "in" : "not in") the plan" : "In the plan on \(kept) of their last \(marks.count) shared trades"
     }
 }

@@ -10,15 +10,15 @@ struct BadgesPage: View {
         let badges = Badge.all(pit.ledger.book), earned = badges.filter(\.isEarned).sorted { $0.earned! > $1.earned! }
         let all = earned + badges.filter { !$0.isEarned }, across = textSize.isAccessibilitySize ? 1 : 2
         Screen {
-            TopBar(left: "My badges") { Button("Done") { pit.page = pit.tab == .floor ? .tabs : .settings }.buttonStyle(Reach(.trailing)) }
+            BackBar(to: pit.tab == .floor ? "My page" : "Settings") { pit.page = pit.tab == .floor ? .tabs : .settings } trailing: { EmptyView() }
+            TitleBar(title: "Badges") { EmptyView() }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Words(earned.isEmpty ? [.app("The first badge is"), .mine("one closed day.")] : [.app("I’ve earned"), .mine("\(earned.count) of \(badges.count)"), .app("badges.")], size: 40)
-                        Words([.app("They’re for keeping my word, never for profit. Only I see them.")], size: 19)
-                    }
-                    .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
+                    Text("\(earned.isEmpty ? "The first one is one closed day." : "\(earned.count) of \(badges.count) earned.") They’re for keeping my word, never for profit. Only I see them.")
+                        .font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 24).padding(.bottom, 14)
+                    Hair()
                     Grid(horizontalSpacing: 12, verticalSpacing: 12) {
                         ForEach(Array(stride(from: 0, to: all.count, by: across)), id: \.self) { i in
                             GridRow { ForEach(all[i..<min(i + across, all.count)]) { BadgeTile(badge: $0, here: here) } }

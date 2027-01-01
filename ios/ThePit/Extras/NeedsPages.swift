@@ -8,12 +8,13 @@ struct NeedsPage: View {
     var body: some View {
         let extras = pit.floor.extras, needs = extras.needs?.filter { extras.shelf.holds($0.status) }
         VStack(spacing: 0) {
-            TopBar(left: "Community Needs") { Button("Done") { pit.show(.review); pit.page = .settings; pit.floor.path = [] }.buttonStyle(Reach(.trailing)) }.foregroundStyle(Color.soft).modifier(Settles(by: 0))
+            BackBar(to: "Settings", back: close) { EmptyView() }.modifier(Settles(by: 0))
+            TitleBar(title: "Community Needs") { EmptyView() }.modifier(Settles(by: 0))
             HStack(spacing: 22) {
                 ForEach(Need.Shelf.allCases, id: \.self) { shelf in
                     let here = extras.shelf == shelf
                     Button { withAnimation(.settle) { extras.shelf = shelf } } label: {
-                        Text(shelf.rawValue).font(here ? .pitBold(24) : .custom(PitFont.regular, fixedSize: 24)).tracking(-0.5).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(shelf.rawValue).font(here ? .pitBold(20) : .custom(PitFont.regular, fixedSize: 20)).tracking(-0.3).lineLimit(1).minimumScaleFactor(0.7)
                             .overlay(alignment: .bottom) { if here { Color.mark.frame(height: 3).offset(y: 3).matchedGeometryEffect(id: "line", in: line) } }
                             .frame(minHeight: 44).contentShape(Rectangle())
                     }
@@ -34,14 +35,15 @@ struct NeedsPage: View {
             .background(Color.ground)
             .modifier(Settles())
             FloorTray {
-                Shout(label: "Ask for something", size: 28) { pit.floor.open(.askNeed) }
-                Rule(faint: true)
+                BottomAction(label: "Ask for something") { pit.floor.open(.askNeed) }
+                Color.panelLine.frame(height: 1)
             }
         }
         .task(id: pit.floor.path.last?.page) { if pit.floor.path.last?.page == .needs { await load() } }
     }
 
     private func load() async { await pit.floor.attempt { try await pit.floor.extras.loadNeeds() } }
+    private func close() { pit.show(.review); pit.page = .settings; pit.floor.path = [] }
 
     private func empty(_ shelf: Need.Shelf) -> [Phrase] {
         switch shelf {
@@ -65,7 +67,7 @@ private struct NeedRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        Block { HStack(spacing: 0) {
             VoteBox(need: need)
             Color.line.frame(width: 1).accessibilityHidden(true)
             Button { pit.floor.open(.need(need.id)) } label: {
@@ -80,8 +82,7 @@ private struct NeedRow: View {
             }
             .buttonStyle(Pressed()).accessibilityHint("Opens it")
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .modifier(Block())
+        .fixedSize(horizontal: false, vertical: true) }
     }
 }
 
@@ -91,7 +92,7 @@ private struct NeedCard: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        Block {
             Button { pit.floor.open(.person(need.by)) } label: { Byline(name: need.name.isEmpty ? "Someone" : need.name, note: "Asked for this", at: need.at).padding(.horizontal, 14).padding(.vertical, 11) }
                 .buttonStyle(Pressed()).accessibilityHint("Opens their page")
             VStack(alignment: .leading, spacing: 10) {
@@ -102,16 +103,6 @@ private struct NeedCard: View {
             Hair()
             StatusWord(status: need.status).padding(.horizontal, 14).frame(minHeight: 46)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(Block())
-    }
-}
-
-private struct Block: ViewModifier {
-    func body(content: Content) -> some View {
-        content.foregroundStyle(Color.ink).background(Color.card)
-            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
-            .padding(.horizontal, 12)
     }
 }
 
@@ -195,7 +186,15 @@ struct NeedPage: View {
     var body: some View {
         let extras = pit.floor.extras, need = extras.need(id), mine = need?.by == pit.floor.me?.id
         VStack(spacing: 0) {
-            FloorTop()
+            BackBar(to: "Community Needs", back: leave) {
+                if let need {
+                    MoreMenu {
+                        if extras.owner { Button("Change its status") { choosing = true } }
+                        if mine || extras.owner { Button("Take it down", role: .destructive) { removing = true } } else { Button("Report") { pit.floor.open(.report(Reported(.need, id, by: need.by, name: need.name))) } }
+                    }
+                }
+            }
+            .modifier(Settles(by: 0))
             Hair().modifier(Settles(by: 0))
             ScrollView {
                 if let need {
@@ -208,13 +207,8 @@ struct NeedPage: View {
             .modifier(Settles())
             FloorTray {
                 if let need {
-                    WantButton(need: need)
-                    HStack {
-                        if extras.owner { Plain(label: "Change its status") { choosing = true } }
-                        Spacer(minLength: 12)
-                        if mine || extras.owner { Plain(label: "Take it down") { removing = true } } else { Plain(label: "Report") { pit.floor.open(.report(Reported(.need, id, by: need.by, name: need.name))) } }
-                    }
-                    Rule(faint: true)
+                    WantButton(need: need).padding(.bottom, 10)
+                    Color.panelLine.frame(height: 1)
                 }
             }
         }

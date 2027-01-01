@@ -24,12 +24,17 @@ struct SentenceLayout {
 
     static func lineHeight(_ size: CGFloat) -> CGFloat { size * (size >= 76 ? 0.95 : size >= 50 ? 0.99 : 1.03) }
 
+    /// A sentence that grows word by word only ever takes these sizes. Most answers then add words without
+    /// moving the ones already there, instead of making everything a little smaller every time.
+    static let steps: [CGFloat] = [124, 96, 76, 60, 50, 42, 36, 30, 24]
+
     /// With a `floor`, the sentence stays at least that large and may be taller than the space.
-    init(_ phrases: [Phrase], in area: CGSize, largest: CGFloat, floor: CGFloat = SentenceLayout.smallest) {
+    init(_ phrases: [Phrase], in area: CGSize, largest: CGFloat, floor: CGFloat = SentenceLayout.smallest, steady: Bool = false) {
+        let largest = steady ? Self.steps.first { $0 <= largest } ?? Self.smallest : largest
         var size = largest
         var result = Self.place(phrases, width: area.width, size: size)
         while size > Self.smallest, result.tooWide || (size > floor && result.height > area.height) {
-            size -= 1
+            size = steady ? Self.steps.first { $0 < size } ?? Self.smallest : size - 1
             result = Self.place(phrases, width: area.width, size: size)
         }
         self.size = size
@@ -80,6 +85,8 @@ struct SentenceView: View {
     var scrolls = false
     /// This sentence is the page's own, so its words move when it changes.
     var moves = false
+    /// One that is still being written, or is read right after.
+    var steady = true
     var change: ((CheckIn.Step) -> Void)?
 
     @Environment(\.dynamicTypeSize) private var textSize
@@ -89,7 +96,7 @@ struct SentenceView: View {
     var body: some View {
         GeometryReader { area in
             let floor = scrolls && textSize.isAccessibilitySize ? min(36, largest) : SentenceLayout.smallest
-            let layout = SentenceLayout(phrases, in: area.size, largest: largest, floor: floor)
+            let layout = SentenceLayout(phrases, in: area.size, largest: largest, floor: floor, steady: steady)
             let over = layout.height > area.size.height
             let line = SentenceLayout.lineHeight(layout.size)
             let tail = layout.size * 0.1
@@ -160,7 +167,7 @@ struct SentenceView: View {
     }
 
     private func blank(_ word: SentenceLayout.Word, _ size: CGFloat) -> some View {
-        Rectangle()
+        (moves && motion?.moving == true ? Color.clear : .mark)
             .frame(width: word.width, height: 4)
             .offset(x: word.x, y: blankTop(word, size))
     }
