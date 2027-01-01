@@ -130,8 +130,11 @@ struct ReviewView: View {
     @ViewBuilder private var patterns: some View {
         let days = Pattern.days(pit.store.signed, pit.ledger.book.closings).count
         let found = Pattern.find(pit.store.signed, pit.ledger.book.closings)
+        // Straight after the week's own last line, a second line would only double it.
+        let follows = habit != nil || !mistakes.isEmpty || Pattern.streak(pit.store.signed, pit.ledger.book.closings, today: pit.day) > 1
+            || pit.earlier != nil || pit.ledger.book.closings.contains { $0.day < week[0] }
         VStack(alignment: .leading, spacing: 16) {
-            Rule()
+            if follows { Rule() }
             Text("What my check-ins say").font(.pitLabel(16)).accessibilityAddTraits(.isHeader)
             if days < Pattern.checkInsNeeded {
                 Words([.app("Not enough yet. I start comparing after"), .mine("\(Pattern.checkInsNeeded) closed days."), .app("I have"), .mine("\(days).")], size: 27)
