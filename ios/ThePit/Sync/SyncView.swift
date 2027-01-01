@@ -13,12 +13,12 @@ struct SyncView: View {
     var body: some View {
         let sync = pit.sync
         switch way {
-        case .signIn: SignInView { way = nil }
-        case .signUp: SignUpView { way = nil }
+        case .signIn: SignInView { go(nil) }
+        case .signUp: SignUpView { go(nil) }
         case .delete:
             HoldPage(left: "\(name) account", phrases: [.app("Delete"), .mine("my \(name) account"), .app("and everything in it on the website: my trades, posts and pictures. What’s on this iPhone stays here.")],
-                     label: "Hold to delete", cancel: { way = nil }) {
-                work("Couldn’t reach \(name). My account is still there.") { let gone = await sync.deleteAccount(); way = nil; return gone }
+                     label: "Hold to delete", cancel: { go(nil) }) {
+                work("Couldn’t reach \(name). My account is still there.") { let gone = await sync.deleteAccount(); go(nil); return gone }
             }
             .disabled(working)
         case nil:
@@ -44,9 +44,9 @@ struct SyncView: View {
                         Plain(label: "Sign out") { work(nil) { await sync.signOut(); return true } }
                     }
                 } else {
-                    Main(label: "Sign in") { way = .signIn }.padding(.vertical, 8)
+                    Main(label: "Sign in") { go(.signIn) }.padding(.vertical, 8)
                     // This iPhone already holds someone's journal when they are only signed out.
-                    if sync.known == nil { Plain(label: "Make an account") { way = .signUp } }
+                    if sync.known == nil { Plain(label: "Make an account") { go(.signUp) } }
                 }
                 Rule(faint: true)
             }
@@ -65,7 +65,7 @@ struct SyncView: View {
             Words([.app("Trades I wrote on the website are in my log too. They don’t count toward my stop.")], size: 25)
         }
         Rule()
-        Plain(label: "Delete my account") { way = .delete }
+        Plain(label: "Delete my account") { go(.delete) }
     }
 
     @ViewBuilder private func off(_ sync: Sync) -> some View {
@@ -90,6 +90,12 @@ struct SyncView: View {
         var time = Date.FormatStyle(date: .omitted, time: .shortened)
         if !Calendar.current.isDate(at, inSameDayAs: Clock.now) { time = Date.FormatStyle(date: .abbreviated, time: .shortened) }
         return who + [.app("Last sent"), .mine(at.formatted(time) + ".")]
+    }
+
+    /// Another page takes this one's place.
+    private func go(_ next: Way?) {
+        pit.motion.cross()
+        way = next
     }
 
     private func work(_ failed: String?, _ job: @escaping () async -> Bool) {
