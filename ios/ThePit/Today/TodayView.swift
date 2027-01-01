@@ -190,7 +190,7 @@ struct HoldView: View {
     }
 }
 
-/// A limit was reached, and the page says so in red until the next session. Choosing to stop is said in plain ink.
+/// A limit was reached, or I chose to stop. Stopping went right, so it is said in ink. Only going past it is red.
 struct StoppedView: View {
     let why: DayState.Why
     let state: DayState
@@ -211,7 +211,7 @@ struct StoppedView: View {
     private var panel: some View { Main(label: "Close the day") { pit.page = .close(pit.day) }.padding(.bottom, 6) }
 
     @ViewBuilder private var content: some View {
-        Words([.mine(why == .account ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today.")], size: why == .account ? 64 : 88).foregroundStyle(why.isRed ? Color.mark : .ink).padding(.top, 6)
+        Words([.mine(why == .account ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today.")], size: why == .account ? 64 : 88).foregroundStyle(why == .account ? Color.mark : .ink).padding(.top, 6)
         Words(reason, size: 32)
     }
 
@@ -226,11 +226,11 @@ struct StoppedView: View {
         case .loss where state.net > state.low:
             return [.app("I said I’d stop at"), .mine(stop + "."), .app("I was down"), .mine(abs(state.low).dollars + ","), .app("and winning some back doesn’t reopen the day.")]
         case .loss, .trades: return [.app("I said I’d stop at"), .mine(stop + ".")] + result + missing
-        case .reopened: return [.app("I closed the day, then"), .mine("traded again.")] + result
+        case .reopened: return [.app("I closed the day, then"), .past("traded again.")] + result
         case .noTrade: return [.app("I said I"), .mine("wouldn’t trade today.")] + result
         case .account: return [.app("If the firm shows something else, fix the balance in Accounts.")]
         case .chose: return [.app("I chose to stop.")] + result
-        case .again: return [.app("I chose to stop, then"), .mine("traded again.")] + result
+        case .again: return [.app("I chose to stop, then"), .past("traded again.")] + result
         case .promised: return [.app("I signed this: if I lose two in a row, I"), .mine("stop for the day.")] + result
         }
     }

@@ -193,7 +193,7 @@ final class ScreensTests: XCTestCase {
         tab("Accounts"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lucid")).firstMatch.tap()
         tap("Tell me its rules"); tap("The limit, I don’t know"); tap("never moves"); type("1000"); tap("Keep it"); tap("Cancel")
         says("I don’t know"); tap("The limit, I don’t know"); tap("never moves"); type("1000"); tap("Keep it")
-        type("24000"); tap("Keep it"); type("24600"); tap("Keep it"); tap("Done"); says("$600")
+        type("24000"); tap("Keep it"); type("24600"); tap("Keep it"); tap("Back to Account"); says("$600")
     }
 
     /// The walk goes by the clock, so closing the app or locking the phone doesn't stop it.
@@ -216,11 +216,11 @@ final class ScreensTests: XCTestCase {
         tap("Update the balance"); type("50050"); shot("72-balance"); tap("It closed there")
         says("$550"); tab("Today"); says("$150 more than my log shows"); shot("71b-typed-drop")
         tab("Accounts"); app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Topstep")).firstMatch.tap()
-        tap("Change rules"); shot("73-rules"); tap("Done"); tap("Accounts")
+        tap("How its limit moves"); shot("73-rules"); tap("Back to Account"); tap("Back to Accounts")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Lucid")).firstMatch.tap()
-        shot("74-unknown"); tap("Accounts")
+        shot("74-unknown"); tap("Back to Accounts")
         tap("Fees and payouts"); shot("75-money"); tap("I paid a fee"); type("49"); tap("$49"); shot("76-fee-for"); tap("something else")
-        says("$309"); tap("Accounts")
+        says("$309"); tap("Back to Accounts")
         tap("Add an account"); shot("77-add-firm"); tap("Topstep"); shot("78-add-plan"); tap("50K Express Funded")
         shot("79-add-balance"); tap("It’s new, $0"); says("$2,000"); shot("80-new-funded")
         tab("Accounts"); tap("Add an account"); tap("another firm")

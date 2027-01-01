@@ -9,7 +9,8 @@ struct MoneyView: View {
         let year = pit.day.year
         let items = pit.ledger.book.money.filter { $0.day.year == year }
         Screen {
-            TopBar(left: "\(String(year))") { Button("Accounts") { pit.show(.accounts) }.buttonStyle(Reach(.trailing)) }
+            BackBar(to: "Accounts") { pit.show(.accounts) } trailing: {}
+            PageTitle(text: "Fees and payouts")
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
