@@ -1,70 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { readMusicLink } from '../lib/musicLinks'
 
 const emptyTrack = { title: '', url: '' }
 
-function parseUrl(value = '') {
-  try {
-    return new URL(value)
-  } catch {
-    return null
-  }
-}
-
-function getTrackProvider(url = '') {
-  const parsed = parseUrl(url)
-  if (!parsed) return 'direct'
-  const host = parsed.hostname.replace(/^www\./, '')
-  if (host === 'youtu.be' || host.includes('youtube.com')) return 'youtube'
-  if (host.includes('spotify.com')) return 'spotify'
-  if (host.includes('music.apple.com')) return 'apple'
-  return 'direct'
-}
-
-function inferTrackType(url = '') {
-  const provider = getTrackProvider(url)
-  if (provider !== 'direct') return provider
-  if (url.match(/\.(mp4|webm|mov|m4v)(\?.*)?$/i)) return 'video'
-  return 'audio'
-}
-
-function getYouTubeEmbedUrl(url = '') {
-  const parsed = parseUrl(url)
-  if (!parsed) return ''
-  const host = parsed.hostname.replace(/^www\./, '')
-  const list = parsed.searchParams.get('list')
-  const video = parsed.searchParams.get('v')
-
-  if (list) return `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(list)}`
-  if (host === 'youtu.be') return `https://www.youtube.com/embed/${parsed.pathname.slice(1)}`
-  if (parsed.pathname.startsWith('/embed/')) return url
-  if (video) return `https://www.youtube.com/embed/${encodeURIComponent(video)}`
-  return url
-}
-
-function getSpotifyEmbedUrl(url = '') {
-  const parsed = parseUrl(url)
-  if (!parsed) return ''
-  const parts = parsed.pathname.split('/').filter(Boolean)
-  const [type, id] = parts
-  if (!type || !id) return url
-  return `https://open.spotify.com/embed/${type}/${id}`
-}
-
-function getAppleMusicEmbedUrl(url = '') {
-  const parsed = parseUrl(url)
-  if (!parsed) return ''
-  if (parsed.hostname.startsWith('embed.')) return url
-  return `https://embed.music.apple.com${parsed.pathname}${parsed.search}`
-}
-
-function getEmbedUrl(url = '') {
-  const provider = getTrackProvider(url)
-  if (provider === 'youtube') return getYouTubeEmbedUrl(url)
-  if (provider === 'spotify') return getSpotifyEmbedUrl(url)
-  if (provider === 'apple') return getAppleMusicEmbedUrl(url)
-  return ''
-}
+const inferTrackType = (url) => readMusicLink(url).type
 
 function normalizeQueue(room) {
   const queue = Array.isArray(room.music_queue) ? room.music_queue : []
@@ -86,7 +26,7 @@ export default function MusicDeck({ room, onSaved, embedded = false }) {
   const currentIndex = Math.min(Math.max(room.music_current_index || 0, 0), Math.max(queue.length - 1, 0))
   const current = queue[currentIndex]
   const currentType = current ? inferTrackType(current.url) : 'audio'
-  const currentEmbedUrl = current ? getEmbedUrl(current.url) : ''
+  const currentEmbedUrl = current ? readMusicLink(current.url).embedUrl : ''
   const isEmbeddedProvider = ['youtube', 'spotify', 'apple'].includes(currentType)
   const isSpotify = currentType === 'spotify'
 
