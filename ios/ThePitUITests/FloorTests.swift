@@ -79,7 +79,7 @@ final class FloorTests: XCTestCase {
 
     func testSharingATrade() {
         launch()
-        tap("tab Journal"); tap("Trades"); open("$75"); tap("Share on the Floor")
+        tap("tab Journal"); tap("Trades"); open("$75"); tap("Share it")
         says("Everyone on the Floor will see this"); shot("81f-share"); tap("Share it")
         says("Nobody has said anything yet"); says("I lost $75"); shot("81g-shared")
         tap("Stop sharing"); app.buttons.matching(NSPredicate(format: "label == 'Stop sharing'")).allElementsBoundByIndex.last!.tap()

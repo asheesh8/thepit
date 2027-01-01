@@ -488,27 +488,6 @@ struct SetupTray: View {
     }
 }
 
-/// On a trade's page: which strategy it was, and a way to change that.
-struct StrategyOfTrade: View {
-    let trade: Trade
-    @Environment(Pit.self) private var pit
-
-    var body: some View {
-        let strategy = pit.playbook.strategy(trade.strategy)
-        if !pit.playbook.book.strategies.isEmpty {
-            Button { pit.open(.link(trade.id)) } label: {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(strategy.map { "Setup: \($0.name)" } ?? "Not one of my strategies").multilineTextAlignment(.leading)
-                    Spacer()
-                    Text("Change").underline()
-                }
-                .font(.pitLabel(16)).frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(Pressed())
-        }
-    }
-}
-
 private struct LinkPage: View {
     let id: UUID
     @Environment(Pit.self) private var pit

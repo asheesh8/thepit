@@ -41,10 +41,16 @@ extension Double {
         return (self > 0 ? "+" : "−") + size + "R"
     }
 
-    /// Reads a typed price. Some keyboards type a comma for the point. "21,450.25" has both, and there the comma only groups.
+    /// Reads a typed price. Some keyboards have a comma where others have a point.
     init?(typedPrice text: String) {
-        let plain = text.contains(".") ? text.replacing(",", with: "") : text.replacing(",", with: ".")
-        guard let price = Double(plain), price > 0 else { return nil }
+        guard let price = Double(Self.withPoint(text)), price > 0 else { return nil }
         self = price
+    }
+
+    /// A comma only groups digits in "21,450.25" and "21,450". In "21450,25" it stands for the point.
+    private static func withPoint(_ text: String) -> String {
+        let parts = text.split(separator: ",", omittingEmptySubsequences: false)
+        let isGrouping = text.contains(".") || parts.dropFirst().allSatisfy { $0.count == 3 }
+        return parts.joined(separator: isGrouping ? "" : ".")
     }
 }
