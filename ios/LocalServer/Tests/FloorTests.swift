@@ -1,3 +1,6 @@
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Foundation
 import Testing
 @testable import ThePit
@@ -217,5 +220,24 @@ import Testing
         let feed = try await Trader.call("rest/v1/rpc/floor_feed", [String: String](), nil)
         #expect(String(decoding: feed, as: UTF8.self).contains("42501"))
         #expect(try await bo.trader.rows("blocks", visitor: true).isEmpty)
+    }
+
+    private nonisolated static let newer = ProcessInfo.processInfo.environment["NEWER"] == "yes"
+
+    @Test(.enabled(if: newer)) func pictures() async throws {
+        let (a, b) = (try await Person("ann"), try await Person("ben"))
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0] + Array("not much of a picture".utf8))
+        try await a.floor.save(photo: jpeg)
+        let photo = try #require(try await b.floor.person(a.id)?.photo)
+        #expect(try await URLSession.shared.data(from: #require(URL(string: photo))).0 == jpeg)
+        try await a.floor.post("", picture: jpeg)
+        let post = try #require(try await b.floor.feed(of: a.id, following: false, before: nil).first)
+        #expect(try await URLSession.shared.data(from: #require(post.picture.flatMap(URL.init(string:)))).0 == jpeg)
+    }
+
+    @Test(.enabled(if: newer)) func postingTooFast() async throws {
+        let a = try await Person("cal")
+        for i in 1...10 { try await a.floor.post("Post \(i)", picture: nil) }
+        await says(429) { try await a.floor.post("One more", picture: nil) }
     }
 }

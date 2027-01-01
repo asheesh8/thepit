@@ -35,6 +35,25 @@ services:
       PGRST_JWT_SECRET: *secret
       # Supabase's own default, so a long journal is tested against it.
       PGRST_DB_MAX_ROWS: 1000
+  storage:
+    image: supabase/storage-api:v1.33.0
+    depends_on: { db: { condition: service_healthy } }
+    restart: on-failure
+    environment:
+      SERVER_HOST: 0.0.0.0
+      ANON_KEY: ""
+      SERVICE_KEY: ""
+      AUTH_JWT_SECRET: *secret
+      PGRST_JWT_SECRET: *secret
+      DATABASE_URL: postgres://supabase_storage_admin:local@db:5432/postgres
+      DB_INSTALL_ROLES: "false"
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /tmp/storage
+      FILE_SIZE_LIMIT: 52428800
+      TENANT_ID: local
+      REGION: local
+      GLOBAL_S3_BUCKET: local
+      ENABLE_IMAGE_TRANSFORMATION: "false"
   gate:
     image: caddy:2-alpine
     ports: ["127.0.0.1:54321:80"]
@@ -45,6 +64,9 @@ configs:
       :80 {
         handle_path /auth/v1/* {
           reverse_proxy auth:9999
+        }
+        handle_path /storage/v1/* {
+          reverse_proxy storage:5000
         }
         handle_path /rest/v1/* {
           reverse_proxy rest:3000

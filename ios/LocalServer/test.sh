@@ -6,9 +6,12 @@ cd "$(dirname "$0")"
 trap 'docker compose down -v >/dev/null 2>&1' EXIT
 docker compose up -d --wait db >/dev/null 2>&1
 sql() { docker compose exec -T -e PGPASSWORD=local -e PGOPTIONS="-c client_min_messages=warning" db psql -qX -v ON_ERROR_STOP=1 -h localhost "$@"; }
-sql -U supabase_admin -d postgres -c "alter role authenticator password 'local'; alter role supabase_auth_admin password 'local'"
+sql -U supabase_admin -d postgres -c "alter role authenticator password 'local'; alter role supabase_auth_admin password 'local'; alter role supabase_storage_admin password 'local'"
+# Live channels aren't run here. This is only the table and the one function their rules are written on.
+sql -U supabase_admin -d postgres -c "create schema if not exists realtime; create table if not exists realtime.messages (id bigserial, topic text, extension text, payload jsonb); alter table realtime.messages enable row level security; alter table realtime.messages owner to postgres; create or replace function realtime.topic() returns text language sql stable as 'select current_setting(''realtime.topic'', true)'; grant usage on schema realtime to postgres, authenticated"
 docker compose up -d >/dev/null 2>&1
 for _ in $(seq 60); do curl -sf localhost:54321/auth/v1/health >/dev/null && break; sleep 1; done
+for _ in $(seq 60); do curl -sf localhost:54321/storage/v1/status >/dev/null && break; sleep 1; done
 sql -U postgres < "${SCHEMA:-../../docs/supabase/schema.sql}"
 # Twice, because it says it can be run again.
 for _ in 1 2; do cat ../../docs/supabase/{iphone-journal,floor}.sql | sql -U postgres; done
@@ -25,4 +28,5 @@ sed -i '1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#en
 { echo 'import Foundation'; sed -n '/^struct Secrets/,/^    @discardableResult/p' $app/Sync/Secrets.swift; echo '}'; echo 'extension Phrase { static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) } }'
   echo 'extension URL { static var applicationSupportDirectory: URL { temporaryDirectory } }'; } > Sources/Shim.swift
 
-docker run --rm --network host -v "$PWD":/work -w /work swift:6.2-noble swift test "$@"
+# The newer schema also has rules for pictures and for how fast anyone can post.
+docker run --rm --network host -e NEWER="${SCHEMA:+yes}" -v "$PWD":/work -w /work swift:6.2-noble swift test "$@"
