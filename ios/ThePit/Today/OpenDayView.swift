@@ -20,15 +20,11 @@ struct OpenDayView: View {
                 .scrollIndicators(.hidden)
             }
         } panel: {
-            if pit.day.newYorkHasClosed() {
-                PanelButton(label: "Close the day") { pit.page = .close(pit.day) }.padding(.bottom, 4)
-            } else {
-                Text("Just traded? How did it go?")
-                    .font(.pitLabel(16))
-                    .padding(.bottom, 10)
-                    .modifier(Arrives())
-                resultButtons
-            }
+            Text("Just traded? How did it go?")
+                .font(.pitLabel(16))
+                .padding(.bottom, 10)
+                .modifier(Arrives())
+            resultButtons
         }
     }
 
@@ -38,15 +34,18 @@ struct OpenDayView: View {
             Spacer(minLength: 8).frame(maxHeight: 84)
             Tally(value: state.left, largest: 158)
             Words(meaning, size: 25).padding(.top, 20)
-            if let stop = pit.checkIn.stop, !textSize.isAccessibilitySize, !isShort || aside == nil {
+            if let stop = pit.checkIn.stop, hasMoved, !textSize.isAccessibilitySize, !isShort || aside == nil {
                 LimitRuler(stop: stop.loss, left: state.left).padding(.top, 22)
             }
             Spacer(minLength: 20)
             if let aside { asideWords(aside) }
             Hair()
-            planLine
+            lastLine
         }
     }
+
+    /// Until something is lost or made, a ruler would only repeat the number.
+    private var hasMoved: Bool { state.count > 0 || state.unlogged != 0 }
 
     private var meaning: [Phrase] {
         let trades = Phrase.mine(state.tradesLeft.of("more trade") + ".")
@@ -94,19 +93,30 @@ struct OpenDayView: View {
         }
     }
 
-    // MARK: The plan
+    // MARK: The line above the panel
 
-    private var planLine: some View {
-        Button { pit.page = .plan } label: {
+    /// The plan, until New York has closed. Then the day is ready to be closed too.
+    @ViewBuilder private var lastLine: some View {
+        if pit.day.newYorkHasClosed() {
+            line("Close the day") { pit.page = .close(pit.day) }
+        } else {
+            line(pit.checkIn.waitingFor ?? "", under: "My plan") { pit.page = .plan }
+        }
+    }
+
+    private func line(_ words: String, under name: String? = nil, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
             HStack(spacing: 10) {
                 let layout = textSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
                     : AnyLayout(HStackLayout(spacing: 10))
                 layout {
-                    Text("My plan")
-                        .font(.custom(PitFont.regular, size: 19, relativeTo: .body))
-                        .foregroundStyle(Color.soft)
-                    Text(pit.checkIn.waitingFor ?? "")
+                    if let name {
+                        Text(name)
+                            .font(.custom(PitFont.regular, size: 19, relativeTo: .body))
+                            .foregroundStyle(Color.soft)
+                    }
+                    Text(words)
                         .font(.pitButton(19))
                         .lineLimit(textSize.isAccessibilitySize ? 3 : 1)
                 }

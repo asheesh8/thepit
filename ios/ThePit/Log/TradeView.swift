@@ -57,7 +57,7 @@ struct TradeView: View {
     }
 
     private func whatHappened(_ trade: Trade) -> some View {
-        Block(marked: !trade.inPlan) {
+        Block {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(trade.side.rawValue.capitalized) \(trade.market)").font(.pitButton(17))
                 Spacer(minLength: 12)

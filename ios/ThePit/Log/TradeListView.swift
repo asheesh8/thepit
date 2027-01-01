@@ -23,7 +23,7 @@ struct TradeListView: View {
     var body: some View {
         let groups = groups
         Screen {
-            JournalTitle()
+            JournalTitle {}
         } content: {
             if groups.isEmpty {
                 empty
@@ -57,11 +57,11 @@ struct TradeListView: View {
     private func header(_ day: TradingDay) -> some View {
         let broke = pit.ledger.closing(day).map { !$0.keptLimits } ?? false
         return HStack {
-            Text(name(day)).foregroundStyle(Color.soft)
+            Text(name(day))
             Spacer(minLength: 12)
-            if broke { Text("Broke my limits").foregroundStyle(Color.mark) }
+            if broke { Text("Broke my limits") }
         }
-        .font(.pitLabel(15))
+        .font(.pitLabel(15)).foregroundStyle(Color.soft)
         .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 7)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -99,7 +99,6 @@ struct TradeRow: View {
                 aside: trade.inPlan ? nil : trade.tag?.label ?? "not in my plan",
                 warns: true
             )
-            .modifier(Marked(on: !trade.inPlan))
         }
         .buttonStyle(Pressed())
         .accessibilityElement(children: .ignore)
