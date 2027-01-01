@@ -197,7 +197,8 @@ private fun WhatIsLeft(account: PropAccount) {
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 16.dp)) {
             if (account.room(day) == null && !account.failed) {
                 Typed(
-                    "I can’t say what’s left until I know how its limit moves. The firm’s dashboard shows it as maximum loss limit or trailing drawdown.",
+                    "I can’t say what’s left until I know how its limit moves. " +
+                        "The firm’s dashboard shows it as maximum loss limit or trailing drawdown.",
                     18,
                 )
                 return@Column
@@ -254,7 +255,8 @@ private fun moves(account: PropAccount): String {
     if (!account.rule.follows) return "It never moves. It stays at ${limit.balance}."
     val stops = account.lock?.let { ", and stops rising at ${it.balance}" } ?: ""
     return if (account.countsOpenProfit)
-        "It follows the highest it’s been, ${account.mark.balance}$stops. Open profit counts, so check it after a big winner."
+        "It follows the highest it’s been, ${account.mark.balance}$stops. " +
+            "Open profit counts, so check it after a big winner."
     else "It follows my highest close, ${account.mark.balance}$stops."
 }
 

@@ -85,8 +85,8 @@ class MarketTest {
     /** The slip on Today can be seen over a shoulder, so how they slept and felt isn't on it. */
     @Test fun theSlipLeavesOutHowTheyFeel() {
         val signed = CheckIn(day("2027-01-05T15:00:00Z"), sleep = Sleep.fiveToSix, mood = Mood.calm, push = Push.nothing, argument = Argument.no, body = Body.fine, stop = Stop(300, 3), setup = Setup.sweep, level = Level.asiaHigh, promise = Promise.walkAway)
-        assertEquals(listOf("Stop", "Wait for", "Get in", "Two losses"), signed.promised.map { it.first })
-        assertEquals("a sweep of Asia high", signed.promised[1].second)
+        assertEquals(listOf("Wait for", "Get in", "Stop", "Two losses"), signed.promised.map { it.first })
+        assertEquals("a sweep of Asia high", signed.promised[0].second)
         assertTrue(signed.answers.map { it.first }.containsAll(listOf("Slept", "I feel", "Body")))
         assertEquals(signed.promised.toSet(), signed.answers.toSet() intersect signed.promised.toSet())
     }

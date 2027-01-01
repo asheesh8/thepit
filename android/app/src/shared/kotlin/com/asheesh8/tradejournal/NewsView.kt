@@ -95,7 +95,8 @@ fun NewsDatesView() {
 
 private const val SOURCES =
     "News dates come from the US statistics offices and the Federal Reserve, checked January 1, 2027. " +
-        "They can move. Sessions are the stock exchange hours in Tokyo, London and New York. Times are on this phone’s clock."
+        "They can move. Sessions are the stock exchange hours in Tokyo, London and New York. " +
+        "Times are on this phone’s clock."
 
 @Composable
 private fun NoNews(day: TradingDay) =
