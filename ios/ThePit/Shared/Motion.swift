@@ -410,7 +410,8 @@ struct Arrives: ViewModifier {
             .animation(animated ? .timingCurve(0.16, 1, 0.3, 1, duration: (part == .answer ? 0.55 : 0.4) * Motion.pace).delay(delay * Motion.pace) : nil) { view in
                 view
                     .visualEffect { words, place in words.offset(x: here || part != .question ? 0 : -18, y: here || part != .answer ? 0 : 20 + max(0, place.frame(in: .global).minY - 380) * 0.16) }
-                    .opacity(here ? 1 : 0)
+                    // Something with no opacity at all can't be tapped, and the next answer must work at any moment.
+                    .opacity(here ? 1 : 0.02)
             }
             .onAppear { self.here = true }
     }

@@ -149,3 +149,17 @@ jobs:
           }
           go ../old/ios testWrite
           go ios testRead
+
+  # Temporary: reads what was on screen when a tap went missing in another run.
+  look:
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read }
+    timeout-minutes: 10
+    steps:
+      - name: Read the kept files
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18414275656/zip > a.zip
+          mkdir a; unzip -q a.zip -d a; ls -la a | head -60
+          grep -n -A45 "testSignedOutAndDoneForToday\]' started" a/build.log | cut -c1-200 || true
+          for f in $(grep -rlI "Application, pid\|Element subtree" a | head -4); do echo "FILE $f"; grep -n "Button\|sentence" "$f" | cut -c1-200 | head -40; done
