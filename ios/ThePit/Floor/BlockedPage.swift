@@ -10,10 +10,10 @@ struct BlockedPage: View {
     var body: some View {
         Screen {
             BackBar(to: "My account and data") { pit.page = .accountAndData } trailing: { EmptyView() }
+            PageTitle(text: "People I blocked")
         } content: {
             ScrollView {
                 VStack(spacing: 12) {
-                    BlockTitle(title: "People I blocked")
                     if let problem {
                         Text(problem)
                             .font(.custom(PitFont.regular, size: 18, relativeTo: .body))
