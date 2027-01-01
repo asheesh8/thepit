@@ -238,6 +238,11 @@ final class Motion {
         // The line waits for the answer to land on it, then slides on to the next gap.
         let p = ease(part(time, flying == nil ? 0.05 : 0.26, 0.42))
         switch (before.blank, after.blank) {
+        // Sliding to another line, it would strike through the words landing there. It closes, then opens again below them.
+        case let (old?, new?) where flying != nil && abs(old.y - new.y) > 8:
+            let out = ease(part(time, 0.1, 0.16)), come = ease(part(time, 0.5, 0.3))
+            if out < 1 { return Blank(x: old.x + old.width * out, y: old.y, width: old.width * (1 - out)) }
+            return Blank(x: new.x, y: new.y, width: new.width * come)
         case let (old?, new?): return Blank(x: mix(old.x, new.x, p), y: mix(old.y, new.y, p), width: mix(old.width, new.width, p))
         case let (nil, new?): return Blank(x: new.x, y: new.y, width: new.width * p)
         case let (old?, nil):
@@ -277,6 +282,8 @@ final class Motion {
             if above, gone < 1, let old, old.whole {
                 var paper = page
                 paper.opacity = 1 - gone
+                // Only its white part. Where it was red, the red slides away and uncovers the new page.
+                paper.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: max(0, edgeBefore - origin.y))))
                 paper.draw(old.picture, in: CGRect(origin: CGPoint(x: -origin.x, y: -origin.y), size: old.size))
             }
             if !above, gone < 1, let old {

@@ -223,8 +223,13 @@ final class ScreensTests: XCTestCase {
                     return true
                 }
             }
-            // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
-            do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
+            // Apple's checker sometimes gives up on a slow simulator, so it gets three goes. It has to finish one.
+            for go in 1... {
+                do { try run(); break } catch where go < 3 {
+                    print("AUDIT \(page): try \(go) did not finish")
+                    Thread.sleep(forTimeInterval: 5)
+                }
+            }
         }
         // The first tap after Apple's checker is sometimes lost, so it is repeated while the page is still the old one.
         func move(to name: String) {

@@ -112,8 +112,13 @@ final class CheckInFlowTests: XCTestCase {
                     return true
                 }
             }
-            // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
-            do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
+            // Apple's checker sometimes gives up on a slow simulator, so it gets three goes. It has to finish one.
+            for go in 1... {
+                do { try run(); break } catch where go < 3 {
+                    print("AUDIT \(page): try \(go) did not finish")
+                    Thread.sleep(forTimeInterval: 5)
+                }
+            }
         }
         // Apple's checker resizes text while it runs, and a slow simulator can drop the tap that follows it.
         // The tap is repeated only if the page is still the same. Every other test taps once.
