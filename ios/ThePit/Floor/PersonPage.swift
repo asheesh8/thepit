@@ -24,10 +24,11 @@ struct PersonPage: View {
                             Photo(address: person.photo, size: 104)
                             Words(headline(person), size: person.name.count > 12 ? 46 : 56)
                             if !person.bio.isEmpty { Written(text: person.bio, size: 25) }
-                            Text(facts(person)).font(.pitLabel(17)).fixedSize(horizontal: false, vertical: true)
+                            if !person.blocked { Text(facts(person)).font(.pitLabel(17)).fixedSize(horizontal: false, vertical: true) }
                         }
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
+                    if person?.blocked == true { ForEach(floor.groups(with: id)) { group(in: $0) } }
                     if person?.blocked != true {
                         LazyVStack(spacing: 0) { ForEach(refs ?? [], id: \.self) { ref in if let item = floor.items[ref] { FloorRow(item: item) } } }
                     }
@@ -60,10 +61,21 @@ struct PersonPage: View {
             if let person {
                 Button("Report \(person.name)") { floor.open(.report(Reported(.person, id, by: id, name: person.name))) }
                 Button("Block \(person.name)", role: .destructive) {
-                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id) }
+                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); Task { await floor.load(.chats) } }
                 }
             }
-        } message: { Text("After a block, neither of you sees what the other writes. They aren’t told.") }
+        } message: { Text("After a block, neither of you sees what the other writes. They aren’t told. You both stay in the groups you share until one of you leaves.") }
+    }
+
+    /// A block doesn't end a group, and they could still be on a call in it.
+    private func group(in chat: FloorChat) -> some View {
+        HStack(spacing: 12) {
+            Words([.app("We’re both still in"), .mine(chat.name.ended)], size: 25)
+            Spacer(minLength: 0)
+            FillButton(label: chat.mine ? "Take them out" : "Leave it", on: false) { Task { _ = await pit.floor.part(chat, from: id) } }
+        }
+        .padding(.leading, 24).padding(.trailing, 20).padding(.vertical, 14)
+        .overlay(alignment: .top) { Rule() }
     }
 
     /// Why there is no Message button, and what would bring it.
@@ -89,6 +101,7 @@ struct PersonPage: View {
             let found = try await home.person(id), new = try await items
             pit.floor.keep(new)
             withAnimation(.settle) { person = found; gone = found == nil; refs = new.map(\.ref) }
+            if found?.blocked == true { await pit.floor.load(.chats) }
         }
     }
 

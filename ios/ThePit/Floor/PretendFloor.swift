@@ -63,7 +63,7 @@ import Foundation
 
     private func room(_ people: [FloorPerson], _ title: String?, _ messages: [FloorMessage]) {
         let id = UUID()
-        rooms.append(FloorChat(id: id, group: title != nil, title: title ?? "", people: people.map { .init(id: $0.id, name: $0.name) }, at: messages.last?.at ?? Clock.now, last: messages.last))
+        rooms.append(FloorChat(id: id, group: title != nil, mine: title != nil && messages.isEmpty, title: title ?? "", people: people.map { .init(id: $0.id, name: $0.name) }, at: messages.last?.at ?? Clock.now, last: messages.last))
         lines[id] = messages
     }
 
@@ -158,6 +158,9 @@ import Foundation
         if let old = rooms.first(where: { !$0.group && $0.people.first?.id == person }) { return old.id }
         room(who.filter { $0.id == person }, nil, [])
         return rooms.last!.id
+    }
+    func take(_ person: UUID, outOf chat: UUID) async throws {
+        if person == mine.id { rooms.removeAll { $0.id == chat } } else if let i = rooms.firstIndex(where: { $0.id == chat }) { rooms[i].people.removeAll { $0.id == person } }
     }
     func group(_ title: String, _ people: [UUID]) async throws -> UUID {
         room(who.filter { people.contains($0.id) }, title, [])

@@ -18,4 +18,21 @@ do $$ begin
   insert into public.posts (user_id, body) values ('00000000-0000-0000-0000-00000000000b', 'three');
   raise exception 'a banned person could post';
 exception when sqlstate 'PT423' then null; end $$;
+-- Nor anything else that somebody else would see.
+do $$
+declare ask text;
+begin
+  foreach ask in array array[
+    'update public.profiles set bio = ''buy this'' where id = auth.uid()',
+    'insert into public.follows (follower_id, following_id) values (auth.uid(), ''00000000-0000-0000-0000-00000000000a'')',
+    'insert into public.post_reactions (user_id, post_id, type) values (auth.uid(), ''00000000-0000-0000-0000-0000000000c2'', ''props'')',
+    'select public.open_chat(''00000000-0000-0000-0000-00000000000a'')',
+    'insert into public.live_rooms (title, room_type, is_public, host_id) values (''mine'', ''group'', false, auth.uid())'] loop
+    begin
+      execute ask;
+      raise exception 'a banned person could: %', ask;
+    exception when sqlstate 'PT423' then null; end;
+  end loop;
+  insert into public.entries (user_id, symbol, direction, pnl, reflection, is_public) values (auth.uid(), 'MNQ', 'long', 1, 'my own journal still works', false);
+end $$;
 rollback;

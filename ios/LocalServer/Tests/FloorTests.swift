@@ -175,6 +175,33 @@ import Testing
         #expect(try await bo.sees(byAnn.id))
     }
 
+    @Test(.enabled(if: newer)) func leavingAGroup() async throws {
+        let ann = try await Person("ann"), bo = try await Person("bo"), cy = try await Person("cy")
+        try await friends(ann, bo); try await friends(ann, cy); try await friends(bo, cy)
+        let group = try await ann.floor.group("All", [bo.id, cy.id])
+        #expect(try await ann.floor.chats().first?.mine == true)
+        #expect(try await bo.floor.chats().first?.mine == false)
+        try await cy.floor.take(bo.id, outOf: group)
+        #expect(try await bo.floor.chats().count == 1, "Only whoever made the group can take someone out")
+        try await bo.floor.take(bo.id, outOf: group)
+        #expect(try await bo.floor.chats().isEmpty)
+        try await ann.floor.take(cy.id, outOf: group)
+        #expect(try await cy.floor.chats().isEmpty)
+        await refused { _ = try await cy.floor.send("hello?", to: group) }
+    }
+
+    @Test func nobodyCanAskWhoBlockedThem() async throws {
+        let ann = try await Person("ann"), bo = try await Person("bo"), cy = try await Person("cy")
+        try await friends(ann, bo)
+        let chat = try await ann.floor.chat(with: bo.id)
+        for (function, row) in [("is_hidden", ["other": ann.id.key]), ("chat_peer", ["room": chat.key]), ("hidden_people", [:])] {
+            for who in [cy.trader.access, nil] {
+                let answer = try await Trader.call("rest/v1/rpc/\(function)", row, who)
+                #expect(String(decoding: answer, as: UTF8.self).contains("PGRST202"))
+            }
+        }
+    }
+
     @Test func theFilter() async throws {
         let ann = try await Person("ann"), bo = try await Person("bo")
         try await friends(ann, bo)
@@ -185,6 +212,13 @@ import Testing
             var me = try await ann.floor.me()
             me.bio = words
             await says(422) { try await ann.floor.save(me) }
+        }
+        // A group's title and notes reach everyone in it too.
+        await says(422) { _ = try await ann.floor.group("kys", [bo.id]) }
+        let group = try await ann.floor.group("Fine", [bo.id])
+        for row in [["title": "kys"], ["notes": "kys"]] {
+            let answer = try await Trader.call("rest/v1/live_rooms?id=eq.\(group.key)", row, ann.trader.access, method: "PATCH")
+            #expect(String(decoding: answer, as: UTF8.self).contains("PT422"))
         }
         for words in ["I killed it on $NQ today", "Be kind to yourself", "4 of 5 days, $1,500", "Scunthorpe skyscraper"] { try await ann.floor.post(words, picture: nil) }
         // A private note is the trader's own business. Sharing it isn't.

@@ -102,7 +102,8 @@ final class FloorTests: XCTestCase {
         launch()
         tap("tab Floor"); open("I lost $150"); tap("Report"); says("wrote something that’s"); shot("94f-report")
         tap("harassing someone"); says("They answer within a day"); shot("95f-reported"); tap("Block marcus too")
-        says("No trade is a trade."); gone("I lost $150"); tap("Chats"); says("NY open crew"); gone("marcus,")
+        says("We’re both still in"); shot("95g-shared-group"); tap("Leave it"); gone("We’re both still in"); tap("Done")
+        says("No trade is a trade."); gone("I lost $150"); tap("Chats"); says("dee_trades"); gone("marcus"); gone("NY open crew")
     }
 
     func testTheRulesAndTheLargestText() {

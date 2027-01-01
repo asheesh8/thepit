@@ -83,6 +83,7 @@ struct ChatView: View {
     @State private var open: UUID?
     /// One of us stopped following the other. What was said can still be read.
     @State private var closed = false
+    @State private var leaving = false
 
     /// A message keeps its own key from the moment it is sent, so it doesn't jump when the server has it.
     private struct Line: Identifiable, Equatable {
@@ -103,8 +104,14 @@ struct ChatView: View {
             }
             .padding(.leading, 24).padding(.trailing, 20).padding(.top, 4)
             if let chat, chat.group {
-                Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).font(.pitLabel(15)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24).padding(.bottom, 8).modifier(Settles(by: 0))
+                HStack(alignment: .center, spacing: 12) {
+                    Text((chat.people.map(\.name) + ["me"]).formatted(.list(type: .and))).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    if !chat.mine { Button("Leave") { leaving = true }.frame(minWidth: 44, minHeight: 44, alignment: .trailing) }
+                }
+                .font(.pitLabel(15)).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 4).modifier(Settles(by: 0))
+                .confirmationDialog("Leave \(chat.name)?", isPresented: $leaving, titleVisibility: .visible) {
+                    Button("Leave it", role: .destructive) { Task { if let me = floor.me, await floor.part(chat, from: me.id) { leave() } } }
+                } message: { Text("I won’t see what they write after that.") }
             }
             Rule().modifier(Settles(by: 0))
             ScrollViewReader { scroll in

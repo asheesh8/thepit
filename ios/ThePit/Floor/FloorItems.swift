@@ -170,6 +170,8 @@ struct FloorChat: Codable, Identifiable, Equatable {
     struct Who: Codable, Equatable, Identifiable { var id: UUID; var name: String }
     var id: UUID
     var group: Bool
+    /// This trader made the group, so they can take people out of it.
+    var mine = false
     var title: String
     var people: [Who]
     var at: Date

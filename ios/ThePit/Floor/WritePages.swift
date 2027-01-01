@@ -165,7 +165,12 @@ struct ReportPage: View {
         guard let home = pit.floor.home, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await home.block(what.by, on: true) }) { pit.floor.drop(person: what.by); done() }
+            if await pit.floor.attempt({ try await home.block(what.by, on: true) }) {
+                pit.floor.drop(person: what.by)
+                await pit.floor.load(.chats)
+                done()
+                if !pit.floor.groups(with: what.by).isEmpty { pit.floor.open(.person(what.by)) }
+            }
             working = false
         }
     }
