@@ -170,7 +170,10 @@ struct RootView: View {
         .environment(pit.motion)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: phase) { _, now in
-            if now == .active { pit.refresh() }
+            if now == .active {
+                pit.refresh()
+                Task { await pit.floor.checkForNewChats() }
+            }
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
         }
@@ -248,7 +251,13 @@ struct TabTitle<Extra: View>: View {
 
     var body: some View {
         TitleBar(title: title, note: note) {
-            extra.font(.pitLabel(15)).foregroundStyle(Color.soft).lineLimit(1)
+            extra
+                .font(.pitLabel(15))
+                .foregroundStyle(Color.soft)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                // At the largest sizes it would be cut off beside the title, which doesn't grow either.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
             Button { pit.page = .settings } label: {
                 Image(systemName: "person").font(.system(size: 16, weight: .semibold))
                     .frame(width: 32, height: 32)

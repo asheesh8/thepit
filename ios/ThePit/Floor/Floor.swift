@@ -180,6 +180,15 @@ final class Floor {
         }
     }
 
+    /// Lets the Chats tab show its red mark before Chats was ever opened. Nobody asked for this, so a failure stays quiet.
+    func checkForNewChats() async {
+        guard let home, home.isOpen else { return }
+        // Without knowing who I am, my own last message would look like a new one.
+        if me == nil { await enter() }
+        guard me != nil, !isLoadingChats, let latest = try? await home.chats() else { return }
+        chats = latest
+    }
+
     /// Something new of this trader's own goes in at the top, and the rest moves down for it.
     func arrive() async {
         guard let home, let new = try? await home.feed(of: nil, following: false, before: nil) else { return }

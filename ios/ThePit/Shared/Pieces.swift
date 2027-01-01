@@ -11,9 +11,10 @@ struct TitleBar<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title).font(.pitBold(34)).tracking(-1).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
-                if let note { Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1) }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { words }
+                // The largest text sizes leave no room beside the title.
+                VStack(alignment: .leading, spacing: 0) { words }
             }
             Spacer(minLength: 0)
             trailing
@@ -21,6 +22,18 @@ struct TitleBar<Trailing: View>: View {
         .foregroundStyle(Color.ink)
         .frame(minHeight: 52)
         .padding(.horizontal, 24)
+    }
+
+    @ViewBuilder private var words: some View {
+        Text(title)
+            .font(.pitBold(34))
+            .tracking(-1)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityAddTraits(.isHeader)
+        if let note {
+            Text(note).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(1)
+        }
     }
 }
 
@@ -166,7 +179,7 @@ struct BlockRow: View {
     private var row: some View {
         HStack(spacing: 10) {
             if let symbol {
-                SymbolPicture(symbol: symbol, size: 20, grows: true).frame(minWidth: 28, alignment: .leading)
+                SymbolPicture(symbol: symbol, size: 20, grows: true).frame(minWidth: 32)
             }
             if style == .over {
                 VStack(alignment: .leading, spacing: 1) {
