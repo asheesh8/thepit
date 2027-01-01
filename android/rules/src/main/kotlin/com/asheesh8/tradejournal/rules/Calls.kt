@@ -24,7 +24,8 @@ data class CallPatience(
  * thread, the one [scope] runs on.
  */
 class Calls(
-    private val service: CallService,
+    /** What the server knows about calls. */
+    val service: CallService,
     private val live: LiveLine,
     private val tools: CallTools,
     private val scope: CoroutineScope,
@@ -47,6 +48,13 @@ class Calls(
             changed()
         }
 
+    /** The call's page lies over the app. Otherwise a strip at the top says that it goes on. */
+    var isOpen = false
+        set(value) {
+            field = value
+            changed()
+        }
+
     /** What went wrong without ending the call. */
     var problem: String? = null
         private set(value) {
@@ -58,7 +66,7 @@ class Calls(
     var media: CallMedia? = null
         private set
 
-    val notes = CallNotebook(service) { changed() }
+    val notes = CallNotebook(service, ::hearNotebook)
 
     private val me
         get() = findMe()?.lowercase()
@@ -75,6 +83,11 @@ class Calls(
 
     private data class Invitation(val room: String, val at: Instant)
 
+    /** Once the last notes are dealt with, nothing is left to show. */
+    private fun hearNotebook() {
+        if (call == null && notes.waiting.isEmpty()) isOpen = false else changed()
+    }
+
     // Being reachable
 
     /** Listens for calls while signed in. Called when the app opens, and when the account changes. */
@@ -83,14 +96,22 @@ class Calls(
         if (me == listeningAs) return live.check()
         mine?.let(live::leave)
         mine = null
+        if (listeningAs != null) leaveAccount()
         listeningAs = me
-        if (me == null) return end(why = null, Call.Ending.HungUp)
+        if (me == null) return
         mine = live.join("user-calls-$me").also { topic ->
             topic.onEvent = { event, payload ->
                 val room = payload.text("roomId")
                 if (event == "call-invite" && room != null) scope.launch { hearInvitation(room) }
             }
         }
+    }
+
+    /** A call and its notes belong to the account that made them. */
+    private fun leaveAccount() {
+        end(why = null, Call.Ending.HungUp)
+        call = null
+        notes.forget()
     }
 
     /**
@@ -121,6 +142,8 @@ class Calls(
         clear()
         val new = Call(room, Call.Incoming, isMine = false)
         call = new
+        // Most phones ring by themselves, whatever the trader is doing. Then a strip is enough here.
+        isOpen = !tools.bell.canRing
         tools.bell.show(new)
         watchCaller(new)
         endAfter(patience.ringing, new, Call.Incoming, "Missed a call from ${room.name}.", Call.Ending.Missed)
@@ -146,6 +169,7 @@ class Calls(
     // Calling
 
     suspend fun start(room: CallRoom) {
+        isOpen = true
         if (isBusy) return
         clear()
         val stage = if (room.isGroup) Call.Joining else Call.Ringing
@@ -204,6 +228,7 @@ class Calls(
         val answered = call?.takeIf { it.stage == Call.Incoming }?.copy(stage = Call.Joining) ?: return
         deadline?.cancel()
         call = answered
+        isOpen = true
         tools.bell.show(answered)
         if (!enter(answered)) return
         endAfter(patience.connecting, answered, Call.Joining, "The call didn’t connect.", Call.Ending.Failed)
@@ -224,7 +249,13 @@ class Calls(
     fun dismiss() {
         if (call?.hasEnded != true) return
         deadline?.cancel()
+        putAway()
+    }
+
+    /** What I wrote during the call still waits to be sent or thrown away. */
+    private fun putAway() {
         call = null
+        isOpen = notes.waiting.isNotEmpty()
     }
 
     /** The same call is still going on, whatever happened to it in the meantime. */
@@ -400,10 +431,7 @@ class Calls(
         notes.keep(last.room, since?.let { Duration.between(it, Clock.now).seconds })
         clear()
         tools.bell.end(last, how)
-        if (why == null) {
-            call = null
-            return
-        }
+        if (why == null) return putAway()
         val ended = last.copy(stage = Call.Ended(why, how), isCameraOn = false)
         call = ended
         // I may want to call again or write, so that page waits for me.

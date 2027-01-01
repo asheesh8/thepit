@@ -27,6 +27,8 @@ android {
     sourceSets {
         // The screens, which know nothing about Android.
         getByName("main") { kotlin.directories.add("src/shared/kotlin") }
+        // Calls with made-up people, for trying the app out without a server.
+        getByName("debug") { kotlin.directories.add("../rules/src/pretend/kotlin") }
         // Whole days played through the screens.
         getByName("androidTest") { kotlin.directories.add("src/flows/kotlin") }
     }
@@ -39,6 +41,10 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.1")
     // Brings messages to a phone whose app is closed.
     implementation("com.google.firebase:firebase-messaging:26.0.3")
+    constraints {
+        // Messaging brings a very old one, whose bug breaks choosing a picture and asking for permissions.
+        implementation("androidx.fragment:fragment:1.8.9")
+    }
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }

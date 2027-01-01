@@ -47,7 +47,12 @@ class PitApp : Application() {
         val ledger = Ledger(File(filesDir, "ledger.json"))
         val sync = Sync(Home.server, File(filesDir, "account.json"), PhoneSecrets(this), store, ledger, scope, packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
         val playbook = Playbook(File(filesDir, "playbook.json"))
-        return Pit(store, ledger, sync, playbook, Floor(if (Home.server == null) pretend(ledger) else LiveFloor(sync), File(filesDir, "floor.json")), PitBoss(File(filesDir, "pit-boss.json"), sync, ledger), Interruptions(File(filesDir, INTERRUPTIONS)), CloseReminders(this), scope, reach(sync))
+        val floorHome = if (Home.server == null) pretend(ledger) else LiveFloor(sync)
+        return Pit(
+            store, ledger, sync, playbook, Floor(floorHome, File(filesDir, "floor.json")),
+            PitBoss(File(filesDir, "pit-boss.json"), sync, ledger), Interruptions(File(filesDir, INTERRUPTIONS)),
+            CloseReminders(this), scope, reach(sync), pretendCalls(floorHome, scope),
+        )
     }
 
     private fun reach(sync: Sync): PhoneReach {

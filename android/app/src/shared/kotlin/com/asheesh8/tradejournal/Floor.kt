@@ -36,6 +36,8 @@ sealed interface FloorPage {
     /** What this trader shared, the way it stands in the feed. */
     data object MyPosts : FloorPage
     data class Chat(val id: String) : FloorPage
+    /** What a group wrote down together. */
+    data class SharedNotes(val chat: String) : FloorPage
     data object NewChat : FloorPage
     data object Write : FloorPage
     data class Share(val trade: String) : FloorPage
@@ -66,6 +68,9 @@ class Floor(val home: FloorHome?, private val kept: File) {
         var picture by mutableStateOf<ByteArray?>(null)
         private companion object { var count = 0 }
     }
+
+    /** Called with someone this trader just blocked. */
+    var blocked: (person: String) -> Unit = {}
 
     val path = mutableStateListOf<Stop>()
     var scope by mutableStateOf(Scope.Everyone)
@@ -205,6 +210,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
     /** Takes something off this trader's screen. */
     fun drop(ref: FloorItem.Ref) { for (scope in lists.keys.toList()) lists[scope] = lists[scope].orEmpty() - ref }
     fun drop(person: String) {
+        blocked(person)
         for (scope in lists.keys.toList()) lists[scope] = lists[scope].orEmpty().filter { items[it]?.by != person }
         chats = chats?.filter { it.group || it.people.firstOrNull()?.id != person }
     }
@@ -241,7 +247,8 @@ class Floor(val home: FloorHome?, private val kept: File) {
         private const val PAGE = 30
         private val reading = MapSerializer(String.serializer(), Long.serializer())
 
-        private fun words(failure: Exception) = when (failure) {
+        /** What went wrong, for the trader. */
+        fun words(failure: Exception) = when (failure) {
             is Server.Failure.Unreachable -> "No connection. Nothing was sent."
             is Server.Failure.Refused -> "That isn’t allowed any more."
             is Server.Failure.Broken -> when (failure.status) {

@@ -54,6 +54,9 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
     override val isOpen get() = true
     override val isPretend get() = true
 
+    val myId get() = mine.id
+    val myName get() = mine.name
+
     private fun new() = UUID.randomUUID().toString()
     private fun ago(minutes: Long): Instant = Clock.now.minusSeconds(minutes * 60)
 
@@ -176,6 +179,8 @@ class PretendFloor(private val ledger: Ledger, private val kept: File, signed: B
         }
         return message
     }
+    /** A call writes in its chat too, and nobody writes back to that. */
+    fun writeFromCall(words: String, chat: String) = put(FloorMessage(new(), mine.id, mine.name, words, Clock.now), chat)
     private fun put(message: FloorMessage, chat: String) {
         lines[chat] = lines[chat].orEmpty() + message
         val i = rooms.indexOfFirst { it.id == chat }

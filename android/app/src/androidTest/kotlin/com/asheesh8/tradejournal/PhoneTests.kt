@@ -123,6 +123,11 @@ class PhoneNoticeTest : NoticeFlows() {
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
+class PhoneCallTest : CallFlows() {
+    @get:Rule val rule = createEmptyComposeRule()
+    override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
+}
+
 /** The reminder to close the day, as the phone itself shows it. */
 class PhoneReminderTest {
     private val app = instruments.targetContext

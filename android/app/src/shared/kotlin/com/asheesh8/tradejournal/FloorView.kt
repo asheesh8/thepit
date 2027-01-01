@@ -136,6 +136,7 @@ fun Over(base: @Composable () -> Unit) {
                     FloorPage.Edit -> EditMyPage()
                     FloorPage.MyPosts -> MyPostsPage()
                     is FloorPage.Chat -> ChatView(page.id)
+                    is FloorPage.SharedNotes -> SharedNotesPage(page.chat)
                     FloorPage.NewChat -> NewChatPage()
                     FloorPage.Write -> WritePage(stop)
                     is FloorPage.Share -> SharePage(page.trade)

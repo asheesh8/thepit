@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.Interruptions
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.SharedStrategy
 import com.asheesh8.tradejournal.rules.TradeDetails
@@ -76,7 +78,9 @@ fun Root(pit: Pit, platform: Platform) {
         // The check-in fills its pages with large words already, so it stops a little sooner.
         LocalDensity provides Density(density.density, minOf(density.fontScale, if (pit.page == Page.CheckingIn) 1.6f else 2f)),
     ) {
-        platform.Bars(look.paper.luminance() < 0.5f, look.panel.luminance() < 0.5f)
+        // The strip of a call lies behind the clock, in the opposite color.
+        val top = if (pit.calls?.isInStrip == true) look.on else look.paper
+        platform.Bars(top.luminance() < 0.5f, look.panel.luminance() < 0.5f)
         BoxWithConstraints(Modifier.fillMaxSize().background(look.paper)) {
             // On tablets and unfolded phones the words keep a phone's line length, in the middle of a full page of color.
             val column = minOf(maxWidth, 480.dp)
@@ -84,7 +88,7 @@ fun Root(pit: Pit, platform: Platform) {
                 LocalScale provides ((maxHeight - 60.dp) / 780.dp).coerceIn(0.7f, 1f),
                 LocalWidth provides column - 48.dp, LocalMargin provides 24.dp + (maxWidth - column) / 2,
             ) {
-                Here(pit)
+                UnderCalls { Here(pit) }
                 pit.heldTab?.let { LargeTab(it, Modifier.align(Alignment.Center)) }
             }
         }
@@ -110,6 +114,7 @@ private fun Here(pit: Pit) {
             pause(seconds = 60)
         }
     }
+    LaunchedEffect(pit, me, pit.sync.isOn, pit.visits) { pit.calls?.listen() }
     val page = pit.page
     if (page == Page.Tabs) LocalPlatform.current.Back(pit.tab != Tab.today) { if (pit.earlier != null) pit.earlier = null else pit.show(Tab.today) }
     when (page) {
@@ -200,7 +205,7 @@ private fun UnderFloorPages(name: String, page: @Composable () -> Unit) =
 
 /** Leaves room for the clock and battery. */
 @Composable
-fun Modifier.belowClock() = padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+fun Modifier.belowClock() = windowInsetsPadding(WindowInsets.statusBars)
 
 /** The gesture bar, or the keyboard while it is open. */
 @Composable

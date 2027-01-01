@@ -48,6 +48,14 @@ class CallNotebook(private val service: CallService, private val changed: () -> 
         changed()
     }
 
+    /** Someone else signed in. */
+    internal fun forget() {
+        words = ""
+        waiting = emptyList()
+        hasFailed = false
+        changed()
+    }
+
     private companion object {
         /** A chat message holds 2,000 letters, and the heading needs some of them. */
         const val LONGEST = 1900

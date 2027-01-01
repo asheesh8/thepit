@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.asheesh8.tradejournal.rules.BossSubject
+import com.asheesh8.tradejournal.rules.Calls
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.DayState
@@ -171,7 +172,7 @@ object Home {
 class GoogleProject(val id: String, val appId: String, val apiKey: String, val senderId: String)
 
 /** Where the trader is, and what the app knows. One per app. */
-class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val critic: PitBoss, private val interruptionsKept: Interruptions, private val reminders: Reminders, private val scope: CoroutineScope, private val reach: PhoneReach? = null) {
+class Pit(private val kept: Store, private val books: Ledger, private val account: Sync, private val plays: Playbook, val floor: Floor, private val critic: PitBoss, private val interruptionsKept: Interruptions, private val reminders: Reminders, private val scope: CoroutineScope, private val reach: PhoneReach? = null, private val caller: Calls? = null) {
     /** Goes up with every change to what is kept, so the screens draw again. */
     private var changes by mutableStateOf(0)
     val store: Store get() { changes; return kept }
@@ -179,6 +180,8 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     val sync: Sync get() { changes; return account }
     val playbook: Playbook get() { changes; return plays }
     val boss: PitBoss get() { changes; return critic }
+    /** Null while there is nothing to call with. */
+    val calls: Calls? get() { changes; return caller }
     /** What may interrupt the trader. */
     val interruptions: InterruptionChoices get() { changes; return interruptionsKept.choices }
     /** For what takes a moment. It finishes even if the trader leaves the page. */
@@ -199,7 +202,10 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
     fun open(page: Page) { under = under + now; now = page }
     fun back() { now = under.lastOrNull() ?: Page.Tabs; under = under.dropLast(1) }
     /** What the page behind this one is called. */
-    val behind: String get() = if (now is Page.PersonStrategies) (now as Page.PersonStrategies).name else when (val page = under.lastOrNull() ?: Page.Tabs) {
+    val behind: String get() = (now as? Page.PersonStrategies)?.name ?: nameOf(under.lastOrNull() ?: Page.Tabs)
+    /** What the page that is open now is called, for a call that lies over it. */
+    val here: String get() = floor.top?.takeIf { now == Page.Tabs }?.let(floor::name) ?: nameOf(now)
+    private fun nameOf(page: Page): String = when (page) {
         is Page.Day -> page.day.name
         is Page.DayTrades -> "${ledger.trades(page.day).size.of("trade")}"
         is Page.Signed -> "My plan"
@@ -244,6 +250,8 @@ class Pit(private val kept: Store, private val books: Ledger, private val accoun
         critic.changed = { changes++ }
         interruptionsKept.changed = { changes++; planReminders() }
         plays.written = { account.soon() }
+        caller?.changed = { changes++ }
+        floor.blocked = { caller?.shutOut(it) }
         account.parts = listOf(PlaybookSync(plays))
         refresh()
         if (state.page is DayState.Page.NotCheckedIn) openCheckIn()

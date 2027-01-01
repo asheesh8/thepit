@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,10 +30,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.rules.Call
+import com.asheesh8.tradejournal.rules.CallRoom
+import com.asheesh8.tradejournal.rules.CallWords
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.FloorChat
 import com.asheesh8.tradejournal.rules.FloorMessage
@@ -45,7 +50,9 @@ import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.ended
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.said
+import com.asheesh8.tradejournal.rules.sentence
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import kotlin.math.floor
 import kotlinx.coroutines.CancellationException
@@ -95,8 +102,7 @@ private fun ChatRow(chat: FloorChat) {
     val surface = LocalSurface.current
     val new = floor.isNew(chat)
     var top by remember { mutableStateOf(0f) }
-    val last = chat.last
-    val line = if (last == null) "Nothing written yet" else if (last.by == floor.me?.id) "Me: ${last.body}" else if (chat.group) "${last.name}: ${last.body}" else last.body
+    val line = describeLast(chat, floor.me?.id)
     Tap({ floor.open(FloorPage.Chat(chat.id), chat.id, top) }, Modifier.fillMaxWidth().heightIn(min = 76.dp), says = "${chat.name}, ${if (new) "new, " else ""}$line") {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Faces(chat, 48.dp)
@@ -108,6 +114,18 @@ private fun ChatRow(chat: FloorChat) {
                 }
             }
         }
+    }
+}
+
+private fun describeLast(chat: FloorChat, me: String?): String {
+    val last = chat.last ?: return "Nothing written yet"
+    val isMine = last.by == me
+    val words = CallWords.shorten(last.body)
+    return when {
+        CallWords.isCall(last.body) -> if (isMine) "I $words" else "${last.name} $words"
+        isMine -> "Me: $words"
+        chat.group -> "${last.name}: $words"
+        else -> words
     }
 }
 
@@ -179,6 +197,11 @@ fun ChatView(id: String) {
     val first = remember(lines == null) { lines.orEmpty().map { it.key }.toSet() }
 
     LocalPlatform.current.Back(leaving) { leaving = false }
+    val focus = LocalFocusManager.current
+    fun call(chat: FloorChat) {
+        focus.clearFocus()
+        pit.work { pit.calls?.start(CallRoom(chat)) }
+    }
     Opened({
         Row(Modifier.fillMaxWidth().padding(start = LocalMargin.current - 6.dp, end = LocalMargin.current).heightIn(min = 60.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Box(Modifier.settles(0.dp)) { Tap(leave, says = "Back to Chats", tag = "back") { Chevron(back = true) } }
@@ -192,8 +215,10 @@ fun ChatView(id: String) {
                     }
                 }
             }
-            if (chat?.group == true && !chat.mine) Linked("Leave") { leaving = true }
+            val calls = pit.calls
+            if (chat != null && calls != null && !closed) Tap({ call(chat) }, says = "Call ${chat.name}", align = Alignment.CenterEnd) { Picture(Symbol.Call) }
         }
+        if (chat?.group == true) GroupLinks(chat) { leaving = true }
     }, {
         if (leaving && chat != null) FloorTray(tabs = false) { Asked("Leave ${chat.name}?", "I won’t see what they write after that.", "Leave it", { leaving = false }) { pit.work { if (floor.part(chat, me.id)) leave() } } }
         else if (closed) FloorTray(tabs = false) { Label("We can’t write to each other unless we both follow each other.", 18, Modifier.padding(bottom = 14.dp), weight = Bold) }
@@ -212,6 +237,9 @@ fun ChatView(id: String) {
                 itemsIndexed(all.orEmpty().asReversed(), { _, line -> line.key }) { i, line ->
                     val before = all.orEmpty().getOrNull(all.orEmpty().size - 2 - i)
                     val pause = before == null || Duration.between(before.message.at, line.message.at).toMinutes() >= 10
+                    val said = line.message.body
+                    if (CallWords.isCall(said)) return@itemsIndexed CallStarted(line.message, pause) { chat?.let(::call) }
+                    CallWords.findNotes(said)?.let { return@itemsIndexed NotesFromCall(line.message, it, pause) }
                     Message(line, pause, chat?.takeIf { it.group && (pause || before?.message?.by != line.message.by) }, line.key !in first, open == line.key, { open = if (open == line.key) null else line.key }) { change(line.key) { it.copy(state = Sent.State.Sending) }; deliver(line) }
                 }
             }
@@ -226,10 +254,7 @@ private fun Message(line: Sent, pause: Boolean, /** Names who wrote it, in a gro
     val message = line.message
     val mine = message.by == floor.me?.id
     Column(Modifier.fillMaxWidth().padding(horizontal = blockEdge)) {
-        if (pause) {
-            val day = onTheFloor(message.at); val time = LocalPlatform.current.time(message.at)
-            Ink(look.soft) { Label(if (day == time) time else "$day, $time", 14, Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp, bottom = 8.dp)) }
-        }
+        if (pause) WhenSaid(message.at)
         if (group != null && !mine) Row(Modifier.padding(top = 6.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Photo(message.name, group.people.firstOrNull { it.id == message.by }?.photo, 24.dp); Short(message.name, 15, weight = Bold) }
         // My words come up out of the panel where I typed them.
         Column(Modifier.align(if (mine) Alignment.End else Alignment.Start).comes(if (mine) 90.dp else 14.dp, moves).padding(start = if (mine) 64.dp else 0.dp, end = if (mine) 0.dp else 64.dp, top = 4.dp, bottom = 4.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
@@ -237,6 +262,56 @@ private fun Message(line: Sent, pause: Boolean, /** Names who wrote it, in a gro
             else On(look.onCard) { Tap(toggle, Modifier.background(look.card).border(1.dp, look.line), says = "${message.name}: ${message.body}", chosen = open) { Typed(message.body, 18, Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) } }
             if (line.state == Sent.State.Failed) Linked("Not sent. Try again", onClick = again)
             AnimatedVisibility(open) { Linked("Report") { toggle(); floor.open(FloorPage.Report(Reported(message))) } }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.WhenSaid(at: Instant) {
+    val day = onTheFloor(at)
+    val time = LocalPlatform.current.time(at)
+    val words = if (day == time) time else "$day, $time"
+    val place = Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp, bottom = 8.dp)
+    Ink(LocalLook.current.soft) { Label(words, 14, place) }
+}
+
+/** What a group can do besides writing. */
+@Composable
+private fun GroupLinks(chat: FloorChat, leave: () -> Unit) {
+    val pit = LocalPit.current
+    if (pit.calls == null && chat.mine) return
+    Ends(Modifier.page().settles(0.dp)) {
+        if (pit.calls != null) Linked("Notes we share", align = Alignment.CenterStart) { pit.floor.open(FloorPage.SharedNotes(chat.id)) }
+        // Whoever made the group can't leave it.
+        if (!chat.mine) Linked("Leave", align = Alignment.CenterEnd, onClick = leave)
+    }
+}
+
+/** Tapping it joins the call while it goes on, and calls back after. */
+@Composable
+private fun CallStarted(message: FloorMessage, pause: Boolean, call: () -> Unit) {
+    val pit = LocalPit.current
+    val who = if (message.by == pit.floor.me?.id) "I" else message.name
+    Column(Modifier.fillMaxWidth().padding(horizontal = blockEdge)) {
+        if (pause) WhenSaid(message.at)
+        Tap(call, Modifier.fillMaxWidth(), enabled = pit.calls != null, align = Alignment.Center) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Picture(Symbol.Call, 20.dp)
+                Short("$who started a call", 17, weight = Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotesFromCall(message: FloorMessage, notes: String, pause: Boolean) {
+    val isMine = message.by == LocalPit.current.floor.me?.id
+    Column(Modifier.fillMaxWidth().padding(horizontal = blockEdge)) {
+        if (pause) WhenSaid(message.at)
+        Block(Modifier.padding(vertical = 6.dp)) {
+            val title = if (isMine) "My notes from the call" else "${message.name}’s notes from the call"
+            Label(title, 15, Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp), weight = Bold)
+            Said(notes)
         }
     }
 }
