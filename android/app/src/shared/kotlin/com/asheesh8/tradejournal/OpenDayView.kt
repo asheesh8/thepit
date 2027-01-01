@@ -49,13 +49,18 @@ fun OpenDayView(state: DayState) {
         val isShort = height < 340.dp
         val isNumberSmaller = newsGoesLast || (stacked && isOver && isShort)
         Huge(state.left.dollars, if (isNumberSmaller) 96 else 156)
-        Words(meaning(state), 24, Modifier.padding(top = 14.dp, bottom = 24.dp))
+        Words(meaning(state), 24, Modifier.padding(top = 14.dp))
         val stop = pit.checkIn.stop
         // Until something is lost or made, the ruler would only repeat the number.
         val isRulerNeeded = state.net != 0 && !stacked
         // The second line after New York closes takes the ruler's place on a short phone.
         val isRoomForRuler = !isOver || !isShort
-        if (stop != null && isRulerNeeded && isRoomForRuler) StopRuler(stop.loss, minOf(state.left, stop.loss))
+        // The small picture of a call stands where the ruler would be.
+        val isPlaceFree = findPictureOverApp() == null
+        if (stop != null && isRulerNeeded && isRoomForRuler && isPlaceFree) {
+            Gap(24)
+            StopRuler(stop.loss, minOf(state.left, stop.loss))
+        }
     }
 }
 
