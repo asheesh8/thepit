@@ -142,9 +142,10 @@ struct TodayView: View {
     }
 
     private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        GeometryReader { area in
+        let words = content()
+        return GeometryReader { area in
             ScrollView {
-                VStack(alignment: .leading, spacing: 18, content: content)
+                VStack(alignment: .leading, spacing: 18) { words }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                     .frame(minHeight: area.size.height, alignment: .top)
             }
