@@ -29,7 +29,7 @@ class PitBoss(file: File?, private val sync: Sync, private val ledger: Ledger) {
     // A file that can't be read costs the trader old answers, never their journal. It starts over
     // and asks for the yes
     // again.
-    private val kept = Kept(file, Saved.serializer()) { Saved() }
+    private val kept = SavedFile(file, Saved.serializer()) { Saved() }
 
     /** Called after every change, so the screens can follow. */
     var changed: () -> Unit = {}

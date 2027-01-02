@@ -58,7 +58,7 @@ class Website(file: File?) {
         val seen: Set<String> = emptySet(),
     )
 
-    private val kept = Kept(file, Saved.serializer()) { Saved() }
+    private val kept = SavedFile(file, Saved.serializer()) { Saved() }
     private var fetched = 0L
     internal var changed: () -> Unit = {}
 

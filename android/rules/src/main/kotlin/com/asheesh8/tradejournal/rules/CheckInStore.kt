@@ -14,7 +14,7 @@ class CheckInStore(file: File?) {
         val why: String? = null,
     )
 
-    private val kept = Kept(file, Saved.serializer()) { Saved() }
+    private val kept = SavedFile(file, Saved.serializer()) { Saved() }
     private var saved: Saved
         get() = kept.value
         set(value) {

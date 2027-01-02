@@ -26,7 +26,7 @@ class Interruptions(file: File?) {
         val knownBy: String? = null,
     )
 
-    private val kept = Kept(file, Saved.serializer()) { Saved() }
+    private val kept = SavedFile(file, Saved.serializer()) { Saved() }
 
     /** Called after every change, so the screens can follow. */
     var changed: () -> Unit = {}

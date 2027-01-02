@@ -9,7 +9,7 @@ import kotlinx.serialization.KSerializer
  * in.
  */
 class Ledger(private val file: File?) {
-    private val kept = Kept(file, LedgerBook.serializer()) { LedgerBook() }
+    private val kept = SavedFile(file, LedgerBook.serializer()) { LedgerBook() }
     val book: LedgerBook
         get() = kept.value
 

@@ -67,7 +67,11 @@ internal fun writeWhole(file: File, bytes: ByteArray) {
 }
 
 /** One thing the app remembers, in one file on this phone. Without a file it is only kept in memory. */
-internal class Kept<T>(private val file: File?, private val serializer: KSerializer<T>, private val empty: () -> T) {
+internal class SavedFile<T>(
+    private val file: File?,
+    private val serializer: KSerializer<T>,
+    private val empty: () -> T,
+) {
     /** The last change did not reach the phone's storage. */
     var failed = false
         private set

@@ -25,7 +25,7 @@ class Playbook(file: File?) {
         val agreed: AgreedRows? = null,
     )
 
-    private val kept = Kept(file, Book.serializer()) { Book() }
+    private val kept = SavedFile(file, Book.serializer()) { Book() }
     val book: Book
         get() = kept.value
 
