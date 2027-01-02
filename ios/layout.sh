@@ -21,6 +21,13 @@ if long=$(grep -rnE --include='*.swift' '^.{121,}' . | grep -E '^[^:]+:[0-9]+: *
   echo "$long"
   exit 1
 fi
+# The formatter leaves short blocks such as { a = 1; b = 2 } as they are. Words in quotes don't count.
+semicolons=$(find . -name '*.swift' -exec sed -nE 's/"([^"\\]|\\.)*"//g; s@//.*@@; /;( |$)/{F;p}' {} +)
+if [ -n "$semicolons" ]; then
+  echo "Two statements on one line:"
+  echo "$semicolons"
+  exit 1
+fi
 # A rule in a screen can't be tested without the screen. Saved data changes through a named action.
 if byHand=$(grep -rnE --include='*.swift' '(ledger|playbook)\.(change|keep) *\{' ThePit --exclude=Samples.swift); then
   echo "A screen changes saved data by hand:"
