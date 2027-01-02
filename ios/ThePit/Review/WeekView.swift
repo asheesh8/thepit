@@ -49,10 +49,7 @@ struct WeekView: View {
     private func save() {
         let text = change.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        pit.ledger.change { book in
-            book.weeks.removeAll { $0.week == week }
-            book.weeks.append(WeekNote(week: week, broke: broke == .kept ? nil : broke, change: text))
-        }
+        pit.ledger.keep(WeekNote(week: week, broke: broke == .kept ? nil : broke, change: text))
         pit.page = .thisWeek
     }
 }

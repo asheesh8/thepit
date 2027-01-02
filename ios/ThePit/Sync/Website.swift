@@ -76,7 +76,7 @@ final class Website {
             let account = Self.account(row)
             // The same name is almost surely the same account, set up on the phone already.
             guard !account.name.isEmpty, !ledger.book.accounts.contains(where: { $0.name.lowercased() == account.name.lowercased() }) else { continue }
-            ledger.change { $0.accounts.append(account) }
+            ledger.add(account)
         }
         if ledger.saveFailed { throw Server.Failure.broken(0) }
         fetched = .now

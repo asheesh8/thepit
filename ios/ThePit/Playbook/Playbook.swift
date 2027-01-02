@@ -159,5 +159,21 @@ final class Playbook {
         }
     }
 
+    /// I did what I said I would do next time, or I didn't after all.
+    func mark(_ writeUp: UUID, done: Bool) {
+        edit(writeUp: writeUp) { $0.done = done }
+    }
+
+    func share(_ writeUp: UUID, _ isShared: Bool) {
+        edit(writeUp: writeUp) { $0.shared = isShared }
+    }
+
+    private func edit(writeUp id: UUID, _ edit: (inout WriteUp) -> Void) {
+        change { book in
+            guard let index = book.writeUps.firstIndex(where: { $0.id == id }) else { return }
+            edit(&book.writeUps[index])
+        }
+    }
+
     func remove(writeUp id: UUID) { change { $0.writeUps.removeAll { $0.id == id } } }
 }

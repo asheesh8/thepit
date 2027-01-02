@@ -346,9 +346,7 @@ final class Sync {
     private func makeRoom(for taken: [Journal.Key: String?]) {
         for case (let key, let text?) in taken where key.kind == .account && !ledger.book.accounts.contains(where: { $0.id.key == key.key }) {
             guard let new: PropAccount = Journal.read(text), let old = ledger.account(named: new.name) else { continue }
-            var number = 2
-            while ledger.account(named: "\(new.name) #\(number)") != nil { number += 1 }
-            let freeName = "\(new.name) #\(number)"
+            let freeName = ledger.freeName(like: new.name)
             ledger.renameAccount(old.id, to: freeName)
             store.rename(account: old.name, to: freeName)
         }

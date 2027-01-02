@@ -171,6 +171,19 @@ final class Ledger {
         }
     }
 
+    /// The walk is over, or I chose to go on without it.
+    func endHold() {
+        change { $0.hold = nil }
+    }
+
+    /// The week's one thing to change, in place of what I wrote for that week before.
+    func keep(_ note: WeekNote) {
+        change { book in
+            book.weeks.removeAll { $0.week == note.week }
+            book.weeks.append(note)
+        }
+    }
+
     func account(named name: String) -> PropAccount? { book.accounts.first { $0.name == name } }
     func account(_ id: UUID?) -> PropAccount? { book.accounts.first { $0.id == id } }
 
@@ -198,6 +211,11 @@ final class Ledger {
 
     func write(details: TradeDetails, on trade: UUID) {
         edit(trade) { $0.details = details.isEmpty ? nil : details }
+    }
+
+    /// Nil says it was a trade of none of my strategies.
+    func link(_ trade: UUID, to strategy: UUID?) {
+        edit(trade) { $0.strategy = strategy }
     }
 
     private func edit(_ trade: UUID, _ edit: (inout Trade) -> Void) {
@@ -233,6 +251,27 @@ final class Ledger {
         change { book in
             if let i = book.accounts.firstIndex(where: { $0.id == account }) { edit(&book.accounts[i]) }
         }
+    }
+
+    func add(_ account: PropAccount) {
+        change { $0.accounts.append(account) }
+    }
+
+    /// Accounts go by their names, so a second one with the same name becomes "Apex 50K #2".
+    func freeName(like name: String) -> String {
+        guard account(named: name) != nil else { return name }
+        var number = 2
+        while account(named: "\(name) #\(number)") != nil { number += 1 }
+        return "\(name) #\(number)"
+    }
+
+    /// The balance the firm shows now. `closed` when it is the day's last one.
+    func type(balance: Int, for id: UUID, closed: Bool, checkIn: CheckIn) {
+        guard let account = account(id) else { return }
+        // The signed check-in, or a trade today, already said what this account had. Any extra drop is from today.
+        let isFromCheckIn = checkIn.signedAt != nil && checkIn.account?.name == account.name
+        let wasTradedToday = trades(on: checkIn.day).contains { $0.account == id }
+        update(id) { $0.type(balance: balance, closed: closed, counts: isFromCheckIn || wasTradedToday) }
     }
 
     /// Gives an account a new name everywhere the journal mentions it.

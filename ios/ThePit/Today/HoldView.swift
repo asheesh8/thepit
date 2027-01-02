@@ -107,6 +107,6 @@ struct HoldView: View {
 
     private func endHold() {
         pit.motion.cross()
-        pit.ledger.change { $0.hold = nil }
+        pit.ledger.endHold()
     }
 }

@@ -94,6 +94,14 @@ Steps A and B can start now. The rest waits until the features are joined. Each 
 | **8. Main thread by default** | Turn it on for the iPhone app, off for rules | The compiler. Warnings first, then errors |
 | **9. Smaller `Pit`** | Each feature owns its pages and setup | Screen tests |
 
+### How far it is
+
+The iPhone cleanup started on January 1, 2027, from `a134b60`, the first version with every feature joined.
+
+- **A and B:** done. Nobody has tried a restarted iPhone that gets a call yet.
+- **1. Safety net:** done on the iPhone. The days are in [shared/example-days.json](../../shared/example-days.json), worked out by hand, and `ExampleDaysTests` plays them. Entries from the older versions are in `OldJournalTests`. The same file has a Kotlin test that isn't on the Android branch yet.
+- **2. Named actions:** done on the iPhone, with `StoreActionsTests`. That clears 3, 4, 16 and 17 there. Android still has 3 and 14.
+
 Order matters. The safety net comes first because everything after it moves code. Layout comes before splitting, so a split shows only what moved. Packages come late, because names and wrong arrows are cheaper to fix inside one module.
 
 While this runs, one thread at a time changes a file. A new feature waits for the step that touches its files, or goes first.

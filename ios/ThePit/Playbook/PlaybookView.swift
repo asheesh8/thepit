@@ -361,9 +361,7 @@ private struct LinkPage: View {
     }
 
     private func link(_ strategy: UUID?) {
-        pit.ledger.change { book in
-            if let i = book.trades.firstIndex(where: { $0.id == id }) { book.trades[i].strategy = strategy }
-        }
+        pit.ledger.link(id, to: strategy)
         pit.page = .moreOfTrade(id)
     }
 }

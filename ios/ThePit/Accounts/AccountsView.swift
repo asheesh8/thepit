@@ -158,10 +158,8 @@ struct BalanceView: View {
     }
 
     private func save(_ closed: Bool) {
-        guard let new = dollars(digits), let account = pit.ledger.account(id) else { return }
-        // The signed check-in, or a trade today, already said what this account had. Any extra drop is from today.
-        let known = pit.checkIn.signedAt != nil && (account.name == pit.checkIn.account?.name || pit.ledger.trades(on: pit.day).contains { $0.account == id })
-        pit.ledger.update(id) { $0.type(balance: new, closed: closed, counts: known) }
+        guard let balance = dollars(digits), pit.ledger.account(id) != nil else { return }
+        pit.ledger.type(balance: balance, for: id, closed: closed, checkIn: pit.checkIn)
         pit.page = .account(id)
     }
 }

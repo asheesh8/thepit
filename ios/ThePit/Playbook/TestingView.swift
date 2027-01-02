@@ -317,7 +317,7 @@ struct WriteUpRow: View {
             if !writeUp.next.isEmpty {
                 Hair()
                 Button {
-                    var new = writeUp; new.done.toggle(); pit.playbook.put(new)
+                    pit.playbook.mark(writeUp.id, done: !writeUp.done)
                 } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 1) {
@@ -348,5 +348,5 @@ struct WriteUpRow: View {
         } message: { Text("Anyone on \(Bundle.main.appName) can read it. The tests themselves stay private.") }
     }
 
-    private func share(_ on: Bool) { var new = writeUp; new.shared = on; pit.playbook.put(new) }
+    private func share(_ isShared: Bool) { pit.playbook.share(writeUp.id, isShared) }
 }

@@ -99,10 +99,8 @@ struct AddAccountView: View {
         guard let start, let maxLoss, let rule, let balance else { return }
         var account = plan?.account(balance: balance, highest: highest)
             ?? PropAccount(name: title, start: start, maxLoss: maxLoss, rule: rule, balance: balance, highest: highest)
-        var number = 2
-        let base = account.name
-        while pit.ledger.account(named: account.name) != nil { account.name = "\(base) #\(number)"; number += 1 }
-        pit.ledger.change { $0.accounts.append(account) }
+        account.name = pit.ledger.freeName(like: account.name)
+        pit.ledger.add(account)
         pit.page = .account(account.id)
     }
 }
