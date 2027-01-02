@@ -269,6 +269,8 @@ private extension CommunityAndProfileTests {
     func openMyPage() {
         tap("tab Floor")
         tap("My page")
+        // My count comes a moment after the page and moves the rows down. A tap before that can miss its row.
+        expect("stuck to the plan")
         expect("Badges")
     }
 
