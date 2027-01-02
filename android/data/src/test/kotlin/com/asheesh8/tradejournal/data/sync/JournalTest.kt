@@ -111,5 +111,5 @@ class JournalTest {
         assertNull(ledger.book.doneDay)
     }
 
-    @Test fun usernames() = assertEquals("bigloss_99andmo", Sync.username(" Big Loss_é-99 and more "))
+    @Test fun usernames() = assertEquals("bigloss_99andmo", cleanUsername(" Big Loss_é-99 and more "))
 }

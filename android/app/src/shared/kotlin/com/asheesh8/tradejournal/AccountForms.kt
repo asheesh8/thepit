@@ -17,7 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.data.sync.Sync
+import com.asheesh8.tradejournal.data.sync.SignInProblem
+import com.asheesh8.tradejournal.data.sync.SignUp
+import com.asheesh8.tradejournal.data.sync.cleanUsername
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
@@ -87,7 +89,7 @@ fun SignInView(done: () -> Unit) {
                 val failed = sync.signIn(name, password)
                 form.problem = failed?.words(app)
                 if (failed == null) done()
-                else if (failed == Sync.Problem.Wrong || failed is Sync.Problem.Said) password = ""
+                else if (failed == SignInProblem.Wrong || failed is SignInProblem.Said) password = ""
             }
     }
     Asking("Sign in", listOf(app("I’m"), if (name.isEmpty()) blank else mine(name)), 64, done) {
@@ -173,7 +175,7 @@ fun SignUpView(done: () -> Unit) {
             Asking("New account", listOf(app("Call me"), if (name.isEmpty()) blank else mine(name)), 84, done) {
                 Tray(form.problem ?: "Other traders see this name on the website. Letters, numbers and _.") {
                     Field("Username", name, Fill.Name, focus = true, done = ::check) {
-                        name = Sync.username(it)
+                        name = cleanUsername(it)
                         form.problem = null
                     }
                     Main(
@@ -191,9 +193,9 @@ fun SignUpView(done: () -> Unit) {
                 if (ready)
                     form.ask {
                         when (val made = sync.signUp(name, email, password)) {
-                            Sync.SignUp.SignedIn -> done()
-                            Sync.SignUp.CheckEmail -> at = Making.Email
-                            is Sync.SignUp.Failed -> form.problem = made.why.words(app)
+                            SignUp.SignedIn -> done()
+                            SignUp.CheckEmail -> at = Making.Email
+                            is SignUp.Failed -> form.problem = made.why.words(app)
                         }
                     }
             }

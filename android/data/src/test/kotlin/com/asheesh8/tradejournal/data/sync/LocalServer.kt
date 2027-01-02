@@ -2,7 +2,28 @@ package com.asheesh8.tradejournal.data.sync
 
 import com.asheesh8.tradejournal.data.journal.CheckInStore
 import com.asheesh8.tradejournal.data.journal.Ledger
+import com.asheesh8.tradejournal.rules.Account
+import com.asheesh8.tradejournal.rules.Argument
+import com.asheesh8.tradejournal.rules.Body
+import com.asheesh8.tradejournal.rules.CheckIn
+import com.asheesh8.tradejournal.rules.Clock
+import com.asheesh8.tradejournal.rules.Closing
+import com.asheesh8.tradejournal.rules.LimitRule
+import com.asheesh8.tradejournal.rules.Money
+import com.asheesh8.tradejournal.rules.MoneyKind
+import com.asheesh8.tradejournal.rules.Mood
+import com.asheesh8.tradejournal.rules.Promise
+import com.asheesh8.tradejournal.rules.PropAccount
+import com.asheesh8.tradejournal.rules.Push
+import com.asheesh8.tradejournal.rules.Setup
+import com.asheesh8.tradejournal.rules.Side
+import com.asheesh8.tradejournal.rules.Sleep
+import com.asheesh8.tradejournal.rules.Stop
+import com.asheesh8.tradejournal.rules.Tag
+import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradingDay
+import com.asheesh8.tradejournal.rules.WeekNote
+import com.asheesh8.tradejournal.rules.balance
 import com.asheesh8.tradejournal.rules.json
 import java.io.File
 import java.io.IOException
@@ -11,8 +32,10 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Executors
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -94,6 +117,56 @@ abstract class LocalServer {
             sync.now()
         }
     }
+
+    protected fun account(name: String = "Topstep 50K Combine") =
+        PropAccount.new(name, 50_000, 2_000, LimitRule.HighestClose, lock = 50_000, balance = 50_200, highest = 51_500)
+
+    protected fun trade(result: Int, account: PropAccount? = null, at: Instant = Clock.now) =
+        Trade(
+            at = at,
+            result = result,
+            side = Side.Short,
+            market = "MNQ",
+            account = account?.id,
+            inPlan = false,
+            tag = Tag.GettingBack,
+            note = "too early",
+        )
+
+    protected fun checkIn(loss: Int = 300, at: Instant = Clock.now) =
+        CheckIn(
+            day,
+            Sleep.SevenPlus,
+            Mood.Calm,
+            Push.Nothing,
+            Argument.No,
+            body = Body.High,
+            keptGoingAfterBody = true,
+            account = Account("Topstep 50K Combine", 700),
+            stop = Stop(loss, 3),
+            setup = Setup.OpeningRange,
+            promise = Promise.WalkAway,
+            signedAt = at,
+        )
+
+    protected fun fill(phone: Phone): PropAccount {
+        val account = account()
+        phone.ledger.change { it.copy(accounts = listOf(account)) }
+        phone.ledger.add(trade(-100, account), Promise.WalkAway)
+        phone.ledger.add(Money(kind = MoneyKind.Fee, amount = 95, account = account.name))
+        phone.ledger.close(Closing(day.previous, traded = false, note = "wait", signedAt = Clock.now))
+        phone.ledger.change { it.copy(weeks = listOf(WeekNote(day.week[0], change = "two trades"))) }
+        phone.store.sign(checkIn())
+        return account
+    }
+
+    protected fun assertSame(a: Phone, b: Phone, checkIns: Boolean = false) =
+        assertEquals(
+            SyncedItems(a.store.signed.takeIf { checkIns }, a.ledger.book).items,
+            SyncedItems(b.store.signed.takeIf { checkIns }, b.ledger.book).items,
+        )
+
+    protected fun assertFine(vararg phones: Phone) = phones.forEach { assertNull(it.sync.trouble) }
 
     private fun patch(request: Server.Request): Server.Answer {
         val asked =

@@ -11,6 +11,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.data.sync.SignInProblem
+import com.asheesh8.tradejournal.data.sync.SignUp
 import com.asheesh8.tradejournal.data.sync.Sync
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.Phrase
@@ -174,18 +176,18 @@ private fun status(sync: Sync): List<Phrase> {
 }
 
 /** What the trader reads, in place of the question. */
-fun Sync.Problem.words(app: String) =
+fun SignInProblem.words(app: String) =
     when (this) {
-        Sync.Problem.Wrong -> "That name and password don’t match."
-        Sync.Problem.Offline -> "Couldn’t reach $app. Try again when there’s a connection."
-        is Sync.Problem.SomeoneElse ->
+        SignInProblem.Wrong -> "That name and password don’t match."
+        SignInProblem.Offline -> "Couldn’t reach $app. Try again when there’s a connection."
+        is SignInProblem.SomeoneElse ->
             "This phone holds the journal of $email. Delete it under My data before signing in as someone else."
-        Sync.Problem.Unconfirmed -> "Open the link in the email from $app first, then sign in."
-        Sync.Problem.Taken -> "Someone already has that name."
-        Sync.Problem.EmailTaken -> "That email already has an account. Sign in instead."
-        Sync.Problem.EasyPassword -> "That password is too easy to guess. Try a longer one."
-        Sync.Problem.BadEmail -> "That email doesn’t look right."
-        Sync.Problem.TooMany -> "Too many tries. Wait a few minutes."
-        is Sync.Problem.Said -> words
-        Sync.Problem.Broken -> "Something went wrong on $app’s side. Try again later."
+        SignInProblem.Unconfirmed -> "Open the link in the email from $app first, then sign in."
+        SignInProblem.Taken -> "Someone already has that name."
+        SignInProblem.EmailTaken -> "That email already has an account. Sign in instead."
+        SignInProblem.EasyPassword -> "That password is too easy to guess. Try a longer one."
+        SignInProblem.BadEmail -> "That email doesn’t look right."
+        SignInProblem.TooMany -> "Too many tries. Wait a few minutes."
+        is SignInProblem.Said -> words
+        SignInProblem.Broken -> "Something went wrong on $app’s side. Try again later."
     }

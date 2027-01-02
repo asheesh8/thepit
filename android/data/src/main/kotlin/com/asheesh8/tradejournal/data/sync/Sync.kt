@@ -14,11 +14,8 @@ import com.asheesh8.tradejournal.rules.json
 import java.io.File
 import java.io.IOException
 import java.time.Instant
-import java.util.Locale
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -35,7 +32,7 @@ class Sync(
     /** Null until ThePit's address is filled in. Nothing can be sent before that. */
     val server: Server?,
     private val file: File,
-    private val secrets: Secrets,
+    secrets: Secrets,
     private val store: CheckInStore,
     private val ledger: Ledger,
     private val scope: CoroutineScope,
@@ -66,43 +63,6 @@ class Sync(
         Broken,
     }
 
-    sealed interface Problem {
-        data object Wrong : Problem
-
-        data object Offline : Problem
-
-        /** This phone holds another trader's journal. */
-        data class SomeoneElse(val email: String) : Problem
-
-        data object Broken : Problem
-
-        data object Unconfirmed : Problem
-
-        data object Taken : Problem
-
-        data object EmailTaken : Problem
-
-        data object EasyPassword : Problem
-
-        data object BadEmail : Problem
-
-        data object TooMany : Problem
-
-        /** Words from the server itself. */
-        data class Said(val words: String) : Problem
-    }
-
-    sealed interface SignUp {
-        data object SignedIn : SignUp
-
-        data object CheckEmail : SignUp
-
-        data class Failed(val why: Problem) : SignUp
-    }
-
-    /** The account changed hands while an answer was on its way. */
-    private class Stopped : Exception()
-
     /** The other parts that keep their own things on the server. */
     var parts: List<SyncedPart> = emptyList()
 
@@ -123,7 +83,10 @@ class Sync(
             changed()
         }
 
-    private var session: Server.Session? = null
+    private val access = AccountAccess(server, secrets, scope, onRefused = ::drop)
+    private val session
+        get() = access.session
+
     var busy = false
         private set(value) {
             field = value
@@ -139,9 +102,6 @@ class Sync(
     private var waiting: Job? = null
     /** Someone asked for another look while one was running. */
     private var again = false
-    private var refreshing: Deferred<Result<Server.Session>>? = null
-    /** Goes up whenever the account changes hands, so an answer that was on its way is thrown out. */
-    private var accountSession = 0
 
     val isOn
         get() = session != null && known != null
@@ -161,7 +121,7 @@ class Sync(
                     null
                 }
             // A phone that was emptied or restored can still hold an old sign-in.
-            if (was == null) secrets.save(null) else session = secrets.read()
+            if (was == null) access.end() else access.restore()
             if (was != null) {
                 if (session == null) trouble = Trouble.SignedOut
                 // A book that couldn't be read is not a book the trader emptied. Fetch it again, delete nothing.
@@ -176,89 +136,65 @@ class Sync(
     // Signing in and out
 
     /** With an email or a username. */
-    suspend fun signIn(name: String, password: String): Problem? {
-        val server = server ?: return Problem.Broken
+    suspend fun signIn(name: String, password: String): SignInProblem? {
+        val server = server ?: return SignInProblem.Broken
         return oneAtATime {
             try {
                 begin(server, if ('@' in name) server.signIn(name, password) else server.signInAs(name, password))
             } catch (failure: Server.Failure) {
-                problem(failure)
+                explain(failure)
             }
         }
     }
 
-    suspend fun isTaken(username: String): Problem? =
+    suspend fun isTaken(username: String): SignInProblem? =
         try {
-            if (server?.isTaken(username) == true) Problem.Taken else null
+            if (server?.isTaken(username) == true) SignInProblem.Taken else null
         } catch (failure: Server.Failure) {
-            problem(failure)
+            explain(failure)
         }
 
     suspend fun signUp(username: String, email: String, password: String): SignUp {
-        val server = server ?: return SignUp.Failed(Problem.Broken)
+        val server = server ?: return SignUp.Failed(SignInProblem.Broken)
         // Asked first, so no account is made that this phone then couldn't use.
         known?.let {
-            return SignUp.Failed(Problem.SomeoneElse(it.email))
+            return SignUp.Failed(SignInProblem.SomeoneElse(it.email))
         }
         return oneAtATime {
             try {
                 val new = server.signUp(username, email, password)
                 if (new == null) SignUp.CheckEmail else begin(server, new)?.let { SignUp.Failed(it) } ?: SignUp.SignedIn
             } catch (failure: Server.Failure) {
-                SignUp.Failed(problem(failure))
+                SignUp.Failed(explain(failure))
             }
         }
     }
 
     /** Says the same whether or not anyone has that email. */
-    suspend fun forgot(email: String): Problem? =
+    suspend fun forgot(email: String): SignInProblem? =
         try {
             server?.forgot(email)
             null
         } catch (failure: Server.Failure) {
-            problem(failure)
+            explain(failure)
         }
 
-    private suspend fun begin(server: Server, new: Server.Session): Problem? {
+    private suspend fun begin(server: Server, new: Server.Session): SignInProblem? {
         known?.let {
             if (it.user != new.user) {
                 server.signOut(new)
-                return Problem.SomeoneElse(it.email)
+                return SignInProblem.SomeoneElse(it.email)
             }
         }
-        if (!secrets.save(new)) {
+        if (!access.begin(new)) {
             server.signOut(new)
-            return Problem.Broken
+            return SignInProblem.Broken
         }
-        accountSession++
-        session = new
         trouble = null
         keep((known ?: Known(new.user, new.email, build = build)).copy(email = new.email))
         soon(0)
         return null
     }
-
-    private fun problem(failure: Server.Failure): Problem =
-        when (failure) {
-            is Server.Failure.Refused -> Problem.Wrong
-            is Server.Failure.Unreachable -> Problem.Offline
-            is Server.Failure.Said -> Problem.Said(failure.words)
-            is Server.Failure.TurnedDown ->
-                when (failure.code) {
-                    "email_not_confirmed" -> Problem.Unconfirmed
-                    "weak_password" -> Problem.EasyPassword
-                    "user_already_exists",
-                    "email_exists" -> Problem.EmailTaken
-                    "email_address_invalid",
-                    "validation_failed" -> Problem.BadEmail
-                    "over_email_send_rate_limit",
-                    "over_request_rate_limit" -> Problem.TooMany
-                    else -> Problem.Broken
-                }
-            is Server.Failure.NotThere,
-            is Server.Failure.Unreadable,
-            is Server.Failure.NotSaved -> Problem.Broken
-        }
 
     /** The journal stays on this phone, and the copy stays in the account. */
     suspend fun signOut() {
@@ -273,11 +209,8 @@ class Sync(
     }
 
     private fun drop() {
-        accountSession++
         waiting?.cancel()
-        refreshing = null
-        session = null
-        secrets.save(null)
+        access.end()
         trouble = if (known == null) null else Trouble.SignedOut
     }
 
@@ -293,10 +226,10 @@ class Sync(
                 try {
                     val trader = trader()
                     for (part in parts) part.erase(trader)
-                    asking { server, session -> server.erase(session) }
+                    access.asking { server, session -> server.erase(session) }
                 } catch (_: Server.Failure) {
                     return@oneAtATime false
-                } catch (_: Stopped) {
+                } catch (_: AccountChanged) {
                     return@oneAtATime false
                 }
                 signOut()
@@ -313,10 +246,10 @@ class Sync(
         return oneAtATime {
             if (session == null) return@oneAtATime false
             try {
-                asking { server, session -> server.deleteAccount(session) }
+                access.asking { server, session -> server.deleteAccount(session) }
             } catch (_: Server.Failure) {
                 return@oneAtATime false
-            } catch (_: Stopped) {
+            } catch (_: AccountChanged) {
                 return@oneAtATime false
             }
             for (part in parts) part.forget(phoneToo = false)
@@ -338,10 +271,10 @@ class Sync(
         if (known == null || known?.checkIns == checkIns) return@oneAtATime false
         if (!checkIns)
             try {
-                asking { server, session -> server.forget(SyncedItems.Kind.CheckIn, session) }
+                access.asking { server, session -> server.forget(SyncedItems.Kind.CheckIn, session) }
             } catch (_: Server.Failure) {
                 return@oneAtATime false
-            } catch (_: Stopped) {
+            } catch (_: AccountChanged) {
                 return@oneAtATime false
             }
         val now = known ?: return@oneAtATime false
@@ -390,10 +323,11 @@ class Sync(
                         .orEmpty()
                         .filter { it.kind == SyncedItems.Kind.Account }
                         .mapTo(HashSet()) { it.key }
-                val accountSession = accountSession
-                website.fetch(known?.user ?: throw Stopped(), ledger, accounts, everything) { path ->
-                    asking { server, session -> server.ask(path, null, session, "GET") }
-                        .also { if (accountSession != this.accountSession) throw Stopped() }
+                val accountSession = access.accountSession
+                website.fetch(known?.user ?: throw AccountChanged(), ledger, accounts, everything) { path ->
+                    access
+                        .asking { server, session -> server.ask(path, null, session, "GET") }
+                        .also { if (accountSession != access.accountSession) throw AccountChanged() }
                 }
                 if (changes().isNotEmpty()) syncUntilSettled()
                 late?.let { throw it }
@@ -404,7 +338,7 @@ class Sync(
                 trouble = Trouble.Offline
             } catch (_: Server.Failure) {
                 trouble = Trouble.Broken
-            } catch (_: Stopped) {}
+            } catch (_: AccountChanged) {}
         }
         if (again) {
             again = false
@@ -430,13 +364,13 @@ class Sync(
 
     /** Asks as whoever is signed in now. Once someone else is, every answer is thrown out. */
     private fun trader(): Trader {
-        val accountSession = accountSession
-        return Trader(known?.user ?: throw Stopped()) { request ->
-            val answer = asking { server, session ->
-                if (accountSession != this.accountSession) throw Stopped()
+        val accountSession = access.accountSession
+        return Trader(known?.user ?: throw AccountChanged()) { request ->
+            val answer = access.asking { server, session ->
+                if (accountSession != access.accountSession) throw AccountChanged()
                 server.ask(request.path, request.body, session, request.method, request.prefer)
             }
-            if (accountSession != this.accountSession) throw Stopped()
+            if (accountSession != access.accountSession) throw AccountChanged()
             answer
         }
     }
@@ -484,13 +418,13 @@ class Sync(
     }
 
     private suspend fun exchange(changes: List<Server.Change>) {
-        val accountSession = accountSession
+        val accountSession = access.accountSession
         val since = known?.rev ?: return
-        val reply = asking { server, session -> server.sync(since, changes, kinds, session) }
+        val reply = access.asking { server, session -> server.sync(since, changes, kinds, session) }
         val here = here()
         // From here to the end nothing else gets a word in.
         val before = known
-        if (accountSession != this.accountSession || before == null) throw Stopped()
+        if (accountSession != access.accountSession || before == null) throw AccountChanged()
 
         val sent = changes.associate { it.key to it.body }
         val day = TradingDay.at()
@@ -542,63 +476,20 @@ class Sync(
             if (isOn) read(trader()) else null
         } catch (_: Server.Failure) {
             null
-        } catch (_: Stopped) {
+        } catch (_: AccountChanged) {
             null
         }
 
     /** For the other parts of the app that talk to the server. */
     internal suspend fun <T> ask(what: suspend (Server, Server.Session) -> T): T =
         try {
-            asking(what)
-        } catch (_: Stopped) {
+            access.asking(what)
+        } catch (_: AccountChanged) {
             throw Server.Failure.Refused()
         }
 
     /** What the live line shows to be let in. */
     suspend fun findAccess(): String = ask { _, session -> session.access }
-
-    /** Asks with a sign-in that is still good, and renews it once if the server says it isn't. */
-    private suspend fun <T> asking(ask: suspend (Server, Server.Session) -> T): T {
-        val server = server ?: throw Server.Failure.Refused()
-        var session = session ?: throw Server.Failure.Refused()
-        if (session.until < System.currentTimeMillis() + 60_000) session = renew(server, session)
-        return try {
-            ask(server, session)
-        } catch (_: Server.Failure.Refused) {
-            ask(server, renew(server, session))
-        }
-    }
-
-    /**
-     * A sign-in can be renewed only once, so two askers share one renewal, and it finishes even if nobody waits for it.
-     */
-    private suspend fun renew(server: Server, old: Server.Session): Server.Session {
-        refreshing?.let {
-            return it.await().getOrThrow()
-        }
-        val accountSession = accountSession
-        val answer = CompletableDeferred<Result<Server.Session>>()
-        refreshing = answer
-        scope.launch {
-            val result =
-                try {
-                    val new = server.refresh(old)
-                    if (accountSession == this@Sync.accountSession) {
-                        session = new
-                        secrets.save(new)
-                        Result.success(new)
-                    } else Result.failure(Stopped())
-                } catch (refused: Server.Failure.Refused) {
-                    if (accountSession == this@Sync.accountSession) drop()
-                    Result.failure(refused)
-                } catch (other: Throwable) {
-                    Result.failure(other)
-                }
-            if (refreshing === answer) refreshing = null
-            answer.complete(result)
-        }
-        return answer.await().getOrThrow()
-    }
 
     private suspend fun keep(next: Known) {
         known = next
@@ -608,11 +499,5 @@ class Sync(
                 writeWhole(file, json.encodeToString(Known.serializer(), next).toByteArray())
             } catch (_: IOException) {}
         }
-    }
-
-    companion object {
-        /** The website's own rule: letters, numbers and _, 3 to 15 of them. */
-        fun username(typed: String) =
-            typed.lowercase(Locale.ROOT).filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }.take(15)
     }
 }
