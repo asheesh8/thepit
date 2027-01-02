@@ -60,18 +60,18 @@ struct BlockedPage: View {
 
     private func unblock(_ person: FloorPerson) {
         Task {
-            await attempt { home in
-                try await home.block(person.id, on: false)
+            await attempt { service in
+                try await service.block(person.id, on: false)
                 withAnimation(.settle) { people?.removeAll { $0.id == person.id } }
             }
         }
     }
 
     /// The Floor's own notice shows only on the Floor, so this page says what went wrong itself.
-    private func attempt(_ work: (FloorHome) async throws -> Void) async {
-        guard let home = pit.floor.home else { return }
+    private func attempt(_ work: (FloorService) async throws -> Void) async {
+        guard let service = pit.floor.service else { return }
         do {
-            try await work(home)
+            try await work(service)
             problem = nil
         } catch is CancellationError {
             // The page closed first.

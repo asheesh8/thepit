@@ -216,7 +216,7 @@ struct ChatView: View {
         }
         .task(id: chat?.id) {
             guard let chat, !chat.group, let other = chat.people.first else { return }
-            if let person = try? await floor.home?.person(other.id) { closed = !person.canWrite }
+            if let person = try? await floor.service?.person(other.id) { closed = !person.canWrite }
         }
         .task {
             if floor.chats?.contains(where: { $0.id == id }) != true { await floor.loadChats() }
@@ -293,10 +293,10 @@ struct ChatView: View {
     // MARK: Keeping up
 
     private func load() async {
-        guard let home = pit.floor.home else { return }
+        guard let service = pit.floor.service else { return }
         do {
             let first = lines == nil
-            let new = try await home.messages(in: id, since: lines?.last { $0.state == .sent }?.message.at)
+            let new = try await service.messages(in: id, since: lines?.last { $0.state == .sent }?.message.at)
             if first { lines = new.map { Line(id: $0.id, message: $0) } } else { withAnimation(.settle) { take(new) } }
             if let last = new.last { pit.floor.saw(last, in: id) }
         } catch is CancellationError {} catch {
@@ -332,11 +332,11 @@ struct ChatView: View {
     }
 
     private func deliver(_ line: Line) {
-        guard let home = pit.floor.home else { return }
+        guard let service = pit.floor.service else { return }
         Task {
             var sent: FloorMessage?
             await pit.floor.attempt {
-                do { sent = try await home.send(line.message.body, to: id) } catch FloorProblem.notAllowed where pit.floor.chats?.first(where: { $0.id == id })?.group == false { closed = true }
+                do { sent = try await service.send(line.message.body, to: id) } catch FloorProblem.notAllowed where pit.floor.chats?.first(where: { $0.id == id })?.group == false { closed = true }
             }
             guard let i = lines?.firstIndex(where: { $0.id == line.id }) else { return }
             if let sent {
@@ -383,7 +383,7 @@ struct NewChatPage: View {
             }
         }
         .modifier(Settles(by: 0))
-        .task { if let home = pit.floor.home { await pit.floor.attempt { people = try await home.people("", .mutual) } } }
+        .task { if let service = pit.floor.service { await pit.floor.attempt { people = try await service.people("", .mutual) } } }
     }
 
     private var phrases: [Phrase] {
@@ -406,11 +406,11 @@ struct NewChatPage: View {
     }
 
     private func start() {
-        guard let home = pit.floor.home, !working, let first = chosen.first else { return }
+        guard let service = pit.floor.service, !working, let first = chosen.first else { return }
         working = true
         Task {
             await pit.floor.attempt {
-                let chat = chosen.count > 1 ? try await home.group(title.trimmed, chosen.map(\.id)) : try await home.chat(with: first.id)
+                let chat = chosen.count > 1 ? try await service.group(title.trimmed, chosen.map(\.id)) : try await service.chat(with: first.id)
                 await pit.floor.loadChats()
                 leave()
                 pit.floor.open(.chat(chat))

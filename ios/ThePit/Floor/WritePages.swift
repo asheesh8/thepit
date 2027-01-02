@@ -60,10 +60,10 @@ struct WritePage: View {
     }
 
     private func post() {
-        guard ready, let home = pit.floor.home else { return }
+        guard ready, let service = pit.floor.service else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await home.post(text.trimmed, picture: picture) }) {
+            if await pit.floor.attempt({ try await service.post(text.trimmed, picture: picture) }) {
                 pit.floor.scope = .everyone
                 leave()
                 await pit.floor.arrive()
@@ -123,10 +123,10 @@ struct SharePage: View {
     private func cancel() { pit.floor.path = []; pit.show(.trades); pit.page = .trade(id) }
 
     private func share(_ on: Bool) {
-        guard let home = pit.floor.home, !working else { return }
+        guard let service = pit.floor.service, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await home.share(trade: id, on: on) }) {
+            if await pit.floor.attempt({ try await service.share(trade: id, on: on) }) {
                 pit.floor.scope = .everyone
                 if !on { pit.floor.drop(ref) }
                 leave()
@@ -179,10 +179,10 @@ struct ReportPage: View {
     }
 
     private func send(_ reason: ReportReason) {
-        guard let home = pit.floor.home, !working else { return }
+        guard let service = pit.floor.service, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await home.report(what, reason) }) {
+            if await pit.floor.attempt({ try await service.report(what, reason) }) {
                 if what.kind == .trade || what.kind == .post { pit.floor.drop(.init(kind: what.kind == .trade ? .trade : .post, id: what.id)) }
                 sent = true
             }
@@ -191,10 +191,10 @@ struct ReportPage: View {
     }
 
     private func block() {
-        guard let home = pit.floor.home, !working else { return }
+        guard let service = pit.floor.service, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await home.block(what.by, on: true) }) {
+            if await pit.floor.attempt({ try await service.block(what.by, on: true) }) {
                 pit.floor.drop(person: what.by)
                 pit.calls.shut(out: what.by)
                 await pit.floor.loadChats()

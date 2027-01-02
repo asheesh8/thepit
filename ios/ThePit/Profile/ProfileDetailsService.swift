@@ -11,7 +11,7 @@ import Foundation
     func removeLink(_ id: UUID) async throws
 }
 
-extension LiveFloor: ProfileDetailsService {
+extension LiveFloorService: ProfileDetailsService {
     var profileDetails: ProfileDetailsService { self }
 
     func loadDetails(of person: UUID) async throws -> ProfileDetails? {

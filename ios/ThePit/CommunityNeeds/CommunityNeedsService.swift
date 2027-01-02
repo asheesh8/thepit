@@ -10,7 +10,7 @@ import Foundation
     func takeDown(request: UUID) async throws
 }
 
-extension LiveFloor: CommunityNeedsService {
+extension LiveFloorService: CommunityNeedsService {
     var communityNeeds: CommunityNeedsService { self }
 
     func loadRequests() async throws -> FeatureRequestList {

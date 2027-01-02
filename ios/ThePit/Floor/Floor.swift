@@ -35,7 +35,7 @@ final class Floor {
         }
     }
 
-    let home: FloorHome?
+    let service: FloorService?
     let communityNeeds: CommunityNeeds
     /// Whys and links on people's pages.
     let profileDetails: ProfileDetailsStore
@@ -58,10 +58,10 @@ final class Floor {
     @ObservationIgnored private var loading: Set<Scope> = []
     @ObservationIgnored private var isLoadingChats = false
 
-    init(home: FloorHome?, defaults: UserDefaults = .standard) {
-        self.home = home
-        communityNeeds = CommunityNeeds(service: home?.communityNeeds)
-        profileDetails = ProfileDetailsStore(service: home?.profileDetails)
+    init(service: FloorService?, defaults: UserDefaults = .standard) {
+        self.service = service
+        communityNeeds = CommunityNeeds(service: service?.communityNeeds)
+        profileDetails = ProfileDetailsStore(service: service?.profileDetails)
         self.defaults = defaults
         read = defaults.dictionary(forKey: "floor.read") as? [String: Double] ?? [:]
     }
@@ -130,12 +130,12 @@ final class Floor {
 
     /// Someone else may have signed in since.
     func enter() async {
-        guard let home, home.isOpen else {
+        guard let service, service.isOpen else {
             if me != nil { forget() }
             return
         }
         do {
-            let new = try await home.me()
+            let new = try await service.me()
             if let me, me.id != new.id { forget() }
             me = new
             away = false
@@ -151,30 +151,30 @@ final class Floor {
     }
 
     func sign() async {
-        guard let home else { return }
-        if await attempt({ try await home.sign(version: Self.rules) }) { me?.signed = Self.rules }
+        guard let service else { return }
+        if await attempt({ try await service.sign(version: Self.rules) }) { me?.signed = Self.rules }
     }
 
     func save(_ new: FloorMe) async -> Bool {
-        guard let home else { return false }
-        guard await attempt({ try await home.save(new) }) else { return false }
+        guard let service else { return false }
+        guard await attempt({ try await service.save(new) }) else { return false }
         me = new
         return true
     }
 
     func save(photo: Data) async {
-        guard let home else { return }
-        await attempt { try await home.save(photo: photo); me = try await home.me() }
+        guard let service else { return }
+        await attempt { try await service.save(photo: photo); me = try await service.me() }
     }
 
     func load(_ scope: Scope, more: Bool = false) async {
-        guard let home, !loading.contains(scope) else { return }
+        guard let service, !loading.contains(scope) else { return }
         loading.insert(scope)
         defer { loading.remove(scope) }
         let last = more ? lists[scope]?.last.flatMap { items[$0]?.at } : nil
         if more, last == nil || finished.contains(scope) { return }
         do {
-            let new = try await home.feed(of: nil, following: scope == .following, before: last)
+            let new = try await service.feed(of: nil, following: scope == .following, before: last)
             keep(new)
             if new.isEmpty || new.count < 30 { finished.insert(scope) } else { finished.remove(scope) }
             let refs = new.map(\.ref), old = more ? lists[scope] ?? [] : []
@@ -186,11 +186,11 @@ final class Floor {
     }
 
     func loadChats() async {
-        guard let home, !isLoadingChats else { return }
+        guard let service, !isLoadingChats else { return }
         isLoadingChats = true
         defer { isLoadingChats = false }
         do {
-            chats = try await home.chats()
+            chats = try await service.chats()
         } catch is CancellationError {
             // The page closed before the answer came.
         } catch {
@@ -202,16 +202,16 @@ final class Floor {
 
     /// Lets the Chats tab show its red mark before Chats was ever opened. Nobody asked for this, so a failure stays quiet.
     func checkForNewChats() async {
-        guard let home, home.isOpen else { return }
+        guard let service, service.isOpen else { return }
         // Without knowing who I am, my own last message would look like a new one.
         if me == nil { await enter() }
-        guard me != nil, !isLoadingChats, let latest = try? await home.chats() else { return }
+        guard me != nil, !isLoadingChats, let latest = try? await service.chats() else { return }
         chats = latest
     }
 
     /// Something new of this trader's own goes in at the top, and the rest moves down for it.
     func arrive() async {
-        guard let home, let new = try? await home.feed(of: nil, following: false, before: nil) else { return }
+        guard let service, let new = try? await service.feed(of: nil, following: false, before: nil) else { return }
         keep(new)
         let refs = new.map(\.ref), old = lists[.everyone] ?? []
         withAnimation(.settle) { lists[.everyone] = refs + old.filter { !refs.contains($0) && items[$0]?.by != me?.id } }
@@ -220,7 +220,7 @@ final class Floor {
     func keep(_ new: [FloorItem]) { for item in new { items[item.ref] = item } }
 
     func thread(_ ref: FloorItem.Ref) async throws -> FloorThread? {
-        let thread = try await home?.thread(ref)
+        let thread = try await service?.thread(ref)
         if let thread { keep([thread.item]) }
         return thread
     }
@@ -229,18 +229,18 @@ final class Floor {
 
     /// Follows or unfollows someone in a list. Shows at once, and goes back if it didn't work.
     func follow(_ person: FloorPerson, in people: Binding<[FloorPerson]?>) {
-        guard let home else { return }
+        guard let service else { return }
         func set(_ on: Bool) { if let i = people.wrappedValue?.firstIndex(where: { $0.id == person.id }) { people.wrappedValue![i].following = on } }
         set(!person.following)
-        Task { if await !attempt({ try await home.follow(person.id, on: !person.following) }) { set(person.following) } }
+        Task { if await !attempt({ try await service.follow(person.id, on: !person.following) }) { set(person.following) } }
     }
 
     /// Shows at once, and goes back if the server says no.
     func props(_ ref: FloorItem.Ref) {
-        guard let home, let item = items[ref] else { return }
+        guard let service, let item = items[ref] else { return }
         let on = !item.mine
         set(ref, on)
-        Task { if await !attempt({ try await home.props(ref, on: on) }) { set(ref, !on) } }
+        Task { if await !attempt({ try await service.props(ref, on: on) }) { set(ref, !on) } }
     }
 
     private func set(_ ref: FloorItem.Ref, _ on: Bool) {
@@ -269,8 +269,8 @@ final class Floor {
 
     /// Leaves a group, or takes someone out of one this trader made.
     func part(_ chat: FloorChat, from person: UUID) async -> Bool {
-        guard let home, let me else { return false }
-        guard await attempt({ try await home.take(chat.mine ? person : me.id, outOf: chat.id) }) else { return false }
+        guard let service, let me else { return false }
+        guard await attempt({ try await service.take(chat.mine ? person : me.id, outOf: chat.id) }) else { return false }
         withAnimation(.settle) {
             if chat.mine, let i = chats?.firstIndex(where: { $0.id == chat.id }) { chats![i].people.removeAll { $0.id == person } } else { chats?.removeAll { $0.id == chat.id } }
         }

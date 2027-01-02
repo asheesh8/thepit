@@ -2,7 +2,7 @@
 import Foundation
 
 /// The Floor with made-up people, for trying the app out and for tests. Nothing leaves the phone.
-@MainActor final class PretendFloor: FloorHome {
+@MainActor final class PretendFloor: FloorService {
     private let ledger: Ledger
     private let defaults: UserDefaults
     private var mine: FloorMe

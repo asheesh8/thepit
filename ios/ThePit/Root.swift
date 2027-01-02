@@ -129,7 +129,7 @@ final class Pit {
 
     /// A notification about a chat was tapped.
     func openRoom(_ id: UUID) {
-        guard floor.home != nil else { return }
+        guard floor.service != nil else { return }
         show(.chats)
         floor.path = [.init(.chat(id))]
     }
@@ -145,7 +145,7 @@ final class Pit {
     }
 
     /// The tabs to offer. Floor and Chats need a server, so without one they aren't there.
-    @MainActor var tabs: [Tab] { Tab.allCases.filter { ($0 != .floor && $0 != .chats) || floor.home != nil } }
+    @MainActor var tabs: [Tab] { Tab.allCases.filter { ($0 != .floor && $0 != .chats) || floor.service != nil } }
     /// What the page under an opened one is called, for its way back.
     @MainActor var under: String {
         // Settings can open from my page, and goes back to it.
@@ -225,7 +225,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
 
     /// Signed in, with the app in front.
-    private var canHaveNewChats: Bool { phase == .active && pit.floor.home?.isOpen == true }
+    private var canHaveNewChats: Bool { phase == .active && pit.floor.service?.isOpen == true }
 
     /// What someone on the call is showing, a shared screen first.
     private var theirs: RTCVideoTrack? {

@@ -128,7 +128,7 @@ extension Pit {
     @MainActor func openCommunityNeeds() {
         floor.communityNeeds.openedFromTab = tab
         floor.communityNeeds.openedFromPath = floor.path
-        if floor.home?.isOpen == true {
+        if floor.service?.isOpen == true {
             floor.path = []
             page = .communityNeeds
         } else {

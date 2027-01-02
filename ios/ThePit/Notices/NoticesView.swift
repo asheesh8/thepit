@@ -68,7 +68,7 @@ struct NoticesView: View {
                 let lines = NoticeLine.lines(notices)
                 ForEach(lines) { line in
                     if line != lines.first { Hair() }
-                    if let target = line.notice.target, pit.floor.home != nil {
+                    if let target = line.notice.target, pit.floor.service != nil {
                         Button { pit.show(.floor); pit.floor.path = [.init(.item(target))] } label: { NoticeRow(line: line) }.buttonStyle(Pressed())
                     } else { NoticeRow(line: line) }
                 }

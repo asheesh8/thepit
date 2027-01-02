@@ -37,16 +37,16 @@ enum Samples {
         }
         let account = Secrets(read: { session }, save: { session = $0; return true })
         let sync = Sync(server: arguments.contains("-server") ? pretend : nil, file: home, secrets: account, store: store, ledger: ledger)
-        var floorHome: PretendFloor?
+        var floorService: PretendFloor?
         if arguments.contains("-floor") {
-            floorHome = PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), alone: arguments.contains("-nobody"), defaults: defaults)
+            floorService = PretendFloor(ledger: ledger, signed: !arguments.contains("-unsigned"), alone: arguments.contains("-nobody"), defaults: defaults)
         }
         let pit = Pit(
             store: store,
             ledger: ledger,
             sync: sync,
             playbook: playbook,
-            floor: Floor(home: floorHome, defaults: defaults),
+            floor: Floor(service: floorService, defaults: defaults),
             boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger),
             alertsFile: folder.appending(path: "alerts.json"),
             defaults: defaults

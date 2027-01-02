@@ -9,7 +9,7 @@ struct MyPage: View {
     @Environment(\.stop) private var stop
     @State private var person: FloorPerson?
 
-    private var isSignedIn: Bool { pit.floor.home?.isOpen == true }
+    private var isSignedIn: Bool { pit.floor.service?.isOpen == true }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -50,7 +50,7 @@ struct MyPage: View {
             FloorTray(room: TrayRoom.tabsAlone) {}
         }
         .task(id: Visit(isOnTop: pit.floor.path.last?.page == .me, isSignedIn: isSignedIn)) {
-            guard pit.floor.path.last?.page == .me, pit.floor.home != nil else { return }
+            guard pit.floor.path.last?.page == .me, pit.floor.service != nil else { return }
             // Opened from another tab, the Floor may not know yet who is signed in.
             await pit.floor.enter()
             await load()
@@ -69,9 +69,9 @@ struct MyPage: View {
     }
 
     private func load() async {
-        guard let home = pit.floor.home, let me = pit.floor.me else { return }
+        guard let service = pit.floor.service, let me = pit.floor.me else { return }
         await pit.floor.attempt {
-            let found = try await home.person(me.id)
+            let found = try await service.person(me.id)
             withAnimation(.settle) { person = found }
         }
     }
@@ -137,9 +137,9 @@ struct MyPostsPage: View {
     }
 
     private func load() async {
-        guard let home = pit.floor.home, let me = pit.floor.me else { return }
+        guard let service = pit.floor.service, let me = pit.floor.me else { return }
         await pit.floor.attempt {
-            let items = try await home.feed(of: me.id, following: false, before: nil)
+            let items = try await service.feed(of: me.id, following: false, before: nil)
             pit.floor.keep(items)
             withAnimation(.settle) { refs = items.map(\.ref) }
         }

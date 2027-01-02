@@ -57,7 +57,7 @@ struct TradeView: View {
     }
 
     @ViewBuilder private var shareButton: some View {
-        if pit.floor.home != nil {
+        if pit.floor.service != nil {
             PanelButton(label: "Share it", symbol: .share, filled: false) {
                 pit.show(.floor)
                 pit.floor.path = [.init(.share(id))]

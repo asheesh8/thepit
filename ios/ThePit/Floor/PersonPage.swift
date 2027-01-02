@@ -127,10 +127,10 @@ struct PersonPage: View {
     }
 
     private func load() async {
-        guard let home = pit.floor.home else { return }
+        guard let service = pit.floor.service else { return }
         await pit.floor.attempt {
-            async let items = home.feed(of: id, following: false, before: nil)
-            let found = try await home.person(id), new = try await items
+            async let items = service.feed(of: id, following: false, before: nil)
+            let found = try await service.person(id), new = try await items
             pit.floor.keep(new)
             if let found { pit.floor.met(found) }
             withAnimation(.settle) { person = found; gone = found == nil; refs = new.map(\.ref) }
@@ -145,18 +145,18 @@ struct PersonPage: View {
         withAnimation(.settle) { strategyCount = shared?.count ?? 0 }
     }
 
-    private func act(_ work: @escaping (FloorHome) async throws -> Void, change: @escaping (inout FloorPerson) -> Void) {
-        guard let home = pit.floor.home, !working else { return }
+    private func act(_ work: @escaping (FloorService) async throws -> Void, change: @escaping (inout FloorPerson) -> Void) {
+        guard let service = pit.floor.service, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await work(home) }), var new = person { change(&new); withAnimation(.settle) { person = new } }
+            if await pit.floor.attempt({ try await work(service) }), var new = person { change(&new); withAnimation(.settle) { person = new } }
             working = false
         }
     }
 
     private func message() {
-        guard let home = pit.floor.home else { return }
-        Task { await pit.floor.attempt { let chat = try await home.chat(with: id); await pit.floor.loadChats(); pit.floor.open(.chat(chat)) } }
+        guard let service = pit.floor.service else { return }
+        Task { await pit.floor.attempt { let chat = try await service.chat(with: id); await pit.floor.loadChats(); pit.floor.open(.chat(chat)) } }
     }
 }
 
@@ -313,9 +313,9 @@ struct PeoplePage: View {
         .task(id: [search, "\(pit.floor.path.last?.page == .people)"]) {
             // Waits for a pause in the typing.
             if people != nil { try? await Task.sleep(for: .milliseconds(250)) }
-            guard !Task.isCancelled, pit.floor.path.last?.page == .people, let home = pit.floor.home else { return }
+            guard !Task.isCancelled, pit.floor.path.last?.page == .people, let service = pit.floor.service else { return }
             await pit.floor.attempt {
-                let found = try await home.people(search.trimmed, .all)
+                let found = try await service.people(search.trimmed, .all)
                 withAnimation(.settle) { people = found; groups = sorted(found) }
             }
         }

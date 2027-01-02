@@ -34,17 +34,17 @@ struct ThePitApp: App {
         #endif
         let store = CheckInStore(), ledger = Ledger(), playbook = Playbook()
         let sync = Sync(server: ServerSettings.server, secrets: .keychain, store: store, ledger: ledger)
-        var home: FloorHome? = ServerSettings.server == nil ? nil : LiveFloor(sync: sync)
+        var floorService: FloorService? = ServerSettings.server == nil ? nil : LiveFloorService(sync: sync)
         #if DEBUG
         // Until there is a server, a build from Xcode shows the Floor with made-up people.
-        if home == nil { home = PretendFloor(ledger: ledger) }
+        if floorService == nil { floorService = PretendFloor(ledger: ledger) }
         #endif
         return Pit(
             store: store,
             ledger: ledger,
             sync: sync,
             playbook: playbook,
-            floor: Floor(home: home),
+            floor: Floor(service: floorService),
             boss: PitBoss(sync: sync, ledger: ledger),
             tools: callTools
         )

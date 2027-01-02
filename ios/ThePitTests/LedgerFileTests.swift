@@ -89,7 +89,7 @@ final class LedgerFileTests: XCTestCase {
             ledger: ledger,
             sync: sync,
             playbook: Playbook(file: nil),
-            floor: Floor(home: nil),
+            floor: Floor(service: nil),
             boss: PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: ledger),
             alertsFile: folder.appending(path: "alerts.json"),
             defaults: defaults

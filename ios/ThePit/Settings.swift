@@ -50,7 +50,7 @@ struct SettingsView: View {
                         BlockRow(name: "News and sessions", symbol: .news) { pit.page = .market }
                         Hair()
                         BlockRow(name: "Learn to journal", symbol: .learn) { pit.page = .learn }
-                        if pit.floor.home != nil {
+                        if pit.floor.service != nil {
                             Hair()
                             BlockRow(name: "Community Needs", symbol: .idea) { pit.openCommunityNeeds() }
                         }
@@ -92,7 +92,7 @@ struct AccountAndDataView: View {
                             Hair()
                         }
                         BlockRow(name: "My data") { pit.page = .about }
-                        if pit.floor.home?.isOpen == true {
+                        if pit.floor.service?.isOpen == true {
                             Hair()
                             BlockRow(name: "People I blocked") { pit.page = .blocked }
                         }

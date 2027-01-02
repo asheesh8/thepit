@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where the Floor comes from: ThePit's server, or made-up people for trying the app out.
-@MainActor protocol FloorHome: AnyObject {
+@MainActor protocol FloorService: AnyObject {
     /// Someone is signed in.
     var isOpen: Bool { get }
     /// Everyone here is made up.
@@ -81,7 +81,7 @@ enum FloorProblem: Error, Equatable {
 enum Relation: String { case all, mutual, blocked }
 
 /// The real Floor. Everything goes through the trader's own sign-in, and the database decides what they may see.
-@MainActor final class LiveFloor: FloorHome {
+@MainActor final class LiveFloorService: FloorService {
     private let sync: Sync
     init(sync: Sync) { self.sync = sync; Pictures.server = sync.server?.address }
 

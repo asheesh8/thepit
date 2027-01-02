@@ -10,7 +10,7 @@ struct FloorView: View {
     var body: some View {
         let floor = pit.floor
         Group {
-            if floor.home?.isOpen != true {
+            if floor.service?.isOpen != true {
                 if signingIn { SignInView(to: chats ? "Chats" : "Floor") { signingIn = false } } else { Door { signingIn = true } }
             } else if let me = floor.me {
                 if me.signed < Floor.rules { RulesPage() } else { pages }
@@ -19,7 +19,7 @@ struct FloorView: View {
             }
         }
         .overlay(alignment: .top) { Trouble() }
-        .task(id: floor.home?.isOpen) { await floor.enter() }
+        .task(id: floor.service?.isOpen) { await floor.enter() }
     }
 
     private var pages: some View {
@@ -124,7 +124,7 @@ private struct FeedPage: View {
     var body: some View {
         let floor = pit.floor
         VStack(spacing: 0) {
-            TitleBar(title: "Floor", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
+            TitleBar(title: "Floor", note: floor.service?.isPretend == true ? "Made-up people" : nil) {
                 Button { floor.open(.people) } label: { SymbolPicture(symbol: .find).frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .buttonStyle(Pressed()).accessibilityLabel("Find someone")
                 NoticesBell()
@@ -173,7 +173,7 @@ private struct ChatsPage: View {
     var body: some View {
         let floor = pit.floor
         VStack(spacing: 0) {
-            TitleBar(title: "Chats", note: floor.home?.isPretend == true ? "Made-up people" : nil) {
+            TitleBar(title: "Chats", note: floor.service?.isPretend == true ? "Made-up people" : nil) {
                 NoticesBell()
                 MyPageCorner()
             }
@@ -287,9 +287,9 @@ private struct NobodyYet: View {
             }
         }
         .task {
-            guard people == nil, let home = floor.home else { return }
+            guard people == nil, let service = floor.service else { return }
             await floor.attempt {
-                let all = try await home.people("", .all)
+                let all = try await service.people("", .all)
                 some = all.contains(where: \.following)
                 withAnimation(.settle) { people = Array(all.filter { !$0.following }.prefix(6)) }
             }

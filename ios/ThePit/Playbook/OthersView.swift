@@ -50,7 +50,7 @@ struct OtherPage: View {
     var body: some View {
         Screen {
             BackBar(to: pit.othersStrategyWayBackName, back: pit.leaveOthersStrategy) {
-                if let item, pit.floor.home?.isOpen == true { menu(item) }
+                if let item, pit.floor.service?.isOpen == true { menu(item) }
             }
             if let item { PlaybookTitle(name: item.strategy.name, note: "by \(item.trader)") }
         } content: {
@@ -94,9 +94,9 @@ struct OtherPage: View {
     }
 
     private func block(_ trader: UUID) {
-        guard let home = pit.floor.home else { return }
+        guard let service = pit.floor.service else { return }
         Task {
-            guard await pit.floor.attempt({ try await home.block(trader, on: true) }) else { return }
+            guard await pit.floor.attempt({ try await service.block(trader, on: true) }) else { return }
             pit.floor.drop(person: trader)
             await pit.floor.loadChats()
             pit.leaveBlockedTradersStrategy()

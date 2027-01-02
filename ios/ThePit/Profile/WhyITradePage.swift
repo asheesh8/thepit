@@ -88,7 +88,7 @@ struct WhyITradePage: View {
 
     /// Nil when nobody is signed in, because then there is no page to put it on.
     private var me: UUID? {
-        guard pit.floor.home?.isOpen == true else { return nil }
+        guard pit.floor.service?.isOpen == true else { return nil }
         return pit.floor.me?.id
     }
 
@@ -103,7 +103,7 @@ struct WhyITradePage: View {
     // MARK: What it does
 
     private func load() async {
-        if pit.floor.home?.isOpen == true, pit.floor.me == nil { await pit.floor.enter() }
+        if pit.floor.service?.isOpen == true, pit.floor.me == nil { await pit.floor.enter() }
         guard let me else { return }
         // Without a connection the why on this phone still shows, and nobody asked for the other one.
         try? await pit.floor.profileDetails.load(me)

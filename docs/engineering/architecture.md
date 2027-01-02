@@ -116,7 +116,7 @@ Each one says what problem it solves, what else we looked at, why this one won, 
 
 - **Problem:** testing the Floor shouldn't need a server and real people.
 - **Also considered:** calling Supabase's own library from the screens.
-- **Why this:** `Floor` asks for a `FloorHome`. The live app gives it the real one, and tests give it made-up people. The database decides who may see or change a row, so the app is never the only guard.
+- **Why this:** `Floor` asks for a `FloorService`. The live app gives it the real one, and tests give it made-up people. The database decides who may see or change a row, so the app is never the only guard.
 - **Change our mind if:** a protocol has only ever had one version and no test uses it. Then it is just an extra file.
 
 ### 8. Saved things change on the main thread

@@ -50,7 +50,7 @@ struct TabUnderFloorPages<Content: View>: View {
     /// The Floor and Chats show their own pages once I'm signed in. Signed out, my page is the only one there is.
     private var path: [Floor.Stop] {
         let floor = pit.floor
-        guard floor.home?.isOpen == true else { return floor.path.filter { $0.page == .me } }
+        guard floor.service?.isOpen == true else { return floor.path.filter { $0.page == .me } }
         return pit.tab == .floor || pit.tab == .chats ? [] : floor.path
     }
 

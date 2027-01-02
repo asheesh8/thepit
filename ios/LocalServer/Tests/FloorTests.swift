@@ -9,11 +9,11 @@ import Testing
 @MainActor @Suite(.serialized) struct FloorTests {
     /// A trader with a phone, signed in, with a name of their own.
     @MainActor final class Member {
-        let trader: Person, phone = Phone(), floor: LiveFloor
+        let trader: Person, phone = Phone(), floor: LiveFloorService
         var id: UUID { trader.id }
         init(_ name: String) async throws {
             trader = try await Person.make()
-            floor = LiveFloor(sync: phone.sync)
+            floor = LiveFloorService(sync: phone.sync)
             await phone.signIn(trader)
             _ = try await Person.call("rest/v1/profiles?id=eq.\(id.key)", ["username": "\(name)_\(id.key.prefix(6))"], trader.access, method: "PATCH")
         }

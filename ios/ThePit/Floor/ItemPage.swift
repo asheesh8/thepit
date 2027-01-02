@@ -140,11 +140,11 @@ struct ItemPage: View {
 
     private func send() {
         let words = text.trimmed, under = under
-        guard !words.isEmpty, !working, let home = pit.floor.home else { return }
+        guard !words.isEmpty, !working, let service = pit.floor.service else { return }
         working = true
         Task {
             let sent = await pit.floor.attempt {
-                if let under { try await home.answer(callout: under.under ?? under.id, words) } else { try await home.reply(to: ref, words) }
+                if let under { try await service.answer(callout: under.under ?? under.id, words) } else { try await service.reply(to: ref, words) }
             }
             working = false
             if sent { text = ""; writing = false; await load() }
@@ -152,13 +152,13 @@ struct ItemPage: View {
     }
 
     private func takeBack(_ reply: FloorReply) {
-        guard let home = pit.floor.home else { return }
-        Task { if await pit.floor.attempt({ try await home.remove(reply) }) { await load() } }
+        guard let service = pit.floor.service else { return }
+        Task { if await pit.floor.attempt({ try await service.remove(reply) }) { await load() } }
     }
 
     private func remove() {
-        guard let home = pit.floor.home else { return }
-        Task { if await pit.floor.attempt({ try await home.remove(ref) }) { pit.floor.drop(ref); leave() } }
+        guard let service = pit.floor.service else { return }
+        Task { if await pit.floor.attempt({ try await service.remove(ref) }) { pit.floor.drop(ref); leave() } }
     }
 }
 
@@ -196,10 +196,10 @@ struct CallOutPage: View {
     }
 
     private func send(_ what: Callout) {
-        guard let home = pit.floor.home, !working else { return }
+        guard let service = pit.floor.service, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await home.callOut(trade: trade, what, because.trimmed) }) { leave() }
+            if await pit.floor.attempt({ try await service.callOut(trade: trade, what, because.trimmed) }) { leave() }
             working = false
         }
     }
