@@ -222,10 +222,10 @@ final class LedgerTests: XCTestCase {
 
     func testTheCheckInAndAccountsAgree() {
         let l = ledger()
-        l.take(Account(name: "A", room: 500), now: monday)
+        l.useRoomFromCheckIn(Account(name: "A", room: 500), now: monday)
         XCTAssertEqual(l.book.accounts[0].room(on: TradingDay(monday)), 500)
         XCTAssertEqual(l.book.accounts[0].limit, 49_500)
-        l.take(Account(name: "New", room: 900), now: monday)
+        l.useRoomFromCheckIn(Account(name: "New", room: 900), now: monday)
         XCTAssertEqual(l.rooms(on: TradingDay(monday), last: "New").map(\.name), ["New", "A"])
     }
 
@@ -233,11 +233,11 @@ final class LedgerTests: XCTestCase {
 
     func testReadingTheCheckInAgainDoesNotEraseLosses() {
         let l = ledger(), c = signed(), today = TradingDay(monday)
-        l.take(c.account!, now: monday)
+        l.useRoomFromCheckIn(c.account!, now: monday)
         l.add(trade(-250, on: l), promise: c.promise, now: monday)
-        l.take(c.account!, now: monday)
+        l.useRoomFromCheckIn(c.account!, now: monday)
         XCTAssertEqual(l.book.accounts[0].room(on: today), 450)
-        l.take(Account(name: "A", room: 400), now: monday)
+        l.useRoomFromCheckIn(Account(name: "A", room: 400), now: monday)
         XCTAssertEqual(l.book.accounts[0].room(on: today), 400, "A new answer still counts")
     }
 

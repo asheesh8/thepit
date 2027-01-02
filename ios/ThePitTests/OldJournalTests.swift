@@ -35,7 +35,7 @@ final class OldJournalTests: XCTestCase {
         XCTAssertEqual(ledger.book.accounts.first?.room(on: TradingDay()), 1_230)
         // Coming back to the app, and leaving the signed check-in again.
         ledger.open()
-        ledger.take(Account(name: "Apex 50K", room: 1_250))
+        ledger.useRoomFromCheckIn(Account(name: "Apex 50K", room: 1_250))
         XCTAssertEqual(try Data(contentsOf: file), before)
     }
 

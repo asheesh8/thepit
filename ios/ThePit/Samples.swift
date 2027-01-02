@@ -26,7 +26,7 @@ enum Samples {
         if arguments.contains("-ready") { var draft = checkIn(day); draft.signedAt = nil; store.keep(draft) }
         if arguments.contains("-strategies") { strategies(playbook, store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
-        if arguments.contains("-demo"), let account = store.today(day).account { ledger.take(account) }
+        if arguments.contains("-demo"), let account = store.today(day).account { ledger.useRoomFromCheckIn(account) }
         let folder = file.deletingLastPathComponent(), home = folder.appending(path: "account.json")
         var session: Server.Session?
         if arguments.contains("-in") {

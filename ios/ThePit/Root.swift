@@ -140,7 +140,7 @@ final class Pit {
     }
 
     func leaveCheckIn() {
-        if let account = checkIn.account { ledger.take(account) }
+        if let account = checkIn.account { ledger.useRoomFromCheckIn(account) }
         show(.today)
     }
 

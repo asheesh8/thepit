@@ -57,7 +57,7 @@ import Testing
     /// check-in again hands over the morning's room a second time, and the day's losses are gone.
     @Test func lossesStayWhenTheCheckInIsOpenedAfterARename() {
         let ledger = Ledger(file: nil)
-        ledger.take(Account(name: "Apex", room: 2_000))
+        ledger.useRoomFromCheckIn(Account(name: "Apex", room: 2_000))
         let mine = ledger.book.accounts[0].id
         var loss = Trade(result: -300)
         loss.account = mine
@@ -65,7 +65,7 @@ import Testing
         #expect(ledger.account(mine)?.room(on: TradingDay()) == 1_700)
 
         ledger.renameAccount(mine, to: "Apex #2")
-        ledger.take(Account(name: "Apex #2", room: 2_000))
+        ledger.useRoomFromCheckIn(Account(name: "Apex #2", room: 2_000))
         #expect(ledger.account(mine)?.room(on: TradingDay()) == 1_700)
     }
 }

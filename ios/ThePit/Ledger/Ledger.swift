@@ -337,7 +337,7 @@ final class Ledger {
     }
 
     /// The check-in asks for one account and its room. Keep both sides saying the same number.
-    func take(_ told: Account, now: Date = Clock.now) {
+    func useRoomFromCheckIn(_ told: Account, now: Date = Clock.now) {
         let today = TradingDay(now), taken = Taken(day: today, account: told)
         open(today)
         // Reading the check-in again says nothing new. Taking the morning's room twice would erase the day's losses.
