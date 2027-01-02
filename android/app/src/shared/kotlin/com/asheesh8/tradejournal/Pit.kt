@@ -18,16 +18,14 @@ import com.asheesh8.tradejournal.rules.PhoneReach
 import com.asheesh8.tradejournal.rules.PitBoss
 import com.asheesh8.tradejournal.rules.Playbook
 import com.asheesh8.tradejournal.rules.PlaybookSync
-import com.asheesh8.tradejournal.rules.Session
 import com.asheesh8.tradejournal.rules.StrategyLine
 import com.asheesh8.tradejournal.rules.Sync
-import com.asheesh8.tradejournal.rules.Trade
+import com.asheesh8.tradejournal.rules.TradeFilter
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.findReminderTimes
 import com.asheesh8.tradejournal.rules.json
 import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.plan
-import com.asheesh8.tradejournal.rules.session
 import com.asheesh8.tradejournal.rules.times
 import java.time.Instant
 import kotlin.math.floor
@@ -61,18 +59,6 @@ enum class Kind(val label: String) {
     lost("lost money"),
     made("made money"),
     even("broke even"),
-}
-
-/** What the list of trades is narrowed to. Null is everything. */
-@Serializable
-data class Sift(val plan: Boolean? = null, val session: Session? = null, val account: String? = null) {
-    val isOn
-        get() = this != Sift()
-
-    fun takes(trade: Trade) =
-        (plan == null || trade.inPlan == plan) &&
-            (session == null || trade.session == session) &&
-            (account == null || trade.account == account)
 }
 
 @Serializable
@@ -361,7 +347,7 @@ class Pit(
         }
 
     /** Which trades Journal shows. */
-    var sift by mutableStateOf(Sift())
+    var tradeFilter by mutableStateOf(TradeFilter())
     var day by mutableStateOf(TradingDay.at())
         private set
 
@@ -513,11 +499,11 @@ class Pit(
         val earlier: TradingDay?,
         val part: JournalPart = JournalPart.Trades,
         val under: List<Page> = emptyList(),
-        val sift: Sift = Sift(),
+        val tradeFilter: TradeFilter = TradeFilter(),
     )
 
     val place: String
-        get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier, part, under, sift))
+        get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier, part, under, tradeFilter))
 
     fun restore(place: String) {
         val was =
@@ -532,7 +518,7 @@ class Pit(
             earlier = was.earlier
             part = was.part
             under = was.under
-            sift = was.sift
+            tradeFilter = was.tradeFilter
         }
     }
 }

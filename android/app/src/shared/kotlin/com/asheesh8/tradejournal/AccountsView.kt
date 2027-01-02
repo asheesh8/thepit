@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.LimitRule
 import com.asheesh8.tradejournal.rules.PropAccount
+import com.asheesh8.tradejournal.rules.TradeFilter
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.balance
@@ -184,14 +185,14 @@ fun AccountView(id: String) {
                 removing ->
                     Sure("Remove ${account.name}?", sayWhatStays(pit.ledger.tradesOf(id)), { removing = false }) {
                         pit.ledger.removeAccount(id)
-                        if (pit.sift.account == id) pit.sift = pit.sift.copy(account = null)
+                        if (pit.tradeFilter.account == id) pit.tradeFilter = pit.tradeFilter.copy(account = null)
                         pit.back()
                     }
                 choosing ->
                     Options(
                         "See its trades" to
                             {
-                                pit.sift = Sift(account = id)
+                                pit.tradeFilter = TradeFilter(account = id)
                                 pit.part = JournalPart.Trades
                                 pit.show(Tab.journal)
                             },

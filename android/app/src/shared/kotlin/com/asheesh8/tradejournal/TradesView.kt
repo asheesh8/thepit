@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Trade
+import com.asheesh8.tradejournal.rules.TradeFilter
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.Website
 import com.asheesh8.tradejournal.rules.app
@@ -39,39 +40,39 @@ import java.time.Duration
 @Composable
 fun TradesView() {
     val pit = LocalPit.current
-    val sift = pit.sift
-    LocalPlatform.current.Back(sift.isOn) { pit.sift = Sift() }
+    val filter = pit.tradeFilter
+    LocalPlatform.current.Back(filter.isOn) { pit.tradeFilter = TradeFilter() }
     Screen(
         top = {
             TitleBar("Journal") {
-                if (pit.ledger.book.trades.isNotEmpty()) FilterButton(sift.isOn) { pit.open(Page.ShowOnly) }
+                if (pit.ledger.book.trades.isNotEmpty()) FilterButton(filter.isOn) { pit.open(Page.ShowOnly) }
             }
             JournalParts()
         },
         panel = { Go("Log a trade") { pit.page = Page.Logging(null) } },
     ) {
-        TradeList(sift)
+        TradeList(filter)
     }
 }
 
 @Composable
-private fun TradeList(sift: Sift) {
+private fun TradeList(filter: TradeFilter) {
     val pit = LocalPit.current
     val all = pit.ledger.book.trades
-    val shown = all.filter(sift::takes)
+    val shown = all.filter(filter::shows)
     val byDay = shown.groupBy { it.day }
     // Trades written on the website don't know their plan, session or account, so no filter can take them.
-    val fromWebsite = if (sift.isOn) emptyList() else pit.sync.website.trades(besides = all)
+    val fromWebsite = if (filter.isOn) emptyList() else pit.sync.website.trades(besides = all)
     val websiteByDay = fromWebsite.groupBy { it.day }
     val days = (byDay.keys + websiteByDay.keys).sortedDescending()
-    if (days.isEmpty() && !sift.isOn) return NothingLogged()
+    if (days.isEmpty() && !filter.isOn) return NothingLogged()
     LazyColumn(
         Modifier.fillMaxSize().background(LocalLook.current.ground).liesUnderCallPicture(),
         contentPadding =
             PaddingValues(start = blockEdge, end = blockEdge, top = 12.dp, bottom = 20.dp + spaceUnderCallPicture),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        if (sift.isOn) item(key = "filter") { FilterIsOn(shown, all.size) }
+        if (filter.isOn) item(key = "filter") { FilterIsOn(shown, all.size) }
         for (day in days) {
             item(key = "day ${day.key}") { DayName(day) }
             item(key = "trades ${day.key}") { DayTrades(byDay[day].orEmpty().reversed(), websiteByDay[day].orEmpty()) }
@@ -96,7 +97,11 @@ private fun FilterIsOn(shown: List<Trade>, all: Int) {
     val pit = LocalPit.current
     Block(Modifier.padding(bottom = 6.dp)) {
         val found = "${shown.size} of ${all.of("trade")}, ${shown.net.signedDollars}"
-        Tap({ pit.sift = Sift() }, Modifier.fillMaxWidth().heightIn(min = 52.dp), says = "$found. Show every trade") {
+        Tap(
+            { pit.tradeFilter = TradeFilter() },
+            Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            says = "$found. Show every trade",
+        ) {
             Row(
                 Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 Arrangement.spacedBy(10.dp),
@@ -140,7 +145,7 @@ private fun DayName(day: TradingDay) {
     ) {
         Ink(LocalSurface.current.soft) {
             Box(Modifier.weight(1f)) { Short(nameInList(day, pit.day), 15, weight = Bold) }
-            if (brokeLimits && !pit.sift.isOn) Short("Broke my limits", 15, weight = Bold)
+            if (brokeLimits && !pit.tradeFilter.isOn) Short("Broke my limits", 15, weight = Bold)
         }
     }
 }
