@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.Pit
 import com.asheesh8.tradejournal.data.pitboss.Critique
+import com.asheesh8.tradejournal.data.sync.Sync
 import com.asheesh8.tradejournal.floor.Hair
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.LedgerBook
@@ -78,40 +79,7 @@ fun AboutView() {
     val name = platform.appName
     var erasing by rememberSaveable { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val sync = pit.sync
-    if (erasing) {
-        platform.Back(true) { erasing = false }
-        val where =
-            when {
-                sync.isOn ->
-                    "from this phone and from my $name account. What I shared or wrote on the website stays there until I delete it there."
-                sync.known != null -> "from this phone. I’m signed out, so the copy in my account stays."
-                else ->
-                    "from this phone. $name has no copy to bring back. An older Google backup of this phone could still have one."
-            }
-        // The account goes first. If it can't be reached, this phone keeps everything too.
-        val erase = {
-            if (!sync.busy || !sync.isOn)
-                pit.work {
-                    if (sync.erase()) pit.erase()
-                    else {
-                        failed = true
-                        erasing = false
-                    }
-                }
-        }
-        HoldPage(
-            listOf(app("Delete"), mine("every check-in, trade, account, strategy and note"), app(where)),
-            50f,
-            "Hold to delete",
-            "Hold to delete",
-            "Can’t hold? Tap here instead",
-            erase,
-        ) {
-            TopBar("My data") { Small("Cancel") { erasing = false } }
-        }
-        return
-    }
+    if (erasing) return DeleteEverything({ failed = true }) { erasing = false }
     BlocksPage(
         "My data",
         {
@@ -120,32 +88,7 @@ fun AboutView() {
         },
     ) {
         if (failed) Block(marked = true) { Said("Couldn’t reach $name, so nothing was deleted.") }
-        Block {
-            Words(
-                listOf(
-                    app("What I write is on this phone"),
-                    if (sync.isOn) mine("and in my account.") else mine("and nowhere else."),
-                ),
-                25,
-                Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
-            )
-            if (pit.boss.hasAgreed) {
-                Hair()
-                Said(
-                    "When I ask Pit Boss, the words it shows me go to $name and to Claude, an AI made by Anthropic. Its answers are only on this phone."
-                )
-            }
-            if (!sync.isOn) {
-                Hair()
-                Said(
-                    "My sleep, my mood, my arguments and my trades aren’t sent to $name, and they never reach the feed."
-                )
-            }
-            Hair()
-            Said(
-                "If this phone’s own Google backup is on, it keeps a copy of my entries in my Google account, without the chart pictures. If it’s off, losing this phone loses the journal."
-            )
-        }
+        WhereItIs(name)
         Ink(LocalSurface.current.soft) {
             Label(
                 "$name is a journal. It places no trades and gives no advice.",
@@ -154,4 +97,71 @@ fun AboutView() {
             )
         }
     }
+}
+
+@Composable
+private fun DeleteEverything(fail: () -> Unit, leave: () -> Unit) {
+    val pit = LocalPit.current
+    val sync = pit.sync
+    val platform = LocalPlatform.current
+    platform.Back(true, leave)
+    // The account goes first. If it can't be reached, this phone keeps everything too.
+    val erase = {
+        if (!sync.busy || !sync.isOn)
+            pit.work {
+                if (sync.erase()) pit.erase()
+                else {
+                    fail()
+                    leave()
+                }
+            }
+    }
+    HoldPage(
+        listOf(
+            app("Delete"),
+            mine("every check-in, trade, account, strategy and note"),
+            app(describeWhatGoes(sync, platform.appName)),
+        ),
+        50f,
+        "Hold to delete",
+        "Hold to delete",
+        "Can’t hold? Tap here instead",
+        erase,
+    ) {
+        TopBar("My data") { Small("Cancel", onClick = leave) }
+    }
+}
+
+private fun describeWhatGoes(sync: Sync, name: String) =
+    when {
+        sync.isOn ->
+            "from this phone and from my $name account. What I shared or wrote on the website stays there until I delete it there."
+        sync.known != null -> "from this phone. I’m signed out, so the copy in my account stays."
+        else ->
+            "from this phone. $name has no copy to bring back. An older Google backup of this phone could still have one."
+    }
+
+@Composable
+private fun WhereItIs(name: String) = Block {
+    val pit = LocalPit.current
+    val isOn = pit.sync.isOn
+    Words(
+        listOf(app("What I write is on this phone"), mine(if (isOn) "and in my account." else "and nowhere else.")),
+        25,
+        Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+    )
+    if (pit.boss.hasAgreed) {
+        Hair()
+        Said(
+            "When I ask Pit Boss, the words it shows me go to $name and to Claude, an AI made by Anthropic. Its answers are only on this phone."
+        )
+    }
+    if (!isOn) {
+        Hair()
+        Said("My sleep, my mood, my arguments and my trades aren’t sent to $name, and they never reach the feed.")
+    }
+    Hair()
+    Said(
+        "If this phone’s own Google backup is on, it keeps a copy of my entries in my Google account, without the chart pictures. If it’s off, losing this phone loses the journal."
+    )
 }

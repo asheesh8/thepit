@@ -140,8 +140,20 @@ fun Root(pit: Pit, platform: Platform) {
     }
 }
 
+/** The open page, and what the app does by itself while it is open. */
 @Composable
 private fun Here(pit: Pit) {
+    KeepUp(pit)
+    val page = pit.page
+    if (page == Page.Tabs)
+        LocalPlatform.current.Back(pit.tab != Tab.Today) {
+            if (pit.earlier != null) pit.earlier = null else pit.show(Tab.Today)
+        }
+    OpenPage(pit, page)
+}
+
+@Composable
+private fun KeepUp(pit: Pit) {
     // For my photo at the top of each tab. It says nothing when it doesn't come.
     LaunchedEffect(pit) { if (pit.floor.service?.isOpen == true && pit.floor.me == null) pit.floor.enter() }
     val me = pit.floor.me?.id
@@ -160,22 +172,24 @@ private fun Here(pit: Pit) {
         }
     }
     LaunchedEffect(pit, me, pit.sync.isOn, pit.visits) { pit.calls?.listen() }
-    val page = pit.page
-    if (page == Page.Tabs)
-        LocalPlatform.current.Back(pit.tab != Tab.Today) {
-            if (pit.earlier != null) pit.earlier = null else pit.show(Tab.Today)
-        }
+}
+
+@Composable
+private fun OpenTab(tab: Tab) =
+    when (tab) {
+        Tab.Today -> TodayView()
+        Tab.Journal -> JournalView()
+        Tab.Accounts -> AccountsView()
+        // Both are the same page with another list at the bottom, so what is open on one is never lost to the other.
+        Tab.Floor -> FloorView(chats = false)
+        Tab.Chats -> FloorView(chats = true)
+    }
+
+/** Every page the app has, and what shows it. */
+@Composable
+private fun OpenPage(pit: Pit, page: Page) {
     when (page) {
-        Page.Tabs ->
-            when (pit.tab) {
-                Tab.Today -> TodayView()
-                Tab.Journal -> JournalView()
-                Tab.Accounts -> AccountsView()
-                // Both are the same page with another list at the bottom, so what is open on one is never lost to the
-                // other.
-                Tab.Floor -> FloorView(chats = false)
-                Tab.Chats -> FloorView(chats = true)
-            }
+        Page.Tabs -> OpenTab(pit.tab)
         Page.CheckingIn -> key(pit.day) { CheckInView(pit.ledger.noteForToday(pit.day)?.second) }
         is Page.Logging -> LogView(page.kind)
         is Page.OneTrade -> key(page) { TradeView(page.id) }

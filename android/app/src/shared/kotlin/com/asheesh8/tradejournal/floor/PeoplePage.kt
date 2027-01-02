@@ -108,22 +108,7 @@ fun PeoplePage() {
         {
             Column {
                 FloorTop()
-                On(look.onCard) {
-                    Row(
-                        Modifier.settles(0.dp)
-                            .padding(horizontal = blockEdge)
-                            .padding(bottom = 12.dp)
-                            .fillMaxWidth()
-                            .background(look.card)
-                            .border(1.5.dp, look.ink)
-                            .padding(start = 14.dp),
-                        Arrangement.spacedBy(12.dp),
-                        Alignment.CenterVertically,
-                    ) {
-                        Ink(look.soft) { Picture(Symbol.Find) }
-                        Input("Find someone by name", search, Modifier.weight(1f), 40) { search = it }
-                    }
-                }
+                SearchField(search) { search = it }
             }
         },
         { FloorTray() },
@@ -134,39 +119,59 @@ fun PeoplePage() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val all = people ?: return@LazyColumn
-            if (all.isEmpty())
-                item {
-                    Words(
-                        if (search.isBlank()) listOf(app("Nobody else is here"), mine("yet."))
-                        else listOf(app("Nobody is called"), mine("${search.trim()}.")),
-                        34,
-                        Modifier.page(20.dp),
-                    )
-                }
+            if (all.isEmpty()) item { NobodyFound(search.trim()) }
             val (known, new) = all.partition { it.following }
-            for ((name, some) in listOf("People I don’t follow" to new, "People I follow" to known)) if (
-                some.isNotEmpty()
-            )
-                item(name) {
-                    Column(Modifier.padding(horizontal = blockEdge), Arrangement.spacedBy(8.dp)) {
-                        Group(name)
-                        Block {
-                            some.forEachIndexed { i, person ->
-                                PersonLine(
-                                    person,
-                                    i == 0,
-                                    if (person.following) "Following" else "Follow",
-                                    person.following,
-                                ) {
-                                    pit.work { floor.follow(person) { change -> people = people?.let(change) } }
-                                }
-                            }
-                        }
-                    }
+            val groups = listOf("People I don’t follow" to new, "People I follow" to known)
+            for ((name, some) in groups.filter { it.second.isNotEmpty() }) item(name) {
+                PeopleGroup(name, some) { person ->
+                    pit.work { floor.follow(person) { change -> people = people?.let(change) } }
                 }
+            }
         }
     }
 }
+
+@Composable
+private fun SearchField(search: String, change: (String) -> Unit) {
+    val look = LocalLook.current
+    On(look.onCard) {
+        Row(
+            Modifier.settles(0.dp)
+                .padding(horizontal = blockEdge)
+                .padding(bottom = 12.dp)
+                .fillMaxWidth()
+                .background(look.card)
+                .border(1.5.dp, look.ink)
+                .padding(start = 14.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            Ink(look.soft) { Picture(Symbol.Find) }
+            Input("Find someone by name", search, Modifier.weight(1f), 40, set = change)
+        }
+    }
+}
+
+@Composable
+private fun NobodyFound(search: String) =
+    Words(
+        if (search.isEmpty()) listOf(app("Nobody else is here"), mine("yet."))
+        else listOf(app("Nobody is called"), mine("$search.")),
+        34,
+        Modifier.page(20.dp),
+    )
+
+@Composable
+private fun PeopleGroup(name: String, people: List<FloorPerson>, follow: (FloorPerson) -> Unit) =
+    Column(Modifier.padding(horizontal = blockEdge), Arrangement.spacedBy(8.dp)) {
+        Group(name)
+        Block {
+            people.forEachIndexed { i, person ->
+                val button = if (person.following) "Following" else "Follow"
+                PersonLine(person, i == 0, button, person.following) { follow(person) }
+            }
+        }
+    }
 
 /** One line to type on, in a box. */
 @Composable

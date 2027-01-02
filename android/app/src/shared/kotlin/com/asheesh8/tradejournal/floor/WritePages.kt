@@ -70,13 +70,10 @@ fun WritePage(stop: Floor.Stop) {
     val floor = pit.floor
     val leave = LocalLeave.current
     val platform = LocalPlatform.current
-    val look = LocalLook.current
     var text by rememberSaveable { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
     val asks = remember { FocusRequester() }
     val picture = stop.picture
-    // A little smaller with every word, so it never jumps from one size to the next.
-    val size = maxOf(20f, 30 * sqrt(60f / maxOf(60, text.length))) * minOf(LocalDensity.current.fontScale, 1.6f)
     fun post() {
         working = true
         pit.work {
@@ -95,13 +92,7 @@ fun WritePage(stop: Floor.Stop) {
                 if (text.length > MOST - 60)
                     Label("${(MOST - text.length).of("letter")} left", 15, Modifier.padding(bottom = 8.dp))
                 Row(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(20.dp)) {
-                    if (picture == null)
-                        Plain("Add a picture") {
-                            platform.pickPicture(CHART) { new ->
-                                if (new == null) floor.problem = UNREADABLE else stop.picture = new
-                            }
-                        }
-                    else Plain("Take it off") { stop.picture = null }
+                    PictureChoice(stop)
                     Button(
                         if (working) "Posting" else "Post it",
                         enabled = !working && (text.isNotBlank() || picture != null),
@@ -119,32 +110,49 @@ fun WritePage(stop: Floor.Stop) {
                 .padding(bottom = 20.dp),
             Arrangement.spacedBy(16.dp),
         ) {
-            BasicTextField(
-                text,
-                {
-                    text = it.take(MOST)
-                    floor.problem = null
-                },
-                Modifier.fillMaxWidth().page(20.dp).heightIn(min = 76.dp).focusRequester(asks).semantics {
-                    contentDescription = "What happened?"
-                },
-                textStyle = style(size.dp.fixed, Regular, -0.01f).copy(lineHeight = 1.15.em),
-                cursorBrush = SolidColor(look.mark),
-                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
-                decorationBox = { typed ->
-                    Box {
-                        if (text.isEmpty())
-                            Ink(look.soft) { OneLine("What happened?", size.dp.fixed, weight = Regular) }
-                        typed()
-                    }
-                },
-            )
+            WhatHappened(text, asks) {
+                text = it.take(MOST)
+                floor.problem = null
+            }
             val shown = remember(picture) { picture?.let { platform.picture(it, CHART) } }
             if (shown != null)
                 Image(shown, "My picture", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
         }
     }
     LaunchedEffect(Unit) { asks.requestFocus() }
+}
+
+@Composable
+private fun PictureChoice(stop: Floor.Stop) {
+    val floor = LocalPit.current.floor
+    val platform = LocalPlatform.current
+    if (stop.picture != null) return Plain("Take it off") { stop.picture = null }
+    Plain("Add a picture") {
+        platform.pickPicture(CHART) { new -> if (new == null) floor.problem = UNREADABLE else stop.picture = new }
+    }
+}
+
+@Composable
+private fun WhatHappened(text: String, asks: FocusRequester, change: (String) -> Unit) {
+    val look = LocalLook.current
+    // A little smaller with every word, so it never jumps from one size to the next.
+    val size = maxOf(20f, 30 * sqrt(60f / maxOf(60, text.length))) * minOf(LocalDensity.current.fontScale, 1.6f)
+    BasicTextField(
+        text,
+        change,
+        Modifier.fillMaxWidth().page(20.dp).heightIn(min = 76.dp).focusRequester(asks).semantics {
+            contentDescription = "What happened?"
+        },
+        textStyle = style(size.dp.fixed, Regular, -0.01f).copy(lineHeight = 1.15.em),
+        cursorBrush = SolidColor(look.mark),
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+        decorationBox = { typed ->
+            Box {
+                if (text.isEmpty()) Ink(look.soft) { OneLine("What happened?", size.dp.fixed, weight = Regular) }
+                typed()
+            }
+        },
+    )
 }
 
 private const val MOST = 500
@@ -212,31 +220,25 @@ fun SharePage(trade: String) {
             Arrangement.spacedBy(14.dp),
         ) {
             Hair()
-            if (shown != null) {
-                Words(
-                    listOf(
-                        app(
-                            if (shown.shared) "Everyone on the Floor sees this:"
-                            else "Everyone on the Floor will see this:"
-                        )
-                    ),
-                    22,
-                    Modifier.page(20.dp),
-                )
-                FloorRow(shown, opens = false, still = true)
-                Words(
-                    listOf(app("They won’t see which account it was, my check-in, or my other trades.")),
-                    18,
-                    Modifier.page(20.dp),
-                )
-            } else if (missing) {
-                Words(listOf(app("This trade"), mine("isn’t in my account yet.")), 50, Modifier.page(20.dp))
-                Words(
-                    listOf(app("It goes there when there’s a connection. Then I can share it.")),
-                    22,
-                    Modifier.page(20.dp),
-                )
-            }
+            if (shown != null) WhatTheyWillSee(shown) else if (missing) NotThereYet()
         }
     }
+}
+
+@Composable
+private fun WhatTheyWillSee(item: FloorItem) {
+    val who = if (item.shared) "Everyone on the Floor sees this:" else "Everyone on the Floor will see this:"
+    Words(listOf(app(who)), 22, Modifier.page(20.dp))
+    FloorRow(item, opens = false, still = true)
+    Words(
+        listOf(app("They won’t see which account it was, my check-in, or my other trades.")),
+        18,
+        Modifier.page(20.dp),
+    )
+}
+
+@Composable
+private fun NotThereYet() {
+    Words(listOf(app("This trade"), mine("isn’t in my account yet.")), 50, Modifier.page(20.dp))
+    Words(listOf(app("It goes there when there’s a connection. Then I can share it.")), 22, Modifier.page(20.dp))
 }

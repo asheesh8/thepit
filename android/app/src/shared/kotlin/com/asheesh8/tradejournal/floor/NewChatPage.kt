@@ -70,16 +70,7 @@ fun NewChatPage() {
         else listOf(app("I’m talking to"), if (chosen.isEmpty()) blank else mine("${chosen.map { it.name }.listed()}."))
     Box(Modifier.settles(0.dp)) {
         Asking("New chat", phrases, 72, leave, if (naming) ({ naming = false }) else null) {
-            if (naming)
-                Tray("What’s the group called?") {
-                    Typing("The group’s name", title, 40) { title = it }
-                    Button(
-                        "Open the group",
-                        Modifier.padding(vertical = 12.dp),
-                        enabled = title.isNotBlank() && !working,
-                        onClick = ::start,
-                    )
-                }
+            if (naming) GroupNameTray(title, canOpen = title.isNotBlank() && !working, ::start) { title = it }
             else
                 Tray(
                     if (people?.isEmpty() == true) "Nobody yet. Chats open when two people follow each other."
@@ -88,23 +79,7 @@ fun NewChatPage() {
                     Many(290) {
                         for (person in people.orEmpty()) {
                             val on = person in chosen
-                            Tap(
-                                { chosen = if (on) chosen - person else chosen + person },
-                                Modifier.fillMaxWidth().heightIn(min = 58.dp),
-                                says = person.name,
-                                chosen = on,
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Photo(person.name, person.photo, 40.dp)
-                                    Box(Modifier.weight(1f)) {
-                                        OneLine(person.name, 28.dp.fixed, weight = if (on) Bold else Regular)
-                                    }
-                                    if (on) Check()
-                                }
-                            }
+                            PersonChoice(person, on) { chosen = if (on) chosen - person else chosen + person }
                             Hair()
                         }
                     }
@@ -113,16 +88,40 @@ fun NewChatPage() {
                             leave()
                             floor.open(FloorPage.People)
                         }
-                    else
-                        Button(
-                            if (chosen.size > 1) "Name the group"
-                            else chosen.firstOrNull()?.let { "Write to ${it.name}" } ?: "Who with?",
-                            Modifier.padding(vertical = 12.dp),
-                            enabled = chosen.isNotEmpty() && !working,
-                        ) {
-                            if (chosen.size > 1) naming = true else start()
-                        }
+                    else WriteTo(chosen, working) { if (chosen.size > 1) naming = true else start() }
                 }
         }
     }
+}
+
+@Composable
+private fun GroupNameTray(title: String, canOpen: Boolean, open: () -> Unit, change: (String) -> Unit) =
+    Tray("What’s the group called?") {
+        Typing("The group’s name", title, 40, set = change)
+        Button("Open the group", Modifier.padding(vertical = 12.dp), enabled = canOpen, onClick = open)
+    }
+
+@Composable
+private fun PersonChoice(person: FloorPerson, on: Boolean, choose: () -> Unit) =
+    Tap(choose, Modifier.fillMaxWidth().heightIn(min = 58.dp), says = person.name, chosen = on) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Photo(person.name, person.photo, 40.dp)
+            Box(Modifier.weight(1f)) { OneLine(person.name, 28.dp.fixed, weight = if (on) Bold else Regular) }
+            if (on) Check()
+        }
+    }
+
+@Composable
+private fun WriteTo(chosen: List<FloorPerson>, working: Boolean, next: () -> Unit) {
+    val first = chosen.firstOrNull()
+    val label =
+        when {
+            first == null -> "Who with?"
+            chosen.size > 1 -> "Name the group"
+            else -> "Write to ${first.name}"
+        }
+    Button(label, Modifier.padding(vertical = 12.dp), enabled = first != null && !working, onClick = next)
 }

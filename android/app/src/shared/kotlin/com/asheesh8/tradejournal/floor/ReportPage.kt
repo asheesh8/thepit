@@ -42,7 +42,6 @@ fun ReportPage(what: Reported) {
     val pit = LocalPit.current
     val floor = pit.floor
     val leave = LocalLeave.current
-    val name = LocalPlatform.current.appName
     var sent by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     fun work(job: suspend () -> Unit) {
@@ -61,59 +60,60 @@ fun ReportPage(what: Reported) {
         }
         leave()
     }
+    fun block() = work {
+        if (floor.attempt { floor.service?.block(what.by, true) }) {
+            floor.drop(what.by)
+            floor.loadChats()
+            done()
+            if (floor.groups(what.by).isNotEmpty()) {
+                floor.people[what.by] = what.name
+                floor.open(FloorPage.Person(what.by))
+            }
+        }
+    }
+    fun report(reason: ReportReason) = work {
+        if (floor.attempt { floor.service?.report(what, reason) }) {
+            if (what.kind == "trade" || what.kind == "post")
+                floor.drop(FloorItem.Ref(FloorItem.Kind.entries.first { it.key == what.kind }, what.id))
+            sent = true
+        }
+    }
     Box(Modifier.settles(0.dp)) {
-        if (sent) {
-            LocalPlatform.current.Back(true, ::done)
-            Column(Modifier.fillMaxSize().belowClock()) {
-                TopBar("Report") { Small("Done", onClick = ::done) }
-                SentenceView(
-                    listOf(
-                        app("Thanks. It went to the people who run"),
-                        mine("$name."),
-                        app("They answer within a day."),
-                    ),
-                    60f,
-                    Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(bottom = 14.dp),
-                    scrolls = true,
-                )
-                Tray("After a block, neither of us sees what the other writes. They aren’t told.") {
-                    Button("Block ${what.name} too", Modifier.padding(top = 8.dp), enabled = !working) {
-                        work {
-                            if (floor.attempt { floor.service?.block(what.by, true) }) {
-                                floor.drop(what.by)
-                                floor.loadChats()
-                                done()
-                                if (floor.groups(what.by).isNotEmpty()) {
-                                    floor.people[what.by] = what.name
-                                    floor.open(FloorPage.Person(what.by))
-                                }
-                            }
-                        }
-                    }
-                    Plain("That’s enough", Modifier.fillMaxWidth(), align = Alignment.Center, onClick = ::done)
-                }
-            }
-        } else
-            Asking(
-                "Report",
-                if (what.kind == "person") listOf(mine(what.name), app("is"), blank)
-                else listOf(mine(what.name), app("wrote something that’s"), blank),
-                60,
-                leave,
-            ) {
-                Tray("They aren’t told who reported it.") {
-                    for (reason in ReportReason.entries) Answer(reason.label, 32, 56) {
-                        work {
-                            if (floor.attempt { floor.service?.report(what, reason) }) {
-                                if (what.kind == "trade" || what.kind == "post")
-                                    floor.drop(
-                                        FloorItem.Ref(FloorItem.Kind.entries.first { it.key == what.kind }, what.id)
-                                    )
-                                sent = true
-                            }
-                        }
-                    }
-                }
-            }
+        if (sent) ReportSent(what.name, working, ::block, ::done) else WhatIsWrong(what, leave, ::report)
+    }
+}
+
+@Composable
+private fun WhatIsWrong(what: Reported, leave: () -> Unit, report: (ReportReason) -> Unit) {
+    val sentence =
+        if (what.kind == "person") listOf(mine(what.name), app("is"), blank)
+        else listOf(mine(what.name), app("wrote something that’s"), blank)
+    Asking("Report", sentence, 60, leave) {
+        Tray("They aren’t told who reported it.") {
+            for (reason in ReportReason.entries) Answer(reason.label, 32, 56) { report(reason) }
+        }
+    }
+}
+
+@Composable
+private fun ReportSent(name: String, working: Boolean, block: () -> Unit, done: () -> Unit) {
+    val platform = LocalPlatform.current
+    platform.Back(true, done)
+    Column(Modifier.fillMaxSize().belowClock()) {
+        TopBar("Report") { Small("Done", onClick = done) }
+        SentenceView(
+            listOf(
+                app("Thanks. It went to the people who run"),
+                mine("${platform.appName}."),
+                app("They answer within a day."),
+            ),
+            60f,
+            Modifier.weight(1f).fillMaxWidth().page(20.dp).padding(bottom = 14.dp),
+            scrolls = true,
+        )
+        Tray("After a block, neither of us sees what the other writes. They aren’t told.") {
+            Button("Block $name too", Modifier.padding(top = 8.dp), enabled = !working, onClick = block)
+            Plain("That’s enough", Modifier.fillMaxWidth(), align = Alignment.Center, onClick = done)
+        }
     }
 }
