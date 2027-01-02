@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Step
 
-const val HOLD_MILLIS = 1200L
+private const val HOLD_MILLIS = 1200L
 /** The panel to hold, and the panel that takes its place once it is signed. */
 val HOLD_HEIGHT = 76.dp
 

@@ -151,7 +151,7 @@ private fun DayName(day: TradingDay) {
 }
 
 /** "Today", "Thursday", and with its date once a weekday alone could mean two days. */
-fun nameInList(day: TradingDay, today: TradingDay): String {
+private fun nameInList(day: TradingDay, today: TradingDay): String {
     val daysAgo = Duration.between(day.middle, today.middle).toDays()
     return if (day == today) "Today" else if (daysAgo < 7) day.name else "${day.name}, ${day.short}"
 }

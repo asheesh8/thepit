@@ -148,7 +148,7 @@ private fun rememberArrival(isNew: Boolean): (Int) -> Float {
     return { piece -> ((passed.value - piece * APART_MILLIS) / APPEARS_MILLIS).coerceIn(0f, 1f) }
 }
 
-const val WHAT_IT_READ = "What it read"
+private const val WHAT_IT_READ = "What it read"
 
 /** One reason, or the words it was all about. */
 @Composable

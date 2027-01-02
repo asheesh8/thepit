@@ -43,7 +43,7 @@ fun JournalParts() {
 // The week, and what the check-ins say
 
 /** This week, or last week while this one is still empty. */
-fun Pit.latestWeek(): List<TradingDay> {
+private fun Pit.latestWeek(): List<TradingDay> {
     val week = day.week
     val last = week[0].previous.week
     fun any(days: List<TradingDay>) = days.any { ledger.closing(it) != null || checkIn(it) != null }

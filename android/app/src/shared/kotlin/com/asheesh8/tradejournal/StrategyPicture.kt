@@ -138,7 +138,7 @@ private fun layOut(strategy: Strategy, ruler: Ruler): PictureLayout {
 }
 
 /** The strategy as one picture, 1080 pixels wide. */
-fun drawStrategy(strategy: Strategy, ruler: Ruler): ImageBitmap {
+private fun drawStrategy(strategy: Strategy, ruler: Ruler): ImageBitmap {
     val look = Look.day
     val page = layOut(strategy, ruler)
     val size = Size(WIDTH * SCALE, page.bottom * SCALE)
