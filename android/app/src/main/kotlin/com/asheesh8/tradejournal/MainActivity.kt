@@ -55,7 +55,7 @@ class PitApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        messages = GoogleLine(this, Home.google)
+        messages = GoogleLine(this, ServerSettings.google)
         Familjen =
             FontFamily(
                 Font(R.font.familjen_grotesk_regular, FontWeight.Normal),
@@ -69,7 +69,7 @@ class PitApp : Application() {
         val ledger = Ledger(File(filesDir, "ledger.json"))
         val sync =
             Sync(
-                Home.server,
+                ServerSettings.server,
                 File(filesDir, "account.json"),
                 PhoneSecrets(this),
                 store,
@@ -78,7 +78,7 @@ class PitApp : Application() {
                 packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
             )
         val playbook = Playbook(File(filesDir, "playbook.json"))
-        val floorHome = if (Home.server == null) pretend(ledger) else LiveFloor(sync)
+        val floorHome = if (ServerSettings.server == null) pretend(ledger) else LiveFloor(sync)
         return Pit(
             store,
             ledger,
@@ -95,7 +95,7 @@ class PitApp : Application() {
     }
 
     private fun makeCalls(sync: Sync, home: FloorHome?): Calls? {
-        val server = Home.server
+        val server = ServerSettings.server
         if (home !is LiveFloor || server == null) return pretendCalls(home, scope)
         val live = LiveLine(server, scope, findToken = sync::findAccess)
         val tools = PhoneCallTools(this, bell, scope)

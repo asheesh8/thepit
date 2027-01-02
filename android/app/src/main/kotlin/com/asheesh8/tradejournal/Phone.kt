@@ -270,7 +270,7 @@ class Phone(private val activity: ComponentActivity) : Platform {
     override var notificationPermission by mutableStateOf(readNotificationPermission())
         private set
 
-    override val isReachableWhenClosed = Home.google != null
+    override val isReachableWhenClosed = ServerSettings.google != null
 
     private val notificationQuestion =
         activity.registerForActivityResult(RequestPermission()) { lookAtNotificationPermission() }
