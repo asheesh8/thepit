@@ -1,6 +1,8 @@
 package com.asheesh8.tradejournal.shared
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -81,3 +83,6 @@ val LocalPlatform = staticCompositionLocalOf<Platform> { error("No platform") }
 
 /** Familjen Grotesk, loaded by whoever shows the screens. */
 lateinit var Familjen: FontFamily
+
+/** The longest side of a chart that is kept. */
+const val CHART = 1600

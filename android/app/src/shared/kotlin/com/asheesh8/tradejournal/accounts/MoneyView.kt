@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.floor.Hair
-import com.asheesh8.tradejournal.log.Sure
 import com.asheesh8.tradejournal.navigation.Page
 import com.asheesh8.tradejournal.rules.Money
 import com.asheesh8.tradejournal.rules.MoneyKind
@@ -51,6 +50,7 @@ import com.asheesh8.tradejournal.shared.OneLine
 import com.asheesh8.tradejournal.shared.Regular
 import com.asheesh8.tradejournal.shared.Screen
 import com.asheesh8.tradejournal.shared.Short
+import com.asheesh8.tradejournal.shared.Sure
 import com.asheesh8.tradejournal.shared.Tap
 import com.asheesh8.tradejournal.shared.Tray
 import com.asheesh8.tradejournal.shared.Words

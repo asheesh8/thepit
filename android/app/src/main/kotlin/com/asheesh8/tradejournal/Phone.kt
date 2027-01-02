@@ -46,8 +46,8 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
-import com.asheesh8.tradejournal.log.CHART
 import com.asheesh8.tradejournal.notices.NotificationPermission
+import com.asheesh8.tradejournal.shared.CHART
 import com.asheesh8.tradejournal.shared.Fill
 import com.asheesh8.tradejournal.shared.Platform
 import java.io.ByteArrayOutputStream

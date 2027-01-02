@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.floor.Typing
-import com.asheesh8.tradejournal.log.Sure
 import com.asheesh8.tradejournal.rules.signedDollars
 import com.asheesh8.tradejournal.shared.Behind
 import com.asheesh8.tradejournal.shared.Block
@@ -19,6 +18,7 @@ import com.asheesh8.tradejournal.shared.Detail
 import com.asheesh8.tradejournal.shared.Ground
 import com.asheesh8.tradejournal.shared.LocalPlatform
 import com.asheesh8.tradejournal.shared.Screen
+import com.asheesh8.tradejournal.shared.Sure
 import com.asheesh8.tradejournal.shared.Told
 import kotlin.math.roundToInt
 

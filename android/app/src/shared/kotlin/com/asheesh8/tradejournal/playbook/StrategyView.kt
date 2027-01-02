@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.Pit
 import com.asheesh8.tradejournal.floor.Asked
-import com.asheesh8.tradejournal.log.Sure
 import com.asheesh8.tradejournal.navigation.Page
 import com.asheesh8.tradejournal.rules.Strategy
 import com.asheesh8.tradejournal.rules.StrategyLine
@@ -41,6 +40,7 @@ import com.asheesh8.tradejournal.shared.LocalPlatform
 import com.asheesh8.tradejournal.shared.LocalSurface
 import com.asheesh8.tradejournal.shared.Options
 import com.asheesh8.tradejournal.shared.Screen
+import com.asheesh8.tradejournal.shared.Sure
 import com.asheesh8.tradejournal.shared.Told
 import com.asheesh8.tradejournal.shared.fixed
 import com.asheesh8.tradejournal.shared.page

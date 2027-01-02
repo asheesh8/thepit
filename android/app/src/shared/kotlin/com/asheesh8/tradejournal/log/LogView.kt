@@ -1,19 +1,13 @@
 package com.asheesh8.tradejournal.log
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.Pit
 import com.asheesh8.tradejournal.navigation.Kind
@@ -31,11 +25,6 @@ import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.plan
 import com.asheesh8.tradejournal.rules.sentence
 import com.asheesh8.tradejournal.shared.Asking
-import com.asheesh8.tradejournal.shared.Label
-import com.asheesh8.tradejournal.shared.Main
-import com.asheesh8.tradejournal.shared.OneLine
-import com.asheesh8.tradejournal.shared.Plain
-import com.asheesh8.tradejournal.shared.fixed
 import com.asheesh8.tradejournal.shared.rememberDraft
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
@@ -230,16 +219,4 @@ private fun countQuestions(at: Logged): Int {
             else -> 5
         }
     return if (at.path.first() == Ask.Kind) afterTheFirst + 1 else afterTheFirst
-}
-
-/** The longest side of a chart that is kept. */
-const val CHART = 1600
-
-/** Asked before anything is thrown away. */
-@Composable
-fun Sure(question: String, more: String? = null, no: () -> Unit, yes: () -> Unit) {
-    OneLine(question, 30.dp.fixed)
-    if (more != null) Label(more, 16, Modifier.padding(top = 6.dp))
-    Main("Remove it", Modifier.padding(top = 14.dp), onClick = yes)
-    Plain("Keep it", Modifier.fillMaxWidth(), align = Alignment.Center, onClick = no)
 }

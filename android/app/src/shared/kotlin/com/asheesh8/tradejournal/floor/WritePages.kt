@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.data.floor.FloorItem
-import com.asheesh8.tradejournal.log.CHART
 import com.asheesh8.tradejournal.navigation.Page
 import com.asheesh8.tradejournal.navigation.Tab
 import com.asheesh8.tradejournal.rules.Stop
@@ -47,6 +46,7 @@ import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.shared.BackBar
 import com.asheesh8.tradejournal.shared.Button
+import com.asheesh8.tradejournal.shared.CHART
 import com.asheesh8.tradejournal.shared.Ink
 import com.asheesh8.tradejournal.shared.Label
 import com.asheesh8.tradejournal.shared.LocalLook

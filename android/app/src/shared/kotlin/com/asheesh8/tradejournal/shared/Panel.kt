@@ -298,3 +298,12 @@ fun Modifier.held(millis: Long, holding: (Boolean) -> Unit, done: () -> Unit): M
         }
     }
 }
+
+/** Asked before anything is thrown away. */
+@Composable
+fun Sure(question: String, more: String? = null, no: () -> Unit, yes: () -> Unit) {
+    OneLine(question, 30.dp.fixed)
+    if (more != null) Label(more, 16, Modifier.padding(top = 6.dp))
+    Main("Remove it", Modifier.padding(top = 14.dp), onClick = yes)
+    Plain("Keep it", Modifier.fillMaxWidth(), align = Alignment.Center, onClick = no)
+}

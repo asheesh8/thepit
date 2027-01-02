@@ -23,7 +23,6 @@ import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.floor.Asked
 import com.asheesh8.tradejournal.floor.Hair
 import com.asheesh8.tradejournal.floor.Typing
-import com.asheesh8.tradejournal.log.Sure
 import com.asheesh8.tradejournal.navigation.Page
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.WriteUp
@@ -48,6 +47,7 @@ import com.asheesh8.tradejournal.shared.LocalPlatform
 import com.asheesh8.tradejournal.shared.LocalSurface
 import com.asheesh8.tradejournal.shared.MoreButton
 import com.asheesh8.tradejournal.shared.Options
+import com.asheesh8.tradejournal.shared.Sure
 import com.asheesh8.tradejournal.shared.Tap
 import com.asheesh8.tradejournal.shared.Told
 import com.asheesh8.tradejournal.shared.Tray

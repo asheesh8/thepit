@@ -13,7 +13,6 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.data.journal.Ledger
 import com.asheesh8.tradejournal.floor.Typed
-import com.asheesh8.tradejournal.log.Sure
 import com.asheesh8.tradejournal.navigation.JournalPart
 import com.asheesh8.tradejournal.navigation.Page
 import com.asheesh8.tradejournal.navigation.Tab
@@ -35,6 +34,7 @@ import com.asheesh8.tradejournal.shared.LocalWidth
 import com.asheesh8.tradejournal.shared.Options
 import com.asheesh8.tradejournal.shared.Regular
 import com.asheesh8.tradejournal.shared.Screen
+import com.asheesh8.tradejournal.shared.Sure
 
 /** One account: what is left, and the scale it is left on. */
 @Composable

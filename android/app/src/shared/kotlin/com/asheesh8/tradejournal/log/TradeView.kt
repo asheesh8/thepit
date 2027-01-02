@@ -34,6 +34,7 @@ import com.asheesh8.tradejournal.shared.Behind
 import com.asheesh8.tradejournal.shared.Block
 import com.asheesh8.tradejournal.shared.Bold
 import com.asheesh8.tradejournal.shared.Button
+import com.asheesh8.tradejournal.shared.CHART
 import com.asheesh8.tradejournal.shared.Detail
 import com.asheesh8.tradejournal.shared.Gap
 import com.asheesh8.tradejournal.shared.Ground
@@ -50,6 +51,7 @@ import com.asheesh8.tradejournal.shared.Medium
 import com.asheesh8.tradejournal.shared.Said
 import com.asheesh8.tradejournal.shared.Screen
 import com.asheesh8.tradejournal.shared.Short
+import com.asheesh8.tradejournal.shared.Sure
 import com.asheesh8.tradejournal.shared.Symbol
 import com.asheesh8.tradejournal.shared.Told
 
