@@ -51,6 +51,9 @@ abstract class Stage(private val nodes: SemanticsNodeInteractionsProvider) {
 
     abstract fun shot(name: String)
 
+    /** The keyboard pushes a page up as it opens, so a tap before that can land beside its button. */
+    open fun waitForKeyboard() {}
+
     /** Sets the phone to dark, or back. */
     abstract fun night(on: Boolean)
 

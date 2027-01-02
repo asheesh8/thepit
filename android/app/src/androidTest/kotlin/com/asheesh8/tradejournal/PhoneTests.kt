@@ -66,6 +66,15 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
         shell("screencap -p $SHOTS/$name.png")
     }
 
+    /** Gives up quietly after five seconds: the tap that follows says what is wrong. */
+    override fun waitForKeyboard() {
+        val end = SystemClock.uptimeMillis() + 5_000
+        fun isOpen() = "mInputShown=true" in shell("dumpsys input_method").decodeToString()
+        while (!isOpen() && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
+        SystemClock.sleep(700)
+        rule.waitForIdle()
+    }
+
     // Android 8 and 9 have no such switch for people, and stay light.
     override fun night(on: Boolean) {
         shell("cmd uimode night ${if (on) "yes" else "no"}")

@@ -67,6 +67,7 @@ abstract class StrategyFlows {
         tap("Add a line")
         shot("s16-lines")
         tap("I tell myself")
+        waitForKeyboard()
         tap("no sweep, no trade")
         tap("Keep it")
         says("no sweep, no trade")
