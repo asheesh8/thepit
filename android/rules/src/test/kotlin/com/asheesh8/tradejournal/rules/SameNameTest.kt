@@ -60,7 +60,7 @@ class SameNameTest {
     /** Signs in to an account that holds [accountArriving], and lets the phone catch up. */
     private fun receiveTheOtherAccount() = runBlocking {
         val key = accountArriving.id.lowercase()
-        val body = Journal.text(PropAccount.serializer(), accountArriving)
+        val body = SyncedItems.text(PropAccount.serializer(), accountArriving)
         val firstAnswer = """{"rev":1,"items":[{"kind":"account","key":"$key","rev":1,"body":$body}]}"""
         val laterAnswer = """{"rev":1,"items":[]}"""
         var hasAnswered = false

@@ -37,14 +37,14 @@ class Sync(
         val user: String,
         val email: String,
         val rev: Int = 0,
-        val items: Map<Journal.Key, Seen> = emptyMap(),
+        val items: Map<SyncedItems.Key, Seen> = emptyMap(),
         /** Sleep, mood and arguments are only sent when the trader says so. */
         val checkIns: Boolean = false,
         @Serializable(Time::class) val at: Instant? = null,
         val build: String = "",
     ) {
         internal val withoutCheckIns
-            get() = copy(items = items.filterKeys { it.kind != Journal.Kind.checkin })
+            get() = copy(items = items.filterKeys { it.kind != SyncedItems.Kind.checkin })
     }
 
     @Serializable data class Seen(val rev: Int, val body: String? = null)
@@ -324,7 +324,7 @@ class Sync(
         if (known == null || known?.checkIns == checkIns) return@alone false
         if (!checkIns)
             try {
-                asking { server, session -> server.forget(Journal.Kind.checkin, session) }
+                asking { server, session -> server.forget(SyncedItems.Kind.checkin, session) }
             } catch (_: Server.Failure) {
                 return@alone false
             } catch (_: Stopped) {
@@ -370,7 +370,12 @@ class Sync(
                 agree()
                 // After the journal, so an account that is in both keeps what the phone knows about it.
                 val accounts =
-                    known?.items?.keys.orEmpty().filter { it.kind == Journal.Kind.account }.mapTo(HashSet()) { it.key }
+                    known
+                        ?.items
+                        ?.keys
+                        .orEmpty()
+                        .filter { it.kind == SyncedItems.Kind.account }
+                        .mapTo(HashSet()) { it.key }
                 val turn = turn
                 website.fetch(known?.user ?: throw Stopped(), ledger, accounts, everything) { path ->
                     asking { server, session -> server.ask(path, null, session, "GET") }
@@ -441,14 +446,14 @@ class Sync(
     }
 
     private val kinds
-        get() = Journal.Kind.entries.filter { it != Journal.Kind.checkin || known?.checkIns == true }
+        get() = SyncedItems.Kind.entries.filter { it != SyncedItems.Kind.checkin || known?.checkIns == true }
 
     /** What is here now. A long journal takes a moment to read out, so that happens off to the side. */
-    private suspend fun here(): Map<Journal.Key, String> {
+    private suspend fun here(): Map<SyncedItems.Key, String> {
         while (true) {
             val signed = if (known?.checkIns == true) store.signed else null
             val book = ledger.book
-            val items = withContext(Dispatchers.Default) { Journal(signed, book).items }
+            val items = withContext(Dispatchers.Default) { SyncedItems(signed, book).items }
             // Something may have been written in the meantime.
             if (book === ledger.book && (signed == null || signed === store.signed)) return items
         }
@@ -459,7 +464,7 @@ class Sync(
         val there = known?.items ?: return emptyList()
         return (here.keys + there.keys)
             // No screen deletes a single check-in, so a missing one was lost, not deleted.
-            .filter { here[it] != there[it]?.body && !(it.kind == Journal.Kind.checkin && here[it] == null) }
+            .filter { here[it] != there[it]?.body && !(it.kind == SyncedItems.Kind.checkin && here[it] == null) }
             .sortedWith(compareBy({ it.kind }, { it.key }))
             .map { Server.Change(it, there[it]?.rev, here[it]) }
     }
@@ -476,13 +481,13 @@ class Sync(
         val sent = changes.associate { it.key to it.body }
         val day = TradingDay.at()
         val items = before.items.toMutableMap()
-        val taken = mutableMapOf<Journal.Key, String?>()
+        val taken = mutableMapOf<SyncedItems.Key, String?>()
         for (row in reply.items) {
             val mine = here[row.key]
             val agreed = items[row.key]?.body
             items[row.key] = Seen(row.rev, row.body)
             if (row.unreadable || mine == row.body || row.key in sent && sent[row.key] == row.body) continue
-            val result = if (mine == agreed) row.body else Journal.settle(row.key.kind, mine, row.body, day)
+            val result = if (mine == agreed) row.body else SyncedItems.settle(row.key.kind, mine, row.body, day)
             if (result != mine) taken[row.key] = result
         }
         if (taken.isNotEmpty()) {
@@ -496,15 +501,15 @@ class Sync(
     }
 
     /** Accounts go by their names. One made here with the same name as one that is arriving becomes "#2". */
-    private fun makeRoom(taken: Map<Journal.Key, String?>) {
+    private fun makeRoom(taken: Map<SyncedItems.Key, String?>) {
         for ((key, text) in taken) {
             if (
-                key.kind != Journal.Kind.account ||
+                key.kind != SyncedItems.Kind.account ||
                     text == null ||
                     ledger.book.accounts.any { it.id.equals(key.key, true) }
             )
                 continue
-            val name = Journal.read(PropAccount.serializer(), text)?.name ?: continue
+            val name = SyncedItems.read(PropAccount.serializer(), text)?.name ?: continue
             val old = ledger.accountNamed(name) ?: continue
             val free = generateSequence(2) { it + 1 }.map { "$name #$it" }.first { ledger.accountNamed(it) == null }
             ledger.renameAccount(old.id, free)

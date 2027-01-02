@@ -42,34 +42,37 @@ class Ledger(private val file: File?) {
     }
 
     /** Puts pieces from the account into the book. Null takes one out. */
-    fun take(pieces: Map<Journal.Key, String?>) {
-        fun <T> List<T>.with(kind: Journal.Kind, serializer: KSerializer<T>, key: (T) -> String): List<T> {
+    fun take(pieces: Map<SyncedItems.Key, String?>) {
+        fun <T> List<T>.with(kind: SyncedItems.Kind, serializer: KSerializer<T>, key: (T) -> String): List<T> {
             val new =
                 pieces
                     .filterKeys { it.kind == kind }
                     .entries
-                    .associate { (piece, text) -> piece.key to text?.let { Journal.read(serializer, it) } }
+                    .associate { (piece, text) -> piece.key to text?.let { SyncedItems.read(serializer, it) } }
             if (new.isEmpty()) return this
             val here = mapTo(HashSet()) { key(it) }
             return mapNotNull { if (key(it) in new) new[key(it)] else it } +
                 new.filterKeys { it !in here }.values.filterNotNull()
         }
-        val trades = book.trades.with(Journal.Kind.trade, Trade.serializer()) { it.id.lowercase() }
+        val trades = book.trades.with(SyncedItems.Kind.trade, Trade.serializer()) { it.id.lowercase() }
         change { book ->
             val next =
                 book.copy(
-                    accounts = book.accounts.with(Journal.Kind.account, PropAccount.serializer()) { it.id.lowercase() },
+                    accounts =
+                        book.accounts.with(SyncedItems.Kind.account, PropAccount.serializer()) { it.id.lowercase() },
                     // Losses in a row and the day's lowest point go by the order of the trades.
                     trades = if (trades === book.trades) trades else trades.sortedBy { it.at },
                     closings =
                         book.closings
-                            .with(Journal.Kind.closing, Closing.serializer()) { it.day.key }
+                            .with(SyncedItems.Kind.closing, Closing.serializer()) { it.day.key }
                             .let { if (it === book.closings) it else it.sortedBy { closing -> closing.day } },
-                    money = book.money.with(Journal.Kind.money, Money.serializer()) { it.id.lowercase() },
-                    weeks = book.weeks.with(Journal.Kind.week, WeekNote.serializer()) { it.week.key },
+                    money = book.money.with(SyncedItems.Kind.money, Money.serializer()) { it.id.lowercase() },
+                    weeks = book.weeks.with(SyncedItems.Kind.week, WeekNote.serializer()) { it.week.key },
                 )
-            if (Journal.today !in pieces) return@change next
-            val today = pieces[Journal.today]?.let { Journal.read(Journal.Today.serializer(), it) } ?: Journal.Today()
+            if (SyncedItems.today !in pieces) return@change next
+            val today =
+                pieces[SyncedItems.today]?.let { SyncedItems.read(SyncedItems.Today.serializer(), it) }
+                    ?: SyncedItems.Today()
             next.copy(
                 hold = today.hold,
                 doneDay = today.doneDay,

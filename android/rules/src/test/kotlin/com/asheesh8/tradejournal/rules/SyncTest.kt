@@ -62,8 +62,8 @@ class SyncTest : LocalServer() {
 
     private fun assertSame(a: Phone, b: Phone, checkIns: Boolean = false) =
         assertEquals(
-            Journal(a.store.signed.takeIf { checkIns }, a.ledger.book).items,
-            Journal(b.store.signed.takeIf { checkIns }, b.ledger.book).items,
+            SyncedItems(a.store.signed.takeIf { checkIns }, a.ledger.book).items,
+            SyncedItems(b.store.signed.takeIf { checkIns }, b.ledger.book).items,
         )
 
     private fun assertFine(vararg phones: Phone) = phones.forEach { assertNull(it.sync.trouble) }

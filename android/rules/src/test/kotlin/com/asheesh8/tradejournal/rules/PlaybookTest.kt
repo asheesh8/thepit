@@ -190,19 +190,19 @@ class PlaybookTest {
     fun aTradeIsWrittenInTheSameLettersAsOnTheIPhone() {
         val details = TradeDetails(entry = 21_450.25, exit = 21_431.0, risk = 100)
         val trade = Trade(at = Instant.EPOCH, strategy = "0A0B0C0D-0000-4000-8000-000000000009", details = details)
-        val text = Journal.text(Trade.serializer(), trade)
+        val text = SyncedItems.text(Trade.serializer(), trade)
         assertTrue("\"details\":{\"entry\":21450.25,\"exit\":21431,\"risk\":100}" in text, text)
         assertTrue("\"strategy\":\"0A0B0C0D-0000-4000-8000-000000000009\"" in text, text)
-        assertEquals(trade, Journal.read(Trade.serializer(), text))
+        assertEquals(trade, SyncedItems.read(Trade.serializer(), text))
     }
 
     @Test
     fun entriesFromBeforeThisStillOpen() {
         val trade = Trade(result = 5)
-        val text = Journal.text(Trade.serializer(), trade)
+        val text = SyncedItems.text(Trade.serializer(), trade)
         assertFalse("strategy" in text || "details" in text)
-        assertEquals(trade, Journal.read(Trade.serializer(), text))
+        assertEquals(trade, SyncedItems.read(Trade.serializer(), text))
         val checkIn = answerTheMorning().answer(Setup.fourHourGap)
-        assertFalse("own" in Journal.text(CheckIn.serializer(), checkIn))
+        assertFalse("own" in SyncedItems.text(CheckIn.serializer(), checkIn))
     }
 }

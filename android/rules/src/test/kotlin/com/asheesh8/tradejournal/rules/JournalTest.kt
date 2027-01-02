@@ -13,7 +13,7 @@ class JournalTest {
     private val at = Instant.parse("2027-01-01T15:07:00.123Z")
 
     private fun row(kind: String, key: String, body: String) =
-        Journal.Row(json.parseToJsonElement("""{"kind":"$kind","key":"$key","rev":3,"body":$body}""").jsonObject)
+        SyncedItems.Row(json.parseToJsonElement("""{"kind":"$kind","key":"$key","rev":3,"body":$body}""").jsonObject)
 
     /**
      * Every line in the file was written by the iPhone app's own code. This app has to read each one and write the same
@@ -24,7 +24,7 @@ class JournalTest {
         val lines = javaClass.getResource("/iphone-journal.txt")!!.readText().trim().lines()
         val pieces = lines.associate {
             it.split(" ", limit = 2).let { (key, text) ->
-                Journal.Key(Journal.Kind.valueOf(key.substringBefore("/")), key.substringAfter("/")) to text
+                SyncedItems.Key(SyncedItems.Kind.valueOf(key.substringBefore("/")), key.substringAfter("/")) to text
             }
         }
         for ((key, text) in pieces) assertEquals(text, row("${key.kind}", key.key, text).body)
@@ -33,8 +33,8 @@ class JournalTest {
         val store = CheckInStore(null)
         ledger.take(pieces)
         store.take(pieces)
-        assertEquals(pieces, Journal(store.signed, ledger.book).items)
-        assertEquals(Journal.Kind.entries.toSet(), pieces.keys.map { it.kind }.toSet())
+        assertEquals(pieces, SyncedItems(store.signed, ledger.book).items)
+        assertEquals(SyncedItems.Kind.entries.toSet(), pieces.keys.map { it.kind }.toSet())
     }
 
     @Test
@@ -59,18 +59,24 @@ class JournalTest {
     @Test
     fun settling() {
         fun account(balance: Int) =
-            Journal.text(
+            SyncedItems.text(
                 PropAccount.serializer(),
                 PropAccount.new("A", 50_000, 2_000, LimitRule.fixed, balance = balance, now = at).copy(id = "A"),
             )
-        assertEquals(account(49_000), Journal.settle(Journal.Kind.account, account(49_000), account(49_500), day))
-        assertEquals(account(49_000), Journal.settle(Journal.Kind.account, account(49_500), account(49_000), day))
+        assertEquals(
+            account(49_000),
+            SyncedItems.settle(SyncedItems.Kind.account, account(49_000), account(49_500), day),
+        )
+        assertEquals(
+            account(49_000),
+            SyncedItems.settle(SyncedItems.Kind.account, account(49_500), account(49_000), day),
+        )
         fun checkIn(seconds: Long) =
-            Journal.text(CheckIn.serializer(), CheckIn(day, signedAt = at.plusSeconds(seconds)))
-        assertEquals(checkIn(0), Journal.settle(Journal.Kind.checkin, checkIn(60), checkIn(0), day))
-        assertEquals("x", Journal.settle(Journal.Kind.week, "x", null, day))
-        assertEquals("x", Journal.settle(Journal.Kind.week, null, "x", day))
-        assertNull(Journal.settle(Journal.Kind.week, null, null, day))
+            SyncedItems.text(CheckIn.serializer(), CheckIn(day, signedAt = at.plusSeconds(seconds)))
+        assertEquals(checkIn(0), SyncedItems.settle(SyncedItems.Kind.checkin, checkIn(60), checkIn(0), day))
+        assertEquals("x", SyncedItems.settle(SyncedItems.Kind.week, "x", null, day))
+        assertEquals("x", SyncedItems.settle(SyncedItems.Kind.week, null, "x", day))
+        assertNull(SyncedItems.settle(SyncedItems.Kind.week, null, null, day))
     }
 
     @Test
@@ -80,18 +86,20 @@ class JournalTest {
         val three = Trade(at = at.minusSeconds(60), day = day, result = 3)
         val ledger = Ledger(null)
         ledger.change { it.copy(trades = listOf(one, two)) }
-        fun key(trade: Trade) = Journal.Key(Journal.Kind.trade, trade.id.lowercase())
+        fun key(trade: Trade) = SyncedItems.Key(SyncedItems.Kind.trade, trade.id.lowercase())
         ledger.take(
             mapOf(
                 key(one) to null,
-                key(two) to Journal.text(Trade.serializer(), two.copy(result = 5)),
-                key(three) to Journal.text(Trade.serializer(), three),
+                key(two) to SyncedItems.text(Trade.serializer(), two.copy(result = 5)),
+                key(three) to SyncedItems.text(Trade.serializer(), three),
             )
         )
         assertEquals(listOf(3, 5), ledger.book.trades.map { it.result })
-        ledger.take(mapOf(Journal.today to """{"doneDay":{"day":1,"month":1,"weekday":6,"year":2027},"doneCount":2}"""))
+        ledger.take(
+            mapOf(SyncedItems.today to """{"doneDay":{"day":1,"month":1,"weekday":6,"year":2027},"doneCount":2}""")
+        )
         assertEquals(day, ledger.book.doneDay)
-        ledger.take(mapOf(Journal.today to null))
+        ledger.take(mapOf(SyncedItems.today to null))
         assertNull(ledger.book.doneDay)
     }
 

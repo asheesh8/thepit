@@ -90,14 +90,14 @@ class CheckInStore(file: File?) {
     }
 
     /** Signed check-ins from the trader's other phone. Null takes one out. */
-    fun take(pieces: Map<Journal.Key, String?>) {
-        val checkIns = pieces.filterKeys { it.kind == Journal.Kind.checkin }
+    fun take(pieces: Map<SyncedItems.Key, String?>) {
+        val checkIns = pieces.filterKeys { it.kind == SyncedItems.Kind.checkin }
         if (checkIns.isEmpty()) return
-        val new = checkIns.values.mapNotNull { text -> text?.let { Journal.read(CheckIn.serializer(), it) } }
+        val new = checkIns.values.mapNotNull { text -> text?.let { SyncedItems.read(CheckIn.serializer(), it) } }
         saved =
             saved.copy(
                 signed =
-                    (saved.signed.filter { Journal.Key(Journal.Kind.checkin, it.day.key) !in checkIns } + new)
+                    (saved.signed.filter { SyncedItems.Key(SyncedItems.Kind.checkin, it.day.key) !in checkIns } + new)
                         .sortedBy { it.day },
                 draft = saved.draft?.takeIf { draft -> new.none { it.day == draft.day } },
             )

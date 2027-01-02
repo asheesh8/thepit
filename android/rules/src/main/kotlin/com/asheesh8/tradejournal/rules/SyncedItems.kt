@@ -18,7 +18,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * Everything the trader wrote, cut into pieces that can travel one at a time. Each piece is plain text in one fixed
  * form, so two phones holding the same thing hold the same text. The iPhone app reads and writes the same pieces.
  */
-class Journal(checkIns: List<CheckIn>?, book: LedgerBook) {
+class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
     /** Accounts go first, because the website names a trade after its account. */
     @Suppress("EnumEntryName")
     enum class Kind {

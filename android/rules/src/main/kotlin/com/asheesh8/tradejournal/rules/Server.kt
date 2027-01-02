@@ -63,9 +63,9 @@ class Server(
         class Said(val words: String) : Failure()
     }
 
-    data class Change(val key: Journal.Key, val base: Int?, val body: String?)
+    data class Change(val key: SyncedItems.Key, val base: Int?, val body: String?)
 
-    class Reply(val rev: Int, val items: List<Journal.Row>)
+    class Reply(val rev: Int, val items: List<SyncedItems.Row>)
 
     // Signing in
 
@@ -135,7 +135,7 @@ class Server(
 
     // The journal
 
-    suspend fun sync(since: Int, changes: List<Change>, kinds: List<Journal.Kind>, session: Session): Reply {
+    suspend fun sync(since: Int, changes: List<Change>, kinds: List<SyncedItems.Kind>, session: Session): Reply {
         val rows =
             changes.joinToString(",") {
                 """{"kind":"${it.key.kind}","key":${quoted(it.key.key)},"base":${it.base},"body":${it.body}}"""
@@ -150,7 +150,7 @@ class Server(
             text.read { reply ->
                 Reply(
                     reply.jsonObject.getValue("rev").jsonPrimitive.int,
-                    reply.jsonObject.getValue("items").jsonArray.map { Journal.Row(it.jsonObject) },
+                    reply.jsonObject.getValue("items").jsonArray.map { SyncedItems.Row(it.jsonObject) },
                 )
             }
         }
@@ -162,7 +162,7 @@ class Server(
     }
 
     /** Takes one kind of thing out of the account, and leaves it on every phone. */
-    suspend fun forget(kind: Journal.Kind, session: Session) {
+    suspend fun forget(kind: SyncedItems.Kind, session: Session) {
         ask("rest/v1/journal_items?kind=eq.$kind", null, session, "DELETE")
     }
 
