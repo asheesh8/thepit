@@ -1,27 +1,6 @@
 import Foundation
 import Observation
 
-/// The signed-in trader, and a way to ask the server for their things. Renews the sign-in by itself.
-struct Trader {
-    let id: UUID
-    fileprivate let send: (String, String, Data?, String?) async throws -> Data
-
-    /// `path` is relative to the server, such as "rest/v1/strategies?select=id".
-    func ask(_ path: String, method: String = "GET", json: Data? = nil, prefer: String? = nil) async throws -> Data {
-        try await send(path, method, json, prefer)
-    }
-}
-
-/// Something else that travels with the journal.
-@MainActor protocol Companion: AnyObject {
-    /// At the start of every sync, before the journal goes. The journal goes even if this throws.
-    func sync(_ trader: Trader) async throws
-    /// "Delete everything" while signed in. Throwing stops it, and then nothing on the phone is deleted.
-    func erase(_ trader: Trader) async throws
-    /// True: everything on the phone is deleted. False: only the account is gone, so the phone keeps its own.
-    func forget(phoneToo: Bool)
-}
-
 /// Keeps a copy of the journal in the trader’s ThePit account. The phone always works without it: everything is
 /// written here first, and sent when there is a connection.
 @MainActor @Observable
@@ -44,18 +23,6 @@ final class Sync {
     }
 
     enum Trouble: Equatable { case offline, signedOut, broken }
-    enum SignInProblem: Equatable {
-        case wrong, offline
-        case someoneElse(String)
-        case broken
-        case unconfirmed, taken, emailTaken, easyPassword, badEmail, tooMany
-        /// Words from the server itself.
-        case said(String)
-    }
-    enum SignUp: Equatable {
-        case signedIn, checkEmail
-        case failed(SignInProblem)
-    }
 
     nonisolated static var build: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
@@ -63,7 +30,7 @@ final class Sync {
     nonisolated static var home: URL { URL.applicationSupportDirectory.appending(path: "account.json") }
 
     private(set) var known: Known?
-    private(set) var session: Server.Session?
+    var session: Server.Session? { access.session }
     private(set) var busy = false
     private(set) var trouble: Trouble?
     /// The sign-in is there but can't be opened. Nothing is sent or cleared then.
@@ -71,25 +38,22 @@ final class Sync {
 
     let website: Website
     @ObservationIgnored var companions: [Companion] = []
-    @ObservationIgnored let server: Server?
+    var server: Server? { access.server }
     /// Ends the old sign-in. Notices takes this over, so the phone is forgotten with it.
     @ObservationIgnored var onLeaving: (Server, Server.Session) async -> Void = { await $0.signOut($1) }
     @ObservationIgnored private let file: SavedFile
-    @ObservationIgnored private let secrets: Secrets
+    @ObservationIgnored private let access: AccountAccess
     @ObservationIgnored private let store: CheckInStore
     @ObservationIgnored private let ledger: Ledger
     @ObservationIgnored private var waiting: Task<Void, Never>?
-    @ObservationIgnored private var refreshing: Task<Server.Session, Error>?
-    /// Goes up whenever the account changes hands, so an answer that was on its way is thrown out.
-    @ObservationIgnored private var accountSession = 0
 
     init(server: Server?, file: URL = Sync.home, secrets: Secrets, store: CheckInStore, ledger: Ledger) {
-        self.server = server
         self.file = SavedFile(file)
-        self.secrets = secrets
+        access = AccountAccess(server: server, secrets: secrets)
         self.store = store
         self.ledger = ledger
         website = Website(file: file.deletingLastPathComponent().appending(path: "website.json"))
+        access.onRefused = { [weak self] in self?.drop() }
         guard server != nil else { return }
         let data = self.file.read()
         // Signing out now would lose a sign-in that is only hidden.
@@ -97,7 +61,7 @@ final class Sync {
         // One this version can't read means signing in again. The journal itself is not in it.
         known = data.flatMap { try? JSONDecoder().decode(Known.self, from: $0) }
         // iPhones keep passwords after an app is deleted. A fresh install starts signed out.
-        if known == nil { secrets.write(nil) } else { session = secrets.read() }
+        if known == nil { access.end() } else { access.restore() }
         if session == nil, known != nil { trouble = .signedOut }
         // A book that couldn’t be read is not a book the trader emptied. Fetch it again, delete nothing.
         if ledger.hasNoReadableBook {
@@ -132,17 +96,6 @@ final class Sync {
         } catch { return Self.problem(error) }
     }
 
-    /// The website's own rule: letters, numbers and _, 3 to 15 of them.
-    nonisolated static func username(_ typed: String) -> String {
-        String(typed.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) || $0 == "_" }.prefix(15))
-    }
-
-    func isTaken(_ username: String) async -> SignInProblem? {
-        do { return try await server?.isTaken(username: username) == true ? .taken : nil } catch {
-            return Self.problem(error)
-        }
-    }
-
     func signUp(username: String, email: String, password: String) async -> SignUp {
         guard let server, !isLocked else { return .failed(.broken) }
         // Asked first, so no account is made that this phone then couldn't use.
@@ -158,49 +111,21 @@ final class Sync {
         } catch { return .failed(Self.problem(error)) }
     }
 
-    /// Says the same whether or not anyone has that email.
-    func forgot(email: String) async -> SignInProblem? {
-        do {
-            try await server?.forgot(email: email)
-            return nil
-        } catch { return Self.problem(error) }
-    }
-
     private func begin(_ new: Server.Session) async -> SignInProblem? {
         if let known, known.user != new.user {
             await server?.signOut(new)
             return .someoneElse(known.email)
         }
-        guard secrets.write(new) else {
+        guard access.begin(new) else {
             await server?.signOut(new)
             return .broken
         }
-        accountSession += 1
-        session = new
         var next = known ?? Known(user: new.user, email: new.email)
         next.email = new.email
         keep(next)
         trouble = nil
         soon(after: 0)
         return nil
-    }
-
-    private static func problem(_ error: Error) -> SignInProblem {
-        switch error {
-        case Server.Failure.refused: .wrong
-        case Server.Failure.unreachable: .offline
-        case Server.Failure.said(let words): .said(words)
-        case Server.Failure.broken(_, let code):
-            switch code {
-            case "email_not_confirmed": .unconfirmed
-            case "weak_password": .easyPassword
-            case "user_already_exists", "email_exists": .emailTaken
-            case "email_address_invalid", "validation_failed": .badEmail
-            case "over_email_send_rate_limit", "over_request_rate_limit": .tooMany
-            default: .broken
-            }
-        default: .broken
-        }
     }
 
     /// The journal stays on this iPhone, and the copy stays in the account.
@@ -211,11 +136,8 @@ final class Sync {
     }
 
     private func drop() {
-        accountSession += 1
         waiting?.cancel()
-        refreshing = nil
-        session = nil
-        secrets.write(nil)
+        access.end()
         trouble = known == nil ? nil : .signedOut
     }
 
@@ -334,6 +256,11 @@ final class Sync {
         }
     }
 
+    /// Asks with a sign-in that is still good, and renews it once if the server says it isn’t.
+    func asking<T>(_ ask: (Server, Server.Session) async throws -> T) async throws -> T {
+        try await access.asking(ask)
+    }
+
     /// Only worth asking while `isOn`.
     var trader: Trader {
         Trader(id: known?.user ?? UUID()) { [weak self] path, method, json, prefer in
@@ -368,12 +295,12 @@ final class Sync {
 
     private func exchange(_ changes: [Server.Change]) async throws {
         guard let before = known else { return }
-        let accountSession = accountSession
+        let accountSession = access.accountSession
         let kinds = kinds
         let reply = try await asking { server, session in
             try await server.sync(since: before.rev, changes: changes, kinds: kinds, session)
         }
-        guard accountSession == self.accountSession, var next = known else { throw CancellationError() }
+        guard accountSession == access.accountSession, var next = known else { throw CancellationError() }
 
         let sent = Dictionary(uniqueKeysWithValues: changes.map { ($0.key, $0.body) })
         let here = syncedItems.items
@@ -411,35 +338,6 @@ final class Sync {
             let freeName = ledger.freeName(like: new.name)
             ledger.renameAccount(old.id, to: freeName)
             store.rename(account: old.name, to: freeName)
-        }
-    }
-
-    /// Asks with a sign-in that is still good, and renews it once if the server says it isn’t.
-    func asking<T>(_ ask: (Server, Server.Session) async throws -> T) async throws -> T {
-        guard let server, var session else { throw Server.Failure.refused }
-        if session.until < Date.now.addingTimeInterval(60) { session = try await renew() }
-        do { return try await ask(server, session) } catch Server.Failure.refused {
-            return try await ask(server, renew())
-        }
-    }
-
-    /// A sign-in can be renewed only once, so two askers share one renewal.
-    private func renew() async throws -> Server.Session {
-        if let refreshing { return try await refreshing.value }
-        guard let server, let session else { throw Server.Failure.refused }
-        let accountSession = accountSession
-        let task = Task { try await server.refresh(session) }
-        refreshing = task
-        defer { refreshing = nil }
-        do {
-            let new = try await task.value
-            guard accountSession == self.accountSession else { throw CancellationError() }
-            self.session = new
-            secrets.write(new)
-            return new
-        } catch Server.Failure.refused {
-            if accountSession == self.accountSession { drop() }
-            throw Server.Failure.refused
         }
     }
 

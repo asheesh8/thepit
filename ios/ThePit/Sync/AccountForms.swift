@@ -1,26 +1,5 @@
 import SwiftUI
 
-extension Sync.SignInProblem {
-    /// What the trader reads, in place of the question.
-    var words: String {
-        let app = Bundle.main.appName
-        return switch self {
-        case .wrong: "That name and password don’t match."
-        case .offline: "Couldn’t reach \(app). Try again when there’s a connection."
-        case .someoneElse(let other):
-            "This iPhone holds the journal of \(other). Delete it under My data before signing in as someone else."
-        case .unconfirmed: "Open the link in the email from \(app) first, then sign in."
-        case .taken: "Someone already has that name."
-        case .emailTaken: "That email already has an account. Sign in instead."
-        case .easyPassword: "That password is too easy to guess. Try a longer one."
-        case .badEmail: "That email doesn’t look right."
-        case .tooMany: "Too many tries. Wait a few minutes."
-        case .said(let words): words
-        case .broken: "Something went wrong on \(app)’s side. Try again later."
-        }
-    }
-}
-
 /// Signing in, and the two things next to it.
 struct SignInView: View {
     /// The page this was opened from.
