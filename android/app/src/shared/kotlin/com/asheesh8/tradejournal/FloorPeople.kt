@@ -34,9 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.asheesh8.tradejournal.rules.FloorHome
 import com.asheesh8.tradejournal.rules.FloorItem
 import com.asheesh8.tradejournal.rules.FloorPerson
+import com.asheesh8.tradejournal.rules.FloorService
 import com.asheesh8.tradejournal.rules.Relation
 import com.asheesh8.tradejournal.rules.Reported
 import com.asheesh8.tradejournal.rules.app
@@ -79,9 +79,9 @@ fun PersonPage(id: String) {
     LaunchedEffect(here) {
         if (here)
             floor.attempt {
-                val home = floor.home ?: return@attempt
-                val person = home.person(id)
-                val items = home.feed(of = id)
+                val service = floor.service ?: return@attempt
+                val person = service.person(id)
+                val items = service.feed(of = id)
                 floor.keep(items)
                 person?.let { floor.people[id] = it.name }
                 found = person
@@ -91,11 +91,11 @@ fun PersonPage(id: String) {
             }
     }
     LaunchedEffect(id) { tryQuietly { floor.profileDetails.load(id) } }
-    fun act(work: suspend (FloorHome) -> Unit, change: (FloorPerson) -> FloorPerson) {
+    fun act(work: suspend (FloorService) -> Unit, change: (FloorPerson) -> FloorPerson) {
         if (working) return
         working = true
         pit.work {
-            if (floor.attempt { floor.home?.let { work(it) } }) found = found?.let(change)
+            if (floor.attempt { floor.service?.let { work(it) } }) found = found?.let(change)
             working = false
         }
     }
@@ -204,7 +204,7 @@ fun PersonPage(id: String) {
                                             {
                                                 pit.work {
                                                     floor.attempt {
-                                                        floor.home?.chatWith(id)?.let {
+                                                        floor.service?.chatWith(id)?.let {
                                                             floor.loadChats()
                                                             floor.open(FloorPage.Chat(it))
                                                         }
@@ -310,7 +310,7 @@ fun PeoplePage() {
     LaunchedEffect(search, here) {
         // Waits for a pause in the typing.
         if (people != null) withContext(Dispatchers.Default) { delay(250) }
-        if (here) floor.attempt { people = floor.home?.people(search.trim()) }
+        if (here) floor.attempt { people = floor.service?.people(search.trim()) }
     }
     Opened(
         {
@@ -414,7 +414,7 @@ fun BlockedPage() {
     val floor = pit.floor
     var people by remember { mutableStateOf<List<FloorPerson>?>(null) }
     val here = floor.top == null
-    LaunchedEffect(here) { if (here) floor.attempt { people = floor.home?.people(relation = Relation.blocked) } }
+    LaunchedEffect(here) { if (here) floor.attempt { people = floor.service?.people(relation = Relation.blocked) } }
     Opened(
         {
             Column {
@@ -432,7 +432,7 @@ fun BlockedPage() {
                     all.forEachIndexed { i, person ->
                         PersonLine(person, i == 0, "Unblock", false) {
                             pit.work {
-                                if (floor.attempt { floor.home?.block(person.id, false) })
+                                if (floor.attempt { floor.service?.block(person.id, false) })
                                     people = people?.minus(person)
                             }
                         }

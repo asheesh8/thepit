@@ -14,7 +14,7 @@ interface ProfileDetailsService {
     suspend fun removeLink(id: String)
 }
 
-class LiveProfileDetails(private val floor: LiveFloor) : ProfileDetailsService {
+class LiveProfileDetails(private val floor: LiveFloorService) : ProfileDetailsService {
     override suspend fun loadDetails(person: String) =
         floor.one("floor_extras", ProfileDetails.serializer(), "who" to floor.key(person))
 

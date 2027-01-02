@@ -375,7 +375,7 @@ private fun Loaded(
     waiting: @Composable () -> Unit,
     shown: @Composable (ImageBitmap) -> Unit,
 ) {
-    val home = LocalPit.current.floor.home
+    val service = LocalPit.current.floor.service
     val platform = LocalPlatform.current
     val key = address to side
     val picture by
@@ -385,7 +385,7 @@ private fun Loaded(
             if (value == null)
                 value =
                     try {
-                        home?.picture(address)?.let { platform.picture(it, side) }?.also { PictureBox[key] = it }
+                        service?.picture(address)?.let { platform.picture(it, side) }?.also { PictureBox[key] = it }
                     } catch (stopped: CancellationException) {
                         throw stopped
                     } catch (_: Exception) {

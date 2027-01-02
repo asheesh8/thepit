@@ -211,7 +211,7 @@ fun ChatView(id: String) {
     suspend fun load() {
         val since = lines?.lastOrNull { it.state == Sent.State.Done }?.message?.at
         val ask: suspend () -> Unit = {
-            floor.home?.messages(id, since)?.let { new ->
+            floor.service?.messages(id, since)?.let { new ->
                 take(new)
                 new.lastOrNull()?.let { floor.saw(it, id) }
             }
@@ -236,7 +236,7 @@ fun ChatView(id: String) {
     LaunchedEffect(chat?.id) {
         val other = chat?.takeIf { !it.group }?.people?.firstOrNull() ?: return@LaunchedEffect
         try {
-            floor.home?.person(other.id)?.let { closed = !it.canWrite }
+            floor.service?.person(other.id)?.let { closed = !it.canWrite }
         } catch (stopped: kotlinx.coroutines.CancellationException) {
             throw stopped
         } catch (_: Exception) {}
@@ -248,7 +248,7 @@ fun ChatView(id: String) {
         var sent: FloorMessage? = null
         floor.attempt {
             try {
-                sent = floor.home?.send(line.message.body, id)
+                sent = floor.service?.send(line.message.body, id)
             } catch (refused: Server.Failure.Refused) {
                 if (chat?.group == false) closed = true else throw refused
             }
@@ -547,15 +547,16 @@ fun NewChatPage() {
     var naming by remember { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { floor.attempt { people = floor.home?.people(relation = Relation.mutual) } }
+    LaunchedEffect(Unit) { floor.attempt { people = floor.service?.people(relation = Relation.mutual) } }
     fun start() {
         val first = chosen.firstOrNull() ?: return
         working = true
         pit.work {
             floor.attempt {
-                val home = floor.home ?: return@attempt
+                val service = floor.service ?: return@attempt
                 val chat =
-                    if (chosen.size > 1) home.group(title.trim(), chosen.map { it.id }) else home.chatWith(first.id)
+                    if (chosen.size > 1) service.group(title.trim(), chosen.map { it.id })
+                    else service.chatWith(first.id)
                 floor.loadChats()
                 leave()
                 floor.open(FloorPage.Chat(chat))

@@ -2,7 +2,7 @@ package com.asheesh8.tradejournal
 
 import android.content.Intent
 import com.asheesh8.tradejournal.rules.Calls
-import com.asheesh8.tradejournal.rules.FloorHome
+import com.asheesh8.tradejournal.rules.FloorService
 import com.asheesh8.tradejournal.rules.Ledger
 import kotlinx.coroutines.CoroutineScope
 
@@ -10,6 +10,6 @@ import kotlinx.coroutines.CoroutineScope
 fun PitApp.start(@Suppress("UNUSED_PARAMETER") intent: Intent): Pit = kept()
 
 /** No made-up people either: without a server there is no Floor. */
-fun PitApp.pretend(@Suppress("UNUSED_PARAMETER") ledger: Ledger): FloorHome? = null
+fun PitApp.pretend(@Suppress("UNUSED_PARAMETER") ledger: Ledger): FloorService? = null
 
-@Suppress("UNUSED_PARAMETER") fun pretendCalls(home: FloorHome?, scope: CoroutineScope): Calls? = null
+@Suppress("UNUSED_PARAMETER") fun pretendCalls(service: FloorService?, scope: CoroutineScope): Calls? = null

@@ -144,7 +144,8 @@ fun ItemPage(ref: FloorItem.Ref) {
             work {
                 if (
                     floor.attempt {
-                        if (to == null) floor.home?.reply(ref, words) else floor.home?.answer(to.under ?: to.id, words)
+                        if (to == null) floor.service?.reply(ref, words)
+                        else floor.service?.answer(to.under ?: to.id, words)
                     }
                 ) {
                     text = ""
@@ -182,7 +183,7 @@ fun ItemPage(ref: FloorItem.Ref) {
                         !working,
                     ) {
                         work {
-                            if (floor.attempt { floor.home?.remove(ref) }) {
+                            if (floor.attempt { floor.service?.remove(ref) }) {
                                 floor.drop(ref)
                                 leave()
                             }
@@ -258,7 +259,7 @@ fun ItemPage(ref: FloorItem.Ref) {
                                     open = null
                                 },
                             ) {
-                                work { if (floor.attempt { floor.home?.remove(reply) }) load() }
+                                work { if (floor.attempt { floor.service?.remove(reply) }) load() }
                             }
                             for (answer in said.filter { it.under == reply.id }) key(answer.id) {
                                 Row(Modifier.comes(20.dp, answer.id !in first).padding(start = 28.dp)) {
@@ -270,7 +271,7 @@ fun ItemPage(ref: FloorItem.Ref) {
                                             { open = if (open == answer.id) null else answer.id },
                                             null,
                                         ) {
-                                            work { if (floor.attempt { floor.home?.remove(answer) }) load() }
+                                            work { if (floor.attempt { floor.service?.remove(answer) }) load() }
                                         }
                                     }
                                 }
@@ -358,7 +359,7 @@ fun CallOutPage(trade: String, name: String) {
                     ) {
                         working = true
                         pit.work {
-                            if (pit.floor.attempt { pit.floor.home?.callOut(trade, chosen, because.trim()) }) leave()
+                            if (pit.floor.attempt { pit.floor.service?.callOut(trade, chosen, because.trim()) }) leave()
                             working = false
                         }
                     }
@@ -384,7 +385,7 @@ fun WritePage(stop: Floor.Stop) {
     fun post() {
         working = true
         pit.work {
-            if (floor.attempt { floor.home?.post(text.trim(), picture) }) {
+            if (floor.attempt { floor.service?.post(text.trim(), picture) }) {
                 floor.scope = Floor.Scope.Everyone
                 leave()
                 floor.arrive()
@@ -479,7 +480,7 @@ fun SharePage(trade: String) {
     fun share(on: Boolean) {
         working = true
         pit.work {
-            if (floor.attempt { floor.home?.share(trade, on) }) {
+            if (floor.attempt { floor.service?.share(trade, on) }) {
                 floor.scope = Floor.Scope.Everyone
                 if (!on) floor.drop(ref)
                 leave()
@@ -588,7 +589,7 @@ fun ReportPage(what: Reported) {
                 Tray("After a block, neither of us sees what the other writes. They aren’t told.") {
                     Button("Block ${what.name} too", Modifier.padding(top = 8.dp), enabled = !working) {
                         work {
-                            if (floor.attempt { floor.home?.block(what.by, true) }) {
+                            if (floor.attempt { floor.service?.block(what.by, true) }) {
                                 floor.drop(what.by)
                                 floor.loadChats()
                                 done()
@@ -613,7 +614,7 @@ fun ReportPage(what: Reported) {
                 Tray("They aren’t told who reported it.") {
                     for (reason in ReportReason.entries) Answer(reason.label, 32, 56) {
                         work {
-                            if (floor.attempt { floor.home?.report(what, reason) }) {
+                            if (floor.attempt { floor.service?.report(what, reason) }) {
                                 if (what.kind == "trade" || what.kind == "post")
                                     floor.drop(FloorItem.Ref(FloorItem.Kind.valueOf(what.kind), what.id))
                                 sent = true

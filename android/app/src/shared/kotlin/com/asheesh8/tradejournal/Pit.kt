@@ -433,7 +433,7 @@ class Pit(
 
     /** Tells the server what it may send to this phone, if it doesn't know yet. */
     suspend fun shareInterruptions() {
-        val service = floor.home?.notices ?: return
+        val service = floor.service?.notices ?: return
         floor.me?.let { interruptionsKept.share(service, it.id) }
     }
 

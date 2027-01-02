@@ -33,7 +33,7 @@ fun InterruptionsView() {
     val pit = LocalPit.current
     val platform = LocalPlatform.current
     val permission = platform.notificationPermission
-    val isSignedIn = pit.floor.home?.isOpen == true
+    val isSignedIn = pit.floor.service?.isOpen == true
     val panel: @Composable () -> Unit = {
         if (permission == NotificationPermission.NotAsked)
             Button("Let ${platform.appName} notify me", Modifier.padding(bottom = 12.dp)) {

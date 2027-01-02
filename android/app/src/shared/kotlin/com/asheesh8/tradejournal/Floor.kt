@@ -9,11 +9,11 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.asheesh8.tradejournal.rules.FloorChat
-import com.asheesh8.tradejournal.rules.FloorHome
 import com.asheesh8.tradejournal.rules.FloorItem
 import com.asheesh8.tradejournal.rules.FloorMe
 import com.asheesh8.tradejournal.rules.FloorMessage
 import com.asheesh8.tradejournal.rules.FloorPerson
+import com.asheesh8.tradejournal.rules.FloorService
 import com.asheesh8.tradejournal.rules.FloorThread
 import com.asheesh8.tradejournal.rules.Reported
 import com.asheesh8.tradejournal.rules.Server
@@ -65,15 +65,15 @@ sealed interface FloorPage {
 }
 
 /** What the Floor shows, and where on it the trader is. [kept] remembers which chats were read. */
-class Floor(val home: FloorHome?, private val kept: File) {
+class Floor(val service: FloorService?, private val kept: File) {
     enum class Scope {
         Everyone,
         Following,
     }
 
-    val communityNeeds = CommunityNeeds(home?.communityNeeds)
-    val profileDetails = ProfileDetailsStore(home?.profileDetails)
-    val notices = NoticeBook(home?.notices, File(kept.parentFile, "notices.json"))
+    val communityNeeds = CommunityNeeds(service?.communityNeeds)
+    val profileDetails = ProfileDetailsStore(service?.profileDetails)
+    val notices = NoticeBook(service?.notices, File(kept.parentFile, "notices.json"))
 
     /**
      * One page on top of the feed. [lifted] is what was tapped and [from] where on the screen it was, so the page can
@@ -188,9 +188,9 @@ class Floor(val home: FloorHome?, private val kept: File) {
 
     /** Someone else may have signed in since. */
     suspend fun enter() {
-        if (home?.isOpen != true) return forget()
+        if (service?.isOpen != true) return forget()
         try {
-            val new = home.me()
+            val new = service.me()
             if (me != null && me?.id != new.id) forget()
             me = new
             away = false
@@ -215,26 +215,26 @@ class Floor(val home: FloorHome?, private val kept: File) {
     }
 
     suspend fun sign() {
-        if (attempt { home?.sign(RULES) }) me = me?.copy(signed = RULES)
+        if (attempt { service?.sign(RULES) }) me = me?.copy(signed = RULES)
     }
 
-    suspend fun save(new: FloorMe): Boolean = attempt { home?.save(new) }.also { if (it) me = new }
+    suspend fun save(new: FloorMe): Boolean = attempt { service?.save(new) }.also { if (it) me = new }
 
     suspend fun save(photo: ByteArray) {
         attempt {
-            home?.save(photo)
-            me = home?.me() ?: me
+            service?.save(photo)
+            me = service?.me() ?: me
         }
     }
 
     suspend fun load(scope: Scope, more: Boolean = false) {
-        val home = home ?: return
+        val service = service ?: return
         if (!loading.add(scope)) return
         try {
             val last = if (more) lists[scope]?.lastOrNull()?.let { items[it]?.at } else null
             if (more && (last == null || scope in finished)) return
             val worked = attempt {
-                val new = home.feed(following = scope == Scope.Following, before = last)
+                val new = service.feed(following = scope == Scope.Following, before = last)
                 keep(new)
                 if (new.size < PAGE) finished += scope else finished -= scope
                 val old = if (more) lists[scope].orEmpty() else emptyList()
@@ -247,15 +247,15 @@ class Floor(val home: FloorHome?, private val kept: File) {
     }
 
     suspend fun loadChats() {
-        val home = home ?: return
-        if (!attempt { chats = home.chats() }) chats = chats ?: emptyList()
+        val service = service ?: return
+        if (!attempt { chats = service.chats() }) chats = chats ?: emptyList()
     }
 
     /** Looks for new messages for the mark on the tab. Nobody asked it to, so it says nothing when it can't. */
     suspend fun checkForMessages() {
-        val home = home ?: return
+        val service = service ?: return
         try {
-            chats = home.chats()
+            chats = service.chats()
         } catch (stopped: CancellationException) {
             throw stopped
         } catch (_: Exception) {
@@ -271,7 +271,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
     suspend fun arrive() {
         val new =
             try {
-                home?.feed()
+                service?.feed()
             } catch (stopped: CancellationException) {
                 throw stopped
             } catch (_: Exception) {
@@ -287,7 +287,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
         for (item in new) items[item.ref] = item
     }
 
-    suspend fun thread(ref: FloorItem.Ref): FloorThread? = home?.thread(ref)?.also { keep(listOf(it.item)) }
+    suspend fun thread(ref: FloorItem.Ref): FloorThread? = service?.thread(ref)?.also { keep(listOf(it.item)) }
 
     // Doing
 
@@ -295,7 +295,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
     suspend fun props(ref: FloorItem.Ref) {
         val on = !(items[ref] ?: return).mine
         set(ref, on)
-        if (!attempt { home?.props(ref, on) }) set(ref, !on)
+        if (!attempt { service?.props(ref, on) }) set(ref, !on)
     }
 
     private fun set(ref: FloorItem.Ref, on: Boolean) {
@@ -322,7 +322,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
     /** Leaves a group, or takes someone out of one this trader made. */
     suspend fun part(chat: FloorChat, person: String): Boolean {
         val me = me ?: return false
-        if (!attempt { home?.take(if (chat.mine) person else me.id, chat.id) }) return false
+        if (!attempt { service?.take(if (chat.mine) person else me.id, chat.id) }) return false
         chats =
             if (chat.mine)
                 chats?.map {
@@ -387,7 +387,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
 suspend fun Floor.follow(person: FloorPerson, change: ((List<FloorPerson>) -> List<FloorPerson>) -> Unit) {
     fun set(on: Boolean) = change { people -> people.map { if (it.id == person.id) it.copy(following = on) else it } }
     set(!person.following)
-    if (!attempt { home?.follow(person.id, !person.following) }) set(person.following)
+    if (!attempt { service?.follow(person.id, !person.following) }) set(person.following)
 }
 
 /** Runs something nobody asked for, so nothing is said when it fails. The page is whole without it. */

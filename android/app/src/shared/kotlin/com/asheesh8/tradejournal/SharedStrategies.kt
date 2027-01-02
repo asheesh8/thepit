@@ -82,7 +82,7 @@ fun SharedStrategyView(id: String) {
         isGone = shared == null
     }
     val found = shared
-    val canReport = found != null && pit.floor.home?.isOpen == true
+    val canReport = found != null && pit.floor.service?.isOpen == true
     val more = { about = if (about == About.Reading) About.Choosing else About.Reading }
     Box(Modifier.fillMaxSize()) {
         Screen(
@@ -150,7 +150,7 @@ private fun SharedStrategyPanel(shared: SharedStrategy, about: About, show: (Abo
 }
 
 private fun Pit.block(trader: String) = work {
-    if (!floor.attempt { floor.home?.block(trader, true) }) return@work
+    if (!floor.attempt { floor.service?.block(trader, true) }) return@work
     floor.drop(trader)
     floor.loadChats()
     back()

@@ -37,7 +37,7 @@ interface CallService {
     suspend fun saveSharedNotes(new: String, old: String, room: String): String?
 }
 
-class LiveCalls(private val sync: Sync, private val floor: LiveFloor) : CallService {
+class LiveCalls(private val sync: Sync, private val floor: LiveFloorService) : CallService {
     @Serializable
     private data class Profile(
         val username: String,

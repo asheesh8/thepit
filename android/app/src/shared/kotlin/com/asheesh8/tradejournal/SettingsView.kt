@@ -75,7 +75,7 @@ fun SettingsView() {
                 Detail("Privacy and help", symbol = Symbol.Shield) { pit.open(Page.PrivacyAndHelp) }
             Detail("News and sessions", symbol = Symbol.Clock) { pit.open(Page.News) }
             Detail("Learn to journal", symbol = Symbol.School) { pit.open(Page.Learn) }
-            if (pit.floor.home != null)
+            if (pit.floor.service != null)
                 Detail("Community Needs", symbol = Symbol.Idea) { pit.open(Page.CommunityNeeds) }
         }
         if (sync.isOn) SignOutBlock()

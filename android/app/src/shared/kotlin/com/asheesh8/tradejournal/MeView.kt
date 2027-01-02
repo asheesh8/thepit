@@ -24,7 +24,7 @@ fun MeView() {
     val pit = LocalPit.current
     val floor = pit.floor
     val me = floor.me
-    val isSignedIn = pit.sync.let { floor.home?.isOpen == true }
+    val isSignedIn = pit.sync.let { floor.service?.isOpen == true }
     LaunchedEffect(isSignedIn) { if (me == null) floor.enter() }
     Screen({ Behind { SettingsButton { pit.open(Page.Settings) } } }) {
         Ground {
@@ -50,8 +50,8 @@ private fun MyProfile(me: FloorMe) {
     LaunchedEffect(me, isInFront) {
         if (isInFront)
             tryQuietly {
-                following = floor.home?.following() ?: 0
-                person = floor.home?.person(me.id)
+                following = floor.service?.following() ?: 0
+                person = floor.service?.person(me.id)
             }
     }
     val followers = person?.let { "${(it.followers ?: 0).of("follower")}, $following following" }.orEmpty()

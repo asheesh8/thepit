@@ -30,7 +30,7 @@ fun MyPostsPage() {
         val me = floor.me
         if (isInFront && me != null)
             floor.attempt {
-                val items = floor.home?.feed(of = me.id).orEmpty()
+                val items = floor.service?.feed(of = me.id).orEmpty()
                 floor.keep(items)
                 refs = items.map { it.ref }
             }

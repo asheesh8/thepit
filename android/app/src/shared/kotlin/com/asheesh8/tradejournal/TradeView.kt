@@ -35,7 +35,7 @@ fun TradeView(id: String) {
         return
     }
     var removing by rememberSaveable { mutableStateOf(false) }
-    val canShare = pit.floor.home != null
+    val canShare = pit.floor.service != null
     Screen(
         top = {
             Behind(more = { removing = !removing })

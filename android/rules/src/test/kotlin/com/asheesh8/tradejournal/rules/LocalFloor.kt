@@ -11,7 +11,7 @@ abstract class LocalFloor : LocalServer() {
     protected inner class Trader(val person: Person) {
         val id = person.id
         val phone = Phone()
-        val floor = LiveFloor(phone.sync)
+        val floor = LiveFloorService(phone.sync)
 
         suspend fun log(result: Int, tag: Tag? = null, note: String = ""): Trade {
             val trade =

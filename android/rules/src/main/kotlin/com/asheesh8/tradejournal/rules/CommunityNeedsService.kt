@@ -14,7 +14,7 @@ interface CommunityNeedsService {
     suspend fun takeDown(request: String)
 }
 
-class LiveCommunityNeeds(private val floor: LiveFloor) : CommunityNeedsService {
+class LiveCommunityNeeds(private val floor: LiveFloorService) : CommunityNeedsService {
     override suspend fun loadRequests() =
         floor.one("needs_list", FeatureRequestList.serializer()) ?: FeatureRequestList()
 

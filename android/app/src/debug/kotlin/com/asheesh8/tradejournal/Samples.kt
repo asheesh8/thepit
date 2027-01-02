@@ -65,7 +65,7 @@ object Samples {
         val sync =
             Sync(if ("-server" in arguments) pretend(arguments) else null, account, secrets, store, ledger, scope)
         val boss = PitBoss(File(folder, "pit-boss.json"), sync, ledger)
-        val home =
+        val service =
             PretendFloor(
                     ledger,
                     File(folder, "pretend-signed"),
@@ -75,14 +75,14 @@ object Samples {
                     "-notices-fail" in arguments,
                 )
                 .takeIf { "-floor" in arguments }
-        val calls = home?.let { PretendCalls(it, scope, arguments) }
+        val calls = service?.let { PretendCalls(it, scope, arguments) }
         val pit =
             Pit(
                 store,
                 ledger,
                 sync,
                 playbook,
-                Floor(home, File(folder, "floor.json")),
+                Floor(service, File(folder, "floor.json")),
                 boss,
                 Interruptions(File(folder, "interruptions.json")),
                 reminders,

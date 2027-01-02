@@ -19,11 +19,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.lifecycleScope
 import com.asheesh8.tradejournal.rules.Calls
 import com.asheesh8.tradejournal.rules.CheckInStore
-import com.asheesh8.tradejournal.rules.FloorHome
+import com.asheesh8.tradejournal.rules.FloorService
 import com.asheesh8.tradejournal.rules.Interruptions
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.LiveCalls
-import com.asheesh8.tradejournal.rules.LiveFloor
+import com.asheesh8.tradejournal.rules.LiveFloorService
 import com.asheesh8.tradejournal.rules.LiveLine
 import com.asheesh8.tradejournal.rules.PhoneReach
 import com.asheesh8.tradejournal.rules.PitBoss
@@ -78,28 +78,28 @@ class PitApp : Application() {
                 packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
             )
         val playbook = Playbook(File(filesDir, "playbook.json"))
-        val floorHome = if (ServerSettings.server == null) pretend(ledger) else LiveFloor(sync)
+        val floorService = if (ServerSettings.server == null) pretend(ledger) else LiveFloorService(sync)
         return Pit(
             store,
             ledger,
             sync,
             playbook,
-            Floor(floorHome, File(filesDir, "floor.json")),
+            Floor(floorService, File(filesDir, "floor.json")),
             PitBoss(File(filesDir, "pit-boss.json"), sync, ledger),
             Interruptions(File(filesDir, INTERRUPTIONS)),
             CloseReminders(this),
             scope,
             reach(sync),
-            makeCalls(sync, floorHome),
+            makeCalls(sync, floorService),
         )
     }
 
-    private fun makeCalls(sync: Sync, home: FloorHome?): Calls? {
+    private fun makeCalls(sync: Sync, service: FloorService?): Calls? {
         val server = ServerSettings.server
-        if (home !is LiveFloor || server == null) return pretendCalls(home, scope)
+        if (service !is LiveFloorService || server == null) return pretendCalls(service, scope)
         val live = LiveLine(server, scope, findToken = sync::findAccess)
         val tools = PhoneCallTools(this, bell, scope)
-        return Calls(LiveCalls(sync, home), live, tools, scope) { sync.user }.also { bell.calls = it }
+        return Calls(LiveCalls(sync, service), live, tools, scope) { sync.user }.also { bell.calls = it }
     }
 
     private fun reach(sync: Sync): PhoneReach {

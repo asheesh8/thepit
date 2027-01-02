@@ -80,7 +80,7 @@ fun FloorGate(top: @Composable () -> Unit, headline: List<Phrase>, leave: () -> 
     val pit = LocalPit.current
     val floor = pit.floor
     // Asked through the journal, which says when someone signs in or out.
-    val isOpen = pit.sync.let { floor.home?.isOpen == true }
+    val isOpen = pit.sync.let { floor.service?.isOpen == true }
     var isSigningIn by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isOpen) {
         if (isOpen) isSigningIn = false
@@ -396,7 +396,7 @@ private fun NobodyYet() {
     var some by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         floor.attempt {
-            val all = floor.home?.people().orEmpty()
+            val all = floor.service?.people().orEmpty()
             some = all.any { it.following }
             people = all.filter { !it.following }.take(6)
         }

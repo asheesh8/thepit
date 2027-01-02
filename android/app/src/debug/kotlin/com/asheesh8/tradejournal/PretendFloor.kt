@@ -6,12 +6,12 @@ import androidx.compose.runtime.key
 import com.asheesh8.tradejournal.rules.Callout
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.FloorChat
-import com.asheesh8.tradejournal.rules.FloorHome
 import com.asheesh8.tradejournal.rules.FloorItem
 import com.asheesh8.tradejournal.rules.FloorMe
 import com.asheesh8.tradejournal.rules.FloorMessage
 import com.asheesh8.tradejournal.rules.FloorPerson
 import com.asheesh8.tradejournal.rules.FloorReply
+import com.asheesh8.tradejournal.rules.FloorService
 import com.asheesh8.tradejournal.rules.FloorThread
 import com.asheesh8.tradejournal.rules.Ledger
 import com.asheesh8.tradejournal.rules.Relation
@@ -38,7 +38,7 @@ class PretendFloor(
     alone: Boolean = false,
     isOwner: Boolean = false,
     noticesFail: Boolean = false,
-) : FloorHome {
+) : FloorService {
     private val scope = MainScope()
     private var mine =
         FloorMe(

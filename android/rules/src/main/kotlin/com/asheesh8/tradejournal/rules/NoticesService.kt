@@ -9,7 +9,7 @@ interface NoticesService {
     suspend fun saveChoices(choices: InterruptionChoices)
 }
 
-class LiveNotices(private val floor: LiveFloor) : NoticesService {
+class LiveNotices(private val floor: LiveFloorService) : NoticesService {
     override suspend fun loadNotices() =
         floor.list("my_notices", Notice.serializer()).map { it.copy(photo = floor.ours(it.photo)) }
 

@@ -29,7 +29,7 @@ class FloorItemTest {
                 Ledger(null),
                 CoroutineScope(coroutineContext),
             )
-        LiveFloor(sync).feed()
+        LiveFloorService(sync).feed()
     }
 
     private fun item(more: String) = """{"kind":"post","id":"1","at":0,"by":"2","name":"bo"$more}"""

@@ -19,7 +19,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * Where the Floor comes from: ThePit's server, or made-up people for trying the app out. Everything can throw
  * [Server.Failure].
  */
-interface FloorHome {
+interface FloorService {
     /** Someone is signed in. */
     val isOpen: Boolean
     /** Everyone here is made up. */
@@ -94,7 +94,7 @@ enum class Relation {
 }
 
 /** The real Floor. Everything goes through the trader's own sign-in, and the database decides what they may see. */
-class LiveFloor(private val sync: Sync) : FloorHome {
+class LiveFloorService(private val sync: Sync) : FloorService {
     override val isOpen
         get() = sync.isOn
 
@@ -299,7 +299,9 @@ class LiveFloor(private val sync: Sync) : FloorHome {
         ask("rest/v1/rpc/$function", row(*arguments))
 
     internal suspend fun <T> one(function: String, form: KSerializer<T>, vararg arguments: Pair<String, Any?>): T? =
-        call(function, *arguments).read { if (it is JsonNull) null else LiveFloor.form.decodeFromJsonElement(form, it) }
+        call(function, *arguments).read {
+            if (it is JsonNull) null else LiveFloorService.form.decodeFromJsonElement(form, it)
+        }
 
     internal suspend fun <T> list(
         function: String,
@@ -346,7 +348,7 @@ class LiveFloor(private val sync: Sync) : FloorHome {
             else
                 list.jsonArray.mapNotNull {
                     try {
-                        LiveFloor.form.decodeFromJsonElement(form, it)
+                        LiveFloorService.form.decodeFromJsonElement(form, it)
                     } catch (_: IllegalArgumentException) {
                         null
                     }

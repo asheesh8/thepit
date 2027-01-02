@@ -112,7 +112,7 @@ private fun WriteWhy(page: MyWhyPage, done: () -> Unit) {
 private class MyWhyPage(private val pit: Pit) {
     private val floor = pit.floor
     private val me
-        get() = floor.me?.id?.takeIf { floor.home?.isOpen == true }
+        get() = floor.me?.id?.takeIf { floor.service?.isOpen == true }
 
     private val shown
         get() = me?.let(floor.profileDetails::details)?.why.orEmpty()
@@ -127,7 +127,7 @@ private class MyWhyPage(private val pit: Pit) {
         private set
 
     suspend fun load() {
-        if (floor.home?.isOpen == true && floor.me == null) floor.enter()
+        if (floor.service?.isOpen == true && floor.me == null) floor.enter()
         val me = me ?: return
         tryQuietly { floor.profileDetails.load(me) }
         // One that was written on the website comes along.

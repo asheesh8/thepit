@@ -120,7 +120,7 @@ fun Root(pit: Pit, platform: Platform) {
 @Composable
 private fun Here(pit: Pit) {
     // For my photo at the top of each tab. It says nothing when it doesn't come.
-    LaunchedEffect(pit) { if (pit.floor.home?.isOpen == true && pit.floor.me == null) pit.floor.enter() }
+    LaunchedEffect(pit) { if (pit.floor.service?.isOpen == true && pit.floor.me == null) pit.floor.enter() }
     val me = pit.floor.me?.id
     LaunchedEffect(pit, me, pit.visits) {
         if (me == null) return@LaunchedEffect
@@ -264,7 +264,7 @@ fun TabBar() {
     val pit = LocalPit.current
     val floor = pit.floor
     // Two of them need a server, so without one they aren't offered.
-    val tabs = Tab.entries.filter { !it.shared || floor.home != null }
+    val tabs = Tab.entries.filter { !it.shared || floor.service != null }
     Row(Modifier.fillMaxWidth()) {
         for (tab in tabs) {
             val isOpen = pit.tab == tab
