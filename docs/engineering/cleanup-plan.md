@@ -103,6 +103,7 @@ The iPhone cleanup started on January 1, 2027, from `a134b60`, the first version
 - **2. Named actions:** done on the iPhone, with `StoreActionsTests`. That clears 3, 4, 16 and 17 there. Android still has 3 and 14.
 - **3. Names:** done on the iPhone. `take` is two functions now, and each says what it does.
 - **4. Layout:** done on the iPhone. [ios/layout.sh](../../ios/layout.sh) lays out the code with Apple's formatter, and GitHub checks every push on Linux. The same check stops a screen from changing saved data by hand.
+- **5. Large files:** done on the iPhone. `Motion` is now when, what (`MotionPlan`, with tests) and how it is drawn (`MotionStage`). `AccountAccess` holds the sign-in, apart from `Sync`. The columns of a strategy's rows have names the compiler checks, which clears 7 and 8. Motion still has to be looked at on a real phone.
 
 Order matters. The safety net comes first because everything after it moves code. Layout comes before splitting, so a split shows only what moved. Packages come late, because names and wrong arrows are cheaper to fix inside one module.
 
