@@ -1,0 +1,18 @@
+name: iPhone sync
+
+# Signs in and syncs against a throwaway copy of the server. It never touches the real one.
+on:
+  push:
+    paths: ["ios/ThePit/**", "ios/LocalServer/**", "docs/supabase/**", "supabase/functions/**", ".github/workflows/sync.yml"]
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ios/LocalServer/test.sh

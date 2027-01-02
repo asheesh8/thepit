@@ -19,10 +19,6 @@ extension Font {
     static func pitBold(_ size: CGFloat) -> Font { .custom(PitFont.bold, fixedSize: size) }
 }
 
-extension Color {
-    static let pit = Color(red: 201 / 255, green: 42 / 255, blue: 55 / 255)
-}
-
 /// Figures as large as `size` or as the width allows. The last digit is spaced normally, because tight
 /// spacing after it would cut its edge off.
 struct BigNumber: View {
@@ -49,7 +45,7 @@ struct Statement: View {
 
     var body: some View {
         let layout = SentenceLayout([.answer(text, .argument)], in: CGSize(width: width, height: size * 5), largest: size)
-        SentenceView(phrases: [.answer(text, .argument)], largest: size, ink: .white)
+        SentenceView(phrases: [.answer(text, .argument)], largest: size, ink: .panelInk, steady: false)
             .frame(width: width, height: layout.height)
     }
 }
@@ -65,7 +61,9 @@ struct TopBar<Trailing: View>: View {
             trailing
         }
         .font(.pitLabel(15))
+        .foregroundStyle(Color.soft)
         .frame(minHeight: 44)
         .padding(.horizontal, 24)
+        .modifier(Arrives(part: .bar))
     }
 }

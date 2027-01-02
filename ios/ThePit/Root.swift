@@ -1,0 +1,408 @@
+import SwiftUI
+
+/// The names at the bottom, left to right.
+enum Tab: String, CaseIterable { case today = "Today", journal = "Journal", accounts = "Accounts", floor = "Floor", chats = "Chats" }
+/// The names under Journal. Each is a page of its own.
+enum JournalPart: String, CaseIterable { case trades = "Trades", days = "Days", strategies = "Strategies" }
+
+enum Page: Equatable {
+    case tabs, checkIn, plan
+    case log(LogView.Kind?)
+    case showOnly
+    case trade(UUID), moreOfTrade(UUID), details(UUID)
+    case close(TradingDay)
+    /// The month in numbers, the week's days, and finishing a week.
+    case monthInNumbers(TradingDay), thisWeek, week(TradingDay)
+    /// One day, and the pages that open from it.
+    case day(TradingDay), dayTrades(TradingDay), signed(TradingDay), closed(TradingDay)
+    /// Choosing the account of one trade, or of every trade whose account was removed.
+    case accountOfTrade(UUID), tradesWithoutAccount
+    case account(UUID), addAccount, balance(UUID), rules(UUID)
+    case money, entry(Money.Kind)
+    case playbook(PlaybookPage)
+    case settings, habit, learn, about, sync, pinned, blocked
+    case market, newsList
+    case websiteTrade(UUID)
+    case boss(PitBoss.Subject), bossSettings
+}
+
+/// Where the trader is, and what the app knows. One per app.
+@Observable
+final class Pit {
+    let store: Store
+    let ledger: Ledger
+    let sync: Sync
+    let boss: PitBoss
+    let playbook: Playbook
+    let floor: Floor
+    @ObservationIgnored let motion = Motion()
+    /// What Today last said they can still lose, so the next number can count from it.
+    @ObservationIgnored var shown: Int?
+    var tab = Tab.today
+    /// What Journal is open at. It stays there while other tabs are looked at.
+    var journal = JournalPart.trades
+    var page = Page.tabs {
+        willSet {
+            guard newValue != page else { return }
+            if newValue == .sync { beforeAccount = page }
+            if newValue == .market, page != .newsList { beforeNews = page }
+            rememberWay(to: newValue)
+            motion.cross()
+        }
+    }
+    /// The account page opens from Settings and from an empty journal, and goes back to either.
+    private(set) var beforeAccount = Page.settings
+    /// News and sessions opens from Today, My plan and Settings, and goes back to where it was.
+    private(set) var beforeNews = Page.tabs
+    /// The list a day was opened from: the month, or the week.
+    private(set) var beforeDay = Page.tabs
+    /// The list a trade was opened from: a tab's own, or one day's.
+    private(set) var beforeTrade = Page.tabs
+    /// Learn to journal opens from Settings and from an empty Days.
+    private(set) var beforeLearn = Page.settings
+    var day = TradingDay()
+    /// Which trades the Journal shows.
+    var tradeFilter = TradeFilter()
+    /// The earlier week being read, and a day of the earlier month being looked at, both under Days.
+    var earlier: TradingDay?
+    var earlierMonth: TradingDay?
+
+    @MainActor init(store: Store, ledger: Ledger, sync: Sync, playbook: Playbook, floor: Floor, boss: PitBoss) {
+        self.store = store
+        self.ledger = ledger
+        self.sync = sync
+        self.playbook = playbook
+        sync.companions = [playbook]
+        self.floor = floor
+        self.boss = boss
+        refresh()
+        if case .notCheckedIn = state.page { openCheckIn() }
+    }
+
+    var checkIn: CheckIn { store.today(day) }
+    var state: DayState { DayState(checkIn: checkIn, ledger: ledger, day: day) }
+
+    func checkIn(on day: TradingDay) -> CheckIn? { store.signed.last { $0.day == day } }
+
+    /// Whether a day has anything to read back.
+    func hasWriting(on day: TradingDay) -> Bool {
+        ledger.closing(day) != nil || checkIn(on: day) != nil || !ledger.trades(on: day).isEmpty
+    }
+
+    /// The day may have changed while the app was asleep.
+    func refresh() {
+        let now = TradingDay()
+        if now != day { day = now; page = .tabs; tab = .today }
+        ledger.open(day)
+        boss.openIfLocked()
+    }
+
+    func openCheckIn() {
+        store.replace(accounts: ledger.rooms(on: day, last: checkIn.account?.name ?? store.previousPlan(to: day)?.account?.name))
+        page = .checkIn
+    }
+
+    func leaveCheckIn() {
+        if let account = checkIn.account { ledger.take(account) }
+        show(.today)
+    }
+
+    /// The tabs to offer. Floor and Chats need a server, so without one they aren't there.
+    @MainActor var tabs: [Tab] { Tab.allCases.filter { ($0 != .floor && $0 != .chats) || floor.home != nil } }
+    /// What the page under an opened one is called, for its way back.
+    @MainActor var under: String {
+        switch tab {
+        case .journal: journal.rawValue
+        // Settings can open from my page there, and goes back to it.
+        case .floor, .chats: floor.path.isEmpty ? tab.rawValue : floor.under(nil)
+        case .today, .accounts: tab.rawValue
+        }
+    }
+
+    /// What a page is called on the way back to it.
+    @MainActor func name(of page: Page) -> String {
+        switch page {
+        case .thisWeek: "Week"
+        case .dayTrades(let day): ledger.trades(on: day).count.of("trade")
+        default: under
+        }
+    }
+
+    /// Some pages open from more than one place. Coming back to them from a page of their own changes nothing.
+    private func rememberWay(to newPage: Page) {
+        switch (newPage, page) {
+        case (.day, .tabs), (.day, .thisWeek): beforeDay = page
+        case (.trade, .tabs), (.trade, .dayTrades), (.trade, .playbook): beforeTrade = page
+        case (.learn, _): beforeLearn = page
+        default: break
+        }
+    }
+
+    func show(_ tab: Tab) {
+        self.tab = tab
+        page = .tabs
+        earlier = nil
+        earlierMonth = nil
+    }
+    func show(_ part: JournalPart) { journal = part; show(.journal) }
+
+    func showEveryTrade() {
+        tradeFilter = TradeFilter()
+        show(.trades)
+    }
+
+    /// A day that was traded or checked in and never closed: today, or the trading day before.
+    var unclosed: TradingDay? {
+        [day.previous, day].last { day in
+            ledger.closing(day) == nil && (checkIn(on: day) != nil || !ledger.trades(on: day).isEmpty)
+        }
+    }
+
+    func erase() {
+        ledger.erase()
+        boss.erase()
+        store.erase()
+        playbook.erase()
+        tradeFilter = TradeFilter()
+        show(.today)
+    }
+}
+
+struct RootView: View {
+    let pit: Pit
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Group {
+            switch pit.page {
+            case .tabs:
+                switch pit.tab {
+                case .today: TodayView()
+                case .journal:
+                    switch pit.journal {
+                    case .trades: TradeListView()
+                    case .days: DaysView()
+                    case .strategies: StrategiesView()
+                    }
+                case .accounts: AccountsView()
+                case .floor: FloorView()
+                case .chats: FloorView(chats: true)
+                }
+            case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, strategies: pit.playbook.picks(pit.store.signed), leave: pit.leaveCheckIn)
+            case .log(let kind): LogView(kind: kind)
+            case .showOnly: ShowOnlyView()
+            case .trade(let id): TradeView(id: id)
+            case .moreOfTrade(let id): TradeExtrasView(id: id)
+            case .details(let id): DetailsView(id: id)
+            case .plan: PlanView()
+            case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note,
+                                                 written: pit.ledger.book.reopened.flatMap { $0.day == day ? $0.note : nil } ?? "")
+            case .monthInNumbers(let day): MonthInNumbersView(day: day)
+            case .thisWeek: ThisWeekView()
+            case .week(let week): WeekView(week: week)
+            case .day(let day): DayView(day: day)
+            case .dayTrades(let day): DayTradesView(day: day)
+            case .signed(let day): DayCheckInView(day: day)
+            case .closed(let day): ClosedView(day: day)
+            case .accountOfTrade(let id):
+                TradeAccountView(
+                    trades: pit.ledger.book.trades.filter { $0.id == id },
+                    back: "More",
+                    way: .moreOfTrade(id)
+                )
+            case .tradesWithoutAccount:
+                TradeAccountView(trades: pit.ledger.book.tradesWithoutTheirAccount, back: "Accounts", way: .tabs)
+            case .account(let id): AccountView(id: id)
+            case .addAccount: AddAccountView()
+            case .balance(let id): BalanceView(id: id)
+            case .rules(let id): RulesView(id: id)
+            case .money: MoneyView()
+            case .entry(let kind): EntryView(kind: kind)
+            case .playbook(let page): PlaybookView(page: page)
+            case .settings: SettingsView()
+            case .habit: HabitView()
+            case .learn: LearnView()
+            case .about: AboutView()
+            case .sync: SyncView()
+            case .market: MarketView()
+            case .newsList: NewsListView()
+            case .pinned: PinnedView()
+            case .blocked: BlockedPage()
+            case .websiteTrade(let id): WebsiteTradeView(id: id)
+            case .boss(let subject): BossView(subject: subject)
+            case .bossSettings: BossSettings()
+            }
+        }
+        .overlay { MotionLayer(motion: pit.motion).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) }
+        .environment(pit)
+        .environment(pit.motion)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .onChange(of: phase) { _, now in
+            if now == .active { pit.refresh() }
+            // On the way out too, in case something was just written.
+            if now != .inactive { pit.sync.soon(after: 0) }
+        }
+        .onChange(of: pit.ledger.book) { pit.sync.soon(); pit.boss.forgetDeletedSubjects() }
+        .onChange(of: pit.playbook.book) { pit.sync.soon() }
+        .onChange(of: pit.store.signed) { pit.sync.soon() }
+    }
+}
+
+extension Tab {
+    var symbol: Symbol {
+        switch self {
+        case .today: .today
+        case .journal: .journal
+        case .accounts: .accounts
+        case .floor: .floor
+        case .chats: .chats
+        }
+    }
+}
+
+/// The tabs at the bottom of the panel, each a symbol over its word. The open one is solid and bold.
+struct TabWords: View {
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(pit.tabs, id: \.self) { tab in
+                Button { open(tab) } label: { label(of: tab) }
+                    .buttonStyle(Pressed())
+                    .accessibilityAddTraits(pit.tab == tab ? .isSelected : [])
+                    .accessibilityIdentifier("tab \(tab.rawValue)")
+                    // The words don't grow with the text size, so holding a tab shows it large, as in Apple's own bars.
+                    .accessibilityShowsLargeContentViewer {
+                        SymbolPicture(symbol: tab.symbol, size: 28, isFilled: pit.tab == tab)
+                        Text(tab.rawValue)
+                    }
+            }
+        }
+    }
+
+    private func label(of tab: Tab) -> some View {
+        let isOpen = pit.tab == tab
+        return VStack(spacing: 3) {
+            SymbolPicture(symbol: tab.symbol, size: 20, isFilled: isOpen)
+                .frame(height: 26)
+                .overlay(alignment: .topTrailing) {
+                    if tab == .chats, !isOpen, pit.floor.hasNewChats {
+                        Color.mark.frame(width: 8, height: 8).offset(x: 6, y: -1).accessibilityHidden(true)
+                    }
+                }
+            Text(tab.rawValue)
+                .font(isOpen ? .pitBold(12) : .custom(PitFont.medium, fixedSize: 12))
+                .lineLimit(1)
+                .fixedSize()
+        }
+        .foregroundStyle(isOpen ? Color.panelInk : .soft)
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .contentShape(Rectangle())
+    }
+
+    /// Floor and Chats share one path, so each starts at its own first page.
+    private func open(_ tab: Tab) {
+        if tab == .floor || tab == .chats { pit.floor.path = [] }
+        pit.show(tab)
+    }
+}
+
+/// The top of a tab: its name, and the way to my own page from anywhere.
+struct TabTitle<Extra: View>: View {
+    let title: String
+    var note: String?
+    @ViewBuilder var extra: Extra
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        TitleBar(title: title, note: note) {
+            extra.font(.pitLabel(15)).foregroundStyle(Color.soft).lineLimit(1)
+            Button { pit.page = .settings } label: {
+                Image(systemName: "person").font(.system(size: 16, weight: .semibold))
+                    .frame(width: 32, height: 32)
+                    .overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1.5) }
+                    .frame(width: 44, height: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(Pressed())
+            .accessibilityLabel("Settings")
+        }
+        .modifier(Arrives(part: .bar))
+    }
+}
+
+/// The top of Journal, with the names of its three pages under it. A page can add its own button, such as a filter.
+struct JournalTitle<Extra: View>: View {
+    var note: String?
+    @ViewBuilder var extra: Extra
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TabTitle(title: "Journal", note: note) { extra }
+            HStack(spacing: 24) {
+                ForEach(JournalPart.allCases, id: \.self) { part in
+                    let here = pit.journal == part
+                    Button { pit.show(part) } label: {
+                        Text(part.rawValue)
+                            .font(here ? .pitBold(18) : .custom(PitFont.medium, fixedSize: 18))
+                            .fixedSize()
+                            .padding(.bottom, 3)
+                            .overlay(alignment: .bottom) { if here { Color.mark.frame(height: 3) } }
+                            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(Pressed())
+                    .accessibilityAddTraits(here ? .isSelected : [])
+                }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 24)
+            .modifier(Arrives(part: .bar))
+        }
+    }
+}
+
+extension JournalTitle where Extra == EmptyView {
+    init(note: String? = nil) {
+        self.init(note: note) { EmptyView() }
+    }
+}
+
+struct StrategiesView: View {
+    var body: some View {
+        Screen { JournalTitle() } content: { StrategyList() } panel: { WriteAStrategy() }
+    }
+}
+
+/// The page, the panel, the tabs.
+struct Screen<Top: View, Content: View, Panel: View>: View {
+    @ViewBuilder var top: Top
+    @ViewBuilder var content: Content
+    @ViewBuilder var panel: Panel
+    @Environment(Pit.self) private var pit
+
+    var body: some View {
+        GeometryReader { screen in
+            VStack(spacing: 0) {
+                top
+                if pit.ledger.saveFailed {
+                    Button { pit.ledger.save() } label: {
+                        Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
+                            .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12)
+                    }
+                    .foregroundStyle(Color.panelInk).background(Color.panel).modifier(Marked(on: true))
+                }
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(Arrives(part: .page))
+                Tray {
+                    panel
+                    TabWords()
+                }
+            }
+            .fitted(to: screen.size)
+        }
+        .foregroundStyle(Color.ink)
+        .background { Paper() }
+    }
+}

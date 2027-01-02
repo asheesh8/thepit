@@ -6,12 +6,13 @@ final class CheckInFlowTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func launch(_ extra: String...) {
-        app.launchArguments = ["-uitest"] + extra
+        app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z"] + extra
         app.launch()
     }
 
     private func shot(_ name: String) {
-        Thread.sleep(forTimeInterval: 0.4)
+        // The words have landed by then.
+        Thread.sleep(forTimeInterval: 1.3)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
@@ -79,7 +80,7 @@ final class CheckInFlowTests: XCTestCase {
         XCTAssertEqual(sentence, readBack, "Signing must not change a word")
         shot("13-signed")
         tap("Start the day")
-        XCTAssertTrue(app.buttons["Read today’s check-in"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Lost"].waitForExistence(timeout: 5))
     }
 
     func testGymQuestionWhenChosen() {
@@ -111,8 +112,13 @@ final class CheckInFlowTests: XCTestCase {
                     return true
                 }
             }
-            // Apple's checker sometimes gives up on a slow simulator, so it gets a second go.
-            do { try run() } catch { print("AUDIT \(page): first try did not finish"); try run() }
+            // Apple's checker sometimes gives up on a slow simulator, so it gets three goes. It has to finish one.
+            for go in 1... {
+                do { try run(); break } catch where go < 3 {
+                    print("AUDIT \(page): try \(go) did not finish")
+                    Thread.sleep(forTimeInterval: 5)
+                }
+            }
         }
         // Apple's checker resizes text while it runs, and a slow simulator can drop the tap that follows it.
         // The tap is repeated only if the page is still the same. Every other test taps once.
@@ -171,6 +177,6 @@ final class CheckInFlowTests: XCTestCase {
         shot("23-not-trading")
         tap("Can’t hold? Tap here to sign")
         tap("Done")
-        XCTAssertTrue(app.buttons["Read today’s check-in"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Close the day"].waitForExistence(timeout: 5))
     }
 }

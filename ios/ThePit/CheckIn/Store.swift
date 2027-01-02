@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Keeps check-ins on this iPhone. Nothing is sent to ThePit's database yet.
+/// Keeps check-ins on this iPhone. They are only sent to ThePit if the trader turns that on.
 @Observable
 final class Store {
     private struct Saved: Codable {
@@ -68,8 +68,38 @@ final class Store {
         saved.draft = nil
     }
 
+    /// Signed check-ins from the trader's other phone. Nil takes one out.
+    func take(_ pieces: [Journal.Key: String?]) {
+        let checkIns = pieces.filter { $0.key.kind == .checkin }
+        guard !checkIns.isEmpty else { return }
+        var next = saved
+        for (piece, text) in checkIns {
+            next.signed.removeAll { $0.day.key == piece.key }
+            guard let checkIn: CheckIn = text.flatMap({ Journal.read($0) }) else { continue }
+            next.signed.append(checkIn)
+            if next.draft?.day == checkIn.day { next.draft = nil }
+        }
+        next.signed.sort { $0.day < $1.day }
+        saved = next
+    }
+
     /// Most recently used first.
     func remember(_ account: Account) {
         saved.accounts = [account] + saved.accounts.filter { $0.name != account.name }
+    }
+
+    /// Today's check-in keeps pointing at an account that got a new name.
+    func rename(account old: String, to new: String) {
+        if saved.draft?.account?.name == old { saved.draft?.account?.name = new }
+        for i in saved.signed.indices where saved.signed[i].account?.name == old { saved.signed[i].account?.name = new }
+        for i in saved.accounts.indices where saved.accounts[i].name == old { saved.accounts[i].name = new }
+    }
+
+    /// The accounts screen is the owner of this list; the check-in only reads it.
+    func replace(accounts: [Account]) { saved.accounts = accounts }
+
+    func erase() {
+        saved = Saved()
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.key) { defaults.removeObject(forKey: key) }
     }
 }

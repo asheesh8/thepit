@@ -1,0 +1,137 @@
+# A throwaway copy of ThePit's server on this machine: the same database, sign-in and API programs Supabase runs.
+# It has no connection to the real one.
+name: thepit-local
+services:
+  db:
+    image: supabase/postgres:17.6.1.063
+    environment: { POSTGRES_PASSWORD: local, JWT_SECRET: &secret local-only-secret-that-is-long-enough-32, JWT_EXP: 3600 }
+    healthcheck: { test: pg_isready -U postgres -h localhost, interval: 2s, retries: 60 }
+  auth: &auth
+    image: supabase/gotrue:v2.184.0
+    depends_on: { db: { condition: service_healthy } }
+    restart: on-failure
+    environment: &auth-settings
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://localhost:54321
+      GOTRUE_SITE_URL: http://localhost:5173
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:local@db:5432/postgres
+      GOTRUE_JWT_SECRET: *secret
+      GOTRUE_JWT_EXP: 3600
+      # The rule for pictures reads the server's address from the sign-in.
+      GOTRUE_JWT_ISSUER: http://localhost:54321/auth/v1
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: 10000
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 10000
+      GOTRUE_SMTP_HOST: mail
+      GOTRUE_SMTP_PORT: 1025
+      GOTRUE_SMTP_ADMIN_EMAIL: local@example.com
+      GOTRUE_SMTP_MAX_FREQUENCY: 1s
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+  # The same sign-in program, asking new traders to open a link in their email first.
+  auth-strict:
+    <<: *auth
+    environment: { <<: *auth-settings, GOTRUE_MAILER_AUTOCONFIRM: "false" }
+  mail:
+    image: axllent/mailpit:v1.28
+    ports: ["127.0.0.1:54324:8025"]
+  storage:
+    image: supabase/storage-api:v1.33.0
+    depends_on: { db: { condition: service_healthy } }
+    restart: on-failure
+    environment:
+      ANON_KEY: ${ANON}
+      SERVICE_KEY: ${SERVICE}
+      POSTGREST_URL: http://rest:3000
+      AUTH_JWT_SECRET: *secret
+      PGRST_JWT_SECRET: *secret
+      DATABASE_URL: postgres://supabase_storage_admin:local@db:5432/postgres
+      FILE_SIZE_LIMIT: 52428800
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: local
+      REGION: local
+      GLOBAL_S3_BUCKET: local
+  sign-in: &function
+    image: supabase/edge-runtime:v1.69.28
+    restart: on-failure
+    command: start --main-service /functions/sign-in
+    # The functions fetch their one package when they start. CERTIFICATES is for machines behind a proxy.
+    volumes: ["../../supabase/functions:/functions:ro", "${CERTIFICATES:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro"]
+    environment:
+      DENO_TLS_CA_STORE: system
+      SUPABASE_URL: http://gate
+      SUPABASE_ANON_KEY: ${ANON}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE}
+  delete-account:
+    <<: *function
+    command: start --main-service /functions/delete-account
+  rest:
+    image: postgrest/postgrest:v14.1
+    depends_on: { db: { condition: service_healthy } }
+    restart: on-failure
+    environment:
+      PGRST_DB_URI: postgres://authenticator:local@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: *secret
+      # Supabase's own default, so a long journal is tested against it.
+      PGRST_DB_MAX_ROWS: 1000
+  gate:
+    image: caddy:2-alpine
+    ports: ["127.0.0.1:54321:80", "127.0.0.1:54322:81"]
+    configs: [{ source: gate, target: /etc/caddy/Caddyfile }]
+  # Pit Boss, only when its function is there. The AI behind it is a stand-in.
+  pit-boss:
+    <<: *function
+    profiles: [pit-boss]
+    command: start --main-service /functions/pit-boss
+    volumes: ["${FUNCTIONS:-../../supabase/functions}:/functions:ro", "${CERTIFICATES:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro"]
+    environment:
+      DENO_TLS_CA_STORE: system
+      SUPABASE_URL: http://gate
+      SUPABASE_ANON_KEY: ${ANON}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE}
+      ANTHROPIC_API_KEY: local
+      ANTHROPIC_BASE_URL: http://ai:8000
+  ai:
+    profiles: [pit-boss]
+    image: denoland/deno:2.5.6
+    command: run --allow-net /fake-ai.ts
+    volumes: ["./fake-ai.ts:/fake-ai.ts:ro"]
+configs:
+  gate:
+    content: |
+      :80 {
+        handle_path /auth/v1/* {
+          reverse_proxy auth:9999
+        }
+        handle_path /rest/v1/* {
+          reverse_proxy rest:3000
+        }
+        handle_path /storage/v1/* {
+          reverse_proxy storage:5000
+        }
+        handle /functions/v1/sign-in {
+          reverse_proxy sign-in:9000
+        }
+        handle /functions/v1/delete-account {
+          reverse_proxy delete-account:9000
+        }
+        handle /functions/v1/pit-boss {
+          reverse_proxy pit-boss:9000
+        }
+      }
+      :81 {
+        handle_path /auth/v1/* {
+          reverse_proxy auth-strict:9999
+        }
+        handle {
+          reverse_proxy localhost:80
+        }
+      }

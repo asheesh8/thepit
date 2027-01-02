@@ -4,16 +4,20 @@ struct CheckInView: View {
     let store: Store
     /// The line they left themselves at the last close, shown on the first page.
     let note: String?
+    /// The trader's strategies, the last one used first.
+    let strategies: [CheckIn.Own]
     let leave: () -> Void
     @State private var checkIn: CheckIn
     /// An earlier answer being changed.
     @State private var editing: CheckIn.Step?
     @State private var choosingEntry = false
     @Environment(\.scenePhase) private var phase
+    @Environment(Motion.self) private var motion: Motion?
 
-    init(store: Store, note: String? = nil, leave: @escaping () -> Void) {
+    init(store: Store, note: String? = nil, strategies: [CheckIn.Own] = [], leave: @escaping () -> Void) {
         self.store = store
         self.note = note
+        self.strategies = strategies
         self.leave = leave
         _checkIn = State(initialValue: store.today())
     }
@@ -31,7 +35,6 @@ struct CheckInView: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .preferredColorScheme(checkIn.signedAt == nil ? .light : .dark)
         .sensoryFeedback(.selection, trigger: checkIn)
         .onChange(of: phase) { _, now in
             // The app was left open past 6:00 PM New York time, so this is a new check-in.
@@ -46,8 +49,8 @@ struct CheckInView: View {
     private func question(_ step: CheckIn.Step) -> some View {
         GeometryReader { screen in
             VStack(spacing: 0) {
-                TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).frame(minHeight: 44) }
-                SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .pit, scrolls: true, change: change)
+                TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).buttonStyle(Reach(.trailing)) }
+                SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .ink, scrolls: true, moves: true, change: change)
                     .padding(.leading, 24)
                     .padding(.trailing, 20)
                     .padding(.top, screen.size.height > 740 ? 10 : 0)
@@ -61,12 +64,13 @@ struct CheckInView: View {
                         .padding(.horizontal, 24)
                         .padding(.bottom, 20)
                 }
+                if step == .setup, !choosingEntry { MarketWarning(day: checkIn.day) }
                 tray(step).environment(\.pitScale, min(1, max(0.7, screen.size.height / 780)))
                     .environment(\.pitWidth, screen.size.width - 48)
             }
         }
-        .foregroundStyle(Color.pit)
-        .background(Color.white.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .background { Paper() }
     }
 
     private func phrases(_ step: CheckIn.Step) -> [Phrase] {
@@ -144,11 +148,9 @@ struct CheckInView: View {
                     answer { $0.stop = stop }
                 }
             case .setup:
-                Tray(question: "What setup are you waiting for?" + note(previous?.setup != nil, "first")) {
-                    ForEach(CheckIn.Setup.allCases.starting(with: previous?.setup), id: \.self) { option in
-                        Answer(label: option.label, size: 28, height: 46) { answer { $0.answer(setup: option) } }
-                    }
-                }
+                SetupTray(strategies: strategies, previous: previous, note: { note($0, "first") }) { own in
+                    answer { $0.answer(own: own) }
+                } setup: { option in answer { $0.answer(setup: option) } }
             case .level: level
             case .promise:
                 Tray(question: "What will you do?" + note(previous?.promise != nil, "first")) {
@@ -194,13 +196,14 @@ struct CheckInView: View {
                     Answer(label: option.label, size: 27, height: 56) { answer { $0.level = option } }
                 }
             }
-            Rectangle().frame(height: 1).opacity(0.45).padding(.top, 8)
+            Rectangle().frame(height: 1).opacity(0.45).padding(.top, 8).modifier(Arrives())
             Button { choosingEntry = true } label: {
                 HStack {
                     Text("Entry off the \(checkIn.entryMinutes)-minute")
                     Spacer()
                     Text("Change")
                 }
+                .modifier(Arrives())
                 .font(.pitButton(17)).frame(minHeight: 48).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())
@@ -232,6 +235,7 @@ struct CheckInView: View {
     private func answer(_ step: CheckIn.Step? = nil, _ set: (inout CheckIn) -> Void) {
         var next = checkIn
         set(&next)
+        motion?.move()
         if let step, next.needsReply(step) {
             editing = step
             checkIn = next
@@ -244,6 +248,7 @@ struct CheckInView: View {
 
     private func change(_ step: CheckIn.Step) {
         choosingEntry = false
+        motion?.move()
         // These can hold a reply that has to be read again.
         if step == .argument { checkIn.argument = nil }
         if step == .push { checkIn.push = nil }
@@ -252,7 +257,8 @@ struct CheckInView: View {
     }
 
     private func sign() {
-        checkIn.signedAt = .now
+        motion?.stop()
+        checkIn.signedAt = Clock.now
         store.sign(checkIn)
     }
 }
@@ -263,7 +269,7 @@ private struct Reply: View {
     @Environment(\.pitWidth) private var width
 
     var body: some View {
-        Statement(text: text, size: 50 * max(scale, 0.8), width: width)
+        Statement(text: text, size: 50 * max(scale, 0.8), width: width).modifier(Arrives())
     }
 }
 
