@@ -24,12 +24,12 @@ object Time : KSerializer<Instant> {
     override val descriptor = PrimitiveSerialDescriptor("Time", PrimitiveKind.STRING)
 
     override fun serialize(encoder: Encoder, value: Instant) =
-        if (encoder is JsonEncoder && encoder.json === travel) encoder.encodeLong(value.toEpochMilli())
+        if (encoder is JsonEncoder && encoder.json === syncedJson) encoder.encodeLong(value.toEpochMilli())
         else encoder.encodeString(value.toString())
 
     override fun deserialize(decoder: Decoder): Instant =
         try {
-            if (decoder is JsonDecoder && decoder.json === travel) Instant.ofEpochMilli(decoder.decodeLong())
+            if (decoder is JsonDecoder && decoder.json === syncedJson) Instant.ofEpochMilli(decoder.decodeLong())
             else Instant.parse(decoder.decodeString())
         } catch (wrong: DateTimeException) {
             throw SerializationException("Not a time", wrong)
@@ -48,7 +48,7 @@ val json = Json {
 /**
  * For what goes to the trader's account. The iPhone app expects every field that is never empty, and no field that is.
  */
-internal val travel = Json {
+internal val syncedJson = Json {
     ignoreUnknownKeys = true
     encodeDefaults = true
     explicitNulls = false

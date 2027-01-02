@@ -90,11 +90,11 @@ class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
             }
 
         fun <T> text(serializer: KSerializer<T>, value: T): String =
-            sorted(travel.encodeToJsonElement(serializer, value)).toString()
+            sorted(syncedJson.encodeToJsonElement(serializer, value)).toString()
 
         fun <T> read(serializer: KSerializer<T>, text: String): T? =
             try {
-                travel.decodeFromString(serializer, text)
+                syncedJson.decodeFromString(serializer, text)
             } catch (_: IllegalArgumentException) {
                 null
             }
@@ -102,7 +102,7 @@ class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
         private fun text(kind: Kind, body: JsonElement): String? {
             fun <T> own(serializer: KSerializer<T>) =
                 try {
-                    text(serializer, travel.decodeFromJsonElement(serializer, body))
+                    text(serializer, syncedJson.decodeFromJsonElement(serializer, body))
                 } catch (_: IllegalArgumentException) {
                     null
                 }
