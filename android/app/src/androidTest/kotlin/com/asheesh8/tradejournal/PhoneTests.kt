@@ -12,7 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -60,6 +60,8 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
                 shell("screencap -p $SHOTS/FAILED-${what.filter { it.isLetterOrDigit() }.take(40)}.png")
                 throw AssertionError("$what. ${describeApp()}")
             }
+            // Work that came back from another thread waits for the clock to move.
+            if (rule.mainClock.autoAdvance) rule.mainClock.advanceTimeByFrame()
             rule.waitForIdle()
             SystemClock.sleep(20)
         }
@@ -77,7 +79,8 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
     private fun describeApp(): String {
         val floor = app.pit?.floor ?: return "No app"
         val page = "On ${floor.top}, ${floor.path.size} deep, ${floor.chats?.size} chats"
-        return "$page, problem: ${floor.problem}, the app is ${running?.state}"
+        val unread = floor.chats.orEmpty().filter(floor::isNew).map { it.name }
+        return "$page, unread: $unread, problem: ${floor.problem}, the app is ${running?.state}"
     }
 
     override fun pass(millis: Long) = repeat((millis / 50).toInt()) { rule.mainClock.advanceTimeBy(50) }
