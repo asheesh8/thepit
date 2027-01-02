@@ -17,9 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.BossSubject
-import com.asheesh8.tradejournal.rules.Critique
-import com.asheesh8.tradejournal.rules.CritiqueParts
+import com.asheesh8.tradejournal.data.pitboss.BossSubject
+import com.asheesh8.tradejournal.data.pitboss.Critique
+import com.asheesh8.tradejournal.data.pitboss.CritiqueParts
 import com.asheesh8.tradejournal.rules.start
 
 private enum class AnswerMenu {

@@ -12,7 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.BossSubject
+import com.asheesh8.tradejournal.data.pitboss.BossSubject
 import com.asheesh8.tradejournal.rules.Closing
 import com.asheesh8.tradejournal.rules.Limits
 import com.asheesh8.tradejournal.rules.Promise

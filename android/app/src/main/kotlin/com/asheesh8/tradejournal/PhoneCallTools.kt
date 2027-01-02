@@ -3,9 +3,9 @@ package com.asheesh8.tradejournal
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
-import com.asheesh8.tradejournal.rules.CallRoute
-import com.asheesh8.tradejournal.rules.CallTools
-import com.asheesh8.tradejournal.rules.ScreenConsent
+import com.asheesh8.tradejournal.data.calls.CallRoute
+import com.asheesh8.tradejournal.data.calls.CallTools
+import com.asheesh8.tradejournal.data.calls.ScreenConsent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 

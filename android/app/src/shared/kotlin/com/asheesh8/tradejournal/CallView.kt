@@ -22,7 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.Call
+import com.asheesh8.tradejournal.data.calls.Call
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.app

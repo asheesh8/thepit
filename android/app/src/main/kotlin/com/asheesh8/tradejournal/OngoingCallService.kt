@@ -12,7 +12,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.asheesh8.tradejournal.rules.Call
+import com.asheesh8.tradejournal.data.calls.Call
 
 /**
  * Keeps a call going while the trader looks at another app. Android closes apps in the background, but not while one of

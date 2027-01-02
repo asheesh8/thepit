@@ -17,7 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.BossSubject
+import com.asheesh8.tradejournal.data.pitboss.BossSubject
 import com.asheesh8.tradejournal.rules.Instrument
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.multiple

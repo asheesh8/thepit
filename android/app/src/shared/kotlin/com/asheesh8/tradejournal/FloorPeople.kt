@@ -34,11 +34,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.asheesh8.tradejournal.rules.FloorItem
-import com.asheesh8.tradejournal.rules.FloorPerson
-import com.asheesh8.tradejournal.rules.FloorService
-import com.asheesh8.tradejournal.rules.Relation
-import com.asheesh8.tradejournal.rules.Reported
+import com.asheesh8.tradejournal.data.floor.FloorItem
+import com.asheesh8.tradejournal.data.floor.FloorPerson
+import com.asheesh8.tradejournal.data.floor.FloorService
+import com.asheesh8.tradejournal.data.floor.Relation
+import com.asheesh8.tradejournal.data.floor.Reported
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.of

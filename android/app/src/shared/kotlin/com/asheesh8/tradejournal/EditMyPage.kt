@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.FloorMe
+import com.asheesh8.tradejournal.data.floor.FloorMe
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine

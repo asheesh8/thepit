@@ -1,7 +1,7 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.runtime.Composable
-import com.asheesh8.tradejournal.rules.Sync
+import com.asheesh8.tradejournal.data.sync.Sync
 
 /** What is kept about the trader: their ThePit account, and what is on this phone. */
 @Composable

@@ -28,14 +28,14 @@ android {
         // The screens, which know nothing about Android.
         getByName("main") { kotlin.directories.add("src/shared/kotlin") }
         // Calls with made-up people, for trying the app out without a server.
-        getByName("debug") { kotlin.directories.add("../rules/src/pretend/kotlin") }
+        getByName("debug") { kotlin.directories.add("../data/src/pretend/kotlin") }
         // Whole days played through the screens.
         getByName("androidTest") { kotlin.directories.add("src/flows/kotlin") }
     }
 }
 
 dependencies {
-    implementation(project(":rules"))
+    implementation(project(":data"))
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.13.1")

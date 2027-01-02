@@ -1,8 +1,8 @@
 package com.asheesh8.tradejournal
 
-import com.asheesh8.tradejournal.rules.CallCandidate
-import com.asheesh8.tradejournal.rules.CallPeer
-import com.asheesh8.tradejournal.rules.CallSession
+import com.asheesh8.tradejournal.data.calls.CallCandidate
+import com.asheesh8.tradejournal.data.calls.CallPeer
+import com.asheesh8.tradejournal.data.calls.CallSession
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CoroutineScope

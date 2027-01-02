@@ -3,9 +3,9 @@ package com.asheesh8.tradejournal
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import com.asheesh8.tradejournal.rules.Goodbye
-import com.asheesh8.tradejournal.rules.Secret
-import com.asheesh8.tradejournal.rules.Server
+import com.asheesh8.tradejournal.data.notices.Goodbye
+import com.asheesh8.tradejournal.data.sync.Secret
+import com.asheesh8.tradejournal.data.sync.Server
 import com.asheesh8.tradejournal.rules.json
 import java.io.File
 import java.io.IOException

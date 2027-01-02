@@ -8,7 +8,7 @@ import android.hardware.display.DisplayManager
 import android.media.projection.MediaProjection
 import android.util.DisplayMetrics
 import android.view.Display
-import com.asheesh8.tradejournal.rules.ScreenConsent
+import com.asheesh8.tradejournal.data.calls.ScreenConsent
 import java.util.UUID
 import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SurfaceTextureHelper

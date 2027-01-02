@@ -19,7 +19,7 @@ if [ ! -f "$formatter" ]; then
 fi
 
 ktfmt() {
-  find app rules -name '*.kt' -not -path '*/build/*' -print0 |
+  find app data rules -name '*.kt' -not -path '*/build/*' -print0 |
     xargs -0 java -jar "$formatter" --kotlinlang-style --enable-editorconfig --quiet "$@"
 }
 
@@ -35,7 +35,7 @@ fi
 
 # The formatter can't shorten a comment, so it says nothing about a long one.
 # Words on the screen may be longer, because breaking them makes them harder to search for.
-if long=$(grep -rnE --include='*.kt' '^.{121,}' app rules | grep -E '^[^:]+:[0-9]+: *(//|/?\*)'); then
+if long=$(grep -rnE --include='*.kt' '^.{121,}' app data rules | grep -E '^[^:]+:[0-9]+: *(//|/?\*)'); then
   echo "Comments over 120 characters:"
   echo "$long"
   exit 1

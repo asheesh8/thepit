@@ -33,8 +33,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.Call
-import com.asheesh8.tradejournal.rules.Calls
+import com.asheesh8.tradejournal.data.calls.Call
+import com.asheesh8.tradejournal.data.calls.Calls
 import com.asheesh8.tradejournal.rules.start
 import kotlin.math.floor
 

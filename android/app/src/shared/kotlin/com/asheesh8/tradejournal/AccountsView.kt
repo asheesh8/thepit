@@ -19,7 +19,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.data.journal.Ledger
 import com.asheesh8.tradejournal.rules.LimitRule
 import com.asheesh8.tradejournal.rules.PropAccount
 import com.asheesh8.tradejournal.rules.TradeFilter
@@ -30,6 +30,7 @@ import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.of
+import com.asheesh8.tradejournal.rules.start
 import com.asheesh8.tradejournal.rules.tradesWithoutTheirAccount
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer

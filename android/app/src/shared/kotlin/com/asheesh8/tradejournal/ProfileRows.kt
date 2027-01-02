@@ -3,7 +3,7 @@ package com.asheesh8.tradejournal
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.asheesh8.tradejournal.rules.FloorPerson
+import com.asheesh8.tradejournal.data.floor.FloorPerson
 import com.asheesh8.tradejournal.rules.countBadges
 import com.asheesh8.tradejournal.rules.highestEarned
 

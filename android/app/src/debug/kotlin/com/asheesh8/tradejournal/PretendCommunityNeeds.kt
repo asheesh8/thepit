@@ -1,10 +1,10 @@
 package com.asheesh8.tradejournal
 
+import com.asheesh8.tradejournal.data.floor.CommunityNeedsService
+import com.asheesh8.tradejournal.data.floor.FeatureRequest
+import com.asheesh8.tradejournal.data.floor.FeatureRequestList
+import com.asheesh8.tradejournal.data.floor.RequestStatus
 import com.asheesh8.tradejournal.rules.Clock
-import com.asheesh8.tradejournal.rules.CommunityNeedsService
-import com.asheesh8.tradejournal.rules.FeatureRequest
-import com.asheesh8.tradejournal.rules.FeatureRequestList
-import com.asheesh8.tradejournal.rules.RequestStatus
 import java.time.Duration
 import java.util.UUID
 

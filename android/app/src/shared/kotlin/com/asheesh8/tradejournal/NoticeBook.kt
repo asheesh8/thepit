@@ -3,8 +3,8 @@ package com.asheesh8.tradejournal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.asheesh8.tradejournal.rules.Notice
-import com.asheesh8.tradejournal.rules.NoticesService
+import com.asheesh8.tradejournal.data.notices.Notice
+import com.asheesh8.tradejournal.data.notices.NoticesService
 import com.asheesh8.tradejournal.rules.json
 import java.io.File
 import java.io.IOException

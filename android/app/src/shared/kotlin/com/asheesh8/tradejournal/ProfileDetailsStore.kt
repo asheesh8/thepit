@@ -1,9 +1,9 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.runtime.mutableStateMapOf
-import com.asheesh8.tradejournal.rules.LinkCategory
-import com.asheesh8.tradejournal.rules.ProfileDetails
-import com.asheesh8.tradejournal.rules.ProfileDetailsService
+import com.asheesh8.tradejournal.data.floor.LinkCategory
+import com.asheesh8.tradejournal.data.floor.ProfileDetails
+import com.asheesh8.tradejournal.data.floor.ProfileDetailsService
 
 /**
  * The whys and links of everyone whose page was opened, and the trader's own. Everything that talks to the server can

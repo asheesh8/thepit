@@ -9,8 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.asheesh8.tradejournal.rules.SharedStrategy
-import com.asheesh8.tradejournal.rules.findStrategiesSharedBy
+import com.asheesh8.tradejournal.data.strategies.SharedStrategy
+import com.asheesh8.tradejournal.data.strategies.findStrategiesSharedBy
 
 /** How many strategies someone shares, on their page. Without an answer the row isn't there. */
 @Composable

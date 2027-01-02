@@ -31,6 +31,7 @@ import com.asheesh8.tradejournal.rules.low
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.sentence
+import com.asheesh8.tradejournal.rules.start
 import com.asheesh8.tradejournal.rules.times
 import com.asheesh8.tradejournal.rules.unended
 import com.asheesh8.tradejournal.rules.waitingFor

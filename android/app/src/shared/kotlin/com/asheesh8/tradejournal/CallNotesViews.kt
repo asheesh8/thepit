@@ -22,7 +22,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.asheesh8.tradejournal.rules.CallNotes
+import com.asheesh8.tradejournal.data.calls.CallNotes
 import com.asheesh8.tradejournal.rules.of
 
 /** Where I write during the call. The call goes on. */

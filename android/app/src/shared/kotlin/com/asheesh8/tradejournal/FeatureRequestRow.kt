@@ -25,8 +25,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.FeatureRequest
-import com.asheesh8.tradejournal.rules.RequestStatus
+import com.asheesh8.tradejournal.data.floor.FeatureRequest
+import com.asheesh8.tradejournal.data.floor.RequestStatus
 
 /** One request in the list. The box at the left counts votes, and a tap there adds mine. The rest opens it. */
 @Composable

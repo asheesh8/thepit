@@ -13,8 +13,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.CallPeer
-import com.asheesh8.tradejournal.rules.PretendMedia
+import com.asheesh8.tradejournal.data.calls.CallPeer
+import com.asheesh8.tradejournal.data.calls.PretendMedia
 import com.asheesh8.tradejournal.rules.mine
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope

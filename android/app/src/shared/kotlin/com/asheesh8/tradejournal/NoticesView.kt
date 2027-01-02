@@ -17,12 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.FloorItem
-import com.asheesh8.tradejournal.rules.Interruptions
-import com.asheesh8.tradejournal.rules.Notice
-import com.asheesh8.tradejournal.rules.NoticeLine
+import com.asheesh8.tradejournal.data.floor.FloorItem
+import com.asheesh8.tradejournal.data.notices.Interruptions
+import com.asheesh8.tradejournal.data.notices.Notice
+import com.asheesh8.tradejournal.data.notices.NoticeLine
+import com.asheesh8.tradejournal.data.notices.groupIntoLines
 import com.asheesh8.tradejournal.rules.app
-import com.asheesh8.tradejournal.rules.groupIntoLines
 import com.asheesh8.tradejournal.rules.mine
 import java.time.Instant
 import kotlin.math.floor

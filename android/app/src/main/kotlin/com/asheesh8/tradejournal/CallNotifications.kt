@@ -12,7 +12,7 @@ import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
-import com.asheesh8.tradejournal.rules.Call
+import com.asheesh8.tradejournal.data.calls.Call
 
 /** How a call looks outside the app: ringing with two buttons, or going on with one. */
 class CallNotifications(private val context: Context) {

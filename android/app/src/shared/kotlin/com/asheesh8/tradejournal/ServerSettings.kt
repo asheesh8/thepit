@@ -1,6 +1,6 @@
 package com.asheesh8.tradejournal
 
-import com.asheesh8.tradejournal.rules.Server
+import com.asheesh8.tradejournal.data.sync.Server
 
 /** ThePit's server. Signing in appears once both are filled in, and nothing can be sent before that. */
 object ServerSettings {

@@ -17,7 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.FloorItem
+import com.asheesh8.tradejournal.data.floor.FloorItem
 
 /** What I shared, the way it stands in the feed. */
 @Composable

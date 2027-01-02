@@ -33,7 +33,7 @@ enum class Session(
     ),
     NewYork(
         "New York",
-        com.asheesh8.tradejournal.rules.newYork,
+        newYork,
         LocalTime.of(9, 30) to LocalTime.of(16, 0),
         "1/1 1/18 2/15 3/26 5/31 6/18 7/5 9/6 11/25 12/24",
     );

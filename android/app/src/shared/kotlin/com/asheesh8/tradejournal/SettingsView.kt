@@ -17,12 +17,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.data.pitboss.Critique
+import com.asheesh8.tradejournal.data.pitboss.PitBoss
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.Clock
-import com.asheesh8.tradejournal.rules.Critique
 import com.asheesh8.tradejournal.rules.Habit
 import com.asheesh8.tradejournal.rules.LedgerBook
-import com.asheesh8.tradejournal.rules.PitBoss
 import com.asheesh8.tradejournal.rules.Plan
 import com.asheesh8.tradejournal.rules.Strategy
 import com.asheesh8.tradejournal.rules.TestTrade

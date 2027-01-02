@@ -23,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.Call
-import com.asheesh8.tradejournal.rules.Calls
+import com.asheesh8.tradejournal.data.calls.Call
+import com.asheesh8.tradejournal.data.calls.Calls
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.app
 import java.time.Duration

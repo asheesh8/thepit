@@ -2,7 +2,7 @@ package com.asheesh8.tradejournal
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.asheesh8.tradejournal.rules.CallMedia
+import com.asheesh8.tradejournal.data.calls.CallMedia
 
 /** A camera or a screen in a call, which draws itself on the page. */
 interface CallPicture {

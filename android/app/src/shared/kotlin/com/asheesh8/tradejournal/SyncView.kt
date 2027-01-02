@@ -18,9 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.data.sync.Sync
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.Phrase
-import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine

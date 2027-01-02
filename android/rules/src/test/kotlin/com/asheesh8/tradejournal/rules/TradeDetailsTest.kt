@@ -27,12 +27,9 @@ class TradeDetailsTest {
 
     @Test
     fun emptyDetailsAreTakenOut() {
-        val ledger = Ledger(null)
         val trade = Trade(result = -5)
-        ledger.add(trade, null)
-        ledger.writeDetails(trade.id, TradeDetails(risk = 100))
-        assertEquals(100, ledger.book.trades[0].details?.risk)
-        ledger.writeDetails(trade.id, TradeDetails())
-        assertNull(ledger.book.trades[0].details)
+        val written = LedgerBook().add(trade, null).writeDetails(trade.id, TradeDetails(risk = 100))
+        assertEquals(100, written.trades[0].details?.risk)
+        assertNull(written.writeDetails(trade.id, TradeDetails()).trades[0].details)
     }
 }

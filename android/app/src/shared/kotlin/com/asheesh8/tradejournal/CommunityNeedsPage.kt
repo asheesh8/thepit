@@ -15,7 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.FeatureRequest
+import com.asheesh8.tradejournal.data.floor.FeatureRequest
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine

@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.InterruptionChoices
+import com.asheesh8.tradejournal.data.notices.InterruptionChoices
 import kotlin.math.floor
 
 /** Whether the phone lets the app show notifications. */

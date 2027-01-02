@@ -18,8 +18,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import com.asheesh8.tradejournal.rules.PushedMessage
-import com.asheesh8.tradejournal.rules.Server
+import com.asheesh8.tradejournal.data.notices.PushedMessage
+import com.asheesh8.tradejournal.data.sync.Server
 import java.io.File
 import java.time.Instant
 import org.junit.Rule

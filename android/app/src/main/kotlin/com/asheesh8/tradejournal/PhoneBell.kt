@@ -6,9 +6,9 @@ import android.telecom.DisconnectCause
 import androidx.core.telecom.CallAttributesCompat
 import androidx.core.telecom.CallControlScope
 import androidx.core.telecom.CallsManager
-import com.asheesh8.tradejournal.rules.Call
-import com.asheesh8.tradejournal.rules.CallBell
-import com.asheesh8.tradejournal.rules.Calls
+import com.asheesh8.tradejournal.data.calls.Call
+import com.asheesh8.tradejournal.data.calls.CallBell
+import com.asheesh8.tradejournal.data.calls.Calls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

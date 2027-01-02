@@ -1,9 +1,9 @@
 package com.asheesh8.tradejournal
 
 import android.content.Intent
-import com.asheesh8.tradejournal.rules.Calls
-import com.asheesh8.tradejournal.rules.FloorService
-import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.data.calls.Calls
+import com.asheesh8.tradejournal.data.floor.FloorService
+import com.asheesh8.tradejournal.data.journal.Ledger
 import kotlinx.coroutines.CoroutineScope
 
 /** The app people install only ever opens what is kept on the phone. */

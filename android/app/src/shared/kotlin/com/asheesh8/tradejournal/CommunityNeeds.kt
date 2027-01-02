@@ -3,10 +3,10 @@ package com.asheesh8.tradejournal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.asheesh8.tradejournal.rules.CommunityNeedsService
-import com.asheesh8.tradejournal.rules.FeatureRequest
-import com.asheesh8.tradejournal.rules.RequestStatus
-import com.asheesh8.tradejournal.rules.findMostLike
+import com.asheesh8.tradejournal.data.floor.CommunityNeedsService
+import com.asheesh8.tradejournal.data.floor.FeatureRequest
+import com.asheesh8.tradejournal.data.floor.RequestStatus
+import com.asheesh8.tradejournal.data.floor.findMostLike
 
 /** The three lists of Community Needs, in order. */
 enum class NeedsSection(val title: String) {

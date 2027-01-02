@@ -14,8 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.FloorMe
-import com.asheesh8.tradejournal.rules.FloorPerson
+import com.asheesh8.tradejournal.data.floor.FloorMe
+import com.asheesh8.tradejournal.data.floor.FloorPerson
 import com.asheesh8.tradejournal.rules.of
 
 /** My own page: how often I stuck to the plan, and the way to everything else of mine. */

@@ -11,10 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.asheesh8.tradejournal.rules.Reported
-import com.asheesh8.tradejournal.rules.SharedStrategy
+import com.asheesh8.tradejournal.data.floor.Reported
+import com.asheesh8.tradejournal.data.strategies.SharedStrategy
+import com.asheesh8.tradejournal.data.strategies.findSharedStrategies
 import com.asheesh8.tradejournal.rules.Strategy
-import com.asheesh8.tradejournal.rules.findSharedStrategies
 import com.asheesh8.tradejournal.rules.start
 import kotlin.math.floor
 

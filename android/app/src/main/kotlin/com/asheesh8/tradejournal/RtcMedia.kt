@@ -7,9 +7,9 @@ import android.os.PowerManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.asheesh8.tradejournal.rules.CallPeer
-import com.asheesh8.tradejournal.rules.CallRoute
-import com.asheesh8.tradejournal.rules.ScreenConsent
+import com.asheesh8.tradejournal.data.calls.CallPeer
+import com.asheesh8.tradejournal.data.calls.CallRoute
+import com.asheesh8.tradejournal.data.calls.ScreenConsent
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import org.webrtc.AudioTrack

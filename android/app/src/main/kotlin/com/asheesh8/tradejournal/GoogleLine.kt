@@ -1,10 +1,10 @@
 package com.asheesh8.tradejournal
 
 import android.content.Context
-import com.asheesh8.tradejournal.rules.Interruptions
-import com.asheesh8.tradejournal.rules.MessageLine
-import com.asheesh8.tradejournal.rules.PushedMessage
-import com.asheesh8.tradejournal.rules.PushedRing
+import com.asheesh8.tradejournal.data.notices.Interruptions
+import com.asheesh8.tradejournal.data.notices.MessageLine
+import com.asheesh8.tradejournal.data.notices.PushedMessage
+import com.asheesh8.tradejournal.data.notices.PushedRing
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging

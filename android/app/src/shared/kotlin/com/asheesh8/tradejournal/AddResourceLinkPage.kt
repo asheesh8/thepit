@@ -11,13 +11,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.LinkCategory
-import com.asheesh8.tradejournal.rules.ResourceLink
+import com.asheesh8.tradejournal.data.floor.LinkCategory
+import com.asheesh8.tradejournal.data.floor.ResourceLink
+import com.asheesh8.tradejournal.data.floor.readSiteName
+import com.asheesh8.tradejournal.data.floor.readWebAddress
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.blank
 import com.asheesh8.tradejournal.rules.mine
-import com.asheesh8.tradejournal.rules.readSiteName
-import com.asheesh8.tradejournal.rules.readWebAddress
 
 private enum class LinkStep {
     Address,

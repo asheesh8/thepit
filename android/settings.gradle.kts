@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "ThePit"
-include(":rules", ":app")
+include(":rules", ":data", ":app")

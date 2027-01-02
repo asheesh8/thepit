@@ -19,10 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.data.sync.Website
 import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradeFilter
 import com.asheesh8.tradejournal.rules.TradingDay
-import com.asheesh8.tradejournal.rules.Website
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.net

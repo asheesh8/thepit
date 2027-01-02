@@ -1,11 +1,11 @@
 package com.asheesh8.tradejournal
 
+import com.asheesh8.tradejournal.data.floor.FloorItem
+import com.asheesh8.tradejournal.data.notices.InterruptionChoices
+import com.asheesh8.tradejournal.data.notices.Notice
+import com.asheesh8.tradejournal.data.notices.NoticesService
+import com.asheesh8.tradejournal.data.sync.Server
 import com.asheesh8.tradejournal.rules.Clock
-import com.asheesh8.tradejournal.rules.FloorItem
-import com.asheesh8.tradejournal.rules.InterruptionChoices
-import com.asheesh8.tradejournal.rules.Notice
-import com.asheesh8.tradejournal.rules.NoticesService
-import com.asheesh8.tradejournal.rules.Server
 
 /** Made-up notices about the trades on the pretend Floor. */
 class PretendNotices(

@@ -13,8 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.CallService
-import com.asheesh8.tradejournal.rules.Server
+import com.asheesh8.tradejournal.data.calls.CallService
+import com.asheesh8.tradejournal.data.sync.Server
 import com.asheesh8.tradejournal.rules.mine
 import kotlin.math.floor
 

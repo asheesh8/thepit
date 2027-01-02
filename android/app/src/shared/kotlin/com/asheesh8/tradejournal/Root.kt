@@ -49,9 +49,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.Interruptions
+import com.asheesh8.tradejournal.data.notices.Interruptions
+import com.asheesh8.tradejournal.data.strategies.SharedStrategy
 import com.asheesh8.tradejournal.rules.Phrase
-import com.asheesh8.tradejournal.rules.SharedStrategy
 import com.asheesh8.tradejournal.rules.TradeDetails
 import com.asheesh8.tradejournal.rules.answers
 import com.asheesh8.tradejournal.rules.json

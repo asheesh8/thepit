@@ -51,12 +51,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.asheesh8.tradejournal.rules.Callout
-import com.asheesh8.tradejournal.rules.FloorItem
-import com.asheesh8.tradejournal.rules.FloorReply
-import com.asheesh8.tradejournal.rules.FloorThread
-import com.asheesh8.tradejournal.rules.ReportReason
-import com.asheesh8.tradejournal.rules.Reported
+import com.asheesh8.tradejournal.data.floor.Callout
+import com.asheesh8.tradejournal.data.floor.FloorItem
+import com.asheesh8.tradejournal.data.floor.FloorReply
+import com.asheesh8.tradejournal.data.floor.FloorThread
+import com.asheesh8.tradejournal.data.floor.ReportReason
+import com.asheesh8.tradejournal.data.floor.Reported
 import com.asheesh8.tradejournal.rules.Stop
 import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.app
@@ -111,7 +111,7 @@ fun ItemPage(ref: FloorItem.Ref) {
         floor.attempt {
             val thread = floor.thread(ref)
             gone = thread == null
-            replies = com.asheesh8.tradejournal.rules.FloorThread.order(thread?.replies.orEmpty())
+            replies = FloorThread.order(thread?.replies.orEmpty())
         }
     }
     /** Comes back after a callout too, to show it. */

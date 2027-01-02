@@ -14,7 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.FeatureRequest
+import com.asheesh8.tradejournal.data.floor.FeatureRequest
 
 private val whatIsNeeded = Question("I need", "to filter my log", FeatureRequest.LONGEST_TITLE)
 private val whyItHelps = Question("It would help me because", "I trade London", FeatureRequest.LONGEST_REASON)

@@ -1,10 +1,10 @@
 package com.asheesh8.tradejournal
 
-import com.asheesh8.tradejournal.rules.LinkCategory
-import com.asheesh8.tradejournal.rules.ProfileDetails
-import com.asheesh8.tradejournal.rules.ProfileDetailsService
-import com.asheesh8.tradejournal.rules.ResourceLink
-import com.asheesh8.tradejournal.rules.Server
+import com.asheesh8.tradejournal.data.floor.LinkCategory
+import com.asheesh8.tradejournal.data.floor.ProfileDetails
+import com.asheesh8.tradejournal.data.floor.ProfileDetailsService
+import com.asheesh8.tradejournal.data.floor.ResourceLink
+import com.asheesh8.tradejournal.data.sync.Server
 import java.util.UUID
 
 /** Made-up whys and links, for trying the app out and for tests. Nothing leaves the phone. */

@@ -1,15 +1,15 @@
 package com.asheesh8.tradejournal
 
-import com.asheesh8.tradejournal.rules.CallPatience
-import com.asheesh8.tradejournal.rules.CallRoom
-import com.asheesh8.tradejournal.rules.Calls
-import com.asheesh8.tradejournal.rules.FloorChat
-import com.asheesh8.tradejournal.rules.LiveLine
-import com.asheesh8.tradejournal.rules.PretendBell
-import com.asheesh8.tradejournal.rules.PretendCallService
-import com.asheesh8.tradejournal.rules.PretendCallTools
-import com.asheesh8.tradejournal.rules.PretendExchange
-import com.asheesh8.tradejournal.rules.Server
+import com.asheesh8.tradejournal.data.calls.CallPatience
+import com.asheesh8.tradejournal.data.calls.CallRoom
+import com.asheesh8.tradejournal.data.calls.Calls
+import com.asheesh8.tradejournal.data.calls.LiveLine
+import com.asheesh8.tradejournal.data.calls.PretendBell
+import com.asheesh8.tradejournal.data.calls.PretendCallService
+import com.asheesh8.tradejournal.data.calls.PretendCallTools
+import com.asheesh8.tradejournal.data.calls.PretendExchange
+import com.asheesh8.tradejournal.data.floor.FloorChat
+import com.asheesh8.tradejournal.data.sync.Server
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

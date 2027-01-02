@@ -23,9 +23,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.FeatureRequest
-import com.asheesh8.tradejournal.rules.Reported
-import com.asheesh8.tradejournal.rules.RequestStatus
+import com.asheesh8.tradejournal.data.floor.FeatureRequest
+import com.asheesh8.tradejournal.data.floor.Reported
+import com.asheesh8.tradejournal.data.floor.RequestStatus
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
 

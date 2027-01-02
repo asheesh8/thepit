@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.Playbook
+import com.asheesh8.tradejournal.data.strategies.Playbook
 import com.asheesh8.tradejournal.rules.Score
 import com.asheesh8.tradejournal.rules.Side
 import com.asheesh8.tradejournal.rules.Strategy

@@ -7,7 +7,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.asheesh8.tradejournal.rules.PushedMessage
+import com.asheesh8.tradejournal.data.notices.PushedMessage
 
 /** Shows messages that arrived while the app was closed: the latest of each chat. */
 class MessageNotifications(private val context: Context) {

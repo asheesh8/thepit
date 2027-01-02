@@ -12,10 +12,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.unit.dp
-import com.asheesh8.tradejournal.rules.BossSubject
+import com.asheesh8.tradejournal.data.pitboss.BossSubject
+import com.asheesh8.tradejournal.data.pitboss.PitBoss
+import com.asheesh8.tradejournal.data.pitboss.PitBossWords
 import com.asheesh8.tradejournal.rules.Phrase
-import com.asheesh8.tradejournal.rules.PitBoss
-import com.asheesh8.tradejournal.rules.PitBossWords
 import com.asheesh8.tradejournal.rules.signedDollars
 import com.asheesh8.tradejournal.rules.spoken
 

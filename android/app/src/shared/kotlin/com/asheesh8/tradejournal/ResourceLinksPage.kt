@@ -13,10 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.data.floor.ProfileDetails
+import com.asheesh8.tradejournal.data.floor.Reported
+import com.asheesh8.tradejournal.data.floor.ResourceLink
 import com.asheesh8.tradejournal.rules.Phrase
-import com.asheesh8.tradejournal.rules.ProfileDetails
-import com.asheesh8.tradejournal.rules.Reported
-import com.asheesh8.tradejournal.rules.ResourceLink
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.ended
 import com.asheesh8.tradejournal.rules.mine
