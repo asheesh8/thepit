@@ -13,7 +13,12 @@ import Testing
         var boss: PitBoss
         var asked: [[String: String]] = [], tokens: [String] = []
         /// What the server says next, in order. The last one repeats.
-        var answers: [(Int, String)] = [(200, #"{"text":"You chased it.\n\nYou know better.\n\nWait.","parts":{"verdict":"You chased it.","happened":"You know better.","next":"Wait."}}"#)]
+        var answers: [(Int, String)] = [
+            (
+                200,
+                #"{"text":"You chased it.\n\nYou know better.\n\nWait.","parts":{"verdict":"You chased it.","happened":"You know better.","next":"Wait."}}"#
+            )
+        ]
         var during: (() async -> Void)?
         var down = false
 
@@ -29,9 +34,23 @@ import Testing
             let opened = Ledger(file: folder.appending(path: "ledger.json"))
             let file = folder.appending(path: "account.json"), user = UUID()
             if signedIn { try! JSONEncoder().encode(Sync.Known(user: user, email: "a@example.com")).write(to: file) }
-            let session = Server.Session(user: user, email: "a@example.com", access: "old", refresh: "r", until: .distantFuture)
-            sync = Sync(server: server, file: file, secrets: Secrets(read: { session }, save: { _ in true }),
-                        store: CheckInStore(file: folder.appending(path: "check-ins.json"), defaults: UserDefaults(suiteName: folder.lastPathComponent)!), ledger: opened)
+            let session = Server.Session(
+                user: user,
+                email: "a@example.com",
+                access: "old",
+                refresh: "r",
+                until: .distantFuture
+            )
+            sync = Sync(
+                server: server,
+                file: file,
+                secrets: Secrets(read: { session }, save: { _ in true }),
+                store: CheckInStore(
+                    file: folder.appending(path: "check-ins.json"),
+                    defaults: UserDefaults(suiteName: folder.lastPathComponent)!
+                ),
+                ledger: opened
+            )
             book = opened
             boss = PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: opened)
             box.desk = self
@@ -43,9 +62,16 @@ import Testing
         private func answer(_ request: URLRequest) async throws -> (Data, Int) {
             if down { throw URLError(.notConnectedToInternet) }
             if request.url!.path.hasSuffix("token") {
-                return (Data(#"{"access_token":"new","refresh_token":"r2","expires_in":3600,"user":{"id":"\#(UUID().uuidString)"}}"#.utf8), 200)
+                return (
+                    Data(
+                        #"{"access_token":"new","refresh_token":"r2","expires_in":3600,"user":{"id":"\#(UUID().uuidString)"}}"#
+                            .utf8
+                    ), 200
+                )
             }
-            #expect(request.url!.path == "/functions/v1/pit-boss" && request.value(forHTTPHeaderField: "apikey") == "public")
+            #expect(
+                request.url!.path == "/functions/v1/pit-boss" && request.value(forHTTPHeaderField: "apikey") == "public"
+            )
             asked.append(try JSONDecoder().decode([String: String].self, from: request.httpBody!))
             tokens.append(request.value(forHTTPHeaderField: "Authorization")!)
             if let during { await during() }
@@ -79,8 +105,11 @@ import Testing
     @Test func troubleIsSaidPlainly() async {
         let desk = Desk(), trade = desk.trade()
         desk.boss.agree()
-        for (status, body, trouble) in [(429, "{}", PitBoss.Trouble.doneForToday), (502, "{}", .cannotAnswer), (400, "{}", .cannotAnswer), (200, "{}", .cannotAnswer), (200, #"{"text":"  "}"#, .cannotAnswer),
-                                       (200, #"{"text":"x","parts":{"verdict":"Half."}}"#, .cannotAnswer)] {
+        for (status, body, trouble) in [
+            (429, "{}", PitBoss.Trouble.doneForToday), (502, "{}", .cannotAnswer), (400, "{}", .cannotAnswer),
+            (200, "{}", .cannotAnswer), (200, #"{"text":"  "}"#, .cannotAnswer),
+            (200, #"{"text":"x","parts":{"verdict":"Half."}}"#, .cannotAnswer),
+        ] {
             desk.answers = [(status, body)]
             #expect(await desk.boss.ask(about: trade, words: "x") == trouble)
             #expect(desk.boss.critique(of: trade) == nil && desk.boss.subjectBeingRead == nil)
@@ -88,7 +117,10 @@ import Testing
         desk.down = true
         #expect(await desk.boss.ask(about: trade, words: "x") == .offline)
         let before = desk.asked.count
-        #expect(await desk.boss.ask(about: trade, words: String(repeating: "x", count: PitBoss.characterLimit + 1)) == .cannotAnswer)
+        #expect(
+            await desk.boss.ask(about: trade, words: String(repeating: "x", count: PitBoss.characterLimit + 1))
+                == .cannotAnswer
+        )
         #expect(desk.asked.count == before)
         let out = Desk(signedIn: false), other = out.trade()
         out.boss.agree()
@@ -126,7 +158,10 @@ import Testing
             desk.boss.erase()
         }
         #expect(await desk.boss.ask(about: trade, words: "x") == nil)
-        #expect(desk.asked.count == 1 && !desk.boss.hasAgreed && desk.boss.critiques.isEmpty && desk.boss.subjectBeingRead == nil)
+        #expect(
+            desk.asked.count == 1 && !desk.boss.hasAgreed && desk.boss.critiques.isEmpty
+                && desk.boss.subjectBeingRead == nil
+        )
         desk.reopen()
         #expect(!desk.boss.hasAgreed && desk.boss.critiques.isEmpty)
     }
@@ -160,7 +195,10 @@ import Testing
         desk.boss.agree()
         desk.answers = [(200, ##"{"text":"**This matters more.**\n\nTalk to someone."}"##)]
         #expect(await desk.boss.ask(about: trade, words: "x") == nil)
-        #expect(desk.boss.critique(of: trade)?.parts == nil && desk.boss.critique(of: trade)?.paragraphs == ["This matters more.", "Talk to someone."])
+        #expect(
+            desk.boss.critique(of: trade)?.parts == nil
+                && desk.boss.critique(of: trade)?.paragraphs == ["This matters more.", "Talk to someone."]
+        )
         desk.reopen()
         #expect(desk.boss.critique(of: trade)?.paragraphs.count == 2)
     }
@@ -170,8 +208,10 @@ import Testing
             let words = PitBoss.Critique(words: "x", text: text, answeredAt: .now).openingAndRest
             return [words.opening, words.rest]
         }
-        #expect(split("This matters more. You aren’t alone.\n\nTalk to someone.")
-            == ["This matters more.", "You aren’t alone.\n\nTalk to someone."])
+        #expect(
+            split("This matters more. You aren’t alone.\n\nTalk to someone.")
+                == ["This matters more.", "You aren’t alone.\n\nTalk to someone."]
+        )
         #expect(split("You lost $1.5k today! Rest.") == ["You lost $1.5k today!", "Rest."])
         #expect(split("Rest now") == ["Rest now", ""])
         #expect(split("Please rest\nTalk to someone.") == ["Please rest", "Talk to someone."])

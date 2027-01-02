@@ -39,9 +39,13 @@ struct MonthGrid: View {
         let isWritten = pit.hasWriting(on: day)
         let picture = DaySquare(day: day, mark: mark, isWritten: isWritten, isToday: day == pit.day)
         if isWritten {
-            Button { pit.page = .day(day) } label: { picture }
-                .buttonStyle(Pressed())
-                .accessibilityLabel("\(day.nameAndDate), \(spoken(mark, day))")
+            Button {
+                pit.page = .day(day)
+            } label: {
+                picture
+            }
+            .buttonStyle(Pressed())
+            .accessibilityLabel("\(day.nameAndDate), \(spoken(mark, day))")
         } else {
             picture.accessibilityElement().accessibilityLabel("\(day.nameAndDate), nothing written")
         }

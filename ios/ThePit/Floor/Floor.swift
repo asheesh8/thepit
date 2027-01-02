@@ -164,7 +164,9 @@ final class Floor {
 
     func save(photo: Data) async {
         guard let service else { return }
-        await attempt { try await service.save(photo: photo); me = try await service.me() }
+        await attempt {
+            try await service.save(photo: photo); me = try await service.me()
+        }
     }
 
     func load(_ scope: Scope, more: Bool = false) async {
@@ -200,7 +202,8 @@ final class Floor {
         }
     }
 
-    /// Lets the Chats tab show its red mark before Chats was ever opened. Nobody asked for this, so a failure stays quiet.
+    /// Lets the Chats tab show its red mark before Chats was ever opened. Nobody asked for this, so a failure stays
+    /// quiet.
     func checkForNewChats() async {
         guard let service, service.isOpen else { return }
         // Without knowing who I am, my own last message would look like a new one.
@@ -214,7 +217,9 @@ final class Floor {
         guard let service, let new = try? await service.feed(of: nil, following: false, before: nil) else { return }
         keep(new)
         let refs = new.map(\.ref), old = lists[.everyone] ?? []
-        withAnimation(.settle) { lists[.everyone] = refs + old.filter { !refs.contains($0) && items[$0]?.by != me?.id } }
+        withAnimation(.settle) {
+            lists[.everyone] = refs + old.filter { !refs.contains($0) && items[$0]?.by != me?.id }
+        }
     }
 
     func keep(_ new: [FloorItem]) { for item in new { items[item.ref] = item } }
@@ -230,9 +235,15 @@ final class Floor {
     /// Follows or unfollows someone in a list. Shows at once, and goes back if it didn't work.
     func follow(_ person: FloorPerson, in people: Binding<[FloorPerson]?>) {
         guard let service else { return }
-        func set(_ on: Bool) { if let i = people.wrappedValue?.firstIndex(where: { $0.id == person.id }) { people.wrappedValue![i].following = on } }
+        func set(_ on: Bool) {
+            if let i = people.wrappedValue?.firstIndex(where: { $0.id == person.id }) {
+                people.wrappedValue![i].following = on
+            }
+        }
         set(!person.following)
-        Task { if await !attempt({ try await service.follow(person.id, on: !person.following) }) { set(person.following) } }
+        Task {
+            if await !attempt({ try await service.follow(person.id, on: !person.following) }) { set(person.following) }
+        }
     }
 
     /// Shows at once, and goes back if the server says no.
@@ -265,14 +276,22 @@ final class Floor {
     // MARK: Chats
 
     /// Groups this trader is in with someone.
-    func groups(with person: UUID) -> [FloorChat] { chats?.filter { $0.group && $0.people.contains { $0.id == person } } ?? [] }
+    func groups(with person: UUID) -> [FloorChat] {
+        chats?.filter { $0.group && $0.people.contains { $0.id == person } } ?? []
+    }
 
     /// Leaves a group, or takes someone out of one this trader made.
     func part(_ chat: FloorChat, from person: UUID) async -> Bool {
         guard let service, let me else { return false }
-        guard await attempt({ try await service.take(chat.mine ? person : me.id, outOf: chat.id) }) else { return false }
+        guard await attempt({ try await service.take(chat.mine ? person : me.id, outOf: chat.id) }) else {
+            return false
+        }
         withAnimation(.settle) {
-            if chat.mine, let i = chats?.firstIndex(where: { $0.id == chat.id }) { chats![i].people.removeAll { $0.id == person } } else { chats?.removeAll { $0.id == chat.id } }
+            if chat.mine, let i = chats?.firstIndex(where: { $0.id == chat.id }) {
+                chats![i].people.removeAll { $0.id == person }
+            } else {
+                chats?.removeAll { $0.id == chat.id }
+            }
         }
         return true
     }
@@ -298,6 +317,8 @@ final class Floor {
             read[chat.uuidString] = at
             defaults.set(read, forKey: "floor.read")
         }
-        if let i = chats?.firstIndex(where: { $0.id == chat }), chats![i].last.map({ $0.at < message.at }) ?? true { chats![i].last = message; chats![i].at = message.at }
+        if let i = chats?.firstIndex(where: { $0.id == chat }), chats![i].last.map({ $0.at < message.at }) ?? true {
+            chats![i].last = message; chats![i].at = message.at
+        }
     }
 }

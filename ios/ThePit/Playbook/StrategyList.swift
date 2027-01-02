@@ -34,7 +34,9 @@ struct StrategyList: View {
         let record = score.all == 0 ? "Not traded yet" : "\(score.won) of \(score.all) made money"
         let tested = pit.playbook.tests(of: strategy.id).map(\.market)
         let market = strategy.onlyMarket(tradedOn: trades.map(\.market) + tested)
-        return Button { pit.open(.strategy(strategy.id)) } label: {
+        return Button {
+            pit.open(.strategy(strategy.id))
+        } label: {
             HStack(spacing: 12) {
                 if let market { MarketTile(market: market) }
                 VStack(alignment: .leading, spacing: 2) {
@@ -70,7 +72,9 @@ struct PlaybookTrouble: View {
 
     var body: some View {
         if pit.playbook.saveFailed {
-            Button { pit.playbook.save() } label: {
+            Button {
+                pit.playbook.save()
+            } label: {
                 Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
                     .font(.pitLabel(16))
                     .frame(maxWidth: .infinity, alignment: .leading)

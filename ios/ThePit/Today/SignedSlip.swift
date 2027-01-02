@@ -49,7 +49,9 @@ struct SignedSlip: View {
         if let waitingFor = checkIn.waitingFor {
             lines.append(.init(name: "Wait for", value: waitingFor))
             // My own strategy says for itself when I get in.
-            if checkIn.setup != .own { lines.append(.init(name: "Get in", value: "off the \(checkIn.entryMinutes)-minute")) }
+            if checkIn.setup != .own {
+                lines.append(.init(name: "Get in", value: "off the \(checkIn.entryMinutes)-minute"))
+            }
         } else {
             lines.append(.init(name: "Today", value: "not trading"))
         }
@@ -76,7 +78,9 @@ private struct SlipLine: View {
 
     var body: some View {
         if textSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 1) { name; value }
+            VStack(alignment: .leading, spacing: 1) {
+                name; value
+            }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 name.frame(width: 96, alignment: .leading)

@@ -9,7 +9,9 @@ struct ShowOnlyView: View {
     var body: some View {
         @Bindable var pit = pit
         Screen {
-            BackBar(to: "Trades") { pit.show(.trades) } trailing: {
+            BackBar(to: "Trades") {
+                pit.show(.trades)
+            } trailing: {
                 if pit.tradeFilter.isOn {
                     Button("Show every trade") { pit.showEveryTrade() }.buttonStyle(Reach(.trailing))
                 }

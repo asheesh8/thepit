@@ -31,16 +31,31 @@ extension Animation {
 /// The page before is gone before the words of the next one come, so two pages are never read through each other.
 private struct Clears: ViewModifier {
     let here: Bool
-    func body(content: Content) -> some View { content.opacity(here ? 1 : 0).animation(here ? .easeOut(duration: 0.12) : .easeIn(duration: 0.16).delay(0.12), value: here) }
+    func body(content: Content) -> some View {
+        content.opacity(here ? 1 : 0).animation(
+            here ? .easeOut(duration: 0.12) : .easeIn(duration: 0.16).delay(0.12),
+            value: here
+        )
+    }
 }
 private struct Comes: ViewModifier {
     let here: Bool
-    func body(content: Content) -> some View { content.opacity(here ? 1 : 0).animation(here ? .easeOut(duration: 0.3).delay(0.1) : .easeIn(duration: 0.12), value: here) }
+    func body(content: Content) -> some View {
+        content.opacity(here ? 1 : 0).animation(
+            here ? .easeOut(duration: 0.3).delay(0.1) : .easeIn(duration: 0.12),
+            value: here
+        )
+    }
 }
 
 extension AnyTransition {
     /// What was there goes before what comes is read.
-    static var turn: AnyTransition { .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.12)), removal: .opacity.animation(.easeIn(duration: 0.12))) }
+    static var turn: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.12)),
+            removal: .opacity.animation(.easeIn(duration: 0.12))
+        )
+    }
 }
 
 /// Holds one page over the feed, and brings it in and out.
@@ -58,7 +73,9 @@ struct Arriving<Content: View>: View {
             .environment(\.stop, stop)
             .environment(\.leave, leave)
             // One turn later, so the page knows where its parts are before they move.
-            .task { try? await Task.sleep(for: .milliseconds(20)); withAnimation(.settle) { here = true } }
+            .task {
+                try? await Task.sleep(for: .milliseconds(20)); withAnimation(.settle) { here = true }
+            }
     }
 
     private func leave() {
@@ -67,7 +84,9 @@ struct Arriving<Content: View>: View {
         pit.floor.panel = stop.panel ?? pit.floor.panel
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         withAnimation(.settle) { here = false }
-        Task { try? await Task.sleep(for: .milliseconds(500)); pit.floor.path.removeAll { $0.id == stop.id } }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500)); pit.floor.path.removeAll { $0.id == stop.id }
+        }
     }
 }
 
@@ -84,7 +103,11 @@ struct Lead: ViewModifier {
         content
             .offset(here ? .zero : way ?? .zero)
             .opacity(here || way != nil ? 1 : 0)
-            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place = $0 }
+            .onGeometryChange(for: CGPoint.self) {
+                $0.frame(in: .global).origin
+            } action: {
+                place = $0
+            }
     }
 }
 
@@ -122,7 +145,9 @@ extension FloorBar where Choices == EmptyView {
 }
 
 /// The ground an open page's blocks stand on.
-struct Grounded: ViewModifier { func body(content: Content) -> some View { content.background { Color.ground.modifier(Settles(by: 0)) } } }
+struct Grounded: ViewModifier {
+    func body(content: Content) -> some View { content.background { Color.ground.modifier(Settles(by: 0)) } }
+}
 
 /// The space above whatever the panel holds.
 enum TrayRoom {
@@ -149,7 +174,11 @@ struct FloorTray<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) { content }.modifier(Comes(here: here))
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    tall = $0
+                }
             if tabs { TabWords() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -163,7 +192,9 @@ struct FloorTray<Content: View>: View {
                 .padding(.top, here ? lower : inset)
                 .ignoresSafeArea(edges: .bottom)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { new in
+        .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).minY
+        } action: { new in
             top = new
             if here { pit.floor.panel = new + lower }
         }
@@ -180,8 +211,13 @@ struct FloorTray<Content: View>: View {
 /// Covers the bottom share of whatever it masks, and can move.
 struct Filling: Shape {
     var amount: CGFloat
-    var animatableData: CGFloat { get { amount } set { amount = newValue } }
-    func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX, y: rect.maxY - rect.height * amount, width: rect.width, height: rect.height * amount)) }
+    var animatableData: CGFloat {
+        get { amount }
+        set { amount = newValue }
+    }
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX, y: rect.maxY - rect.height * amount, width: rect.width, height: rect.height * amount))
+    }
 }
 
 /// A symbol with its words or count after it. Nothing counted yet leaves the symbol alone.

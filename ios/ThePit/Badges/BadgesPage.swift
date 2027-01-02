@@ -34,7 +34,8 @@ struct BadgesPage: View {
             // A new scroll view for each of the two, so that the second one starts at its top.
             .id(isShowingTheRest)
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 
     private func restRow(_ count: Int) -> some View {

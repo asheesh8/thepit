@@ -14,7 +14,10 @@ struct MonthInNumbersView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Days") { pit.page = .tabs } trailing: {}
+            BackBar(to: "Days") {
+                pit.page = .tabs
+            } trailing: {
+            }
             PageTitle(text: "\(day.monthName) in numbers")
         } content: {
             ScrollView {
@@ -27,7 +30,8 @@ struct MonthInNumbersView: View {
                 .padding(.vertical, 12)
             }
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 
     @ViewBuilder private var totals: some View {

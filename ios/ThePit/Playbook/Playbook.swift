@@ -105,7 +105,11 @@ final class Playbook {
     /// Writes it over the old one, or adds it.
     func put(_ strategy: Strategy) {
         change { book in
-            if let i = book.strategies.firstIndex(where: { $0.id == strategy.id }) { book.strategies[i] = strategy } else { book.strategies.append(strategy) }
+            if let i = book.strategies.firstIndex(where: { $0.id == strategy.id }) {
+                book.strategies[i] = strategy
+            } else {
+                book.strategies.append(strategy)
+            }
         }
     }
 
@@ -129,7 +133,9 @@ final class Playbook {
     func copy(_ other: Strategy) -> Strategy {
         var mine = Strategy(name: other.name, words: other.words, copiedFrom: other.id)
         var number = 2
-        while book.strategies.contains(where: { $0.name == mine.name }) { mine.name = "\(other.name) \(number)"; number += 1 }
+        while book.strategies.contains(where: { $0.name == mine.name }) {
+            mine.name = "\(other.name) \(number)"; number += 1
+        }
         put(mine)
         return mine
     }
@@ -142,7 +148,11 @@ final class Playbook {
 
     func log(dollars: Double, for id: UUID) {
         guard let desk = book.desks?[id] else { return }
-        change { $0.tests.append(TestTrade(strategy: id, side: desk.side, market: desk.market, result: dollars, risk: Double(desk.risk))) }
+        change {
+            $0.tests.append(
+                TestTrade(strategy: id, side: desk.side, market: desk.market, result: dollars, risk: Double(desk.risk))
+            )
+        }
     }
 
     func set(desk: Desk, for id: UUID) { keep { $0.desks = ($0.desks ?? [:]).merging([id: desk]) { $1 } } }
@@ -155,7 +165,11 @@ final class Playbook {
 
     func put(_ writeUp: WriteUp) {
         change { book in
-            if let i = book.writeUps.firstIndex(where: { $0.id == writeUp.id }) { book.writeUps[i] = writeUp } else { book.writeUps.append(writeUp) }
+            if let i = book.writeUps.firstIndex(where: { $0.id == writeUp.id }) {
+                book.writeUps[i] = writeUp
+            } else {
+                book.writeUps.append(writeUp)
+            }
         }
     }
 

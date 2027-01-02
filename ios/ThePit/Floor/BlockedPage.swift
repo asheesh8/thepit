@@ -24,7 +24,8 @@ struct BlockedPage: View {
                 .padding(.vertical, 12)
             }
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
         .task { await load() }
     }
 

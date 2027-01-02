@@ -114,9 +114,14 @@ final class MarketTests: XCTestCase {
         func facts(_ text: String) -> [String?] { Session.allCases.map { plain(market(text).hoursInWords($0)) } }
         XCTAssertEqual(facts("2027-01-15T15:07:00Z"), ["Closed", "to 11:30 AM", "to 4:00 PM"])
         XCTAssertEqual(facts("2027-01-12T07:20:00Z"), ["Closed", "from 3:00 AM", "from 9:30 AM"])
-        XCTAssertEqual(facts("2027-01-18T15:07:00Z"), ["Closed", "to 11:30 AM", "Closed"], "Martin Luther King Jr. Day")
         XCTAssertEqual(
-            facts("2027-11-26T15:07:00Z"), ["Closed", "to 11:30 AM", "to 1:00 PM"],
+            facts("2027-01-18T15:07:00Z"),
+            ["Closed", "to 11:30 AM", "Closed"],
+            "Martin Luther King Jr. Day"
+        )
+        XCTAssertEqual(
+            facts("2027-11-26T15:07:00Z"),
+            ["Closed", "to 11:30 AM", "to 1:00 PM"],
             "The day after Thanksgiving"
         )
         XCTAssertEqual(market("2027-01-15T15:07:00Z").day.nameAndDate, "Friday, January 15")

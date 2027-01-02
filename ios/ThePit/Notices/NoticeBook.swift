@@ -16,7 +16,9 @@ final class NoticeBook {
     init(sync: Sync, defaults: UserDefaults = .standard) { self.sync = sync; self.defaults = defaults }
 
     /// Everything after `since` is new. The page keeps the moment it opened, so nothing moves while reading.
-    func new(since: Double? = nil) -> [Notice] { (notices ?? []).filter { $0.at.timeIntervalSince1970 > since ?? seen } }
+    func new(since: Double? = nil) -> [Notice] {
+        (notices ?? []).filter { $0.at.timeIntervalSince1970 > since ?? seen }
+    }
 
     /// Each account on this iPhone has looked at its own moment.
     private func open() {

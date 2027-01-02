@@ -4,7 +4,9 @@ extension String {
     /// The same words without their period, to carry on in a sentence.
     var unended: String { hasSuffix(".") ? String(dropLast()) : self }
     /// Numbers stay on the line with what they count: "4 trades", "1 of 20".
-    var glued: String { replacing(#/(\d) (?=[a-z])/#) { "\($0.1)\u{A0}" }.replacing(#/(\d\x{A0}of) (?=\d)/#) { "\($0.1)\u{A0}" } }
+    var glued: String {
+        replacing(#/(\d) (?=[a-z])/#) { "\($0.1)\u{A0}" }.replacing(#/(\d\x{A0}of) (?=\d)/#) { "\($0.1)\u{A0}" }
+    }
     /// Words a trader typed, closed with a period if they left it off.
     var ended: String { last.map { ".!?".contains($0) } ?? true ? self : self + "." }
 }
@@ -37,8 +39,12 @@ struct Words: View {
 
     private struct Word: Identifiable { let id: Int; let text: String; let bold, warns: Bool }
     private var words: [Word] {
-        phrases.flatMap { phrase in (base > 44 ? phrase.text : phrase.text.glued).split(separator: " ").map { (String($0), phrase.answers != nil, phrase.warns) } }
-            .enumerated().map { Word(id: $0.offset, text: $0.element.0, bold: $0.element.1, warns: $0.element.2) }
+        phrases.flatMap { phrase in
+            (base > 44 ? phrase.text : phrase.text.glued).split(separator: " ").map {
+                (String($0), phrase.answers != nil, phrase.warns)
+            }
+        }
+        .enumerated().map { Word(id: $0.offset, text: $0.element.0, bold: $0.element.1, warns: $0.element.2) }
     }
 
     var body: some View {
@@ -66,13 +72,19 @@ private struct Lines: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         let places = arrange(subviews, width: width)
-        return CGSize(width: width.isFinite ? width : places.map { $0.x + $0.width }.max() ?? 0, height: (places.last?.y ?? 0) + line)
+        return CGSize(
+            width: width.isFinite ? width : places.map { $0.x + $0.width }.max() ?? 0,
+            height: (places.last?.y ?? 0) + line
+        )
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (view, place) in zip(subviews, arrange(subviews, width: bounds.width)) {
-            view.place(at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y + line / 2), anchor: .leading,
-                       proposal: ProposedViewSize(width: place.width, height: nil))
+            view.place(
+                at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + place.y + line / 2),
+                anchor: .leading,
+                proposal: ProposedViewSize(width: place.width, height: nil)
+            )
         }
     }
 
@@ -139,13 +151,20 @@ struct Keypad: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 3), spacing: 0) {
             ForEach(1..<10) { number in key("\(number)") { add(number) } }
             if minus {
-                key("±", says: "Below zero or above") { digits = digits.hasPrefix("-") ? String(digits.dropFirst()) : "-" + digits }
+                key("±", says: "Below zero or above") {
+                    digits = digits.hasPrefix("-") ? String(digits.dropFirst()) : "-" + digits
+                }
             } else {
                 Color.clear.frame(height: 1)
             }
             key("0") { add(0) }
-            Button { if !digits.isEmpty { digits.removeLast() } } label: {
-                Image(systemName: "delete.left").font(.system(size: 30, weight: .bold)).frame(maxWidth: .infinity, minHeight: height).contentShape(Rectangle())
+            Button {
+                if !digits.isEmpty { digits.removeLast() }
+            } label: {
+                Image(systemName: "delete.left").font(.system(size: 30, weight: .bold)).frame(
+                    maxWidth: .infinity,
+                    minHeight: height
+                ).contentShape(Rectangle())
             }
             .buttonStyle(Pressed())
             .buttonRepeatBehavior(.enabled)
@@ -163,7 +182,9 @@ struct Keypad: View {
 
     private func key(_ label: String, says: String? = nil, _ action: @escaping () -> Void) -> some View {
         Key(action: action) {
-            Text(label).font(.pitBold(44 * max(scale, 0.8))).frame(maxWidth: .infinity, minHeight: height).contentShape(Rectangle())
+            Text(label).font(.pitBold(44 * max(scale, 0.8))).frame(maxWidth: .infinity, minHeight: height).contentShape(
+                Rectangle()
+            )
         }
         .accessibilityLabel(says ?? label)
     }
@@ -178,21 +199,30 @@ private struct Key<Label: View>: View {
 
     var body: some View {
         // VoiceOver presses without touching, so the button still has its own action.
-        Button { if counted { counted = false } else { action() } } label: { label }
-            .buttonStyle(Touch { down in
+        Button {
+            if counted { counted = false } else { action() }
+        } label: {
+            label
+        }
+        .buttonStyle(
+            Touch { down in
                 if down {
                     counted = true
                     action()
                 } else {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { counted = false }
                 }
-            })
+            }
+        )
     }
 
     private struct Touch: ButtonStyle {
         let changed: (Bool) -> Void
         func makeBody(configuration: Configuration) -> some View {
-            configuration.label.opacity(configuration.isPressed ? 0.55 : 1).onChange(of: configuration.isPressed) { _, down in changed(down) }
+            configuration.label.opacity(configuration.isPressed ? 0.55 : 1).onChange(of: configuration.isPressed) {
+                _,
+                down in changed(down)
+            }
         }
     }
 }
@@ -282,7 +312,10 @@ struct HoldPage: View {
             SentenceView(phrases: phrases, largest: 50, ink: .ink, moves: true)
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
             if letGo {
-                Button("Can’t hold? Tap here instead", action: done).font(.pitLabel(17)).frame(maxWidth: .infinity, minHeight: 48)
+                Button("Can’t hold? Tap here instead", action: done).font(.pitLabel(17)).frame(
+                    maxWidth: .infinity,
+                    minHeight: 48
+                )
             }
             HoldPanel(label: label, slipped: { letGo = true }, done: done)
         }
@@ -308,7 +341,10 @@ struct HoldPanel: View {
             .frame(maxWidth: .infinity, minHeight: 76)
             .foregroundStyle(Color.panelInk)
             .overlay(alignment: .top) {
-                SignedLine(drawn: holding ? 1 : 0).animation(holding ? .linear(duration: seconds) : .easeOut(duration: 0.2), value: holding)
+                SignedLine(drawn: holding ? 1 : 0).animation(
+                    holding ? .linear(duration: seconds) : .easeOut(duration: 0.2),
+                    value: holding
+                )
             }
             .modifier(PanelBack())
             .contentShape(Rectangle())
@@ -328,6 +364,7 @@ struct HoldPanel: View {
 struct SignedLine: View {
     let drawn: CGFloat
     var body: some View {
-        Color.panelLine.overlay { Color.mark.scaleEffect(x: drawn, anchor: .leading) }.frame(height: 6).accessibilityHidden(true)
+        Color.panelLine.overlay { Color.mark.scaleEffect(x: drawn, anchor: .leading) }.frame(height: 6)
+            .accessibilityHidden(true)
     }
 }

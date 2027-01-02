@@ -2,7 +2,10 @@ import XCTest
 @testable import ThePit
 
 final class PlaybookTests: XCTestCase {
-    private let sweep = Strategy(name: "London sweep", words: [.setup: "a sweep of London low", .entry: "the 5-minute closes back inside"])
+    private let sweep = Strategy(
+        name: "London sweep",
+        words: [.setup: "a sweep of London low", .entry: "the 5-minute closes back inside"]
+    )
 
     private func book() -> Playbook {
         let playbook = Playbook(file: nil)
@@ -27,7 +30,8 @@ final class PlaybookTests: XCTestCase {
         let tests = [TestTrade(result: 100, risk: 50), TestTrade(result: -180)]
         XCTAssertEqual(Score(tests).net, "down $80"); XCTAssertEqual(Score(tests).sum, "−$80")
         XCTAssertEqual(tests[1].short, "−$180")
-        XCTAssertEqual(Score([TestTrade]()).net, "even"); XCTAssertEqual(Score([TestTrade(result: 0, risk: 50)]).sum, "0R")
+        XCTAssertEqual(Score([TestTrade]()).net, "even");
+        XCTAssertEqual(Score([TestTrade(result: 0, risk: 50)]).sum, "0R")
     }
 
     func testRemovingAStrategyTakesItsTestsAndLeavesTheRest() {
@@ -37,14 +41,16 @@ final class PlaybookTests: XCTestCase {
         p.set(desk: .init(market: "ES", risk: 10), for: other.id); p.log(1, for: other.id)
         p.put(WriteUp(strategy: sweep.id, title: "1 test", body: "x"))
         p.remove(strategy: sweep.id)
-        XCTAssertEqual(p.book.strategies.map(\.name), ["Gap"]); XCTAssertEqual(p.book.tests.count, 1); XCTAssertTrue(p.book.writeUps.isEmpty)
+        XCTAssertEqual(p.book.strategies.map(\.name), ["Gap"]); XCTAssertEqual(p.book.tests.count, 1);
+        XCTAssertTrue(p.book.writeUps.isEmpty)
     }
 
     func testACopyIsPrivateAndHasItsOwnName() {
         let p = book()
         var other = Strategy(name: "London sweep", words: [.risk: "one micro"]); other.shared = true
         let copy = p.copy(other)
-        XCTAssertEqual(copy.name, "London sweep 2"); XCTAssertFalse(copy.shared); XCTAssertEqual(copy.copiedFrom, other.id); XCTAssertNotEqual(copy.id, other.id)
+        XCTAssertEqual(copy.name, "London sweep 2"); XCTAssertFalse(copy.shared);
+        XCTAssertEqual(copy.copiedFrom, other.id); XCTAssertNotEqual(copy.id, other.id)
         XCTAssertEqual(copy.words, other.words)
     }
 
@@ -103,9 +109,11 @@ final class PlaybookTests: XCTestCase {
     func testOldEntriesStillOpen() throws {
         var c = checkIn(); c.answer(setup: .fourHourGap)
         let old = String(decoding: try JSONEncoder().encode(c), as: UTF8.self)
-        XCTAssertFalse(old.contains("own")); XCTAssertEqual(try JSONDecoder().decode(CheckIn.self, from: Data(old.utf8)), c)
+        XCTAssertFalse(old.contains("own"));
+        XCTAssertEqual(try JSONDecoder().decode(CheckIn.self, from: Data(old.utf8)), c)
         let trade = String(decoding: try JSONEncoder().encode(Trade(result: 5)), as: UTF8.self)
-        XCTAssertFalse(trade.contains("strategy")); XCTAssertEqual(try JSONDecoder().decode(Trade.self, from: Data(trade.utf8)).result, 5)
+        XCTAssertFalse(trade.contains("strategy"));
+        XCTAssertEqual(try JSONDecoder().decode(Trade.self, from: Data(trade.utf8)).result, 5)
     }
 
     func testTheLastOneUsedComesFirst() {
@@ -141,12 +149,23 @@ final class PlaybookTests: XCTestCase {
     @MainActor func testThePictureIsMade() throws {
         let url = try XCTUnwrap(StrategyPicture.file(sweep))
         let image = try XCTUnwrap(UIImage(contentsOfFile: url.path))
-        XCTAssertEqual(image.size.width * image.scale, 1080); XCTAssertGreaterThanOrEqual(image.size.height * image.scale, 1350)
+        XCTAssertEqual(image.size.width * image.scale, 1080);
+        XCTAssertGreaterThanOrEqual(image.size.height * image.scale, 1350)
         XCTAssertEqual(url.lastPathComponent, "London sweep.png")
         // The name is there, in ink, above the first line of the strategy.
         let top = try XCTUnwrap(image.cgImage?.cropping(to: CGRect(x: 78, y: 84, width: 924, height: 200)))
         var dots = [UInt8](repeating: 0, count: 924 * 200 * 4)
-        let paper = try XCTUnwrap(CGContext(data: &dots, width: 924, height: 200, bitsPerComponent: 8, bytesPerRow: 924 * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let paper = try XCTUnwrap(
+            CGContext(
+                data: &dots,
+                width: 924,
+                height: 200,
+                bitsPerComponent: 8,
+                bytesPerRow: 924 * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
         paper.draw(top, in: CGRect(x: 0, y: 0, width: 924, height: 200))
         XCTAssertGreaterThan(stride(from: 1, to: dots.count, by: 4).filter { dots[$0] < 100 }.count, 5_000)
     }

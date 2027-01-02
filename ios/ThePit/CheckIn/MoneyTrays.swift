@@ -37,7 +37,9 @@ struct RoomTray: View {
                     .padding(.bottom, 16)
                 Main(label: "Yes, \(accounts[0].room.dollars) left") { done(accounts[0]) }
                 HStack {
-                    Plain(label: "Fix the balance") { amount = ""; mode = .edit; focus = .amount }
+                    Plain(label: "Fix the balance") {
+                        amount = ""; mode = .edit; focus = .amount
+                    }
                     Spacer(minLength: 24)
                     Plain(label: "Other account") {
                         if accounts.count > 1 { mode = .pick } else { startNew() }
@@ -52,8 +54,13 @@ struct RoomTray: View {
                 Answer(label: "A new account", size: 30, height: 58) { startNew() }
             }
         case .edit:
-            Tray(question: "How many dollars before the account fails?" + (accounts.contains { $0.name == name } ? "" : " You’ll set its rules later.")) {
-                PitField(label: "Account name", text: $name, focus: $focus, field: .name).submitLabel(.next).onSubmit { focus = .amount }
+            Tray(
+                question: "How many dollars before the account fails?"
+                    + (accounts.contains { $0.name == name } ? "" : " You’ll set its rules later.")
+            ) {
+                PitField(label: "Account name", text: $name, focus: $focus, field: .name).submitLabel(.next).onSubmit {
+                    focus = .amount
+                }
                 PitField(label: "Dollars left", text: $amount, focus: $focus, field: .amount).keyboardType(.numberPad)
                     .onChange(of: amount) { _, new in
                         let digits = String(new.filter(\.isNumber).prefix(7))
@@ -124,14 +131,32 @@ struct StopTray: View {
         let ready = loss > 0 && trades > 0
         Tray(question: "Where do you stop today?" + note) {
             if typing {
-                PitField(label: "Most you can lose", text: $lossText, focus: $focus, field: .loss).keyboardType(.numberPad)
-                    .onChange(of: lossText) { _, new in loss = min(number(new), room) }
-                PitField(label: "Most trades", text: $tradesText, focus: $focus, field: .trades).keyboardType(.numberPad)
-                    .onChange(of: tradesText) { _, new in trades = min(number(new), Self.mostTrades) }
+                PitField(label: "Most you can lose", text: $lossText, focus: $focus, field: .loss).keyboardType(
+                    .numberPad
+                )
+                .onChange(of: lossText) { _, new in loss = min(number(new), room) }
+                PitField(label: "Most trades", text: $tradesText, focus: $focus, field: .trades).keyboardType(
+                    .numberPad
+                )
+                .onChange(of: tradesText) { _, new in trades = min(number(new), Self.mostTrades) }
             } else {
                 HStack(alignment: .top, spacing: 24) {
-                    Counter(value: loss, shown: loss.dollars, caption: "most you can lose", step: 50, range: 0...room, type: { type(.loss) }) { loss = $0 }
-                    Counter(value: trades, shown: "\(trades)", caption: "most trades", step: 1, range: 0...Self.mostTrades, type: { type(.trades) }) { trades = $0 }
+                    Counter(
+                        value: loss,
+                        shown: loss.dollars,
+                        caption: "most you can lose",
+                        step: 50,
+                        range: 0...room,
+                        type: { type(.loss) }
+                    ) { loss = $0 }
+                    Counter(
+                        value: trades,
+                        shown: "\(trades)",
+                        caption: "most trades",
+                        step: 1,
+                        range: 0...Self.mostTrades,
+                        type: { type(.trades) }
+                    ) { trades = $0 }
                 }
                 .modifier(Arrives())
             }

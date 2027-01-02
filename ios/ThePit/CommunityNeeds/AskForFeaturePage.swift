@@ -63,7 +63,9 @@ struct AskForFeaturePage: View {
     }
 
     private func alreadyAsked(_ earlier: FeatureRequest) -> some View {
-        Button { pit.floor.open(.featureRequest(earlier.id)) } label: {
+        Button {
+            pit.floor.open(.featureRequest(earlier.id))
+        } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Already asked for. Is this it?").font(.pitLabel(15))
                 Text(earlier.title).font(.pitButton(20)).lineLimit(2).multilineTextAlignment(.leading)

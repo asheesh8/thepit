@@ -21,18 +21,28 @@ struct FloorRow: View {
         Block(marked: item.inPlan == false) {
             if showsPerson { person } else { kindAndDay }
             if opens {
-                Button(action: open) { middle }.buttonStyle(Pressed()).accessibilityLabel(spoken).accessibilityHint("Opens it")
+                Button(action: open) { middle }.buttonStyle(Pressed()).accessibilityLabel(spoken).accessibilityHint(
+                    "Opens it"
+                )
             } else {
-                middle.accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(.isStaticText)
+                middle.accessibilityElement(children: .ignore).accessibilityLabel(spoken).accessibilityAddTraits(
+                    .isStaticText
+                )
             }
             if !still { Hair(); ending }
         }
-        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place = $0 }
+        .onGeometryChange(for: CGPoint.self) {
+            $0.frame(in: .global).origin
+        } action: {
+            place = $0
+        }
         .opacity(opens && pit.floor.isLifted(key) ? 0 : 1)
     }
 
     private var person: some View {
-        Button { pit.floor.open(.person(item.by)) } label: {
+        Button {
+            pit.floor.open(.person(item.by))
+        } label: {
             Byline(name: item.name, photo: item.photo, note: kind, at: item.at)
                 .padding(.horizontal, 14).padding(.vertical, 11)
         }
@@ -53,7 +63,9 @@ struct FloorRow: View {
 
     private func open() { pit.floor.open(.item(item.ref), lifting: key, from: place) }
 
-    private var kind: String { item.kind == .post ? "Wrote a post" : item.practice == true ? "Shared a backtest" : "Shared a trade" }
+    private var kind: String {
+        item.kind == .post ? "Wrote a post" : item.practice == true ? "Shared a backtest" : "Shared a trade"
+    }
     /// Only in the feed. Its own page has all of it.
     private var short: String? { opens ? item.beginning : nil }
     private var words: String { short ?? item.body }
@@ -61,7 +73,10 @@ struct FloorRow: View {
     /// Read out as the sentence its trader would say.
     private var spoken: String {
         let said = item.kind == .trade ? item.sentence.map(\.text).joined(separator: " ") : ""
-        return [said, words, item.next.map { $0.isEmpty ? "" : "Next time: \($0)" } ?? "", item.chart == nil ? "" : "With a picture.", short == nil ? "" : "Read it all"].filter { !$0.isEmpty }.joined(separator: " ")
+        return [
+            said, words, item.next.map { $0.isEmpty ? "" : "Next time: \($0)" } ?? "",
+            item.chart == nil ? "" : "With a picture.", short == nil ? "" : "Read it all",
+        ].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     private var middle: some View {
@@ -72,13 +87,25 @@ struct FloorRow: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let more = item.more { Text(more).font(.pitLabel(15)).foregroundStyle(Color.soft) }
                     if !words.isEmpty {
-                        Text(words).font(.custom(PitFont.regular, size: item.kind == .post && item.body.count <= 90 ? 22 : 18, relativeTo: .body)).tracking(-0.1)
+                        Text(words).font(
+                            .custom(
+                                PitFont.regular,
+                                size: item.kind == .post && item.body.count <= 90 ? 22 : 18,
+                                relativeTo: .body
+                            )
+                        ).tracking(-0.1)
                     }
-                    if let next = item.next, !next.isEmpty { (Text("Next time: ").font(.pitButton(17)) + Text(next).font(.custom(PitFont.regular, size: 17, relativeTo: .body))) }
+                    if let next = item.next, !next.isEmpty {
+                        (Text("Next time: ").font(.pitButton(17))
+                            + Text(next).font(.custom(PitFont.regular, size: 17, relativeTo: .body)))
+                    }
                     if short != nil { Text("Read it all").font(.pitButton(16)) }
                 }
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14).padding(.top, item.kind == .post && item.chart == nil ? 0 : 12).padding(.bottom, 14)
+                .padding(.horizontal, 14).padding(.top, item.kind == .post && item.chart == nil ? 0 : 12).padding(
+                    .bottom,
+                    14
+                )
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,8 +122,16 @@ struct FloorRow: View {
                 footDivider
             }
             FillButton(
-                label: count(item.props), symbol: .props, spoken: spokenProps,
-                on: item.mine, paper: .card, size: 16, height: 54, wide: true, selected: false, edge: false
+                label: count(item.props),
+                symbol: .props,
+                spoken: spokenProps,
+                on: item.mine,
+                paper: .card,
+                size: 16,
+                height: 54,
+                wide: true,
+                selected: false,
+                edge: false
             ) { pit.floor.props(item.ref) }
         }
         .padding(.trailing, 1).padding(.bottom, 1)
@@ -155,7 +190,8 @@ private struct FloorTradeRow: View {
     var body: some View {
         // Side by side, the largest text sizes would leave a few letters on each line. There the result goes below.
         let isLarge = type.isAccessibilitySize
-        let layout = isLarge
+        let layout =
+            isLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 12))
         VStack(spacing: 0) {

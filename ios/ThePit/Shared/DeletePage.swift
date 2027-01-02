@@ -9,7 +9,10 @@ struct Explained: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name).font(.pitLabel(13)).foregroundStyle(Color.soft)
-            (Text(first).font(.pitButton(17)) + Text(first.isEmpty || rest.isEmpty ? rest : " " + rest).font(.custom(PitFont.regular, size: 17, relativeTo: .body)))
+            (Text(first).font(.pitButton(17))
+                + Text(first.isEmpty || rest.isEmpty ? rest : " " + rest).font(
+                    .custom(PitFont.regular, size: 17, relativeTo: .body)
+                ))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -29,8 +32,10 @@ struct DeletePage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack { Spacer(); Button("Cancel", action: cancel).font(.pitButton(17)).buttonStyle(Reach(.trailing)) }
-                .padding(.horizontal, 24).modifier(Arrives(part: .bar))
+            HStack {
+                Spacer(); Button("Cancel", action: cancel).font(.pitButton(17)).buttonStyle(Reach(.trailing))
+            }
+            .padding(.horizontal, 24).modifier(Arrives(part: .bar))
             ScrollUnderBar {
                 VStack(alignment: .leading, spacing: 18) {
                     LargeTitle(text: title, size: 44).padding(.horizontal, 24)
@@ -43,7 +48,12 @@ struct DeletePage: View {
                 .padding(.top, 6).padding(.bottom, 20)
             }
             .modifier(Arrives(part: .page))
-            if letGo { Button("Can’t hold? Tap here instead", action: done).font(.pitLabel(17)).frame(maxWidth: .infinity, minHeight: 48) }
+            if letGo {
+                Button("Can’t hold? Tap here instead", action: done).font(.pitLabel(17)).frame(
+                    maxWidth: .infinity,
+                    minHeight: 48
+                )
+            }
             HoldPanel(label: "Hold to delete", slipped: { letGo = true }, done: done)
         }
         .foregroundStyle(Color.ink)

@@ -16,20 +16,33 @@ struct SharedNotesPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BackBar(to: pit.floor.chats?.first { $0.id == id }?.name ?? "Chat", back: { if changed { leaving = true } else { leave() } }) { EmptyView() }
+            BackBar(
+                to: pit.floor.chats?.first { $0.id == id }?.name ?? "Chat",
+                back: { if changed { leaving = true } else { leave() } }
+            ) { EmptyView() }
             TitleBar(title: "Notes we share") { EmptyView() }
             Hair()
-            TextField("", text: $text, prompt: Text(saved == nil ? "" : "Levels, plans, who said what.").foregroundStyle(Color.soft), axis: .vertical)
-                .font(.custom(PitFont.regular, size: 21, relativeTo: .body)).tint(Color.panelMark)
-                .focused($focused).disabled(saved == nil)
-                .padding(14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Color.card).contentShape(Rectangle()).onTapGesture { focused = true }
-                .accessibilityLabel("Notes we share")
-                .onChange(of: text) { _, new in if new.count > 5000 { text = String(new.prefix(5000)) } }
+            TextField(
+                "",
+                text: $text,
+                prompt: Text(saved == nil ? "" : "Levels, plans, who said what.").foregroundStyle(Color.soft),
+                axis: .vertical
+            )
+            .font(.custom(PitFont.regular, size: 21, relativeTo: .body)).tint(Color.panelMark)
+            .focused($focused).disabled(saved == nil)
+            .padding(14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color.card).contentShape(Rectangle()).onTapGesture { focused = true }
+            .accessibilityLabel("Notes we share")
+            .onChange(of: text) { _, new in if new.count > 5000 { text = String(new.prefix(5000)) } }
             FloorTray(tabs: false) {
-                Text(word ?? "Everyone in the group can read and change this.").font(.pitLabel(15)).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
-                PanelButton(label: working ? "Saving" : "Save it for everyone", action: save).disabled(!changed || working).opacity(changed ? 1 : 0.45).padding(.bottom, 8)
+                Text(word ?? "Everyone in the group can read and change this.").font(.pitLabel(15)).fixedSize(
+                    horizontal: false,
+                    vertical: true
+                ).padding(.bottom, 12)
+                PanelButton(label: working ? "Saving" : "Save it for everyone", action: save).disabled(
+                    !changed || working
+                ).opacity(changed ? 1 : 0.45).padding(.bottom, 8)
             }
         }
         .confirmationDialog("Leave without saving?", isPresented: $leaving, titleVisibility: .visible) {
@@ -56,11 +69,15 @@ struct SharedNotesPage: View {
         focused = false
         Task {
             do {
-                if let theirs = try await pit.sync.asking({ try await $0.save(sharedNotes: new, over: old, in: id, $1) }) {
+                if let theirs = try await pit.sync.asking({ try await $0.save(sharedNotes: new, over: old, in: id, $1) }
+                ) {
                     saved = theirs
                     text = theirs + "\n\n" + new
-                    word = "Someone else saved while I was writing. Theirs is first, mine is under it. Save again when it’s right."
-                } else { saved = new; word = "Saved." }
+                    word =
+                        "Someone else saved while I was writing. Theirs is first, mine is under it. Save again when it’s right."
+                } else {
+                    saved = new; word = "Saved."
+                }
             } catch { word = Floor.words(for: error) }
             working = false
         }

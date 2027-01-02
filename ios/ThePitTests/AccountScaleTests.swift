@@ -2,8 +2,18 @@ import XCTest
 @testable import ThePit
 
 final class AccountScaleTests: XCTestCase {
-    private func account(_ rule: LimitRule = .highestClose, balance: Int = 50_200, highest: Int? = 51_500) -> PropAccount {
-        PropAccount(name: "Made up 50K", start: 50_000, maxLoss: 2_000, rule: rule, target: 3_000, balance: balance, highest: highest)
+    private func account(_ rule: LimitRule = .highestClose, balance: Int = 50_200, highest: Int? = 51_500)
+        -> PropAccount
+    {
+        PropAccount(
+            name: "Made up 50K",
+            start: 50_000,
+            maxLoss: 2_000,
+            rule: rule,
+            target: 3_000,
+            balance: balance,
+            highest: highest
+        )
     }
 
     func testRunsFromWhereItFailsToWhereItPasses() throws {

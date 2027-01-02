@@ -46,10 +46,23 @@ struct PropAccount: Codable, Identifiable, Equatable {
     /// How much further today's typed balance fell than the log explains, as zero or less.
     private(set) var unlogged: Int?
 
-    init(name: String, start: Int, maxLoss: Int, rule: LimitRule, lock: Int? = nil, target: Int? = nil, dailyLoss: Int? = nil,
-         lineAfterPayout: Int? = nil, rulesChecked: String? = nil, balance: Int? = nil, highest: Int? = nil, now: Date = Clock.now) {
+    init(
+        name: String,
+        start: Int,
+        maxLoss: Int,
+        rule: LimitRule,
+        lock: Int? = nil,
+        target: Int? = nil,
+        dailyLoss: Int? = nil,
+        lineAfterPayout: Int? = nil,
+        rulesChecked: String? = nil,
+        balance: Int? = nil,
+        highest: Int? = nil,
+        now: Date = Clock.now
+    ) {
         self.name = name; self.start = start; self.maxLoss = maxLoss; self.rule = rule; self.lock = lock
-        self.target = target; self.dailyLoss = dailyLoss; self.lineAfterPayout = lineAfterPayout; self.rulesChecked = rulesChecked
+        self.target = target; self.dailyLoss = dailyLoss; self.lineAfterPayout = lineAfterPayout;
+        self.rulesChecked = rulesChecked
         self.balance = balance ?? start
         mark = rule.follows ? max(start, highest ?? start) : start
         if rule == .highestBalance { mark = max(mark, self.balance) }
@@ -119,7 +132,8 @@ struct PropAccount: Codable, Identifiable, Equatable {
         if tradingDay < day, rule == .highestClose { mark = max(mark, balance) }
     }
 
-    /// A trade that was logged by mistake. `dip` is how far below today's balance the other trades went, as zero or less.
+    /// A trade that was logged by mistake. `dip` is how far below today's balance the other trades went, as zero or
+    /// less.
     mutating func undo(_ result: Int, dip: Int) {
         reached = nil
         traded(-result)
@@ -193,27 +207,78 @@ struct Plan: Identifiable, Equatable {
     static let all: [Plan] = {
         var plans: [Plan] = []
         for (size, loss) in [(50, 2_000), (100, 3_000), (150, 4_500)] {
-            plans.append(Plan(firm: "Topstep", name: "\(size)K Combine", start: size * 1000, maxLoss: loss, rule: .highestClose,
-                              lock: size * 1000, target: size * 60))
+            plans.append(
+                Plan(
+                    firm: "Topstep",
+                    name: "\(size)K Combine",
+                    start: size * 1000,
+                    maxLoss: loss,
+                    rule: .highestClose,
+                    lock: size * 1000,
+                    target: size * 60
+                )
+            )
         }
         for (size, loss) in [(50, 2_000), (100, 3_000), (150, 4_500)] {
-            plans.append(Plan(firm: "Topstep", name: "\(size)K Express Funded", start: 0, maxLoss: loss, rule: .highestClose,
-                              lock: 0, lineAfterPayout: 0))
+            plans.append(
+                Plan(
+                    firm: "Topstep",
+                    name: "\(size)K Express Funded",
+                    start: 0,
+                    maxLoss: loss,
+                    rule: .highestClose,
+                    lock: 0,
+                    lineAfterPayout: 0
+                )
+            )
         }
-        let tradovate = "On Rithmic and WealthCharts the limit stops rising at the target. On Tradovate it never stops, so I keep it rising."
-        for (size, loss, target, daily) in [(25, 1_000, 1_500, 500), (50, 2_000, 3_000, 1_000), (100, 3_000, 6_000, 1_500), (150, 4_000, 9_000, 2_000)] {
-            plans.append(Plan(firm: "Apex", name: "\(size)K end of day", start: size * 1000, maxLoss: loss, rule: .highestClose,
-                              target: target, dailyLoss: daily, note: tradovate))
+        let tradovate =
+            "On Rithmic and WealthCharts the limit stops rising at the target. On Tradovate it never stops, so I keep it rising."
+        for (size, loss, target, daily) in [
+            (25, 1_000, 1_500, 500), (50, 2_000, 3_000, 1_000), (100, 3_000, 6_000, 1_500), (150, 4_000, 9_000, 2_000),
+        ] {
+            plans.append(
+                Plan(
+                    firm: "Apex",
+                    name: "\(size)K end of day",
+                    start: size * 1000,
+                    maxLoss: loss,
+                    rule: .highestClose,
+                    target: target,
+                    dailyLoss: daily,
+                    note: tradovate
+                )
+            )
         }
         for (size, loss, target) in [(25, 1_000, 1_500), (50, 2_000, 3_000), (100, 3_000, 6_000), (150, 4_000, 9_000)] {
-            plans.append(Plan(firm: "Apex", name: "\(size)K intraday", start: size * 1000, maxLoss: loss, rule: .highestBalance,
-                              target: target, note: tradovate))
+            plans.append(
+                Plan(
+                    firm: "Apex",
+                    name: "\(size)K intraday",
+                    start: size * 1000,
+                    maxLoss: loss,
+                    rule: .highestBalance,
+                    target: target,
+                    note: tradovate
+                )
+            )
         }
         return plans
     }()
 
     func account(balance: Int, highest: Int?) -> PropAccount {
-        PropAccount(name: "\(firm) \(name)", start: start, maxLoss: maxLoss, rule: rule, lock: lock, target: target, dailyLoss: dailyLoss,
-                    lineAfterPayout: lineAfterPayout, rulesChecked: Self.checked, balance: balance, highest: highest)
+        PropAccount(
+            name: "\(firm) \(name)",
+            start: start,
+            maxLoss: maxLoss,
+            rule: rule,
+            lock: lock,
+            target: target,
+            dailyLoss: dailyLoss,
+            lineAfterPayout: lineAfterPayout,
+            rulesChecked: Self.checked,
+            balance: balance,
+            highest: highest
+        )
     }
 }

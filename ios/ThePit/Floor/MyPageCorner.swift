@@ -7,7 +7,9 @@ struct MyPageCorner: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        Button { pit.openMyPage() } label: {
+        Button {
+            pit.openMyPage()
+        } label: {
             picture
                 .frame(width: side, height: side)
                 .frame(width: 44, height: 44, alignment: .trailing)

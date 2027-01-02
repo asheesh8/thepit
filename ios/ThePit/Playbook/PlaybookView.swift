@@ -81,8 +81,13 @@ extension Strategy.Line {
     /// Ready words, so a line can be written with a thumb. They can be changed after.
     var ideas: [String] {
         switch self {
-        case .setup: ["a sweep of Asia high", "a fair value gap that fails", "a 4-hour gap", "an opening range break", "a sweep of London low"]
-        case .entry: ["the 5-minute closes back inside", "price comes back to the gap", "the 5-minute breaks structure"]
+        case .setup:
+            [
+                "a sweep of Asia high", "a fair value gap that fails", "a 4-hour gap", "an opening range break",
+                "a sweep of London low",
+            ]
+        case .entry:
+            ["the 5-minute closes back inside", "price comes back to the gap", "the 5-minute breaks structure"]
         case .stop: ["past the sweep", "behind the gap", "behind the last swing"]
         case .target: ["the other side of the range", "twice my risk", "the next session high or low"]
         case .risk: ["$100 a trade", "one micro", "$100, two tries a day"]
@@ -100,9 +105,13 @@ extension Strategy {
     /// One written line as it reads on a page: thin start, bold words. Text that is its own sentence, as most on the
     /// website is, gets a colon in front.
     func reading(_ line: Line) -> [[Phrase]] {
-        let parts = (words[line] ?? "").split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let parts = (words[line] ?? "").split(whereSeparator: \.isNewline).map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }
         guard let first = parts.first else { return [] }
-        let own = parts.count > 1 || first.prefix(1) != first.prefix(1).lowercased() && first.dropFirst().first?.isLowercase == true
+        let own =
+            parts.count > 1
+            || first.prefix(1) != first.prefix(1).lowercased() && first.dropFirst().first?.isLowercase == true
         return [[.app(line.start + (own ? ":" : "")), .mine(first.ended)]] + parts.dropFirst().map { [.mine($0.ended)] }
     }
 }
@@ -129,22 +138,33 @@ struct Typing: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TextField("", text: $text, prompt: Text(label).foregroundStyle(Color.panelInk.opacity(0.8)), axis: .vertical)
-                .font(.pitBold(26))
-                .lineLimit(1...4)
-                .tint(Color.panelMark)
-                .focused($focused)
-                .frame(minHeight: 48)
-                .accessibilityLabel(label)
-                .accessibilityIdentifier("typing")
+            TextField(
+                "",
+                text: $text,
+                prompt: Text(label).foregroundStyle(Color.panelInk.opacity(0.8)),
+                axis: .vertical
+            )
+            .font(.pitBold(26))
+            .lineLimit(1...4)
+            .tint(Color.panelMark)
+            .focused($focused)
+            .frame(minHeight: 48)
+            .accessibilityLabel(label)
+            .accessibilityIdentifier("typing")
             Rectangle().frame(height: 2).accessibilityHidden(true)
             if !ideas.isEmpty, text.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(ideas, id: \.self) { idea in
-                            Button { text = idea } label: {
-                                Text(idea).font(.pitLabel(17)).lineLimit(1).padding(.horizontal, 12).frame(minHeight: 44)
-                                    .overlay { Rectangle().strokeBorder(Color.panelInk, lineWidth: 1.5) }.contentShape(Rectangle())
+                            Button {
+                                text = idea
+                            } label: {
+                                Text(idea).font(.pitLabel(17)).lineLimit(1).padding(.horizontal, 12).frame(
+                                    minHeight: 44
+                                )
+                                .overlay { Rectangle().strokeBorder(Color.panelInk, lineWidth: 1.5) }.contentShape(
+                                    Rectangle()
+                                )
                             }
                             .buttonStyle(Pressed())
                         }
@@ -180,17 +200,29 @@ private struct WriteStrategy: View {
         guard let line else { return [.app("I call it"), .blank] }
         // The line before stays, so it is clear where this one goes.
         let last = Strategy.Line.asked.prefix(step - 1).last { strategy.words[$0] != nil }
-        return [.mine(strategy.name.ended)] + (last.map { [.app($0.start), .mine(strategy.words[$0]!.ended)] } ?? []) + [.app(line.start), .blank]
+        return [.mine(strategy.name.ended)] + (last.map { [.app($0.start), .mine(strategy.words[$0]!.ended)] } ?? [])
+            + [.app(line.start), .blank]
     }
 
     var body: some View {
-        Asking(left: "New strategy", back: step == 0 ? nil : back, cancel: { pit.show(.strategies) }, phrases: phrases, largest: step == 0 ? 84 : 50) {
+        Asking(
+            left: "New strategy",
+            back: step == 0 ? nil : back,
+            cancel: { pit.show(.strategies) },
+            phrases: phrases,
+            largest: step == 0 ? 84 : 50
+        ) {
             Tray(question: line?.question ?? "A name I’ll know in the morning.") {
                 Typing(label: line == nil ? "Name" : "In my words", text: $text, ideas: line?.ideas ?? [])
                     .id(step)
                 HStack(spacing: 20) {
-                    Main(label: step == Strategy.Line.asked.count ? "That’s it" : "Next", carries: false, action: next).disabled(typed.isEmpty)
-                    if line != nil { Plain(label: "Skip") { text = ""; next() } }
+                    Main(label: step == Strategy.Line.asked.count ? "That’s it" : "Next", carries: false, action: next)
+                        .disabled(typed.isEmpty)
+                    if line != nil {
+                        Plain(label: "Skip") {
+                            text = ""; next()
+                        }
+                    }
                 }
                 .padding(.vertical, 12)
             }
@@ -232,9 +264,22 @@ private struct EditWords: View {
 
     var body: some View {
         let strategy = pit.playbook.strategy(id)
-        Asking(left: strategy?.name ?? "", cancel: goBack, phrases: [.app(line?.start ?? "I call it"), .blank], largest: 76) {
+        Asking(
+            left: strategy?.name ?? "",
+            cancel: goBack,
+            phrases: [.app(line?.start ?? "I call it"), .blank],
+            largest: 76
+        ) {
             Tray(question: line?.question ?? "Days I already signed keep the old name.") {
-                Typing(label: line == nil ? "Name" : "In my words", text: Binding { text ?? "" } set: { text = $0 }, ideas: line?.ideas ?? [])
+                Typing(
+                    label: line == nil ? "Name" : "In my words",
+                    text: Binding {
+                        text ?? ""
+                    } set: {
+                        text = $0
+                    },
+                    ideas: line?.ideas ?? []
+                )
                 Main(label: typed.isEmpty && line != nil ? "Take the line out" : "Keep it", carries: false) {
                     pit.playbook.edit(id) { if let line { $0.write(typed, line) } else { $0.name = typed } }
                     goBack()
@@ -263,7 +308,12 @@ private struct MoreLines: View {
 
     var body: some View {
         let strategy = pit.playbook.strategy(id)
-        Asking(left: strategy?.name ?? "", cancel: { pit.open(.rest(id)) }, phrases: [.mine((strategy?.name ?? "").ended), .blank], largest: 76) {
+        Asking(
+            left: strategy?.name ?? "",
+            cancel: { pit.open(.rest(id)) },
+            phrases: [.mine((strategy?.name ?? "").ended), .blank],
+            largest: 76
+        ) {
             Tray(question: "Which line do I want to add?") {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -310,7 +360,8 @@ struct SetupTray: View {
     }
 
     var body: some View {
-        Tray(question: more ? "What setup are you waiting for?" : "What setup are you waiting for?" + note(last != nil)) {
+        Tray(question: more ? "What setup are you waiting for?" : "What setup are you waiting for?" + note(last != nil))
+        {
             if more {
                 ScrollView {
                     VStack(spacing: 0) { ForEach(all.filter { !first.contains($0) }, id: \.self) { answer($0) } }
@@ -344,7 +395,12 @@ private struct LinkPage: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        Asking(left: "", cancel: { pit.page = .moreOfTrade(id) }, phrases: [.app("This trade was"), .blank], largest: 84) {
+        Asking(
+            left: "",
+            cancel: { pit.page = .moreOfTrade(id) },
+            phrases: [.app("This trade was"), .blank],
+            largest: 84
+        ) {
             Tray(question: "Which of my strategies was it?") {
                 ScrollView {
                     VStack(spacing: 0) {

@@ -34,7 +34,8 @@ final class LedgerFileTests: XCTestCase {
 
         defaults.isLocked = true
         try setReadable(false)
-        let launch = Launch(storage: SavedData(probe: file), callTools: Calls.Tools.phone) { _ in self.makePit(defaults) }
+        let launch = Launch(storage: SavedData(probe: file), callTools: Calls.Tools.phone) { _ in self.makePit(defaults)
+        }
         XCTAssertNil(launch.pit)
 
         defaults.isLocked = false

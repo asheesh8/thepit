@@ -51,7 +51,9 @@ struct BackBar<Trailing: View>: View {
         HStack {
             Button(action: back) {
                 HStack(spacing: 7) {
-                    Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold)).accessibilityHidden(true)
+                    Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold)).accessibilityHidden(
+                        true
+                    )
                     Text(to).font(.pitButton(17)).lineLimit(1)
                 }
             }
@@ -95,7 +97,9 @@ struct MoreMenu<Choices: View>: View {
     @ViewBuilder var choices: Choices
 
     var body: some View {
-        Menu { choices } label: {
+        Menu {
+            choices
+        } label: {
             HStack(spacing: 4) { ForEach(0..<3, id: \.self) { _ in Rectangle().frame(width: 4, height: 4) } }
                 .foregroundStyle(Color.ink)
                 .frame(width: 44, height: 44, alignment: .trailing)
@@ -120,7 +124,9 @@ struct Block<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(Color.ink)
             .background(Color.card)
-            .overlay { Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) }
+            .overlay {
+                Rectangle().strokeBorder(Color.line, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true)
+            }
             .modifier(Marked(on: marked))
             .padding(.horizontal, 12)
     }
@@ -160,7 +166,8 @@ struct FactsRow: View {
     init(_ facts: [Fact]) { self.facts = facts }
 
     var body: some View {
-        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let layout =
+            type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         layout {
             ForEach(Array(facts.enumerated()), id: \.element.id) { index, fact in
                 if index > 0 {
@@ -221,10 +228,19 @@ struct BlockRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+                let layout =
+                    type.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
-                    Text(name).font(.custom(PitFont.regular, size: 19, relativeTo: .body)).frame(maxWidth: .infinity, alignment: .leading)
-                    if !value.isEmpty { Text(value).font(strong ? .pitButton(17) : .pitLabel(17)).foregroundStyle(strong ? Color.ink : .soft) }
+                    Text(name).font(.custom(PitFont.regular, size: 19, relativeTo: .body)).frame(
+                        maxWidth: .infinity,
+                        alignment: .leading
+                    )
+                    if !value.isEmpty {
+                        Text(value).font(strong ? .pitButton(17) : .pitLabel(17)).foregroundStyle(
+                            strong ? Color.ink : .soft
+                        )
+                    }
                 }
             }
             if let endSymbol {
@@ -262,7 +278,8 @@ struct BottomAction: View {
     }
 }
 
-/// A button on the panel of an opened page. Put a filled one first and at most one outlined one beside it, in an HStack.
+/// A button on the panel of an opened page. Put a filled one first and at most one outlined one beside it, in an
+/// HStack.
 struct PanelButton: View {
     let label: String
     var symbol: Symbol?
@@ -313,8 +330,10 @@ struct SquareButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(ends ? Color.card : .onInk)
-                    .frame(width: 54, height: 54).background(ends ? Color.mark : .on).accessibilityHidden(true)
+                Image(systemName: symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(
+                    ends ? Color.card : .onInk
+                )
+                .frame(width: 54, height: 54).background(ends ? Color.mark : .on).accessibilityHidden(true)
                 Text(label).font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer(minLength: 0)
             }

@@ -50,7 +50,9 @@ struct RecordPage: View {
     }
 
     private func box(_ test: TestTrade) -> some View {
-        Button { pit.open(.test(test.id)) } label: {
+        Button {
+            pit.open(.test(test.id))
+        } label: {
             Text(test.short)
                 .font(.pitBold(16))
                 .lineLimit(1)
@@ -85,7 +87,9 @@ struct RecordPage: View {
     /// The Journal's trade row, with the day on it, because these are from many days.
     private func row(_ trade: Trade) -> some View {
         let fault = (trade.tag?.label ?? "not in my plan").capitalizedFirst
-        return Button { pit.page = .trade(trade.id) } label: {
+        return Button {
+            pit.page = .trade(trade.id)
+        } label: {
             ResultRow(
                 market: trade.market,
                 name: trade.name,

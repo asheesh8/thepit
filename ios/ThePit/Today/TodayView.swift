@@ -22,9 +22,21 @@ struct TodayView: View {
             TabTitle(title: pit.day.name) {}
         } content: {
             page {
-                Words(started ? [.app("I haven’t"), .mine("finished"), .app("checking in.")] : [.app("I haven’t"), .mine("checked in"), .app("yet.")], size: 80)
+                Words(
+                    started
+                        ? [.app("I haven’t"), .mine("finished"), .app("checking in.")]
+                        : [.app("I haven’t"), .mine("checked in"), .app("yet.")],
+                    size: 80
+                )
                 if let last = pit.ledger.noteForToday(pit.day) {
-                    Words([.app(last.day == pit.day.previous ? "Last session I wrote:" : "On \(last.day.short) I wrote:"), .mine(last.note.ended)], size: 28)
+                    Words(
+                        [
+                            .app(
+                                last.day == pit.day.previous ? "Last session I wrote:" : "On \(last.day.short) I wrote:"
+                            ), .mine(last.note.ended),
+                        ],
+                        size: 28
+                    )
                 }
                 if let change = pit.ledger.book.weeks.last?.change, !change.isEmpty {
                     Words([.app("This week I’m changing one thing:"), .mine(change.ended)], size: 28)
@@ -65,14 +77,20 @@ struct TodayView: View {
     private var closed: some View {
         let closing = pit.ledger.closing(pit.day), trades = pit.ledger.trades(on: pit.day)
         var words: [Phrase] = [.app("I didn’t trade, and I"), .mine("kept my limits.")]
-        if let closing, closing.traded { words = [.app(trades.isEmpty ? "I traded and" : "I traded \(trades.count.times) and")] + closing.result + trades.outsidePlan }
+        if let closing, closing.traded {
+            words =
+                [.app(trades.isEmpty ? "I traded and" : "I traded \(trades.count.times) and")] + closing.result
+                + trades.outsidePlan
+        }
         return Screen {
             TabTitle(title: pit.day.name) {}
         } content: {
             page {
                 Words([.mine("The day"), .app("is closed.")], size: 80)
                 Words(words, size: 30)
-                if let note = closing?.note, !note.isEmpty { Words([.app("Next session:"), .mine(note.ended)], size: 30) }
+                if let note = closing?.note, !note.isEmpty {
+                    Words([.app("Next session:"), .mine(note.ended)], size: 30)
+                }
             }
         } panel: {
             Plain(label: "See the week") { pit.show(.days) }
@@ -97,7 +115,8 @@ struct TodayView: View {
 extension DayState {
     /// Why the number is lower than the log explains.
     var missing: String? {
-        unlogged < 0 ? "A balance I typed fell \(abs(unlogged).dollars) more than my log shows, so I count that too." : nil
+        unlogged < 0
+            ? "A balance I typed fell \(abs(unlogged).dollars) more than my log shows, so I count that too." : nil
     }
 }
 
@@ -105,7 +124,9 @@ extension CheckIn {
     var plan: [Phrase] {
         guard let waitingFor else { return [.app("I planned"), .mine("no trade today.")] }
         if setup == .own { return [.app("I’m waiting for"), .mine(waitingFor.ended)] }
-        return [.app("I’m waiting for"), .mine(waitingFor + ","), .app("then a"), .mine("\(entryMinutes)-minute entry.")]
+        return [
+            .app("I’m waiting for"), .mine(waitingFor + ","), .app("then a"), .mine("\(entryMinutes)-minute entry."),
+        ]
     }
 }
 
@@ -129,7 +150,15 @@ struct StoppedView: View {
     }
 
     @ViewBuilder private var content: some View {
-        Words([.mine(why == .account ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today.")], size: why == .account ? 64 : 88).foregroundStyle(why == .account ? Color.mark : .ink).padding(.top, 6)
+        Words(
+            [
+                .mine(
+                    why == .account
+                        ? "\(state.account?.name ?? "The account") has nothing left." : "I’m done for today."
+                )
+            ],
+            size: why == .account ? 64 : 88
+        ).foregroundStyle(why == .account ? Color.mark : .ink).padding(.top, 6)
         Words(reason, size: 32)
     }
 
@@ -139,11 +168,16 @@ struct StoppedView: View {
         let result = lostAndTaken
         switch why {
         case .loss where state.nearest == .daily:
-            return [.app("\(state.account?.name ?? "The account") reached"), .mine("the firm’s daily limit."), .app("It opens again next session.")] + result + missing
+            return [
+                .app("\(state.account?.name ?? "The account") reached"), .mine("the firm’s daily limit."),
+                .app("It opens again next session."),
+            ] + result + missing
         case .loss where state.net > state.low:
-            return [.app("I said I’d stop at"), .mine(stop + "."), .app("I was down"),
-                    Phrase(text: abs(state.low).dollars + ",", answers: .setup, warns: broken == .pastLoss),
-                    .app("and winning some back doesn’t reopen the day.")]
+            return [
+                .app("I said I’d stop at"), .mine(stop + "."), .app("I was down"),
+                Phrase(text: abs(state.low).dollars + ",", answers: .setup, warns: broken == .pastLoss),
+                .app("and winning some back doesn’t reopen the day."),
+            ]
         case .loss, .trades: return [.app("I said I’d stop at"), .mine(stop + ".")] + result + missing
         case .reopened: return [.app("I closed the day, then"), .past("traded again.")] + result
         case .noTrade: return [.app("I said I"), .mine("wouldn’t trade today.")] + result

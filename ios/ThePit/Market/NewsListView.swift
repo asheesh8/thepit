@@ -25,7 +25,8 @@ struct NewsListView: View {
                 }
             }
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 
     private func goBack() {
@@ -49,9 +50,11 @@ struct NewsListView: View {
 
     private func hours(_ market: Market) -> some View {
         Block {
-            FactsRow(Session.allCases.map { session in
-                Fact(name: session.rawValue, value: market.hoursInWords(session))
-            })
+            FactsRow(
+                Session.allCases.map { session in
+                    Fact(name: session.rawValue, value: market.hoursInWords(session))
+                }
+            )
         }
     }
 

@@ -19,14 +19,20 @@ struct Field<Input: View>: View {
                 .font(.custom(PitFont.regular, size: 20, relativeTo: .body)).tint(Color.mark)
                 .frame(minHeight: 26)
                 .accessibilityLabel(label)
-            if let problem { Text(problem).font(.pitButton(15)).fixedSize(horizontal: false, vertical: true) }
-            else if !note.isEmpty { Text(note).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true) }
+            if let problem {
+                Text(problem).font(.pitButton(15)).fixedSize(horizontal: false, vertical: true)
+            } else if !note.isEmpty {
+                Text(note).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, 14).padding(.top, 9).padding(.bottom, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(Color.ink)
         .background(Color.card)
-        .overlay { Rectangle().strokeBorder(active ? Color.ink : .line, lineWidth: 1.5).allowsHitTesting(false).accessibilityHidden(true) }
+        .overlay {
+            Rectangle().strokeBorder(active ? Color.ink : .line, lineWidth: 1.5).allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .contentShape(Rectangle())
         .onTapGesture(perform: focus)
     }
@@ -67,7 +73,9 @@ struct ScrollUnderBar<Content: View>: View {
         ScrollView {
             content.onGeometryChange(for: Bool.self) { page in
                 page.frame(in: .scrollView).minY < -1
-            } action: { isUnderBar = $0 }
+            } action: {
+                isUnderBar = $0
+            }
         }
         .overlay(alignment: .top) {
             Hair().opacity(isUnderBar ? 1 : 0)

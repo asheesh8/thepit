@@ -13,11 +13,17 @@ final class ScreenPipe {
     /// The group both halves belong to, named after the app. The recorder's own name has one more part.
     static var group: String? {
         guard var id = Bundle.main.bundleIdentifier else { return nil }
-        if Bundle.main.bundlePath.hasSuffix(".appex") { id = id.split(separator: ".").dropLast().joined(separator: ".") }
+        if Bundle.main.bundlePath.hasSuffix(".appex") {
+            id = id.split(separator: ".").dropLast().joined(separator: ".")
+        }
         return "group." + id
     }
     /// Nil when this build was signed without the group, so screens can't be shared.
-    static var file: URL? { group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?.appending(path: "screen") }
+    static var file: URL? {
+        group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?.appending(
+            path: "screen"
+        )
+    }
 
     /// The recorder takes pictures on a thread of its own, and a late one must not land after the wipe.
     private let turn = NSLock()
@@ -27,7 +33,9 @@ final class ScreenPipe {
         let handle = open(file.path, O_RDWR | O_CREAT, 0o600)
         guard handle >= 0 else { return nil }
         defer { close(handle) }
-        guard ftruncate(handle, off_t(size)) == 0, let memory = mmap(nil, size, PROT_READ | PROT_WRITE, MAP_SHARED, handle, 0), memory != MAP_FAILED else { return nil }
+        guard ftruncate(handle, off_t(size)) == 0,
+            let memory = mmap(nil, size, PROT_READ | PROT_WRITE, MAP_SHARED, handle, 0), memory != MAP_FAILED
+        else { return nil }
         self.memory = memory
         var file = file, values = URLResourceValues()
         values.isExcludedFromBackup = true
@@ -63,7 +71,8 @@ final class ScreenPipe {
     /// The newest picture, unless it was being replaced just then.
     func take() -> Data? {
         let marks = (0..<2).map { place($0).load(as: UInt64.self) }
-        let i = marks[0] > marks[1] ? 0 : 1, mark = marks[i], length = Int(place(i).load(fromByteOffset: 8, as: UInt64.self))
+        let i = marks[0] > marks[1] ? 0 : 1, mark = marks[i],
+            length = Int(place(i).load(fromByteOffset: 8, as: UInt64.self))
         guard mark > 0, length > 0, length <= Self.slot else { return nil }
         let picture = Data(bytes: place(i) + Self.head, count: length)
         return place(i).load(as: UInt64.self) == mark ? picture : nil
@@ -71,20 +80,36 @@ final class ScreenPipe {
 
     // MARK: Words between the two halves
 
-    private static func name(_ word: Word) -> CFNotificationName { CFNotificationName("\(group ?? "pit").screen.\(word.rawValue)" as CFString) }
-    static func say(_ word: Word) { CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name(word), nil, nil, true) }
+    private static func name(_ word: Word) -> CFNotificationName {
+        CFNotificationName("\(group ?? "pit").screen.\(word.rawValue)" as CFString)
+    }
+    static func say(_ word: Word) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), name(word), nil, nil, true)
+    }
 
     /// Calls back for as long as the listener is kept.
     final class Listener {
         private let heard: () -> Void
         init(_ word: Word, _ heard: @escaping () -> Void) {
             self.heard = heard
-            CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(), { _, me, _, _, _ in
-                guard let me else { return }
-                let listener = Unmanaged<Listener>.fromOpaque(me).takeUnretainedValue()
-                DispatchQueue.main.async { listener.heard() }
-            }, ScreenPipe.name(word).rawValue, nil, .deliverImmediately)
+            CFNotificationCenterAddObserver(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                Unmanaged.passUnretained(self).toOpaque(),
+                { _, me, _, _, _ in
+                    guard let me else { return }
+                    let listener = Unmanaged<Listener>.fromOpaque(me).takeUnretainedValue()
+                    DispatchQueue.main.async { listener.heard() }
+                },
+                ScreenPipe.name(word).rawValue,
+                nil,
+                .deliverImmediately
+            )
         }
-        deinit { CFNotificationCenterRemoveEveryObserver(CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque()) }
+        deinit {
+            CFNotificationCenterRemoveEveryObserver(
+                CFNotificationCenterGetDarwinNotifyCenter(),
+                Unmanaged.passUnretained(self).toOpaque()
+            )
+        }
     }
 }

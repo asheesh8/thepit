@@ -6,7 +6,8 @@ import Testing
 @testable import ThePit
 
 /// The local server’s visitor key, signed with the throwaway secret in docker-compose.yml.
-let localKey = "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCAiZXhwIjogNDEwMjQ0NDgwMH0.JgXXlQ2BVkisRuD2O7la1Z6iTKa-Z-jw1IZGhteBxbw"
+let localKey =
+    "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCAiZXhwIjogNDEwMjQ0NDgwMH0.JgXXlQ2BVkisRuD2O7la1Z6iTKa-Z-jw1IZGhteBxbw"
 
 /// Real sign-ins and a real database, on this machine only. Every test makes its own traders.
 @MainActor final class Phone {
@@ -15,7 +16,10 @@ let localKey = "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCA
     private let port: Int
     var store: CheckInStore, ledger: Ledger, sync: Sync
     var wire = Wire()
-    final class Wire { var down = false; var kept: Server.Session?; var calls = 0; var paths: [String] = []; var before: (() async -> Void)?; var after: (() async -> Void)? }
+    final class Wire {
+        var down = false; var kept: Server.Session?; var calls = 0; var paths: [String] = [];
+        var before: (() async -> Void)?; var after: (() async -> Void)?
+    }
 
     init(port: Int = 54321) {
         self.port = port
@@ -23,19 +27,38 @@ let localKey = "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCA
         (store, ledger, sync) = Self.open(folder, defaults, wire, port)
     }
 
-    private static func open(_ folder: URL, _ defaults: UserDefaults, _ wire: Wire, _ port: Int) -> (CheckInStore, Ledger, Sync) {
+    private static func open(_ folder: URL, _ defaults: UserDefaults, _ wire: Wire, _ port: Int) -> (
+        CheckInStore, Ledger, Sync
+    ) {
         let server = Server(address: URL(string: "http://localhost:\(port)")!, key: localKey) { request in
             if wire.down { throw URLError(.notConnectedToInternet) }
             wire.calls += 1
-            if request.url!.path.contains("sync_journal"), let before = wire.before { wire.before = nil; await before() }
+            if request.url!.path.contains("sync_journal"), let before = wire.before {
+                wire.before = nil; await before()
+            }
             let answer = try await Server.overTheNetwork(request)
-            wire.paths.append(request.url!.path); if request.url!.path.contains("sync_journal"), let after = wire.after { wire.after = nil; await after() }
+            wire.paths.append(request.url!.path);
+            if request.url!.path.contains("sync_journal"), let after = wire.after { wire.after = nil; await after() }
             return answer
         }
         let store = CheckInStore(file: folder.appending(path: "check-ins.json"), defaults: defaults)
         let ledger = Ledger(file: folder.appending(path: "ledger.json"))
-        let secrets = Secrets(read: { wire.kept }, save: { wire.kept = $0; return true })
-        return (store, ledger, Sync(server: server, file: folder.appending(path: "account.json"), secrets: secrets, store: store, ledger: ledger))
+        let secrets = Secrets(
+            read: { wire.kept },
+            save: {
+                wire.kept = $0; return true
+            }
+        )
+        return (
+            store, ledger,
+            Sync(
+                server: server,
+                file: folder.appending(path: "account.json"),
+                secrets: secrets,
+                store: store,
+                ledger: ledger
+            )
+        )
     }
 
     /// The app was closed and opened again.
@@ -43,7 +66,9 @@ let localKey = "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCA
 
     func settle() async { await sync.now() }
 
-    func signIn(_ trader: Person) async { #expect(await sync.signIn(trader.email, password: "correct horse") == nil); await finish() }
+    func signIn(_ trader: Person) async {
+        #expect(await sync.signIn(trader.email, password: "correct horse") == nil); await finish()
+    }
     /// The first copy starts by itself after signing in.
     func finish() async {
         try? await Task.sleep(for: .milliseconds(50))
@@ -57,7 +82,12 @@ struct Person {
 
     static func make(_ username: String? = nil) async throws -> Person {
         let email = "\(UUID().uuidString.lowercased())@example.com"
-        let data = try await call("auth/v1/signup", ["email": email, "password": "correct horse", "data": username.map { ["username": $0] } ?? [:]] as [String: Any], nil)
+        let data = try await call(
+            "auth/v1/signup",
+            ["email": email, "password": "correct horse", "data": username.map { ["username": $0] } ?? [:]]
+                as [String: Any],
+            nil
+        )
         struct Made: Decodable { struct User: Decodable { var id: UUID }; var access_token: String; var user: User }
         let made = try JSONDecoder().decode(Made.self, from: data)
         return Person(email: email, id: made.user.id, access: made.access_token)
@@ -75,7 +105,9 @@ struct Person {
 
     /// What the website would read, signed in as this trader, or as a visitor.
     func rows(_ query: String, visitor: Bool = false) async throws -> [[String: Any]] {
-        try JSONSerialization.jsonObject(with: await Self.call("rest/v1/\(query)", nil, visitor ? nil : access, method: "GET")) as? [[String: Any]] ?? []
+        try JSONSerialization.jsonObject(
+            with: await Self.call("rest/v1/\(query)", nil, visitor ? nil : access, method: "GET")
+        ) as? [[String: Any]] ?? []
     }
 }
 
@@ -83,17 +115,36 @@ struct Person {
     let day = TradingDay()
 
     private func account(_ name: String = "Topstep 50K Combine", balance: Int = 50_200) -> PropAccount {
-        PropAccount(name: name, start: 50_000, maxLoss: 2_000, rule: .highestClose, lock: 50_000, balance: balance, highest: 51_500)
+        PropAccount(
+            name: name,
+            start: 50_000,
+            maxLoss: 2_000,
+            rule: .highestClose,
+            lock: 50_000,
+            balance: balance,
+            highest: 51_500
+        )
     }
 
     private func trade(_ result: Int, _ account: PropAccount? = nil, at: Date = .now) -> Trade {
-        Trade(at: at, result: result, side: .short, market: "MNQ", account: account?.id, inPlan: false, tag: .gettingBack, note: "too early")
+        Trade(
+            at: at,
+            result: result,
+            side: .short,
+            market: "MNQ",
+            account: account?.id,
+            inPlan: false,
+            tag: .gettingBack,
+            note: "too early"
+        )
     }
 
     private func checkIn(_ loss: Int = 300, at: Date = .now) -> CheckIn {
         var c = CheckIn(day: day)
-        c.sleep = .sevenPlus; c.mood = .calm; c.push = .nothing; c.argument = .no; c.body = .high; c.keptGoingAfterBody = true
-        c.account = Account(name: "Topstep 50K Combine", room: 700); c.stop = .init(loss: loss, trades: 3); c.setup = .openingRange; c.promise = .walkAway
+        c.sleep = .sevenPlus; c.mood = .calm; c.push = .nothing; c.argument = .no; c.body = .high;
+        c.keptGoingAfterBody = true
+        c.account = Account(name: "Topstep 50K Combine", room: 700); c.stop = .init(loss: loss, trades: 3);
+        c.setup = .openingRange; c.promise = .walkAway
         c.signedAt = at
         return c
     }
@@ -111,7 +162,8 @@ struct Person {
 
     /// The same words either way, whatever order the lists are in.
     private func same(_ a: Phone, _ b: Phone, checkIns: Bool = false) -> Bool {
-        SyncedItems(checkIns: checkIns ? a.store.signed : nil, book: a.ledger.book) == SyncedItems(checkIns: checkIns ? b.store.signed : nil, book: b.ledger.book)
+        SyncedItems(checkIns: checkIns ? a.store.signed : nil, book: a.ledger.book)
+            == SyncedItems(checkIns: checkIns ? b.store.signed : nil, book: b.ledger.book)
     }
 
     @Test func aNewPhoneGetsTheWholeJournalBack() async throws {
@@ -139,8 +191,13 @@ struct Person {
         let rows = try await trader.rows("entries?select=*&user_id=eq.\(trader.id)")
         #expect(rows.count == 1)
         let row = rows[0]
-        #expect(row["symbol"] as? String == "MNQ" && row["direction"] as? String == "short" && row["pnl"] as? Int == -100)
-        #expect(row["tags"] as? [String] == ["unplanned", "revenge"] && row["trade_context"] as? String == "combine" && row["reflection"] as? String == "too early")
+        #expect(
+            row["symbol"] as? String == "MNQ" && row["direction"] as? String == "short" && row["pnl"] as? Int == -100
+        )
+        #expect(
+            row["tags"] as? [String] == ["unplanned", "revenge"] && row["trade_context"] as? String == "combine"
+                && row["reflection"] as? String == "too early"
+        )
         #expect(row["is_public"] as? Bool == false)
         #expect(try await trader.rows("entries?select=id&id=eq.\(row["id"]!)", visitor: true).isEmpty)
         // Removed on the phone, gone from the website.
@@ -148,21 +205,39 @@ struct Person {
         #expect(try await trader.rows("entries?select=id&user_id=eq.\(trader.id)").isEmpty)
         // Shared on the website, kept there.
         phone.ledger.add(trade(50, a), promise: nil); await phone.settle()
-        _ = try await Person.call("rest/v1/entries?user_id=eq.\(trader.id)", ["is_public": true, "reflection": "mine"], trader.access, method: "PATCH")
+        _ = try await Person.call(
+            "rest/v1/entries?user_id=eq.\(trader.id)",
+            ["is_public": true, "reflection": "mine"],
+            trader.access,
+            method: "PATCH"
+        )
         phone.ledger.remove(phone.ledger.book.trades[0]); await phone.settle()
-        #expect(try await trader.rows("entries?select=reflection&user_id=eq.\(trader.id)", visitor: true).first?["reflection"] as? String == "mine")
+        #expect(
+            try await trader.rows("entries?select=reflection&user_id=eq.\(trader.id)", visitor: true).first?[
+                "reflection"
+            ] as? String == "mine"
+        )
     }
 
     @Test func nobodyElseCanReadOrWriteIt() async throws {
         let trader = try await Person.make(), other = try await Person.make(), phone = Phone()
-        _ = full(phone); await phone.signIn(trader); #expect(await phone.sync.send(checkIns: true)); await phone.finish()
+        _ = full(phone); await phone.signIn(trader); #expect(await phone.sync.send(checkIns: true));
+        await phone.finish()
         #expect(try await trader.rows("journal_items?select=key").count > 5)
         #expect(try await trader.rows("journal_items?kind=eq.checkin").count == 1)
         #expect(try await other.rows("journal_items?select=key").isEmpty)
         #expect(try await trader.rows("journal_items?select=key", visitor: true).isEmpty)
-        let forged = try await Person.call("rest/v1/journal_items", ["user_id": trader.id.uuidString, "kind": "week", "key": "x", "rev": 1, "body": [:]], other.access)
+        let forged = try await Person.call(
+            "rest/v1/journal_items",
+            ["user_id": trader.id.uuidString, "kind": "week", "key": "x", "rev": 1, "body": [:]],
+            other.access
+        )
         #expect(String(decoding: forged, as: UTF8.self).contains("42501"))
-        let visitor = try await Person.call("rest/v1/rpc/sync_journal", ["since": 0, "changes": [], "kinds": ["trade"]], nil)
+        let visitor = try await Person.call(
+            "rest/v1/rpc/sync_journal",
+            ["since": 0, "changes": [], "kinds": ["trade"]],
+            nil
+        )
         #expect(String(decoding: visitor, as: UTF8.self).contains("42501"))
     }
 
@@ -170,11 +245,25 @@ struct Person {
     @Test func someoneElsesSharedTradeIsSafe() async throws {
         let trader = try await Person.make(), other = try await Person.make()
         let id = UUID().uuidString.lowercased()
-        _ = try await Person.call("rest/v1/entries", ["id": id, "user_id": trader.id.uuidString, "symbol": "NQ", "pnl": 10, "is_public": true], trader.access)
+        _ = try await Person.call(
+            "rest/v1/entries",
+            ["id": id, "user_id": trader.id.uuidString, "symbol": "NQ", "pnl": 10, "is_public": true],
+            trader.access
+        )
         for body in [["market": "ES", "side": "long", "result": -1, "at": 0, "inPlan": true] as Any, NSNull()] {
-            _ = try await Person.call("rest/v1/rpc/sync_journal", ["since": 0, "changes": [["kind": "trade", "key": id, "base": NSNull(), "body": body]], "kinds": ["trade"]], other.access)
+            _ = try await Person.call(
+                "rest/v1/rpc/sync_journal",
+                [
+                    "since": 0, "changes": [["kind": "trade", "key": id, "base": NSNull(), "body": body]],
+                    "kinds": ["trade"],
+                ],
+                other.access
+            )
         }
-        #expect(try await trader.rows("entries?select=symbol,pnl&user_id=eq.\(trader.id)").first?["symbol"] as? String == "NQ")
+        #expect(
+            try await trader.rows("entries?select=symbol,pnl&user_id=eq.\(trader.id)").first?["symbol"] as? String
+                == "NQ"
+        )
     }
 
     @Test func workWithoutAConnectionIsSentLater() async throws {
@@ -186,7 +275,10 @@ struct Person {
         phone.reopen(); phone.wire.down = false; await phone.settle()
         #expect(phone.sync.trouble == nil)
         await other.signIn(trader)
-        #expect(other.ledger.trades(on: day).count == 2 && other.ledger.lossesInARow(on: day) == 2 && other.ledger.book.hold != nil)
+        #expect(
+            other.ledger.trades(on: day).count == 2 && other.ledger.lossesInARow(on: day) == 2
+                && other.ledger.book.hold != nil
+        )
     }
 
     /// The answer never arrived, so the phone sends the same thing twice.
@@ -195,7 +287,7 @@ struct Person {
         let a = full(phone); await phone.signIn(trader)
         phone.ledger.add(trade(-50, a), promise: nil)
         let wire = phone.wire
-        wire.after = { }
+        wire.after = {}
         let before = phone.sync.known
         await phone.settle()
         // Put the phone back to what it knew before the answer.
@@ -213,7 +305,10 @@ struct Person {
         two.ledger.add(trade(200, a, at: .now.addingTimeInterval(1)), promise: nil)
         await one.settle(); await two.settle(); await one.settle()
         #expect(same(one, two))
-        #expect(one.ledger.book.trades.map(\.result) == [-100, 200, -100] && two.ledger.book.trades.map(\.result) == [-100, 200, -100])
+        #expect(
+            one.ledger.book.trades.map(\.result) == [-100, 200, -100]
+                && two.ledger.book.trades.map(\.result) == [-100, 200, -100]
+        )
         #expect(one.ledger.book.accounts[0].room(on: day) == 500)
     }
 
@@ -284,7 +379,10 @@ struct Person {
         phone.reopen()
         #expect(phone.ledger.book.trades.isEmpty && phone.store.signed.isEmpty)
         await phone.settle()
-        #expect(phone.ledger.book.trades.count == 1 && phone.ledger.book.accounts.count == 1 && phone.store.signed.count == 1)
+        #expect(
+            phone.ledger.book.trades.count == 1 && phone.ledger.book.accounts.count == 1
+                && phone.store.signed.count == 1
+        )
         #expect(try await trader.rows("entries?select=id&user_id=eq.\(trader.id)").count == 1)
     }
 
@@ -375,7 +473,10 @@ struct Person {
         let trader = try await Person.make(), one = Phone(), two = Phone()
         _ = full(one); _ = full(two)
         await one.signIn(trader); await two.signIn(trader); await one.settle()
-        #expect(Set(one.ledger.book.accounts.map(\.name)) == ["Topstep 50K Combine", "Topstep 50K Combine #2"] && same(one, two))
+        #expect(
+            Set(one.ledger.book.accounts.map(\.name)) == ["Topstep 50K Combine", "Topstep 50K Combine #2"]
+                && same(one, two)
+        )
         #expect(two.store.signed[0].account?.name == "Topstep 50K Combine #2")
     }
 
@@ -385,7 +486,9 @@ struct Person {
         let a = account()
         one.ledger.change { book in
             book.accounts = [a]
-            book.trades = (0..<2300).map { trade($0 % 7 - 3, a, at: Date(timeIntervalSince1970: 1_790_000_000 + Double($0) * 300)) }
+            book.trades = (0..<2300).map {
+                trade($0 % 7 - 3, a, at: Date(timeIntervalSince1970: 1_790_000_000 + Double($0) * 300))
+            }
         }
         await one.signIn(trader); await two.signIn(trader)
         #expect(one.sync.trouble == nil && two.ledger.book.trades.count == 2300 && same(one, two))
@@ -397,7 +500,21 @@ struct Person {
         let trader = try await Person.make(), phone = Phone()
         await phone.signIn(trader)
         let id = UUID().uuidString.lowercased()
-        _ = try await Person.call("rest/v1/rpc/sync_journal", ["since": 0, "changes": [["kind": "trade", "key": id, "base": NSNull(), "body": ["market": "NQ", "side": "long", "tag": "aNewReason", "result": 1, "at": 0, "inPlan": true]]], "kinds": ["trade"]], trader.access)
+        _ = try await Person.call(
+            "rest/v1/rpc/sync_journal",
+            [
+                "since": 0,
+                "changes": [
+                    [
+                        "kind": "trade", "key": id, "base": NSNull(),
+                        "body": [
+                            "market": "NQ", "side": "long", "tag": "aNewReason", "result": 1, "at": 0, "inPlan": true,
+                        ],
+                    ]
+                ], "kinds": ["trade"],
+            ],
+            trader.access
+        )
         #expect(phone.ledger.book.trades.isEmpty)
         await phone.settle(); await phone.settle()
         #expect(phone.sync.trouble == nil && phone.ledger.book.trades.isEmpty)
@@ -414,15 +531,23 @@ struct Person {
         #expect(await phone.sync.isTaken(username) == nil)
         let email = "\(username)@example.com"
         #expect(await phone.sync.signUp(username: username, email: email, password: "short") == .failed(.easyPassword))
-        #expect(await phone.sync.signUp(username: username, email: "not an email", password: "correct horse") == .failed(.badEmail))
+        #expect(
+            await phone.sync.signUp(username: username, email: "not an email", password: "correct horse")
+                == .failed(.badEmail)
+        )
         #expect(await phone.sync.signUp(username: username, email: email, password: "correct horse") == .signedIn)
         await phone.finish()
         #expect(phone.sync.isOn && phone.sync.known?.email == email)
         #expect(await phone.sync.isTaken(username) == .taken)
-        #expect(await Phone().sync.signUp(username: name(), email: email, password: "correct horse") == .failed(.emailTaken))
+        #expect(
+            await Phone().sync.signUp(username: name(), email: email, password: "correct horse") == .failed(.emailTaken)
+        )
         // A phone that holds someone's journal doesn't make a second account.
         await phone.sync.signOut()
-        #expect(await phone.sync.signUp(username: name(), email: "x\(email)", password: "correct horse") == .failed(.someoneElse(email)))
+        #expect(
+            await phone.sync.signUp(username: name(), email: "x\(email)", password: "correct horse")
+                == .failed(.someoneElse(email))
+        )
         #expect(Sync.username(" Big Loss_é-99 and more ") == "bigloss_99andmo")
     }
 
@@ -440,9 +565,19 @@ struct Person {
         struct Found: Decodable { struct One: Decodable { var ID: String }; var messages: [One] }
         struct Message: Decodable { var HTML: String }
         for _ in 0..<50 {
-            let found = try JSONDecoder().decode(Found.self, from: try await URLSession.shared.data(from: URL(string: "http://localhost:54324/api/v1/search?query=to:%22\(email)%22")!).0)
+            let found = try JSONDecoder().decode(
+                Found.self,
+                from: try await URLSession.shared.data(
+                    from: URL(string: "http://localhost:54324/api/v1/search?query=to:%22\(email)%22")!
+                ).0
+            )
             if let one = found.messages.first {
-                let html = try JSONDecoder().decode(Message.self, from: try await URLSession.shared.data(from: URL(string: "http://localhost:54324/api/v1/message/\(one.ID)")!).0).HTML
+                let html = try JSONDecoder().decode(
+                    Message.self,
+                    from: try await URLSession.shared.data(
+                        from: URL(string: "http://localhost:54324/api/v1/message/\(one.ID)")!
+                    ).0
+                ).HTML
                 let link = try #require(html.firstMatch(of: #/href="([^"]+)"/#)).1
                 return URL(string: link.replacingOccurrences(of: "&amp;", with: "&"))!
             }
@@ -452,12 +587,20 @@ struct Person {
     }
 
     final class Stay: NSObject, URLSessionTaskDelegate, Sendable {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest,
+            completionHandler: @escaping @Sendable (URLRequest?) -> Void
+        ) { completionHandler(nil) }
     }
 
     /// Opens a link from an email and says where on the website it leads.
     private func open(_ link: URL) async throws -> String {
-        let (_, response) = try await URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil).data(from: link)
+        let (_, response) = try await URLSession(configuration: .ephemeral, delegate: Stay(), delegateQueue: nil).data(
+            from: link
+        )
         return try #require((response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Location"))
     }
 
@@ -481,7 +624,9 @@ struct Person {
         #expect(no == .said("Wrong username or password. You can also sign in with your email."))
         #expect(await phone.sync.signIn(username.uppercased(), password: "correct horse") == nil)
         await phone.finish()
-        #expect(phone.sync.known?.email == trader.email && phone.sync.known?.user == trader.id && phone.sync.trouble == nil)
+        #expect(
+            phone.sync.known?.email == trader.email && phone.sync.known?.user == trader.id && phone.sync.trouble == nil
+        )
         #expect(phone.wire.kept!.until > .now.addingTimeInterval(3000))
     }
 
@@ -490,12 +635,15 @@ struct Person {
         func upload(_ path: String, _ person: Person) async throws {
             var request = URLRequest(url: URL(string: "http://localhost:54321/storage/v1/object/\(path)")!)
             request.httpMethod = "POST"; request.httpBody = Data([1, 2, 3])
-            request.setValue("image/png", forHTTPHeaderField: "Content-Type"); request.setValue("Bearer \(person.access)", forHTTPHeaderField: "Authorization")
+            request.setValue("image/png", forHTTPHeaderField: "Content-Type");
+            request.setValue("Bearer \(person.access)", forHTTPHeaderField: "Authorization")
             let (_, response) = try await URLSession.shared.data(for: request)
             #expect((response as? HTTPURLResponse)?.statusCode == 200)
         }
         func exists(_ path: String) async throws -> Bool {
-            try await (URLSession.shared.data(from: URL(string: "http://localhost:54321/storage/v1/object/public/\(path)")!).1 as? HTTPURLResponse)?.statusCode == 200
+            try await
+                (URLSession.shared.data(from: URL(string: "http://localhost:54321/storage/v1/object/public/\(path)")!).1
+                as? HTTPURLResponse)?.statusCode == 200
         }
         let id = trader.id.uuidString.lowercased(), theirs = "charts/\(other.id.uuidString.lowercased())/c.png"
         let files = ["avatars/\(id)/a.png", "charts/\(id)/b.png", "charts/posts/\(id)/c.png"]
@@ -513,7 +661,12 @@ struct Person {
         #expect(try await other.rows("profiles?select=id&id=eq.\(other.id)").count == 1)
         #expect(await phone.sync.signIn(trader.email, password: "correct horse") == .wrong)
         // A visitor can't delete anyone.
-        #expect(String(decoding: try await Person.call("functions/v1/delete-account", ["user": other.id.uuidString], nil), as: UTF8.self).contains("Sign in first"))
+        #expect(
+            String(
+                decoding: try await Person.call("functions/v1/delete-account", ["user": other.id.uuidString], nil),
+                as: UTF8.self
+            ).contains("Sign in first")
+        )
         // What stayed on the phone can go into a new account.
         #expect(await phone.sync.signUp(username: name(), email: trader.email, password: "correct horse") == .signedIn)
         await phone.finish()
@@ -524,8 +677,13 @@ struct Person {
     @Test func aJournalCanBeFull() async throws {
         let trader = try await Person.make(), other = try await Person.make(), id = trader.id.uuidString
         func add(_ count: Int, _ text: String, _ prefix: String) async throws -> String {
-            let rows = (0..<count).map { ["user_id": id, "kind": "week", "key": "\(prefix)\($0)", "body": ["text": text]] as [String: Any] }
-            return String(decoding: try await Person.call("rest/v1/journal_items?select=key", rows, trader.access).prefix(200), as: UTF8.self)
+            let rows = (0..<count).map {
+                ["user_id": id, "kind": "week", "key": "\(prefix)\($0)", "body": ["text": text]] as [String: Any]
+            }
+            return String(
+                decoding: try await Person.call("rest/v1/journal_items?select=key", rows, trader.access).prefix(200),
+                as: UTF8.self
+            )
         }
         func full(_ reply: String) -> Bool { reply.contains("This journal is full") }
         let big = String(repeating: "x", count: 30_000)
@@ -542,11 +700,17 @@ struct Person {
         #expect(try await full(add(50_000, "", "b")))
         // The count is nobody's to see or change, and the next trader doesn't notice.
         #expect(try await trader.rows("journal_use?select=items").isEmpty)
-        _ = try await Person.call("rest/v1/journal_use?user_id=eq.\(id)", ["bytes": 0, "items": 0], trader.access, method: "PATCH")
+        _ = try await Person.call(
+            "rest/v1/journal_use?user_id=eq.\(id)",
+            ["bytes": 0, "items": 0],
+            trader.access,
+            method: "PATCH"
+        )
         #expect(try await full(add(50_000, "", "b")))
         let phone = Phone(); _ = self.full(phone); await phone.signIn(other)
         #expect(phone.sync.trouble == nil)
-        // The phone with the full journal keeps what it has, says it didn't work, and a full account can still be deleted.
+        // The phone with the full journal keeps what it has, says it didn't work, and a full account can still be
+        // deleted.
         let mine = Phone(); _ = self.full(mine); await mine.signIn(trader)
         #expect(mine.ledger.book.trades.count == 1)
         #expect(await mine.sync.deleteAccount())
@@ -557,9 +721,21 @@ struct Person {
 
     @Test func websiteTradesComeDownAndDoNotCount() async throws {
         let trader = try await Person.make(), phone = Phone(), id = trader.id.uuidString
-        let rows: [[String: Any]] = (0..<1203).map { ["user_id": id, "symbol": "NQ", "pnl": -250.5, "reflection": "r\($0)", "created_at": "2026-12-\(10 + $0 % 20)T15:00:00.123Z"] }
+        let rows: [[String: Any]] = (0..<1203).map {
+            [
+                "user_id": id, "symbol": "NQ", "pnl": -250.5, "reflection": "r\($0)",
+                "created_at": "2026-12-\(10 + $0 % 20)T15:00:00.123Z",
+            ]
+        }
         _ = try await Person.call("rest/v1/entries", rows, trader.access)
-        _ = try await Person.call("rest/v1/entries", [["user_id": id, "symbol": "ES", "trade_context": "backtest"], ["user_id": id, "symbol": "ES", "trade_context": "personal_sim"]], trader.access)
+        _ = try await Person.call(
+            "rest/v1/entries",
+            [
+                ["user_id": id, "symbol": "ES", "trade_context": "backtest"],
+                ["user_id": id, "symbol": "ES", "trade_context": "personal_sim"],
+            ],
+            trader.access
+        )
         _ = full(phone); await phone.signIn(trader)
         let web = phone.sync.website.trades(besides: phone.ledger.book.trades)
         #expect(phone.sync.trouble == nil && web.count == 1204 && web.filter { $0.result == nil }.count == 1)
@@ -570,7 +746,12 @@ struct Person {
         phone.reopen(); #expect(phone.sync.website.trades(besides: phone.ledger.book.trades).count == 1204)
         // A trade taken off the phone but shared on the website is the website's now.
         let mine = phone.ledger.book.trades[0]
-        _ = try await Person.call("rest/v1/entries?id=eq.\(mine.id)", ["is_public": true], trader.access, method: "PATCH")
+        _ = try await Person.call(
+            "rest/v1/entries?id=eq.\(mine.id)",
+            ["is_public": true],
+            trader.access,
+            method: "PATCH"
+        )
         phone.ledger.remove(mine); await phone.sync.now(everything: true)
         #expect(phone.sync.website.trades(besides: phone.ledger.book.trades).contains { $0.id == mine.id })
         #expect(await phone.sync.erase())
@@ -579,17 +760,44 @@ struct Person {
 
     @Test func vaultAccountsAndRulesComeDown() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone(), id = trader.id.uuidString
-        _ = try await Person.call("rest/v1/prop_accounts", [
-            ["user_id": id, "firm_name": "Apex", "account_type": "50K", "account_size": 50_000, "profit_target": 3_000, "max_drawdown": 5_000, "daily_drawdown": 1_000, "current_balance": 50_700, "status": "active"],
-            ["user_id": id, "firm_name": "topstep 50K", "account_type": "Combine", "account_size": 50_000, "profit_target": 3_000, "max_drawdown": 2_000, "daily_drawdown": 2_500, "current_balance": 1, "status": "active"],
-            ["user_id": id, "firm_name": "Old", "account_type": "", "account_size": 50_000, "profit_target": 1, "max_drawdown": 1, "daily_drawdown": 1, "current_balance": 1, "status": "failed"]], trader.access)
-        _ = try await Person.call("rest/v1/pinned_rules", [["user_id": id, "body": "Second", "context": "log_trade", "is_pinned": true], ["user_id": id, "body": "First", "context": "global", "is_pinned": true], ["user_id": id, "body": "No", "context": "global", "is_pinned": false]], trader.access)
+        _ = try await Person.call(
+            "rest/v1/prop_accounts",
+            [
+                [
+                    "user_id": id, "firm_name": "Apex", "account_type": "50K", "account_size": 50_000,
+                    "profit_target": 3_000, "max_drawdown": 5_000, "daily_drawdown": 1_000, "current_balance": 50_700,
+                    "status": "active",
+                ],
+                [
+                    "user_id": id, "firm_name": "topstep 50K", "account_type": "Combine", "account_size": 50_000,
+                    "profit_target": 3_000, "max_drawdown": 2_000, "daily_drawdown": 2_500, "current_balance": 1,
+                    "status": "active",
+                ],
+                [
+                    "user_id": id, "firm_name": "Old", "account_type": "", "account_size": 50_000, "profit_target": 1,
+                    "max_drawdown": 1, "daily_drawdown": 1, "current_balance": 1, "status": "failed",
+                ],
+            ],
+            trader.access
+        )
+        _ = try await Person.call(
+            "rest/v1/pinned_rules",
+            [
+                ["user_id": id, "body": "Second", "context": "log_trade", "is_pinned": true],
+                ["user_id": id, "body": "First", "context": "global", "is_pinned": true],
+                ["user_id": id, "body": "No", "context": "global", "is_pinned": false],
+            ],
+            trader.access
+        )
         _ = full(one); await one.signIn(trader)
         #expect(one.sync.trouble == nil && one.sync.website.rules.map(\.body) == ["First", "Second"])
         #expect(one.ledger.book.accounts.map(\.name) == ["Topstep 50K Combine", "Apex 50K"])
         let apex = one.ledger.book.accounts[1]
         // 10% was the website's own guess, so the phone asks instead of trusting it.
-        #expect(apex.rule == .unknown && apex.room(on: day) == nil && apex.maxLoss == 0 && apex.target == 3_000 && apex.dailyLoss == 1_000 && apex.balance == 50_700)
+        #expect(
+            apex.rule == .unknown && apex.room(on: day) == nil && apex.maxLoss == 0 && apex.target == 3_000
+                && apex.dailyLoss == 1_000 && apex.balance == 50_700
+        )
         // Told its rules on one phone, and the other phone hears about that instead of the Vault's version.
         one.ledger.update(apex.id) { $0.setRule(.highestBalance, maxLoss: 2_000, lock: nil, highest: 51_000) }
         await one.settle(); await two.signIn(trader)
@@ -603,7 +811,10 @@ struct Person {
 
     final class Rider: Companion {
         var synced = 0, erased = 0, forgotten: [Bool] = [], failure: Error?, saw = ""
-        func sync(_ trader: Trader) async throws { synced += 1; if let failure { throw failure }; saw = String(decoding: try await trader.ask("rest/v1/profiles?select=id&id=eq.\(trader.id)"), as: UTF8.self) }
+        func sync(_ trader: Trader) async throws {
+            synced += 1; if let failure { throw failure };
+            saw = String(decoding: try await trader.ask("rest/v1/profiles?select=id&id=eq.\(trader.id)"), as: UTF8.self)
+        }
         func erase(_ trader: Trader) async throws { if let failure { throw failure }; erased += 1 }
         func forget(phoneToo: Bool) { forgotten.append(phoneToo) }
     }

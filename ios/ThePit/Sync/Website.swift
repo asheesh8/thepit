@@ -52,7 +52,10 @@ final class Website {
 
     // MARK: Fetching
 
-    private struct TradeRow: Decodable { var id: UUID; var symbol: String; var direction: String; var pnl: Double?; var reflection: String; var created_at: String }
+    private struct TradeRow: Decodable {
+        var id: UUID; var symbol: String; var direction: String; var pnl: Double?; var reflection: String;
+        var created_at: String
+    }
     private struct VaultRow: Decodable {
         var id: UUID; var firm_name: String; var account_type: String; var account_size: Double
         var profit_target: Double; var max_drawdown: Double; var daily_drawdown: Double; var current_balance: Double
@@ -63,19 +66,40 @@ final class Website {
     func fetch(_ trader: Trader, into ledger: Ledger, known: Set<String>, now: Bool) async throws {
         if !now, let fetched, Date.now.timeIntervalSince(fetched) < 300 { return }
         let mine = "user_id=eq.\(trader.id.uuidString.lowercased())"
-        let trades: [TradeRow] = try await all("entries?select=id,symbol,direction,pnl,reflection,created_at&\(mine)&trade_context=neq.backtest&order=created_at.desc,id", trader)
-        let rules: [Rule] = try await all("pinned_rules?select=id,body&\(mine)&is_pinned=is.true&order=context,sort_order,created_at,id", trader)
-        let vault: [VaultRow] = try await all("prop_accounts?select=id,firm_name,account_type,account_size,profit_target,max_drawdown,daily_drawdown,current_balance&\(mine)&status=in.(active,payout_pending)&order=created_at,id", trader)
+        let trades: [TradeRow] = try await all(
+            "entries?select=id,symbol,direction,pnl,reflection,created_at&\(mine)&trade_context=neq.backtest&order=created_at.desc,id",
+            trader
+        )
+        let rules: [Rule] = try await all(
+            "pinned_rules?select=id,body&\(mine)&is_pinned=is.true&order=context,sort_order,created_at,id",
+            trader
+        )
+        let vault: [VaultRow] = try await all(
+            "prop_accounts?select=id,firm_name,account_type,account_size,profit_target,max_drawdown,daily_drawdown,current_balance&\(mine)&status=in.(active,payout_pending)&order=created_at,id",
+            trader
+        )
 
         var next = kept
         next.trades = trades.compactMap { row in
-            Self.date(row.created_at).map { Entry(id: row.id, symbol: row.symbol, direction: row.direction, pnl: row.pnl, reflection: row.reflection, at: $0) }
+            Self.date(row.created_at).map {
+                Entry(
+                    id: row.id,
+                    symbol: row.symbol,
+                    direction: row.direction,
+                    pnl: row.pnl,
+                    reflection: row.reflection,
+                    at: $0
+                )
+            }
         }
         next.rules = rules
-        for row in vault where next.seen.insert(row.id).inserted && !known.contains(row.id.key) && ledger.account(row.id) == nil {
+        for row in vault
+        where next.seen.insert(row.id).inserted && !known.contains(row.id.key) && ledger.account(row.id) == nil {
             let account = Self.account(row)
             // The same name is almost surely the same account, set up on the phone already.
-            guard !account.name.isEmpty, !ledger.book.accounts.contains(where: { $0.name.lowercased() == account.name.lowercased() }) else { continue }
+            guard !account.name.isEmpty,
+                !ledger.book.accounts.contains(where: { $0.name.lowercased() == account.name.lowercased() })
+            else { continue }
             ledger.add(account)
         }
         if ledger.saveFailed { throw Server.Failure.broken(0) }
@@ -89,11 +113,22 @@ final class Website {
     /// It fills in 10%, 10% and 5% by itself, so those numbers say nothing about the firm.
     private static func account(_ row: VaultRow) -> PropAccount {
         let size = row.account_size
-        func chosen(_ value: Double, unless share: Double) -> Int? { value <= 0 || abs(value - size * share) < 1 || value > 9_999_999 ? nil : Int(value.rounded()) }
+        func chosen(_ value: Double, unless share: Double) -> Int? {
+            value <= 0 || abs(value - size * share) < 1 || value > 9_999_999 ? nil : Int(value.rounded())
+        }
         func whole(_ value: Double) -> Int { Int(max(-9_999_999, min(9_999_999, value)).rounded()) }
-        let name = [row.firm_name, row.account_type].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
-        var account = PropAccount(name: String(name.prefix(30)), start: whole(size), maxLoss: chosen(row.max_drawdown, unless: 0.1) ?? 0, rule: .unknown,
-                                  target: chosen(row.profit_target, unless: 0.1), dailyLoss: chosen(row.daily_drawdown, unless: 0.05), balance: whole(row.current_balance))
+        let name = [row.firm_name, row.account_type].map { $0.trimmingCharacters(in: .whitespaces) }.filter {
+            !$0.isEmpty
+        }.joined(separator: " ")
+        var account = PropAccount(
+            name: String(name.prefix(30)),
+            start: whole(size),
+            maxLoss: chosen(row.max_drawdown, unless: 0.1) ?? 0,
+            rule: .unknown,
+            target: chosen(row.profit_target, unless: 0.1),
+            dailyLoss: chosen(row.daily_drawdown, unless: 0.05),
+            balance: whole(row.current_balance)
+        )
         account.id = row.id
         return account
     }

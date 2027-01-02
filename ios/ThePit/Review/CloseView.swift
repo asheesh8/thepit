@@ -17,7 +17,9 @@ struct CloseView: View {
         self.day = day
         self.count = count
         _path = State(initialValue: [goal != nil ? .goal : count > 0 ? .kept : .traded])
-        _closing = State(initialValue: Closing(day: day, traded: count > 0, goalNote: goal, note: written, count: count))
+        _closing = State(
+            initialValue: Closing(day: day, traded: count > 0, goalNote: goal, note: written, count: count)
+        )
     }
 
     private var step: Step { path.last! }
@@ -32,7 +34,9 @@ struct CloseView: View {
             ask(60) {
                 Tray(question: "How did last session’s note go?") {
                     ForEach(Closing.Goal.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 44, height: 74) { closing.goal = option; go(count > 0 ? .kept : .traded) }
+                        Answer(label: option.label, size: 44, height: 74) {
+                            closing.goal = option; go(count > 0 ? .kept : .traded)
+                        }
                     }
                 }
             }
@@ -40,15 +44,22 @@ struct CloseView: View {
             ask(66) {
                 Tray(question: "What happened to your setup?") {
                     ForEach(Closing.Waited.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 38, height: 70) { closing.waited = option; go(.note) }
+                        Answer(label: option.label, size: 38, height: 70) {
+                            closing.waited = option; go(.note)
+                        }
                     }
                 }
             }
         case .traded:
             ask(100) {
                 Tray(question: "Did you trade \(day == pit.day ? "today" : "on \(day.name)")?") {
-                    Answer(label: "didn’t trade", size: 46, height: 84) { closing.traded = false; closing.kept = nil; closing.logged = nil; closing.hit = nil; go(waitingFor == nil ? .note : .waited) }
-                    Answer(label: "traded, and didn’t log it", size: 33, height: 72) { closing.traded = true; closing.waited = nil; go(.kept) }
+                    Answer(label: "didn’t trade", size: 46, height: 84) {
+                        closing.traded = false; closing.kept = nil; closing.logged = nil; closing.hit = nil;
+                        go(waitingFor == nil ? .note : .waited)
+                    }
+                    Answer(label: "traded, and didn’t log it", size: 33, height: 72) {
+                        closing.traded = true; closing.waited = nil; go(.kept)
+                    }
                 }
             }
         case .kept:
@@ -68,7 +79,9 @@ struct CloseView: View {
             ask(66) {
                 Tray(question: "How hard did \(day == pit.day ? "today" : day.name) hit you?") {
                     ForEach(Closing.Hit.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 44, height: 70) { closing.hit = option; go(account == nil ? .note : .balance) }
+                        Answer(label: option.label, size: 44, height: 70) {
+                            closing.hit = option; go(account == nil ? .note : .balance)
+                        }
                     }
                 }
             }
@@ -77,19 +90,38 @@ struct CloseView: View {
             ask(50) {
                 Tray(question: "One line to yourself for next session. You’ll see it before you check in.") {
                     Line(label: "Next time", text: $closing.note) { go(.sign) }
-                    Main(label: closing.note.isEmpty ? "Nothing to add" : "That’s it", carries: false) { go(.sign) }.padding(.top, 12)
+                    Main(label: closing.note.isEmpty ? "Nothing to add" : "That’s it", carries: false) { go(.sign) }
+                        .padding(.top, 12)
                     if let goal = closing.goalNote, closing.note.isEmpty {
-                        Plain(label: "Same as last time") { closing.note = goal; go(.sign) }.frame(maxWidth: .infinity)
-                    } else { Color.clear.frame(height: 12) }
+                        Plain(label: "Same as last time") {
+                            closing.note = goal; go(.sign)
+                        }.frame(maxWidth: .infinity)
+                    } else {
+                        Color.clear.frame(height: 12)
+                    }
                 }
             }
         case .sign:
-            HoldPage(left: day.name, phrases: sentence, label: "Hold to close the day", back: back, cancel: cancel, done: save)
+            HoldPage(
+                left: day.name,
+                phrases: sentence,
+                label: "Hold to close the day",
+                back: back,
+                cancel: cancel,
+                done: save
+            )
         }
     }
 
     private func ask<T: View>(_ largest: CGFloat, @ViewBuilder _ tray: () -> T) -> some View {
-        Asking(left: day.name, back: path.count > 1 ? back : nil, cancel: cancel, phrases: sentence, largest: largest, answers: tray)
+        Asking(
+            left: day.name,
+            back: path.count > 1 ? back : nil,
+            cancel: cancel,
+            phrases: sentence,
+            largest: largest,
+            answers: tray
+        )
     }
 
     private func balanceStep(_ account: PropAccount) -> some View {
@@ -98,14 +130,20 @@ struct CloseView: View {
                 let typed = Int(digits)
                 Tray {
                     Keypad(digits: $digits, minus: account.start == 0)
-                    Main(label: typed.map { "It closed at \($0.balance)" } ?? "Where did it close?") { balance = typed; fixing = false; go(.note) }
-                        .disabled(typed == nil).padding(.vertical, 8)
+                    Main(label: typed.map { "It closed at \($0.balance)" } ?? "Where did it close?") {
+                        balance = typed; fixing = false; go(.note)
+                    }
+                    .disabled(typed == nil).padding(.vertical, 8)
                 }
             } else {
                 Tray(question: "Is this where \(account.name) closed?") {
                     Huge(text: account.balance.balance, largest: 110).padding(.top, 10).padding(.bottom, 20)
-                    Main(label: "Yes, \(account.balance.balance)") { balance = account.balance; go(.note) }
-                    Plain(label: "No, fix it") { digits = ""; fixing = true }
+                    Main(label: "Yes, \(account.balance.balance)") {
+                        balance = account.balance; go(.note)
+                    }
+                    Plain(label: "No, fix it") {
+                        digits = ""; fixing = true
+                    }
                 }
             }
         }
@@ -125,9 +163,15 @@ struct CloseView: View {
         guard let stop = limits, count > 0 else { return question }
         if stop.trades == 0 { return question + " You said you wouldn’t trade, and logged \(count.of("trade"))." }
         let trades = pit.ledger.trades(on: day), lost = -trades.low
-        if lost > stop.loss { return question + " You logged \(lost.dollars) lost against a \(stop.loss.dollars) stop." }
-        if Closing.broken(trades, stop: stop) == .pastLoss { return question + " You reached your \(stop.loss.dollars) stop, then traded again." }
-        if count > stop.trades { return question + " You logged \(count.of("trade")) against a limit of \(stop.trades)." }
+        if lost > stop.loss {
+            return question + " You logged \(lost.dollars) lost against a \(stop.loss.dollars) stop."
+        }
+        if Closing.broken(trades, stop: stop) == .pastLoss {
+            return question + " You reached your \(stop.loss.dollars) stop, then traded again."
+        }
+        if count > stop.trades {
+            return question + " You logged \(count.of("trade")) against a limit of \(stop.trades)."
+        }
         return question
     }
 
@@ -172,7 +216,9 @@ struct CloseView: View {
     private func cancel() { pit.page = .tabs }
 
     private func save() {
-        if closing.traded, let balance, let account { pit.ledger.update(account.id) { $0.type(balance: balance, closed: true) } }
+        if closing.traded, let balance, let account {
+            pit.ledger.update(account.id) { $0.type(balance: balance, closed: true) }
+        }
         closing.signedAt = Clock.now
         pit.ledger.close(closing)
         pit.page = .tabs

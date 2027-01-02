@@ -84,7 +84,8 @@ private extension String {
     var paragraphsWithoutMarks: [String] {
         let withoutEmphasis = replacing(#/[*`]+/#, with: "")
         let headingMarks = CharacterSet(charactersIn: "# \t")
-        return withoutEmphasis
+        return
+            withoutEmphasis
             .split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: headingMarks) }
             .filter { !$0.isEmpty }

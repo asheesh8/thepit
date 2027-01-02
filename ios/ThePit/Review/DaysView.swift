@@ -65,7 +65,8 @@ struct DaysView: View {
     /// The last day of the month before, when anything was written in it or earlier.
     private func monthBefore(_ month: JournalMonth) -> TradingDay? {
         let first = month.days[0]
-        let hasEarlier = pit.ledger.book.closings.contains { $0.day < first }
+        let hasEarlier =
+            pit.ledger.book.closings.contains { $0.day < first }
             || pit.store.signed.contains { $0.day < first }
         return hasEarlier ? first.previous : nil
     }

@@ -87,7 +87,8 @@ enum Releases {
     }()
 
     /// In time order. Of two at the same minute, the bigger comes first, which is the order of the table above.
-    static let all: [Release] = dates
+    static let all: [Release] =
+        dates
         .flatMap { kind, days in
             days.split(separator: " ").map { Release(kind: kind, at: date(String($0), at: kind.time)) }
         }
@@ -100,7 +101,11 @@ enum Releases {
     private static func date(_ monthAndDay: String, at time: (hour: Int, minute: Int)) -> Date {
         let parts = monthAndDay.split(separator: "/").compactMap { Int($0) }
         let components = DateComponents(
-            year: lastDay.year, month: parts[0], day: parts[1], hour: time.hour, minute: time.minute
+            year: lastDay.year,
+            month: parts[0],
+            day: parts[1],
+            hour: time.hour,
+            minute: time.minute
         )
         return newYork.date(from: components)!
     }

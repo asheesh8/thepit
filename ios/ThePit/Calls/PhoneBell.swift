@@ -56,7 +56,9 @@ import WebRTC
 
     func ring(_ call: Calls.Call) async -> Bool {
         known.insert(call.id)
-        do { try await provider.reportNewIncomingCall(with: call.id, update: update(call)); return true } catch { known.remove(call.id); return false }
+        do { try await provider.reportNewIncomingCall(with: call.id, update: update(call)); return true } catch {
+            known.remove(call.id); return false
+        }
     }
 
     func started(_ call: Calls.Call) {
@@ -66,7 +68,11 @@ import WebRTC
         controller.request(CXTransaction(action: start)) { [weak self] error in
             Task { @MainActor in
                 guard let self else { return }
-                if error == nil { self.provider.reportCall(with: call.id, updated: self.update(call)) } else { self.known.remove(call.id); self.takeAudio() }
+                if error == nil {
+                    self.provider.reportCall(with: call.id, updated: self.update(call))
+                } else {
+                    self.known.remove(call.id); self.takeAudio()
+                }
             }
         }
     }
@@ -105,9 +111,12 @@ import WebRTC
         answering.remove(id)
         guard known.remove(id) != nil else { return }
         switch why {
-        case .me: controller.request(CXTransaction(action: CXEndCallAction(call: id))) { [weak self] error in
-            if error != nil { Task { @MainActor in self?.provider.reportCall(with: id, endedAt: nil, reason: .remoteEnded) } }
-        }
+        case .me:
+            controller.request(CXTransaction(action: CXEndCallAction(call: id))) { [weak self] error in
+                if error != nil {
+                    Task { @MainActor in self?.provider.reportCall(with: id, endedAt: nil, reason: .remoteEnded) }
+                }
+            }
         case .them: provider.reportCall(with: id, endedAt: nil, reason: .remoteEnded)
         case .unanswered, .busy: provider.reportCall(with: id, endedAt: nil, reason: .unanswered)
         case .elsewhere: provider.reportCall(with: id, endedAt: nil, reason: .answeredElsewhere)
@@ -116,7 +125,11 @@ import WebRTC
 }
 
 extension PhoneBell: CXProviderDelegate {
-    nonisolated func providerDidReset(_ provider: CXProvider) { MainActor.assumeIsolated { known = []; calls?.hangUp() } }
+    nonisolated func providerDidReset(_ provider: CXProvider) {
+        MainActor.assumeIsolated {
+            known = []; calls?.hangUp()
+        }
+    }
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
         provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: nil)
@@ -150,28 +163,50 @@ extension PhoneBell: CXProviderDelegate {
     }
 
     nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        MainActor.assumeIsolated { audioIsOn = true; sound?.audio(true); tone() }
+        MainActor.assumeIsolated {
+            audioIsOn = true; sound?.audio(true); tone()
+        }
     }
 
     nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
-        MainActor.assumeIsolated { audioIsOn = false; sound?.audio(false) }
+        MainActor.assumeIsolated {
+            audioIsOn = false; sound?.audio(false)
+        }
     }
 }
 
 extension PhoneBell: PKPushRegistryDelegate {
-    nonisolated func pushRegistry(_ registry: PKPushRegistry, didUpdate credentials: PKPushCredentials, for type: PKPushType) {
-        MainActor.assumeIsolated { address = credentials.token; onAddress(credentials.token) }
+    nonisolated func pushRegistry(
+        _ registry: PKPushRegistry,
+        didUpdate credentials: PKPushCredentials,
+        for type: PKPushType
+    ) {
+        MainActor.assumeIsolated {
+            address = credentials.token; onAddress(credentials.token)
+        }
     }
 
     nonisolated func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
-        MainActor.assumeIsolated { address = nil; onAddress(nil) }
+        MainActor.assumeIsolated {
+            address = nil; onAddress(nil)
+        }
     }
 
-    /// The phone was asleep and someone is calling. Apple stops an app that doesn't ring here, so it rings first and checks after.
-    nonisolated func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload, for type: PKPushType, completion: @escaping () -> Void) {
+    /// The phone was asleep and someone is calling. Apple stops an app that doesn't ring here, so it rings first and
+    /// checks after.
+    nonisolated func pushRegistry(
+        _ registry: PKPushRegistry,
+        didReceiveIncomingPushWith payload: PKPushPayload,
+        for type: PKPushType,
+        completion: @escaping () -> Void
+    ) {
         let said = payload.dictionaryPayload
         MainActor.assumeIsolated {
-            let room = Room(id: (said["room"] as? String).flatMap(UUID.init) ?? UUID(), name: (said["name"] as? String).map { $0.hasPrefix("@") ? String($0.dropFirst()) : $0 } ?? "Someone", other: (said["from"] as? String)?.lowercased())
+            let room = Room(
+                id: (said["room"] as? String).flatMap(UUID.init) ?? UUID(),
+                name: (said["name"] as? String).map { $0.hasPrefix("@") ? String($0.dropFirst()) : $0 } ?? "Someone",
+                other: (said["from"] as? String)?.lowercased()
+            )
             // The live line may have rung this already.
             if let now = calls?.call, now.room.id == room.id, known.contains(now.id) {
                 provider.reportNewIncomingCall(with: now.id, update: update(now)) { _ in completion() }
@@ -237,8 +272,11 @@ extension Calls.Tools {
         #else
         let bell: any Bell = PhoneBell()
         #endif
-        return Calls.Tools(microphone: { await AVAudioApplication.requestRecordPermission() },
-                           camera: { await AVCaptureDevice.requestAccess(for: .video) },
-                           media: { Media(routes: $0) }, bell: bell)
+        return Calls.Tools(
+            microphone: { await AVAudioApplication.requestRecordPermission() },
+            camera: { await AVCaptureDevice.requestAccess(for: .video) },
+            media: { Media(routes: $0) },
+            bell: bell
+        )
     }
 }

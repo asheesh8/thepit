@@ -6,7 +6,10 @@ struct PlanView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Today") { pit.page = .tabs } trailing: {}
+            BackBar(to: "Today") {
+                pit.page = .tabs
+            } trailing: {
+            }
             PageTitle(text: "My plan for \(pit.day.name)")
         } content: {
             ScrollView {
@@ -30,6 +33,7 @@ struct PlanView: View {
                 .padding(.vertical, 12)
             }
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 }

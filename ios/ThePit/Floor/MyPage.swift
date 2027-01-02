@@ -29,7 +29,9 @@ struct MyPage: View {
                         Block { WhyAndBadgesRows() }
                     } else if let me = pit.floor.me {
                         Block {
-                            Button { pit.floor.open(.editMe) } label: {
+                            Button {
+                                pit.floor.open(.editMe)
+                            } label: {
                                 Face(name: me.name, photo: me.photo, about: followersLine, opens: true)
                             }
                             .buttonStyle(Pressed())
@@ -266,7 +268,8 @@ struct EditMyPage: View {
     private func sendPhoto() async {
         guard let picked else { return }
         isSendingPhoto = true
-        if let data = try? await picked.loadTransferable(type: Data.self), let small = UIImage(data: data)?.smaller(512) {
+        if let data = try? await picked.loadTransferable(type: Data.self), let small = UIImage(data: data)?.smaller(512)
+        {
             await pit.floor.save(photo: small)
         } else {
             pit.floor.problem = "That picture couldn’t be read. Try another one."
@@ -295,7 +298,9 @@ struct EditMyPage: View {
 
     private func marketChoice(_ market: String) -> some View {
         let isChosen = chosen.contains(market)
-        return Button { chosen.formSymmetricDifference([market]) } label: {
+        return Button {
+            chosen.formSymmetricDifference([market])
+        } label: {
             HStack {
                 Text(market)
                     .font(isChosen ? .pitBold(34) : .custom(PitFont.regular, fixedSize: 34)).tracking(-0.85)
@@ -357,9 +362,12 @@ struct EditMyPage: View {
 extension UIImage {
     /// A JPEG no wider or taller than this, without the place and time a camera adds.
     func smaller(_ side: CGFloat) -> Data? {
-        let share = min(1, side / max(size.width, size.height, 1)), new = CGSize(width: size.width * share, height: size.height * share)
+        let share = min(1, side / max(size.width, size.height, 1)),
+            new = CGSize(width: size.width * share, height: size.height * share)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        return UIGraphicsImageRenderer(size: new, format: format).jpegData(withCompressionQuality: 0.8) { _ in draw(in: CGRect(origin: .zero, size: new)) }
+        return UIGraphicsImageRenderer(size: new, format: format).jpegData(withCompressionQuality: 0.8) { _ in
+            draw(in: CGRect(origin: .zero, size: new))
+        }
     }
 }

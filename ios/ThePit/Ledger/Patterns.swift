@@ -27,15 +27,26 @@ struct Pattern: Equatable, Identifiable {
         func compare(_ id: String, _ when: String, _ otherwise: String, _ matches: (CheckIn) -> Bool) -> Pattern? {
             let yes = days.filter { matches($0.0) }, no = days.filter { !matches($0.0) }
             guard yes.count >= daysNeeded, no.count >= daysNeeded else { return nil }
-            return Pattern(id: id, when: when, broke: yes.filter { !$0.1.keptLimits }.count, days: yes.count,
-                           otherwise: otherwise, otherBroke: no.filter { !$0.1.keptLimits }.count, otherDays: no.count)
+            return Pattern(
+                id: id,
+                when: when,
+                broke: yes.filter { !$0.1.keptLimits }.count,
+                days: yes.count,
+                otherwise: otherwise,
+                otherBroke: no.filter { !$0.1.keptLimits }.count,
+                otherDays: no.count
+            )
         }
         return [
-            compare("sleep", "On under six hours of sleep,", "On six or more,") { $0.sleep == .under5 || $0.sleep == .fiveToSix },
+            compare("sleep", "On under six hours of sleep,", "On six or more,") {
+                $0.sleep == .under5 || $0.sleep == .fiveToSix
+            },
             compare("argument", "After an argument I hadn’t fixed,", "On other days,") { $0.argument == .notRight },
             compare("loss", "When I wanted to make back a loss,", "On other days,") { $0.push == .loss },
             compare("money", "When I needed the money,", "On other days,") { $0.push == .money },
-            compare("heat", "When I was angry or anxious,", "On other days,") { $0.mood == .angry || $0.mood == .anxious },
+            compare("heat", "When I was angry or anxious,", "On other days,") {
+                $0.mood == .angry || $0.mood == .anxious
+            },
             compare("body", "Drinking, smoking or sick,", "On other days,") { $0.body != nil && $0.body != .fine },
         ]
         .compactMap { $0 }
@@ -58,8 +69,16 @@ struct Pattern: Equatable, Identifiable {
     static func mistakes(_ trades: [Trade]) -> [Mistake] {
         Trade.Tag.allCases.compactMap { tag in
             let some = trades.filter { $0.tag == tag }, others = trades.filter { $0.tag != tag }
-            guard Set(some.map(\.day)).count >= daysNeeded, Set(others.map(\.day)).count >= daysNeeded else { return nil }
-            return Mistake(tag: tag, lost: some.filter(\.lost).count, all: some.count, otherLost: others.filter(\.lost).count, otherAll: others.count)
+            guard Set(some.map(\.day)).count >= daysNeeded, Set(others.map(\.day)).count >= daysNeeded else {
+                return nil
+            }
+            return Mistake(
+                tag: tag,
+                lost: some.filter(\.lost).count,
+                all: some.count,
+                otherLost: others.filter(\.lost).count,
+                otherAll: others.count
+            )
         }
     }
 
@@ -69,7 +88,7 @@ struct Pattern: Equatable, Identifiable {
         calendar.timeZone = TimeZone(identifier: "America/New_York")!
         func isLate(_ trade: Trade) -> Bool {
             let parts = calendar.dateComponents([.hour, .minute], from: trade.at)
-            return (10 * 60 + 30 ..< 17 * 60).contains(parts.hour! * 60 + parts.minute!)
+            return (10 * 60 + 30..<17 * 60).contains(parts.hour! * 60 + parts.minute!)
         }
         let late = trades.filter(isLate), early = trades.filter { !isLate($0) }
         guard late.count >= daysNeeded, early.count >= daysNeeded else { return nil }

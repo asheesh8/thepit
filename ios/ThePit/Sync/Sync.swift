@@ -49,7 +49,9 @@ final class Sync {
     }
     enum SignUp: Equatable { case signedIn, checkEmail, failed(SignInProblem) }
 
-    nonisolated static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
+    nonisolated static var build: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    }
     nonisolated static var home: URL { URL.applicationSupportDirectory.appending(path: "account.json") }
 
     private(set) var known: Known?
@@ -91,7 +93,9 @@ final class Sync {
         if session == nil, known != nil { trouble = .signedOut }
         // A book that couldn’t be read is not a book the trader emptied. Fetch it again, delete nothing.
         if ledger.hasNoReadableBook { known?.items = [:]; known?.rev = 0 }
-        if known?.checkIns == true, store.signed.isEmpty { known!.items = known!.items.filter { $0.key.kind != .checkin }; known!.rev = 0 }
+        if known?.checkIns == true, store.signed.isEmpty {
+            known!.items = known!.items.filter { $0.key.kind != .checkin }; known!.rev = 0
+        }
         if known?.build != Sync.build { known?.rev = 0; known?.build = Sync.build }
     }
 
@@ -106,16 +110,22 @@ final class Sync {
         busy = true
         defer { busy = false }
         do {
-            let new = try await name.contains("@") ? server.signIn(email: name, password: password) : server.signIn(username: name, password: password)
+            let new =
+                try await name.contains("@")
+                ? server.signIn(email: name, password: password) : server.signIn(username: name, password: password)
             return await begin(new)
         } catch { return Self.problem(error) }
     }
 
     /// The website's own rule: letters, numbers and _, 3 to 15 of them.
-    nonisolated static func username(_ typed: String) -> String { String(typed.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) || $0 == "_" }.prefix(15)) }
+    nonisolated static func username(_ typed: String) -> String {
+        String(typed.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) || $0 == "_" }.prefix(15))
+    }
 
     func isTaken(_ username: String) async -> SignInProblem? {
-        do { return try await server?.isTaken(username: username) == true ? .taken : nil } catch { return Self.problem(error) }
+        do { return try await server?.isTaken(username: username) == true ? .taken : nil } catch {
+            return Self.problem(error)
+        }
     }
 
     func signUp(username: String, email: String, password: String) async -> SignUp {
@@ -126,7 +136,9 @@ final class Sync {
         busy = true
         defer { busy = false }
         do {
-            guard let new = try await server.signUp(username: username, email: email, password: password) else { return .checkEmail }
+            guard let new = try await server.signUp(username: username, email: email, password: password) else {
+                return .checkEmail
+            }
             return await begin(new).map { .failed($0) } ?? .signedIn
         } catch { return .failed(Self.problem(error)) }
     }
@@ -183,7 +195,8 @@ final class Sync {
         trouble = known == nil ? nil : .signedOut
     }
 
-    /// Empties the account’s copy, then signs out. False when the server couldn’t be reached, and then nothing has changed.
+    /// Empties the account’s copy, then signs out. False when the server couldn’t be reached, and then nothing has
+    /// changed.
     func erase() async -> Bool {
         if session != nil {
             // Something on its way must not land after the account was emptied.
@@ -230,7 +243,9 @@ final class Sync {
         if !on {
             busy = true
             defer { busy = false }
-            do { try await asking { server, session in try await server.forget(.checkin, session) } } catch { return false }
+            do { try await asking { server, session in try await server.forget(.checkin, session) } } catch {
+                return false
+            }
             guard known != nil else { return false }
             next = known!
         }
@@ -267,7 +282,9 @@ final class Sync {
         do {
             var late: Error?
             for companion in companions {
-                do { try await companion.sync(trader) } catch Server.Failure.refused { throw Server.Failure.refused } catch { late = error }
+                do { try await companion.sync(trader) } catch Server.Failure.refused {
+                    throw Server.Failure.refused
+                } catch { late = error }
             }
             try await syncUntilSettled()
             // After the journal, so an account that is in both keeps what the phone knows about it.
@@ -276,8 +293,10 @@ final class Sync {
             if !changes().isEmpty { try await syncUntilSettled() }
             if let late { throw late }
             trouble = nil
-        } catch Server.Failure.refused { trouble = .signedOut
-        } catch Server.Failure.unreachable { trouble = .offline
+        } catch Server.Failure.refused {
+            trouble = .signedOut
+        } catch Server.Failure.unreachable {
+            trouble = .offline
         } catch is CancellationError {
         } catch { trouble = .broken }
     }
@@ -295,12 +314,18 @@ final class Sync {
     var trader: Trader {
         Trader(id: known?.user ?? UUID()) { [weak self] path, method, json, prefer in
             guard let self else { throw CancellationError() }
-            return try await self.asking { server, session in try await server.ask(path, method: method, body: json, prefer: prefer, session) }
+            return try await self.asking { server, session in
+                try await server.ask(path, method: method, body: json, prefer: prefer, session)
+            }
         }
     }
 
-    private var kinds: [SyncedItems.Kind] { SyncedItems.Kind.allCases.filter { $0 != .checkin || known?.checkIns == true } }
-    private var syncedItems: SyncedItems { SyncedItems(checkIns: known?.checkIns == true ? store.signed : nil, book: ledger.book) }
+    private var kinds: [SyncedItems.Kind] {
+        SyncedItems.Kind.allCases.filter { $0 != .checkin || known?.checkIns == true }
+    }
+    private var syncedItems: SyncedItems {
+        SyncedItems(checkIns: known?.checkIns == true ? store.signed : nil, book: ledger.book)
+    }
 
     private func changes() -> [Server.Change] {
         guard let known else { return [] }
@@ -310,13 +335,19 @@ final class Sync {
             .filter { here[$0] != known.items[$0]?.body && !($0.kind == .checkin && here[$0] == nil) }
             .map { Server.Change(key: $0, base: known.items[$0]?.rev, body: here[$0]) }
             // Accounts go first, because the website names a trade after its account.
-            .sorted { (SyncedItems.Kind.allCases.firstIndex(of: $0.key.kind)!, $0.key.key) < (SyncedItems.Kind.allCases.firstIndex(of: $1.key.kind)!, $1.key.key) }
+            .sorted {
+                (SyncedItems.Kind.allCases.firstIndex(of: $0.key.kind)!, $0.key.key) < (
+                    SyncedItems.Kind.allCases.firstIndex(of: $1.key.kind)!, $1.key.key
+                )
+            }
     }
 
     private func exchange(_ changes: [Server.Change]) async throws {
         guard let before = known else { return }
         let accountSession = accountSession, kinds = kinds
-        let reply = try await asking { server, session in try await server.sync(since: before.rev, changes: changes, kinds: kinds, session) }
+        let reply = try await asking { server, session in
+            try await server.sync(since: before.rev, changes: changes, kinds: kinds, session)
+        }
         guard accountSession == self.accountSession, var next = known else { throw CancellationError() }
 
         let sent = Dictionary(uniqueKeysWithValues: changes.map { ($0.key, $0.body) })
@@ -327,7 +358,8 @@ final class Sync {
             next.items[row.key] = .init(rev: row.rev, body: row.body)
             if row.unreadable || mine == row.body { continue }
             if let sent = sent[row.key], sent == row.body { continue }
-            let result = mine == agreed ? row.body : SyncedItems.settle(row.key.kind, here: mine, there: row.body, day: day)
+            let result =
+                mine == agreed ? row.body : SyncedItems.settle(row.key.kind, here: mine, there: row.body, day: day)
             if result != mine { taken[row.key] = .some(result) }
         }
         if !taken.isEmpty {
@@ -344,8 +376,11 @@ final class Sync {
 
     /// Accounts go by their names. One made here with the same name as one that is arriving becomes "#2".
     private func makeRoom(for taken: [SyncedItems.Key: String?]) {
-        for case (let key, let text?) in taken where key.kind == .account && !ledger.book.accounts.contains(where: { $0.id.key == key.key }) {
-            guard let new: PropAccount = SyncedItems.read(text), let old = ledger.account(named: new.name) else { continue }
+        for case (let key, let text?) in taken
+        where key.kind == .account && !ledger.book.accounts.contains(where: { $0.id.key == key.key }) {
+            guard let new: PropAccount = SyncedItems.read(text), let old = ledger.account(named: new.name) else {
+                continue
+            }
             let freeName = ledger.freeName(like: new.name)
             ledger.renameAccount(old.id, to: freeName)
             store.rename(account: old.name, to: freeName)
@@ -356,7 +391,9 @@ final class Sync {
     func asking<T>(_ ask: (Server, Server.Session) async throws -> T) async throws -> T {
         guard let server, var session else { throw Server.Failure.refused }
         if session.until < Date.now.addingTimeInterval(60) { session = try await renew() }
-        do { return try await ask(server, session) } catch Server.Failure.refused { return try await ask(server, renew()) }
+        do { return try await ask(server, session) } catch Server.Failure.refused {
+            return try await ask(server, renew())
+        }
     }
 
     /// A sign-in can be renewed only once, so two askers share one renewal.

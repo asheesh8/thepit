@@ -1,7 +1,8 @@
 import ReplayKit
 import SwiftUI
 
-/// Passes my screen from the iPhone's recorder into the call. The recorder runs on its own, so it can outlive a call and is then told to stop.
+/// Passes my screen from the iPhone's recorder into the call. The recorder runs on its own, so it can outlive a call
+/// and is then told to stop.
 @MainActor final class ScreenShare {
     private let calls: Calls
     private let pipe: ScreenPipe?
@@ -16,8 +17,10 @@ import SwiftUI
         guard let pipe else { return }
         // Anything left from a recorder the iPhone closed before it could tidy up.
         pipe.clear()
-        ears = [ScreenPipe.Listener(.frame) { [weak self] in MainActor.assumeIsolated { self?.look() } },
-                ScreenPipe.Listener(.over) { [weak self] in MainActor.assumeIsolated { self?.over() } }]
+        ears = [
+            ScreenPipe.Listener(.frame) { [weak self] in MainActor.assumeIsolated { self?.look() } },
+            ScreenPipe.Listener(.over) { [weak self] in MainActor.assumeIsolated { self?.over() } },
+        ]
     }
 
     private func look() {
@@ -41,7 +44,8 @@ import SwiftUI
     }
 }
 
-/// Apple's own button for sharing the whole screen. It's the only way in, so it sits unseen behind ours and is pressed by it.
+/// Apple's own button for sharing the whole screen. It's the only way in, so it sits unseen behind ours and is pressed
+/// by it.
 struct BroadcastButton: UIViewRepresentable {
     /// Changes when it should be pressed.
     let press: Int

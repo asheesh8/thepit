@@ -19,14 +19,23 @@ final class StoreActionsTests: XCTestCase {
 
     func testEndingTheWalkTakesItAway() {
         ledger.change { book in
-            book.hold = Hold(day: self.today, promise: .walkAway, reason: .twoLosses, signed: true, until: .distantFuture)
+            book.hold = Hold(
+                day: self.today,
+                promise: .walkAway,
+                reason: .twoLosses,
+                signed: true,
+                until: .distantFuture
+            )
         }
         ledger.endHold()
         XCTAssertNil(ledger.book.hold)
     }
 
     func testAWeekHasOneNote() {
-        let lastWeek = WeekNote(week: TradingDay(Clock.now.addingTimeInterval(-7 * 24 * 60 * 60)), change: "Wait for the close")
+        let lastWeek = WeekNote(
+            week: TradingDay(Clock.now.addingTimeInterval(-7 * 24 * 60 * 60)),
+            change: "Wait for the close"
+        )
         ledger.keep(lastWeek)
         ledger.keep(WeekNote(week: today, change: "Trade less"))
         ledger.keep(WeekNote(week: today, change: "Stop at noon"))
@@ -86,7 +95,12 @@ final class StoreActionsTests: XCTestCase {
 
     func testAWriteUpKeepsItsWordsWhenItIsDoneOrShared() {
         let playbook = Playbook(file: nil)
-        let writeUp = WriteUp(strategy: UUID(), title: "12 tests", body: "It works best after a sweep", next: "Test 20 more")
+        let writeUp = WriteUp(
+            strategy: UUID(),
+            title: "12 tests",
+            body: "It works best after a sweep",
+            next: "Test 20 more"
+        )
         playbook.put(writeUp)
 
         playbook.mark(writeUp.id, done: true)

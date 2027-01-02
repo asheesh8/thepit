@@ -6,7 +6,9 @@ struct Signal: Equatable {
         var type: String
         var sdp: String
         /// The fingerprint line, which stays the same for as long as the connection does.
-        var key: String { sdp.split(whereSeparator: \.isNewline).first { $0.hasPrefix("a=fingerprint:") }.map(String.init) ?? "" }
+        var key: String {
+            sdp.split(whereSeparator: \.isNewline).first { $0.hasPrefix("a=fingerprint:") }.map(String.init) ?? ""
+        }
     }
     struct Ice: Equatable { var candidate: String; var mid: String?; var line: Int32 }
     enum Body: Equatable {
@@ -37,7 +39,13 @@ struct Signal: Equatable {
         case "answer": guard let session = session() else { return nil }; body = .answer(session)
         case "ice-candidate":
             guard let data, let candidate = data["candidate"] as? String else { return nil }
-            body = .ice(Ice(candidate: candidate, mid: data["sdpMid"] as? String, line: (data["sdpMLineIndex"] as? NSNumber)?.int32Value ?? 0))
+            body = .ice(
+                Ice(
+                    candidate: candidate,
+                    mid: data["sdpMid"] as? String,
+                    line: (data["sdpMLineIndex"] as? NSNumber)?.int32Value ?? 0
+                )
+            )
         case "screen-start": guard let id = data?["streamId"] as? String else { return nil }; body = .screenStart(id)
         case "screen-stop": guard let id = data?["streamId"] as? String else { return nil }; body = .screenStop(id)
         default: return nil
@@ -54,7 +62,9 @@ struct Signal: Equatable {
         case .answer(let session): all["kind"] = "answer"; all["data"] = ["type": "answer", "sdp": session.sdp]
         case .ice(let ice):
             all["kind"] = "ice-candidate"
-            all["data"] = ["candidate": ice.candidate, "sdpMid": ice.mid as Any? ?? NSNull(), "sdpMLineIndex": Int(ice.line)] as [String: Any]
+            all["data"] =
+                ["candidate": ice.candidate, "sdpMid": ice.mid as Any? ?? NSNull(), "sdpMLineIndex": Int(ice.line)]
+                as [String: Any]
         case .screenStart(let id): all["kind"] = "screen-start"; all["data"] = ["streamId": id]
         case .screenStop(let id): all["kind"] = "screen-stop"; all["data"] = ["streamId": id]
         }
@@ -107,7 +117,11 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
     var onScreen: (_ id: String, _ stream: String, _ on: Bool) -> Void = { _, _, _ in }
     var onLeft: (_ id: String) -> Void = { _ in }
 
-    init(me: String, send: @escaping (Signal) -> Void, make: @escaping (String, @escaping @MainActor (PeerNews) -> Void) -> any Peer) {
+    init(
+        me: String,
+        send: @escaping (Signal) -> Void,
+        make: @escaping (String, @escaping @MainActor (PeerNews) -> Void) -> any Peer
+    ) {
         self.me = me; self.send = send; self.make = make
     }
 
@@ -156,7 +170,9 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
     /// One thing at a time, in the order it arrived.
     private func work(_ job: @escaping @MainActor () async -> Void) {
         let before = jobs
-        jobs = Task { await before?.value; if !over { await job() } }
+        jobs = Task {
+            await before?.value; if !over { await job() }
+        }
     }
 
     /// For tests: everything heard so far has been dealt with.
@@ -198,7 +214,9 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
         guard let peer = peers[id] else { return }
         guard peer.settled else { wanting.insert(id); return }
         wanting.remove(id)
-        if let session = try? await peer.offer(), peers[id] === peer { offered[id] = session; send(Signal(from: me, to: id, .offer(session))) }
+        if let session = try? await peer.offer(), peers[id] === peer {
+            offered[id] = session; send(Signal(from: me, to: id, .offer(session)))
+        }
     }
 
     private func handle(_ signal: Signal) async {
@@ -238,10 +256,16 @@ enum PeerNews { case wantsOffer, ice(Signal.Ice), state(PeerState) }
         case .answer(let session):
             guard let peer = peers[id], !peer.settled else { return }
             if let known = keys[id], known != session.key { refuse(id, peer); return }
-            do { try await peer.take(session); keys[id] = session.key; await caughtUp(id, peer) } catch { refuse(id, peer); return }
+            do { try await peer.take(session); keys[id] = session.key; await caughtUp(id, peer) } catch {
+                refuse(id, peer); return
+            }
             if wanting.contains(id) { await offer(id) }
         case .ice(let ice):
-            if let peer = peers[id], described.contains(id) { try? await peer.add(ice) } else { early[id, default: []].append(ice) }
+            if let peer = peers[id], described.contains(id) {
+                try? await peer.add(ice)
+            } else {
+                early[id, default: []].append(ice)
+            }
         }
     }
 

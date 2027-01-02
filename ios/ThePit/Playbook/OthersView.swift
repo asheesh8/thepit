@@ -13,9 +13,15 @@ struct OthersPage: View {
         } content: {
             PlaybookGround {
                 if failed {
-                    PlaybookWords(title: "I can’t reach \(Bundle.main.appName)", text: "Your own strategies are still here.")
+                    PlaybookWords(
+                        title: "I can’t reach \(Bundle.main.appName)",
+                        text: "Your own strategies are still here."
+                    )
                 } else if let found, found.isEmpty {
-                    PlaybookWords(title: "Nobody has shared one yet", text: "A strategy shows up here when a trader shares it.")
+                    PlaybookWords(
+                        title: "Nobody has shared one yet",
+                        text: "A strategy shows up here when a trader shares it."
+                    )
                 }
                 if let found, !found.isEmpty {
                     Block {
@@ -64,23 +70,35 @@ struct OtherPage: View {
                     }
                     PlaybookNote(text: "This is another trader’s setup. Test it before trusting it.")
                 } else if gone {
-                    PlaybookWords(title: "I can’t open this one", text: "It isn’t shared any more, or there’s no connection.")
+                    PlaybookWords(
+                        title: "I can’t open this one",
+                        text: "It isn’t shared any more, or there’s no connection."
+                    )
                 }
             }
         } panel: {
-            if let item { PanelButton(label: "Copy it into mine") { pit.open(.strategy(pit.playbook.copy(item.strategy).id)) }.padding(.bottom, 4) }
+            if let item {
+                PanelButton(label: "Copy it into mine") { pit.open(.strategy(pit.playbook.copy(item.strategy).id)) }
+                    .padding(.bottom, 4)
+            }
         }
         .task {
-            if pit.sync.isOn, let found = try? await Playbook.shared(id, pit.sync.trader).first { item = found } else { gone = true }
+            if pit.sync.isOn, let found = try? await Playbook.shared(id, pit.sync.trader).first {
+                item = found
+            } else {
+                gone = true
+            }
         }
         .overlay(alignment: .top) { Trouble() }
         .confirmationDialog("Block \(item?.trader ?? "")?", isPresented: $isBlocking, titleVisibility: .visible) {
             if let item { Button("Block \(item.trader)", role: .destructive) { block(item.owner) } }
         } message: {
-            Text("""
+            Text(
+                """
                 After a block, neither of you sees what the other writes. They aren’t told. \
                 You both stay in the groups you share until one of you leaves.
-                """)
+                """
+            )
         }
     }
 

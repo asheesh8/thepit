@@ -2,7 +2,9 @@ import SwiftUI
 import WebRTC
 
 /// The names at the bottom, left to right.
-enum Tab: String, CaseIterable { case today = "Today", journal = "Journal", accounts = "Accounts", floor = "Floor", chats = "Chats" }
+enum Tab: String, CaseIterable {
+    case today = "Today", journal = "Journal", accounts = "Accounts", floor = "Floor", chats = "Chats"
+}
 /// The names under Journal. Each is a page of its own.
 enum JournalPart: String, CaseIterable { case trades = "Trades", days = "Days", strategies = "Strategies" }
 
@@ -135,7 +137,9 @@ final class Pit {
     }
 
     func openCheckIn() {
-        store.replace(accounts: ledger.rooms(on: day, last: checkIn.account?.name ?? store.previousPlan(to: day)?.account?.name))
+        store.replace(
+            accounts: ledger.rooms(on: day, last: checkIn.account?.name ?? store.previousPlan(to: day)?.account?.name)
+        )
         page = .checkIn
     }
 
@@ -251,15 +255,26 @@ struct RootView: View {
                     case .chats: FloorView(chats: true)
                     }
                 }
-            case .checkIn: CheckInView(store: pit.store, note: pit.ledger.noteForToday(pit.day)?.note, strategies: pit.playbook.picks(pit.store.signed), leave: pit.leaveCheckIn)
+            case .checkIn:
+                CheckInView(
+                    store: pit.store,
+                    note: pit.ledger.noteForToday(pit.day)?.note,
+                    strategies: pit.playbook.picks(pit.store.signed),
+                    leave: pit.leaveCheckIn
+                )
             case .log(let kind): LogView(kind: kind)
             case .showOnly: ShowOnlyView()
             case .trade(let id): TradeView(id: id)
             case .moreOfTrade(let id): TradeExtrasView(id: id)
             case .details(let id): DetailsView(id: id)
             case .plan: PlanView()
-            case .close(let day): CloseView(day: day, count: pit.ledger.trades(on: day).count, goal: pit.ledger.noteForToday(day)?.note,
-                                                 written: pit.ledger.book.reopened.flatMap { $0.day == day ? $0.note : nil } ?? "")
+            case .close(let day):
+                CloseView(
+                    day: day,
+                    count: pit.ledger.trades(on: day).count,
+                    goal: pit.ledger.noteForToday(day)?.note,
+                    written: pit.ledger.book.reopened.flatMap { $0.day == day ? $0.note : nil } ?? ""
+                )
             case .monthInNumbers(let day): MonthInNumbersView(day: day)
             case .thisWeek: ThisWeekView()
             case .week(let week): WeekView(week: week)
@@ -316,7 +331,9 @@ struct RootView: View {
                 pit.refresh()
                 pit.remind()
                 pit.calls.listen()
-                Task { await pit.alerts.look(); await pit.notices.load() }
+                Task {
+                    await pit.alerts.look(); await pit.notices.load()
+                }
             }
             // On the way out too, in case something was just written.
             if now != .inactive { pit.sync.soon(after: 0) }
@@ -358,16 +375,20 @@ struct TabWords: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(pit.tabs, id: \.self) { tab in
-                Button { pit.show(tab) } label: { label(of: tab) }
-                    .buttonStyle(Pressed())
-                    .accessibilityAddTraits(pit.tab == tab ? .isSelected : [])
-                    .accessibilityIdentifier("tab \(tab.rawValue)")
-                    .accessibilityValue(hasNews(tab) ? "New messages" : "")
-                    // The words don't grow with the text size, so holding a tab shows it large, as in Apple's own bars.
-                    .accessibilityShowsLargeContentViewer {
-                        SymbolPicture(symbol: tab.symbol, size: 28, isFilled: pit.tab == tab)
-                        Text(tab.rawValue)
-                    }
+                Button {
+                    pit.show(tab)
+                } label: {
+                    label(of: tab)
+                }
+                .buttonStyle(Pressed())
+                .accessibilityAddTraits(pit.tab == tab ? .isSelected : [])
+                .accessibilityIdentifier("tab \(tab.rawValue)")
+                .accessibilityValue(hasNews(tab) ? "New messages" : "")
+                // The words don't grow with the text size, so holding a tab shows it large, as in Apple's own bars.
+                .accessibilityShowsLargeContentViewer {
+                    SymbolPicture(symbol: tab.symbol, size: 28, isFilled: pit.tab == tab)
+                    Text(tab.rawValue)
+                }
             }
         }
     }
@@ -432,7 +453,9 @@ struct JournalTitle<Extra: View>: View {
             HStack(spacing: 24) {
                 ForEach(JournalPart.allCases, id: \.self) { part in
                     let here = pit.journal == part
-                    Button { pit.show(part) } label: {
+                    Button {
+                        pit.show(part)
+                    } label: {
                         Text(part.rawValue)
                             .font(here ? .pitBold(18) : .custom(PitFont.medium, fixedSize: 18))
                             .fixedSize()
@@ -461,7 +484,13 @@ extension JournalTitle where Extra == EmptyView {
 
 struct StrategiesView: View {
     var body: some View {
-        Screen { JournalTitle() } content: { StrategyList() } panel: { WriteAStrategy() }
+        Screen {
+            JournalTitle()
+        } content: {
+            StrategyList()
+        } panel: {
+            WriteAStrategy()
+        }
     }
 }
 
@@ -477,13 +506,20 @@ struct Screen<Top: View, Content: View, Panel: View>: View {
             VStack(spacing: 0) {
                 top
                 if pit.ledger.saveFailed || pit.store.saveFailed {
-                    Button { pit.saveAgain() } label: {
-                        Text("This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.")
-                            .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 12)
+                    Button {
+                        pit.saveAgain()
+                    } label: {
+                        Text(
+                            "This iPhone is full or locked, so the last thing you wrote isn’t saved. Tap to try again."
+                        )
+                        .font(.pitLabel(16)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 24)
+                        .padding(.vertical, 12)
                     }
                     .foregroundStyle(Color.panelInk).background(Color.panel).modifier(Marked(on: true))
                 }
-                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(Arrives(part: .page))
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).modifier(
+                    Arrives(part: .page)
+                )
                 Tray {
                     panel
                     TabWords()

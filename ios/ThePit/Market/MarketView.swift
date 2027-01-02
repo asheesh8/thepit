@@ -19,7 +19,8 @@ struct MarketView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 
     private var cameFrom: String {

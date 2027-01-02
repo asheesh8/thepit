@@ -44,8 +44,14 @@ struct NoticeLine: Identifiable, Equatable {
     static func lines(_ notices: [Notice]) -> [NoticeLine] {
         var lines: [NoticeLine] = [], places: [UUID: Int] = [:]
         for notice in notices {
-            guard notice.kind == .props, let what = notice.entry ?? notice.post else { lines.append(NoticeLine(notice: notice)); continue }
-            if let place = places[what] { lines[place].others += 1 } else { places[what] = lines.count; lines.append(NoticeLine(notice: notice)) }
+            guard notice.kind == .props, let what = notice.entry ?? notice.post else {
+                lines.append(NoticeLine(notice: notice)); continue
+            }
+            if let place = places[what] {
+                lines[place].others += 1
+            } else {
+                places[what] = lines.count; lines.append(NoticeLine(notice: notice))
+            }
         }
         return lines
     }
@@ -58,7 +64,8 @@ struct Address: Equatable {
     var token: String
 }
 
-/// What a phone that signed out still has to tell the server. Kept until it got through, so signing out without a connection works too.
+/// What a phone that signed out still has to tell the server. Kept until it got through, so signing out without a
+/// connection works too.
 struct Goodbye: Codable, Equatable {
     var session: Server.Session
     var addresses: [String]
@@ -69,7 +76,9 @@ struct Goodbye: Codable, Equatable {
         do {
             if session.until < Date.now.addingTimeInterval(60) { left.session = try await server.refresh(session) }
             while let token = left.addresses.last {
-                do { try await server.forget(address: token, left.session) } catch Server.Failure.refused where left.session == session {
+                do { try await server.forget(address: token, left.session) } catch Server.Failure.refused
+                    where left.session == session
+                {
                     left.session = try await server.refresh(session)
                     continue
                 }
@@ -89,7 +98,9 @@ extension Server {
             let text = try decoder.singleValueContainer().decode(String.self)
             let precise = ISO8601DateFormatter()
             precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            guard let date = precise.date(from: text) ?? ISO8601DateFormatter().date(from: text) else { throw Failure.broken(200) }
+            guard let date = precise.date(from: text) ?? ISO8601DateFormatter().date(from: text) else {
+                throw Failure.broken(200)
+            }
             return date
         }
         guard let notices = try? decoder.decode([Notice].self, from: data) else { throw Failure.broken(200) }
@@ -102,7 +113,10 @@ extension Server {
         #else
         let test = false
         #endif
-        let body: [String: Any] = ["p_token": address.token, "p_kind": address.kind.rawValue, "p_platform": "ios", "p_app": Bundle.main.bundleIdentifier ?? "", "p_test": test]
+        let body: [String: Any] = [
+            "p_token": address.token, "p_kind": address.kind.rawValue, "p_platform": "ios",
+            "p_app": Bundle.main.bundleIdentifier ?? "", "p_test": test,
+        ]
         _ = try await ask("rest/v1/rpc/register_device", body: JSONSerialization.data(withJSONObject: body), session)
     }
 
@@ -111,6 +125,10 @@ extension Server {
     }
 
     func allow(calls: Bool, messages: Bool, groups: Bool, _ session: Session) async throws {
-        _ = try await ask("rest/v1/rpc/set_alerts", body: JSONEncoder().encode(["p_calls": calls, "p_messages": messages, "p_groups": groups]), session)
+        _ = try await ask(
+            "rest/v1/rpc/set_alerts",
+            body: JSONEncoder().encode(["p_calls": calls, "p_messages": messages, "p_groups": groups]),
+            session
+        )
     }
 }

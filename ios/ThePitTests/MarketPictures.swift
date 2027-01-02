@@ -38,7 +38,8 @@ final class MarketPictures: XCTestCase {
         width: CGFloat,
         scheme: ColorScheme
     ) throws {
-        let page = content
+        let page =
+            content
             .padding(.vertical, 12)
             .frame(width: width)
             .background(Color.ground)

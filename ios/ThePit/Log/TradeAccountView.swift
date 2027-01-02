@@ -10,7 +10,10 @@ struct TradeAccountView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: back) { pit.page = way } trailing: {}
+            BackBar(to: back) {
+                pit.page = way
+            } trailing: {
+            }
             PageTitle(text: "Which account?", note: trades.count == 1 ? trades[0].name : trades.count.of("trade"))
         } content: {
             ScrollView {
@@ -30,7 +33,8 @@ struct TradeAccountView: View {
                 .padding(.vertical, 12)
             }
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 
     private var hasNone: Bool { trades.allSatisfy { $0.account == nil } }

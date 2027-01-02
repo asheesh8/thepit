@@ -11,7 +11,8 @@ extension Website.Entry {
     }
 }
 
-/// A trade written on the website, in the log. Thin where the trades logged here are bold, because it doesn't count toward the day's stop.
+/// A trade written on the website, in the log. Thin where the trades logged here are bold, because it doesn't count
+/// toward the day's stop.
 struct WebsiteRow: View {
     let entry: Website.Entry
     let open: () -> Void
@@ -40,19 +41,30 @@ struct WebsiteTradeView: View {
     var body: some View {
         if let entry = pit.sync.website.trades(besides: pit.ledger.book.trades).first(where: { $0.id == id }) {
             Screen {
-                BackBar(to: pit.under) { pit.page = .tabs } trailing: {
-                    Text("\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))").font(.pitLabel(15)).foregroundStyle(Color.soft)
+                BackBar(to: pit.under) {
+                    pit.page = .tabs
+                } trailing: {
+                    Text("\(entry.day.name), \(entry.at.formatted(date: .omitted, time: .shortened))").font(
+                        .pitLabel(15)
+                    ).foregroundStyle(Color.soft)
                 }
             } content: {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         Words([.mine(entry.amount + (entry.result == nil ? "." : "")), .app(entry.what)], size: 50)
-                        if !entry.reflection.isEmpty { Rule(); Text(entry.reflection).font(.custom(PitFont.regular, size: 24, relativeTo: .body)).textSelection(.enabled) }
-                        Text("Written on the website, so it’s changed there. It doesn’t count toward my stop or my patterns here.").font(.pitLabel(16)).foregroundStyle(Color.soft)
+                        if !entry.reflection.isEmpty {
+                            Rule();
+                            Text(entry.reflection).font(.custom(PitFont.regular, size: 24, relativeTo: .body))
+                                .textSelection(.enabled)
+                        }
+                        Text(
+                            "Written on the website, so it’s changed there. It doesn’t count toward my stop or my patterns here."
+                        ).font(.pitLabel(16)).foregroundStyle(Color.soft)
                     }
                     .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
                 }
-            } panel: {}
+            } panel: {
+            }
         } else {
             Color.paper.onAppear { pit.page = .tabs }
         }
@@ -65,7 +77,11 @@ struct PinnedView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Settings") { pit.page = .settings } trailing: { EmptyView() }
+            BackBar(to: "Settings") {
+                pit.page = .settings
+            } trailing: {
+                EmptyView()
+            }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -79,6 +95,7 @@ struct PinnedView: View {
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
-        } panel: {}
+        } panel: {
+        }
     }
 }

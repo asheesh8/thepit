@@ -43,7 +43,10 @@ final class TabBarTests: XCTestCase {
             let corner = app.buttons["My page"].firstMatch
             XCTAssertTrue(corner.waitForExistence(timeout: 10), "No way to my page on \(tab)")
             corner.tap()
-            XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 10), "My page didn't open from \(tab)")
+            XCTAssertTrue(
+                app.buttons["Settings"].firstMatch.waitForExistence(timeout: 10),
+                "My page didn't open from \(tab)"
+            )
             XCTAssertTrue(tabButton.isSelected, "My page should stay on \(tab)")
             if tab == "Today" { takePicture("T4-my-page") }
             // Journal goes by the page it is open at.

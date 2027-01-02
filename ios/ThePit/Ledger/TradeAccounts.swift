@@ -16,7 +16,9 @@ extension Ledger.Book {
         takeBack(trade)
 
         // A balance typed after the trade already has the trade in it.
-        guard let new = accounts.firstIndex(where: { $0.id == account }), accounts[new].typedAt < trade.at else { return }
+        guard let new = accounts.firstIndex(where: { $0.id == account }), accounts[new].typedAt < trade.at else {
+            return
+        }
         accounts[new].traded(trade.result, on: trade.day)
     }
 }

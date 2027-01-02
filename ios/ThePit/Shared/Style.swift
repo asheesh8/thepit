@@ -44,7 +44,11 @@ struct Statement: View {
     let width: CGFloat
 
     var body: some View {
-        let layout = SentenceLayout([.answer(text, .argument)], in: CGSize(width: width, height: size * 5), largest: size)
+        let layout = SentenceLayout(
+            [.answer(text, .argument)],
+            in: CGSize(width: width, height: size * 5),
+            largest: size
+        )
         SentenceView(phrases: [.answer(text, .argument)], largest: size, ink: .panelInk, steady: false)
             .frame(width: width, height: layout.height)
     }

@@ -137,7 +137,9 @@ struct OpenDayView: View {
     }
 
     private func resultButton(_ label: String, _ kind: LogView.Kind) -> some View {
-        Flying(text: label, behind: .card) { pit.page = .log(kind) } words: { lifts in
+        Flying(text: label, behind: .card) {
+            pit.page = .log(kind)
+        } words: { lifts in
             Text(label).font(.pitBold(24)).tracking(-0.6).lineLimit(1).fixedSize()
                 .modifier(lifts)
                 .frame(maxWidth: .infinity, minHeight: 62)

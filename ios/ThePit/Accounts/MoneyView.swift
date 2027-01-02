@@ -24,7 +24,10 @@ struct MoneyView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Accounts") { pit.show(.accounts) } trailing: {}
+            BackBar(to: "Accounts") {
+                pit.show(.accounts)
+            } trailing: {
+            }
             PageTitle(text: "Fees and payouts")
         } content: {
             ScrollView {
@@ -61,7 +64,11 @@ struct MoneyView: View {
     }
 
     private var isRemoving: Binding<Bool> {
-        Binding { removing != nil } set: { isOpen in if !isOpen { removing = nil } }
+        Binding {
+            removing != nil
+        } set: { isOpen in
+            if !isOpen { removing = nil }
+        }
     }
 
     private var sentence: [Phrase] {

@@ -10,7 +10,9 @@ struct Tray<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             if let question {
                 Text(question).font(.pitLabel(16)).fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 8).modifier(Arrives(part: .question)).id(question).accessibilityAddTraits(.isHeader)
+                    .padding(.bottom, 8).modifier(Arrives(part: .question)).id(question).accessibilityAddTraits(
+                        .isHeader
+                    )
             }
             // Keypads, switches and lines wait until the old answers have gone.
             content.modifier(Arrives(part: .tray))
@@ -52,7 +54,9 @@ struct Answer: View {
     @State private var id = UUID()
 
     var body: some View {
-        Button { motion?.lift(id); action() } label: {
+        Button {
+            motion?.lift(id); action()
+        } label: {
             HStack(spacing: 10) {
                 if let market { MarketTile(market: market, size: 32).modifier(Arrives()) }
                 words
@@ -84,7 +88,9 @@ struct Main: View {
     @State private var id = UUID()
 
     var body: some View {
-        Button { if carries { motion?.lift(id) }; action() } label: {
+        Button {
+            if carries { motion?.lift(id) }; action()
+        } label: {
             Text(label)
                 .font(.pitButton(21))
                 .lineLimit(1)
@@ -108,7 +114,9 @@ struct Plain: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label).font(.pitButton(20)).lineLimit(1).minimumScaleFactor(0.7).modifier(Arrives()).frame(minHeight: 50).contentShape(Rectangle())
+            Text(label).font(.pitButton(20)).lineLimit(1).minimumScaleFactor(0.7).modifier(Arrives()).frame(
+                minHeight: 50
+            ).contentShape(Rectangle())
         }
         .buttonStyle(Pressed())
     }
@@ -125,7 +133,9 @@ struct Reach: ButtonStyle {
     let edge: Alignment
     init(_ edge: Alignment = .leading) { self.edge = edge }
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: edge).contentShape(Rectangle()).opacity(configuration.isPressed ? 0.55 : 1)
+        configuration.label.frame(minWidth: 44, minHeight: 44, alignment: edge).contentShape(Rectangle()).opacity(
+            configuration.isPressed ? 0.55 : 1
+        )
     }
 }
 
@@ -165,7 +175,9 @@ struct Counter: View {
     }
 
     private func button(_ symbol: String, by change: Int, _ verb: String) -> some View {
-        Button { set(min(max(value + change, range.lowerBound), range.upperBound)) } label: {
+        Button {
+            set(min(max(value + change, range.lowerBound), range.upperBound))
+        } label: {
             Image(systemName: symbol).font(.system(size: 25, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: max(50, 60 * scale))
                 .overlay { Rectangle().strokeBorder(Color.panelInk, lineWidth: 2) }

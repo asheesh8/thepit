@@ -88,10 +88,14 @@ private struct DayPage<Content: View>: View {
 
     var body: some View {
         Screen {
-            BackBar(to: day.name) { pit.page = .day(day) } trailing: {}
+            BackBar(to: day.name) {
+                pit.page = .day(day)
+            } trailing: {
+            }
             PageTitle(text: title)
         } content: {
             ScrollView { VStack(spacing: 12) { content }.padding(.vertical, 12) }.background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 }

@@ -24,7 +24,10 @@ struct ThisWeekView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: "Days") { pit.show(.days) } trailing: {}
+            BackBar(to: "Days") {
+                pit.show(.days)
+            } trailing: {
+            }
             PageTitle(text: week == pit.day.week ? "This week" : "Week of \(week[0].short)")
         } content: {
             ScrollView {
@@ -61,7 +64,9 @@ struct ThisWeekView: View {
     private func row(_ day: TradingDay) -> some View {
         let isWritten = pit.hasWriting(on: day)
         let words = outcome(day)
-        return Button { pit.page = .day(day) } label: {
+        return Button {
+            pit.page = .day(day)
+        } label: {
             WeekRow(
                 day: day.name,
                 outcome: words,
@@ -109,7 +114,8 @@ private struct WeekRow: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let layout = textSize.isAccessibilitySize
+        let layout =
+            textSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
             : AnyLayout(HStackLayout(spacing: 12))
         HStack(spacing: 10) {

@@ -10,7 +10,8 @@ struct BossTerms: View {
             + "It isn’t told who I am. Anthropic says it deletes them within 30 days, with a few exceptions."
     }
 
-    private let whatIsNeverSent = "My check-in answers about sleep, mood, arguments and being sober or sick. "
+    private let whatIsNeverSent =
+        "My check-in answers about sleep, mood, arguments and being sober or sick. "
         + "How a day hit me. My accounts and chart pictures."
 
     var body: some View {

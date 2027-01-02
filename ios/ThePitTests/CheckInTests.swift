@@ -31,7 +31,10 @@ final class CheckInTests: XCTestCase {
     }
 
     func testWholeSentence() {
-        XCTAssertEqual(full().plainText, "I slept 5 to 6 hours. I’m tired. I want to make back a loss. I argued with someone and made it right. I’m sober and well. I’m waiting for a sweep of Asia high, then a 5-minute entry. Topstep 50K has $700 left. I stop at $300 or 2 trades. If I lose two in a row, I walk away for 15 minutes.")
+        XCTAssertEqual(
+            full().plainText,
+            "I slept 5 to 6 hours. I’m tired. I want to make back a loss. I argued with someone and made it right. I’m sober and well. I’m waiting for a sweep of Asia high, then a 5-minute entry. Topstep 50K has $700 left. I stop at $300 or 2 trades. If I lose two in a row, I walk away for 15 minutes."
+        )
         XCTAssertNil(full().nextStep)
     }
 
@@ -170,7 +173,9 @@ final class CheckInTests: XCTestCase {
     }
 
     func testSentenceFitsAndFontsAreInstalled() {
-        for name in [PitFont.regular, PitFont.medium, PitFont.bold] { XCTAssertNotNil(UIFont(name: name, size: 20), name) }
+        for name in [PitFont.regular, PitFont.medium, PitFont.bold] {
+            XCTAssertNotNil(UIFont(name: name, size: 20), name)
+        }
         var c = full()
         c.push = .missingOut; c.body = .drinking; c.keptGoingAfterBody = true
         c.answer(setup: .failedBreakout); c.level = .newYorkHigh
@@ -182,23 +187,51 @@ final class CheckInTests: XCTestCase {
         XCTAssertEqual(large.size, 36)
     }
 
-    /// The moving words are pictures. They have to stand exactly where the page's own words do, or they jump when they land.
+    /// The moving words are pictures. They have to stand exactly where the page's own words do, or they jump when they
+    /// land.
     @MainActor func testMovingWordsLookLikeThePage() throws {
         func box(_ image: UIImage) -> [Int] {
             let picture = image.cgImage!, w = picture.width, h = picture.height
             var bytes = [UInt8](repeating: 0, count: w * h * 4)
-            let page = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            let page = CGContext(
+                data: &bytes,
+                width: w,
+                height: h,
+                bitsPerComponent: 8,
+                bytesPerRow: w * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )!
             page.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
             var box = [w, h, 0, 0]
-            for y in 0..<h { for x in 0..<w where bytes[(y * w + x) * 4 + 3] > 100 { box = [min(box[0], x), min(box[1], y), max(box[2], x), max(box[3], y)] } }
+            for y in 0..<h {
+                for x in 0..<w where bytes[(y * w + x) * 4 + 3] > 100 {
+                    box = [min(box[0], x), min(box[1], y), max(box[2], x), max(box[3], y)]
+                }
+            }
             return box
         }
         for size in SentenceLayout.steps {
             for (text, bold) in [("slept", false), ("hours.", true), ("I’m", false)] {
                 let spare = (size * 0.3).rounded(.up)
-                let word = Ink.draw(text, bold: bold, size: size, color: UIColor.black.cgColor, at: .zero, spare: spare, scale: 3)
-                let renderer = ImageRenderer(content: Text(verbatim: text).font(.custom(bold ? PitFont.bold : PitFont.regular, fixedSize: size)).tracking(size * SentenceLayout.tracking)
-                    .fixedSize().foregroundStyle(.black).frame(width: word.size.width - spare, height: word.size.height - spare, alignment: .topLeading).padding([.top, .leading], spare))
+                let word = Ink.draw(
+                    text,
+                    bold: bold,
+                    size: size,
+                    color: UIColor.black.cgColor,
+                    at: .zero,
+                    spare: spare,
+                    scale: 3
+                )
+                let renderer = ImageRenderer(
+                    content: Text(verbatim: text).font(.custom(bold ? PitFont.bold : PitFont.regular, fixedSize: size))
+                        .tracking(size * SentenceLayout.tracking)
+                        .fixedSize().foregroundStyle(.black).frame(
+                            width: word.size.width - spare,
+                            height: word.size.height - spare,
+                            alignment: .topLeading
+                        ).padding([.top, .leading], spare)
+                )
                 renderer.scale = 3
                 let mine = box(word), page = box(try XCTUnwrap(renderer.uiImage))
                 print("INK \(size) \(text) \(mine) \(page)")

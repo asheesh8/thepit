@@ -27,7 +27,9 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Block {
-                        BlockRow(name: "What can interrupt me", symbol: .notices) { pit.page = .alerts(fromNotices: false) }
+                        BlockRow(name: "What can interrupt me", symbol: .notices) {
+                            pit.page = .alerts(fromNotices: false)
+                        }
                         Hair()
                         BlockRow(name: "Extra check-in question", symbol: .habit) { pit.page = .habit }
                         if !pit.sync.website.rules.isEmpty {
@@ -62,7 +64,8 @@ struct SettingsView: View {
                 .padding(.vertical, 12)
             }
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 
     /// No chevron, because it does something instead of opening something.
@@ -70,9 +73,13 @@ struct SettingsView: View {
         Button {
             guard !leaving else { return }
             leaving = true
-            Task { await pit.sync.signOut(); leaving = false }
-        } label: { BlockRow(name: "Sign out", symbol: .signOut) }
-            .buttonStyle(Pressed())
+            Task {
+                await pit.sync.signOut(); leaving = false
+            }
+        } label: {
+            BlockRow(name: "Sign out", symbol: .signOut)
+        }
+        .buttonStyle(Pressed())
     }
 }
 
@@ -101,7 +108,8 @@ struct AccountAndDataView: View {
                 .padding(.vertical, 12)
             }
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 }
 
@@ -127,7 +135,8 @@ struct PrivacyAndHelpView: View {
                 .padding(.vertical, 12)
             }
             .background(Color.ground)
-        } panel: {}
+        } panel: {
+        }
     }
 }
 
@@ -142,9 +151,23 @@ struct HabitView: View {
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Words(habit == nil ? [.app("When I check in, I’m asked about trading and"), .mine("nothing else.")]
-                          : [.app("When I check in, I’m also asked about"), .mine((habit?.name.lowercased() ?? "") + ".")], size: 56)
-                    Words([.app("It’s one question with three answers: I already went, I’m going after, not today. There’s no score.")], size: 25)
+                    Words(
+                        habit == nil
+                            ? [.app("When I check in, I’m asked about trading and"), .mine("nothing else.")]
+                            : [
+                                .app("When I check in, I’m also asked about"),
+                                .mine((habit?.name.lowercased() ?? "") + "."),
+                            ],
+                        size: 56
+                    )
+                    Words(
+                        [
+                            .app(
+                                "It’s one question with three answers: I already went, I’m going after, not today. There’s no score."
+                            )
+                        ],
+                        size: 25
+                    )
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
@@ -157,11 +180,15 @@ struct HabitView: View {
 
     private func option(_ label: String, _ habit: Habit?) -> some View {
         let chosen = pit.store.habit == habit
-        return Button { pit.store.habit = habit } label: {
+        return Button {
+            pit.store.habit = habit
+        } label: {
             HStack {
                 Text(label).font(chosen ? .pitBold(36) : .custom(PitFont.regular, fixedSize: 36)).tracking(-1)
                 Spacer()
-                if chosen { Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true) }
+                if chosen {
+                    Image(systemName: "checkmark").font(.system(size: 22, weight: .bold)).accessibilityHidden(true)
+                }
             }
             .frame(minHeight: 54)
             .contentShape(Rectangle())
@@ -178,18 +205,55 @@ struct LearnView: View {
 
     private struct Lesson: Identifiable { let who: String, what: String, kind: String, id: String }
     private let lessons = [
-        Lesson(who: "PB Trading", what: "What to write before, during and after a trade.", kind: "19 minute video", id: "https://www.youtube.com/watch?v=V9TZfY2Okn0"),
-        Lesson(who: "Brett Steenbarger", what: "Five ways journals go wrong.", kind: "Article", id: "https://traderfeed.blogspot.com/2019/05/trading-psychology-techniques-1-keeping.html"),
-        Lesson(who: "Jared Tendler", what: "Three questions for a blank page.", kind: "Article", id: "https://jaredtendler.com/effective-journaling"),
-        Lesson(who: "ICT", what: "Marking up a Nasdaq chart, from the month down.", kind: "Video", id: "https://www.youtube.com/watch?v=FQqwmDJOtxk"),
-        Lesson(who: "ICT", what: "Write every day, even with no trade.", kind: "58 minute video", id: "https://www.youtube.com/watch?v=QSqIeu9tjek"),
-        Lesson(who: "Brett Steenbarger", what: "Plan for being wrong first.", kind: "Short video", id: "https://www.youtube.com/watch?v=Zac73JRW4oI"),
-        Lesson(who: "Brett Steenbarger", what: "Turn a grade into tomorrow’s plan.", kind: "Webinar", id: "https://www.youtube.com/watch?v=nW5EfXCkqKI"),
+        Lesson(
+            who: "PB Trading",
+            what: "What to write before, during and after a trade.",
+            kind: "19 minute video",
+            id: "https://www.youtube.com/watch?v=V9TZfY2Okn0"
+        ),
+        Lesson(
+            who: "Brett Steenbarger",
+            what: "Five ways journals go wrong.",
+            kind: "Article",
+            id: "https://traderfeed.blogspot.com/2019/05/trading-psychology-techniques-1-keeping.html"
+        ),
+        Lesson(
+            who: "Jared Tendler",
+            what: "Three questions for a blank page.",
+            kind: "Article",
+            id: "https://jaredtendler.com/effective-journaling"
+        ),
+        Lesson(
+            who: "ICT",
+            what: "Marking up a Nasdaq chart, from the month down.",
+            kind: "Video",
+            id: "https://www.youtube.com/watch?v=FQqwmDJOtxk"
+        ),
+        Lesson(
+            who: "ICT",
+            what: "Write every day, even with no trade.",
+            kind: "58 minute video",
+            id: "https://www.youtube.com/watch?v=QSqIeu9tjek"
+        ),
+        Lesson(
+            who: "Brett Steenbarger",
+            what: "Plan for being wrong first.",
+            kind: "Short video",
+            id: "https://www.youtube.com/watch?v=Zac73JRW4oI"
+        ),
+        Lesson(
+            who: "Brett Steenbarger",
+            what: "Turn a grade into tomorrow’s plan.",
+            kind: "Webinar",
+            id: "https://www.youtube.com/watch?v=nW5EfXCkqKI"
+        ),
     ]
 
     var body: some View {
         Screen {
-            TopBar(left: "Learn to journal") { Button("Done") { pit.page = pit.beforeLearn }.buttonStyle(Reach(.trailing)) }
+            TopBar(left: "Learn to journal") {
+                Button("Done") { pit.page = pit.beforeLearn }.buttonStyle(Reach(.trailing))
+            }
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -208,10 +272,12 @@ struct LearnView: View {
                         .accessibilityHint("Opens outside the app")
                     }
                     Rule()
-                    Text("These open outside the app. \(Bundle.main.appName) isn’t connected to any of these people.").font(.pitLabel(16)).padding(.top, 12)
+                    Text("These open outside the app. \(Bundle.main.appName) isn’t connected to any of these people.")
+                        .font(.pitLabel(16)).padding(.top, 12)
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
-        } panel: {}
+        } panel: {
+        }
     }
 }

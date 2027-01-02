@@ -28,24 +28,50 @@ struct TestingPage: View {
                 }
             }
         case .market, .otherMarket:
-            Asking(left: name, cancel: leave, phrases: [.app("I’m testing"), .mine(name), .app("on"), .blank], largest: 64) {
+            Asking(
+                left: name,
+                cancel: leave,
+                phrases: [.app("I’m testing"), .mine(name), .app("on"), .blank],
+                largest: 64
+            ) {
                 if step == .otherMarket {
                     Tray(question: "Which market?") {
-                        Line(label: "Symbol", text: $market, limit: 8, done: useMarket).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                        Main(label: "Next", action: useMarket).disabled(market.trimmingCharacters(in: .whitespaces).isEmpty).padding(.vertical, 12)
+                        Line(label: "Symbol", text: $market, limit: 8, done: useMarket).textInputAutocapitalization(
+                            .characters
+                        ).autocorrectionDisabled()
+                        Main(label: "Next", action: useMarket).disabled(
+                            market.trimmingCharacters(in: .whitespaces).isEmpty
+                        ).padding(.vertical, 12)
                     }
                 } else {
                     Tray(question: "On which chart?") {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
-                            ForEach(Trade.markets, id: \.self) { name in Answer(label: name, size: 40, height: 62) { market = name; go(.risk) } }
-                            Answer(label: "Other", size: 40, height: 62) { market = ""; go(.otherMarket) }
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)],
+                            spacing: 0
+                        ) {
+                            ForEach(Trade.markets, id: \.self) { name in
+                                Answer(label: name, size: 40, height: 62) {
+                                    market = name; go(.risk)
+                                }
+                            }
+                            Answer(label: "Other", size: 40, height: 62) {
+                                market = ""; go(.otherMarket)
+                            }
                         }
                     }
                 }
             }
         case .risk:
-            Asking(left: name, back: { go(.market) }, cancel: leave,
-                   phrases: [.app("On"), .mine(market), .app("I risk"), number.map { .mine($0.dollars) } ?? .blank, .app("a trade.")], largest: 76) {
+            Asking(
+                left: name,
+                back: { go(.market) },
+                cancel: leave,
+                phrases: [
+                    .app("On"), .mine(market), .app("I risk"), number.map { .mine($0.dollars) } ?? .blank,
+                    .app("a trade."),
+                ],
+                largest: 76
+            ) {
                 Tray(question: "That’s 1R. A trade that makes twice as much is 2R.") {
                     Keypad(digits: $digits)
                     Main(label: number.map { "Risk \($0.dollars)" } ?? "How much?") {
@@ -56,7 +82,15 @@ struct TestingPage: View {
                 }
             }
         case .amount:
-            Asking(left: name, back: { digits = ""; go(.board) }, cancel: leave, phrases: [.app("It moved"), number.map { .mine($0.dollars) } ?? .blank], largest: 84) {
+            Asking(
+                left: name,
+                back: {
+                    digits = ""; go(.board)
+                },
+                cancel: leave,
+                phrases: [.app("It moved"), number.map { .mine($0.dollars) } ?? .blank],
+                largest: 84
+            ) {
                 Tray {
                     Keypad(digits: $digits)
                     HStack(spacing: 12) {
@@ -76,12 +110,16 @@ struct TestingPage: View {
         if board || next == .board { pit.motion.cross() } else { pit.motion.move() }
         step = next
     }
-    private func leave() { if desk == nil || step == nil || step == .board { pit.open(.strategy(id)) } else { digits = ""; go(.board) } }
+    private func leave() {
+        if desk == nil || step == nil || step == .board { pit.open(.strategy(id)) } else { digits = ""; go(.board) }
+    }
     private func useMarket() {
         market = market.trimmingCharacters(in: .whitespaces).uppercased()
         if !market.isEmpty { go(.risk) }
     }
-    private func other(_ sign: Double) { pit.playbook.log(dollars: sign * Double(number!), for: id); digits = ""; go(.board) }
+    private func other(_ sign: Double) {
+        pit.playbook.log(dollars: sign * Double(number!), for: id); digits = ""; go(.board)
+    }
 
     private func change(to side: Trade.Side) {
         guard var changed = desk else { return }
@@ -118,7 +156,9 @@ struct TestingPage: View {
                 [result("Lost 1R", -1), result("Even", 0), result("Made 1R", 1)],
                 [result("Made 2R", 2), result("Made 3R", 3), otherResult],
             ])
-            Button { change(desk) } label: {
+            Button {
+                change(desk)
+            } label: {
                 HStack(spacing: 12) {
                     MarketTile(market: desk.market, size: 28)
                     Text("\(desk.side.rawValue.capitalized) \(desk.market), 1R is \(desk.risk.dollars)")
@@ -198,7 +238,13 @@ struct TestPage: View {
     var body: some View {
         if let test = pit.playbook.book.tests.first(where: { $0.id == id }) {
             Screen {
-                BackBar(to: "Trades and tests", back: { leave(test) }) { MoreMenu { Button("Remove", role: .destructive) { leave(test); pit.playbook.remove(test: id) } } }
+                BackBar(to: "Trades and tests", back: { leave(test) }) {
+                    MoreMenu {
+                        Button("Remove", role: .destructive) {
+                            leave(test); pit.playbook.remove(test: id)
+                        }
+                    }
+                }
                 PlaybookTitle(name: "One test", note: "On an old chart. It isn’t in my log.")
             } content: {
                 PlaybookGround {
@@ -206,15 +252,28 @@ struct TestPage: View {
                         FactsRow(facts(test))
                         if note == nil {
                             Hair()
-                            if test.note.isEmpty { BlockRow(name: "Note", value: "Add") { note = "" } } else { BlockRow(name: "Note", value: test.note, style: .over) { note = test.note } }
+                            if test.note.isEmpty {
+                                BlockRow(name: "Note", value: "Add") { note = "" }
+                            } else {
+                                BlockRow(name: "Note", value: test.note, style: .over) { note = test.note }
+                            }
                         }
                     }
                 }
             } panel: {
                 if note != nil {
-                    Typing(label: "What did it teach me?", text: Binding { note ?? "" } set: { note = $0 })
+                    Typing(
+                        label: "What did it teach me?",
+                        text: Binding {
+                            note ?? ""
+                        } set: {
+                            note = $0
+                        }
+                    )
                     Main(label: "Keep the note", carries: false) {
-                        pit.playbook.edit(test: id) { $0.note = (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+                        pit.playbook.edit(test: id) {
+                            $0.note = (note ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
                         note = nil
                     }
                     .padding(.vertical, 12)
@@ -228,10 +287,16 @@ struct TestPage: View {
 
     private func facts(_ test: TestTrade) -> [Fact] {
         let dollars = test.result.map { Int($0.rounded()).signedDollars }
-        return [Fact(name: "Result", value: test.short), Fact(name: "Trade", value: "\(test.side.rawValue.capitalized) \(test.market)"), Fact(name: "In dollars", value: dollars ?? "–")]
+        return [
+            Fact(name: "Result", value: test.short),
+            Fact(name: "Trade", value: "\(test.side.rawValue.capitalized) \(test.market)"),
+            Fact(name: "In dollars", value: dollars ?? "–"),
+        ]
     }
 
-    private func leave(_ test: TestTrade) { if let id = test.strategy { pit.open(.record(id)) } else { pit.show(.strategies) } }
+    private func leave(_ test: TestTrade) {
+        if let id = test.strategy { pit.open(.record(id)) } else { pit.show(.strategies) }
+    }
 }
 
 // MARK: Write-ups
@@ -244,23 +309,44 @@ struct WriteUpPage: View {
     @State private var texts = ["", "", ""]
 
     private let starts = ["I saw", "It taught me", "Next time I’ll"]
-    private let questions = ["What kept showing up?", "What do I know now that I didn’t?", "One thing to carry into the next run."]
-    private let ideas = [["it works best after a sweep", "most losers came late in the session", "I’d have skipped half of these"],
-                         ["wait for the close", "the first try is the good one", "it needs room to the next level"],
-                         ["only take it in the first hour", "test 20 more before I trade it", "write down the ones I skip"]]
+    private let questions = [
+        "What kept showing up?", "What do I know now that I didn’t?", "One thing to carry into the next run.",
+    ]
+    private let ideas = [
+        ["it works best after a sweep", "most losers came late in the session", "I’d have skipped half of these"],
+        ["wait for the close", "the first try is the good one", "it needs room to the next level"],
+        ["only take it in the first hour", "test 20 more before I trade it", "write down the ones I skip"],
+    ]
 
     private var typed: String { texts[step].trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         let count = pit.playbook.fresh(id).count
-        let before = (0..<step).flatMap { i -> [Phrase] in texts[i].isEmpty ? [] : [.app(starts[i]), .mine(texts[i].ended)] }
-        Asking(left: pit.playbook.strategy(id)?.name ?? "", back: step == 0 ? nil : { pit.motion.move(); step -= 1 }, cancel: { pit.open(.record(id)) },
-               phrases: [.app("In"), .mine(count.of("test"))] + before + [.app(starts[step]), .blank], largest: step == 0 ? 76 : 46) {
+        let before = (0..<step).flatMap { i -> [Phrase] in
+            texts[i].isEmpty ? [] : [.app(starts[i]), .mine(texts[i].ended)]
+        }
+        Asking(
+            left: pit.playbook.strategy(id)?.name ?? "",
+            back: step == 0
+                ? nil
+                : {
+                    pit.motion.move(); step -= 1
+                },
+            cancel: { pit.open(.record(id)) },
+            phrases: [.app("In"), .mine(count.of("test"))] + before + [.app(starts[step]), .blank],
+            largest: step == 0 ? 76 : 46
+        ) {
             Tray(question: questions[step]) {
                 Typing(label: "In my words", text: $texts[step], ideas: ideas[step]).id(step)
                 HStack(spacing: 20) {
-                    Main(label: step == 2 ? "That’s it" : "Next", carries: false) { texts[step] = typed; next(count) }.disabled(typed.isEmpty)
-                    if step > 0 { Plain(label: "Skip") { texts[step] = ""; next(count) } }
+                    Main(label: step == 2 ? "That’s it" : "Next", carries: false) {
+                        texts[step] = typed; next(count)
+                    }.disabled(typed.isEmpty)
+                    if step > 0 {
+                        Plain(label: "Skip") {
+                            texts[step] = ""; next(count)
+                        }
+                    }
                 }
                 .padding(.vertical, 12)
             }
@@ -270,7 +356,16 @@ struct WriteUpPage: View {
 
     private func next(_ count: Int) {
         if step < 2 { pit.motion.move(); step += 1; return }
-        pit.playbook.put(WriteUp(strategy: id, title: "\(count.of("test")), \(pit.day.short)", body: texts[0], tests: count, lesson: texts[1], next: texts[2]))
+        pit.playbook.put(
+            WriteUp(
+                strategy: id,
+                title: "\(count.of("test")), \(pit.day.short)",
+                body: texts[0],
+                tests: count,
+                lesson: texts[1],
+                next: texts[2]
+            )
+        )
         pit.open(.taught(id))
     }
 }
@@ -301,11 +396,14 @@ struct WriteUpRow: View {
     var body: some View {
         Block {
             HStack {
-                Text(writeUp.title + (writeUp.shared ? ", shared" : "")).font(.pitLabel(15)).foregroundStyle(Color.soft).lineLimit(2)
+                Text(writeUp.title + (writeUp.shared ? ", shared" : "")).font(.pitLabel(15)).foregroundStyle(Color.soft)
+                    .lineLimit(2)
                 Spacer()
                 MoreMenu {
                     if pit.sync.isOn || writeUp.shared {
-                        Button(writeUp.shared ? "Stop sharing" : "Share") { if writeUp.shared { share(false) } else { sharing = true } }
+                        Button(writeUp.shared ? "Stop sharing" : "Share") {
+                            if writeUp.shared { share(false) } else { sharing = true }
+                        }
                     }
                     Button("Remove", role: .destructive) { removing = true }
                 }
@@ -321,13 +419,17 @@ struct WriteUpRow: View {
                 } label: {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(writeUp.done ? "I did it" : "Next time I’ll").font(.pitLabel(13)).foregroundStyle(Color.soft)
+                            Text(writeUp.done ? "I did it" : "Next time I’ll").font(.pitLabel(13)).foregroundStyle(
+                                Color.soft
+                            )
                             Text(writeUp.next).font(.pitButton(19)).tracking(-0.2)
                         }
                         .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(writeUp.done ? Color.onInk : .clear)
-                            .frame(width: 28, height: 28).background(writeUp.done ? Color.on : .clear)
-                            .overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1.5) }
+                        Image(systemName: "checkmark").font(.system(size: 15, weight: .bold)).foregroundStyle(
+                            writeUp.done ? Color.onInk : .clear
+                        )
+                        .frame(width: 28, height: 28).background(writeUp.done ? Color.on : .clear)
+                        .overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1.5) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 52)
@@ -342,10 +444,14 @@ struct WriteUpRow: View {
         }
         .confirmationDialog("Remove this write-up?", isPresented: $removing, titleVisibility: .visible) {
             Button("Remove it", role: .destructive) { pit.playbook.remove(writeUp: writeUp.id) }
-        } message: { Text("The tests stay.") }
+        } message: {
+            Text("The tests stay.")
+        }
         .confirmationDialog("Share this write-up?", isPresented: $sharing, titleVisibility: .visible) {
             Button("Share it") { share(true) }
-        } message: { Text("Anyone on \(Bundle.main.appName) can read it. The tests themselves stay private.") }
+        } message: {
+            Text("Anyone on \(Bundle.main.appName) can read it. The tests themselves stay private.")
+        }
     }
 
     private func share(_ isShared: Bool) { pit.playbook.share(writeUp.id, isShared) }

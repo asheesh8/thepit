@@ -33,7 +33,9 @@ import WebRTC
         frames.frame = content.view.bounds
         frames.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         content.view.addSubview(frames)
-        controller = AVPictureInPictureController(contentSource: .init(activeVideoCallSourceView: anchor, contentViewController: content))
+        controller = AVPictureInPictureController(
+            contentSource: .init(activeVideoCallSourceView: anchor, contentViewController: content)
+        )
         controller?.canStartPictureInPictureAutomaticallyFromInline = true
         controller?.delegate = self
     }
@@ -43,8 +45,12 @@ import WebRTC
         guard track != nil else { return }
         frames.isWanted = away || controller?.isPictureInPictureActive == true
     }
-    nonisolated func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) { MainActor.assumeIsolated { frames.isWanted = true } }
-    nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) { MainActor.assumeIsolated { frames.isWanted = false } }
+    nonisolated func pictureInPictureControllerWillStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        MainActor.assumeIsolated { frames.isWanted = true }
+    }
+    nonisolated func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
+        MainActor.assumeIsolated { frames.isWanted = false }
+    }
 }
 
 /// Draws a call's video in a way the iPhone still shows when the app isn't in front.
@@ -59,7 +65,9 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
     var onSize: (CGSize) -> Void = { _ in }
     nonisolated(unsafe) var isWanted = false
 
-    override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; screen.videoGravity = .resizeAspect }
+    override init(frame: CGRect) {
+        super.init(frame: frame); isUserInteractionEnabled = false; screen.videoGravity = .resizeAspect
+    }
     required init?(coder: NSCoder) { fatalError("Not made from a file") }
 
     nonisolated func setSize(_ size: CGSize) { DispatchQueue.main.async { if size.width > 0 { self.onSize(size) } } }
@@ -67,15 +75,35 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
     nonisolated func renderFrame(_ frame: RTCVideoFrame?) {
         guard isWanted, let frame else { return }
         queue.async { [self] in
-            guard let pixels = (frame.buffer as? RTCCVPixelBuffer)?.pixelBuffer ?? copy(frame.buffer.toI420()) else { return }
+            guard let pixels = (frame.buffer as? RTCCVPixelBuffer)?.pixelBuffer ?? copy(frame.buffer.toI420()) else {
+                return
+            }
             var format: CMVideoFormatDescription?
-            CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pixels, formatDescriptionOut: &format)
+            CMVideoFormatDescriptionCreateForImageBuffer(
+                allocator: nil,
+                imageBuffer: pixels,
+                formatDescriptionOut: &format
+            )
             guard let format else { return }
-            var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
+            var timing = CMSampleTimingInfo(
+                duration: .invalid,
+                presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+                decodeTimeStamp: .invalid
+            )
             var sample: CMSampleBuffer?
-            CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: pixels, formatDescription: format, sampleTiming: &timing, sampleBufferOut: &sample)
+            CMSampleBufferCreateReadyWithImageBuffer(
+                allocator: nil,
+                imageBuffer: pixels,
+                formatDescription: format,
+                sampleTiming: &timing,
+                sampleBufferOut: &sample
+            )
             guard let sample else { return }
-            if let all = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as? [NSMutableDictionary] { all.first?[kCMSampleAttachmentKey_DisplayImmediately] = true }
+            if let all = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true)
+                as? [NSMutableDictionary]
+            {
+                all.first?[kCMSampleAttachmentKey_DisplayImmediately] = true
+            }
             let turn = frame.rotation
             DispatchQueue.main.async {
                 if self.turn != turn { self.turn = turn; self.setNeedsLayout() }
@@ -90,7 +118,10 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
         super.layoutSubviews()
         let angle = CGFloat(turn.rawValue) * .pi / 180, sideways = turn == ._90 || turn == ._270
         transform = CGAffineTransform(rotationAngle: angle)
-        if let parent = superview?.bounds { bounds.size = sideways ? CGSize(width: parent.height, height: parent.width) : parent.size; center = CGPoint(x: parent.midX, y: parent.midY) }
+        if let parent = superview?.bounds {
+            bounds.size = sideways ? CGSize(width: parent.height, height: parent.width) : parent.size;
+            center = CGPoint(x: parent.midX, y: parent.midY)
+        }
     }
 
     /// Browsers often send a kind of video the iPhone decodes into separate colour sheets. This puts them together.
@@ -98,18 +129,32 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
         let width = Int(from.width), height = Int(from.height), size = CGSize(width: width, height: height)
         if pool == nil || poolSize != size {
             poolSize = size; pool = nil
-            CVPixelBufferPoolCreate(nil, nil, [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelBufferWidthKey: width, kCVPixelBufferHeightKey: height,
-                                               kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &pool)
+            CVPixelBufferPoolCreate(
+                nil,
+                nil,
+                [
+                    kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+                    kCVPixelBufferWidthKey: width, kCVPixelBufferHeightKey: height,
+                    kCVPixelBufferIOSurfacePropertiesKey: [:],
+                ] as CFDictionary,
+                &pool
+            )
         }
         var made: CVPixelBuffer?
-        guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let made else { return nil }
+        guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess, let made else {
+            return nil
+        }
         CVPixelBufferLockBaseAddress(made, [])
         defer { CVPixelBufferUnlockBaseAddress(made, []) }
-        guard let light = CVPixelBufferGetBaseAddressOfPlane(made, 0)?.assumingMemoryBound(to: UInt8.self), let colour = CVPixelBufferGetBaseAddressOfPlane(made, 1)?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        let lightRow = CVPixelBufferGetBytesPerRowOfPlane(made, 0), colourRow = CVPixelBufferGetBytesPerRowOfPlane(made, 1)
+        guard let light = CVPixelBufferGetBaseAddressOfPlane(made, 0)?.assumingMemoryBound(to: UInt8.self),
+            let colour = CVPixelBufferGetBaseAddressOfPlane(made, 1)?.assumingMemoryBound(to: UInt8.self)
+        else { return nil }
+        let lightRow = CVPixelBufferGetBytesPerRowOfPlane(made, 0),
+            colourRow = CVPixelBufferGetBytesPerRowOfPlane(made, 1)
         for y in 0..<height { (light + y * lightRow).update(from: from.dataY + y * Int(from.strideY), count: width) }
         for y in 0..<height / 2 {
-            let row = colour + y * colourRow, u = from.dataU + y * Int(from.strideU), v = from.dataV + y * Int(from.strideV)
+            let row = colour + y * colourRow, u = from.dataU + y * Int(from.strideU),
+                v = from.dataV + y * Int(from.strideV)
             for x in 0..<width / 2 { row[2 * x] = u[x]; row[2 * x + 1] = v[x] }
         }
         return made
@@ -121,6 +166,10 @@ struct PictureAnchor: UIViewRepresentable {
     let window: PictureWindow
     let track: RTCVideoTrack?
     let away: Bool
-    func makeUIView(context: Context) -> UIView { let view = UIView(); view.isUserInteractionEnabled = false; return view }
-    func updateUIView(_ view: UIView, context: Context) { window.stand(on: view); window.follow(track); window.away(away) }
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView(); view.isUserInteractionEnabled = false; return view
+    }
+    func updateUIView(_ view: UIView, context: Context) {
+        window.stand(on: view); window.follow(track); window.away(away)
+    }
 }

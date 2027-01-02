@@ -40,7 +40,8 @@ struct StrategyPicture: View {
         renderer.scale = 3
         renderer.isOpaque = true
         guard let data = renderer.uiImage?.pngData() else { return nil }
-        let name = strategy.name.map { $0.isLetter || $0.isNumber ? String($0) : " " }.joined().split(separator: " ").joined(separator: " ").prefix(60)
+        let name = strategy.name.map { $0.isLetter || $0.isNumber ? String($0) : " " }.joined().split(separator: " ")
+            .joined(separator: " ").prefix(60)
         let url = URL.temporaryDirectory.appending(path: "\(name.isEmpty ? "Strategy" : name).png")
         return (try? data.write(to: url, options: .atomic)).map { url }
     }
@@ -71,7 +72,9 @@ struct PicturePage: View {
             if let file {
                 ShareLink(item: file) {
                     Text("Save, send or print").font(.pitButton(19)).lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity, minHeight: 54).foregroundStyle(Color.buttonInk).background(Color.button).contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, minHeight: 54).foregroundStyle(Color.buttonInk).background(
+                            Color.button
+                        ).contentShape(Rectangle())
                 }
                 .buttonStyle(Pressed()).padding(.bottom, 4)
             }

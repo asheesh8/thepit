@@ -27,7 +27,9 @@ struct TradeView: View {
 
     private func page(_ trade: Trade) -> some View {
         Screen {
-            BackBar(to: pit.name(of: pit.beforeTrade)) { pit.page = pit.beforeTrade } trailing: {
+            BackBar(to: pit.name(of: pit.beforeTrade)) {
+                pit.page = pit.beforeTrade
+            } trailing: {
                 MoreMenu { Button("Remove this trade", role: .destructive) { isRemoving = true } }
             }
         } content: {
@@ -90,7 +92,9 @@ struct TradeView: View {
                 .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 20)
             if !trade.note.isEmpty {
                 Hair()
-                Button { draft = trade.note } label: {
+                Button {
+                    draft = trade.note
+                } label: {
                     Text(trade.note)
                         .font(.custom(PitFont.regular, size: 18, relativeTo: .body))
                         .multilineTextAlignment(.leading)
@@ -133,7 +137,11 @@ struct NotePanel: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        let text = Binding { draft ?? "" } set: { draft = $0 }
+        let text = Binding {
+            draft ?? ""
+        } set: {
+            draft = $0
+        }
         Line(label: "What do you want to remember?", text: text, limit: 200, done: keep)
         PanelButton(label: "Keep the note", action: keep).padding(.vertical, 12)
     }

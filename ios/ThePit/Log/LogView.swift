@@ -38,54 +38,82 @@ struct LogView: View {
     private var amount: Int { Int(digits) ?? 0 }
 
     var body: some View {
-        Asking(left: pit.day.name, back: path.count > 1 && step != .logged ? back : nil, cancel: step == .logged ? nil : { pit.page = .tabs }, phrases: sentence, largest: largest) {
+        Asking(
+            left: pit.day.name,
+            back: path.count > 1 && step != .logged ? back : nil,
+            cancel: step == .logged ? nil : { pit.page = .tabs },
+            phrases: sentence,
+            largest: largest
+        ) {
             switch path.last! {
             case .kind:
                 Tray(question: "How did it go?") {
                     ForEach(Kind.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 46, height: 76) { kind = option; go(option == .even ? .market : .amount) }
+                        Answer(label: option.label, size: 46, height: 76) {
+                            kind = option; go(option == .even ? .market : .amount)
+                        }
                     }
                 }
             case .amount:
                 Tray {
                     Keypad(digits: $digits)
-                    Main(label: amount > 0 ? "I \(kind == .lost ? "lost" : "made") \(amount.dollars)" : "How much?") { go(.market) }
-                        .disabled(amount == 0).padding(.vertical, 8)
+                    Main(label: amount > 0 ? "I \(kind == .lost ? "lost" : "made") \(amount.dollars)" : "How much?") {
+                        go(.market)
+                    }
+                    .disabled(amount == 0).padding(.vertical, 8)
                 }
             case .market: marketTray
             case .plan:
                 Tray(question: planQuestion) {
-                    Answer(label: "in my plan", size: 46, height: 84) { inPlan = true; tag = nil; go(.handled) }
-                    Answer(label: "not in my plan", size: 46, height: 84) { inPlan = false; handled = nil; go(.tag) }
+                    Answer(label: "in my plan", size: 46, height: 84) {
+                        inPlan = true; tag = nil; go(.handled)
+                    }
+                    Answer(label: "not in my plan", size: 46, height: 84) {
+                        inPlan = false; handled = nil; go(.tag)
+                    }
                 }
             case .tag:
                 Tray(question: "What happened?") {
                     ForEach(Trade.Tag.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 33, height: 55) { tag = option; next() }
+                        Answer(label: option.label, size: 33, height: 55) {
+                            tag = option; next()
+                        }
                     }
                 }
             case .handled:
                 Tray(question: "Once you were in, what did you do?") {
                     ForEach(Trade.Handled.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 38, height: 66) { handled = option; next() }
+                        Answer(label: option.label, size: 38, height: 66) {
+                            handled = option; next()
+                        }
                     }
                 }
             case .want:
                 Tray(question: "What do you want right now?") {
                     ForEach(Trade.Want.allCases, id: \.self) { option in
-                        Answer(label: option.label, size: 46, height: 84) { want = option; save() }
+                        Answer(label: option.label, size: 46, height: 84) {
+                            want = option; save()
+                        }
                     }
                 }
             case .logged:
-                Tray { Text("Logged.").font(.pitBold(46)).tracking(-1.1).modifier(Arrives()).frame(maxWidth: .infinity, minHeight: 168, alignment: .topLeading) }
-                    .task {
-                        try? await Task.sleep(for: .seconds(0.55 * Motion.pace))
-                        if !Task.isCancelled { pit.show(.today) }
-                    }
+                Tray {
+                    Text("Logged.").font(.pitBold(46)).tracking(-1.1).modifier(Arrives()).frame(
+                        maxWidth: .infinity,
+                        minHeight: 168,
+                        alignment: .topLeading
+                    )
+                }
+                .task {
+                    try? await Task.sleep(for: .seconds(0.55 * Motion.pace))
+                    if !Task.isCancelled { pit.show(.today) }
+                }
             }
         }
         .onAppear {
-            account = pit.checkIn.account.flatMap { pit.ledger.account(named: $0.name)?.id } ?? pit.ledger.book.accounts.first?.id
+            account =
+                pit.checkIn.account.flatMap { pit.ledger.account(named: $0.name)?.id }
+                ?? pit.ledger.book.accounts.first?.id
             side = pit.ledger.book.trades.last?.side ?? .long
         }
         // No need to wait for it.
@@ -132,7 +160,8 @@ struct LogView: View {
     private var planQuestion: String {
         let question = "Was that trade in your plan?"
         guard pit.checkIn.signedAt != nil else { return question }
-        return question + (pit.checkIn.waitingFor.map { "\nYou were waiting for \($0)." } ?? "\nYou said no trade today.")
+        return question
+            + (pit.checkIn.waitingFor.map { "\nYou were waiting for \($0)." } ?? "\nYou said no trade today.")
     }
 
     // MARK: Market
@@ -149,10 +178,14 @@ struct LogView: View {
             Tray(question: "Which way, and on what?") {
                 HStack(spacing: 0) {
                     ForEach(Trade.Side.allCases, id: \.self) { option in
-                        Button { side = option } label: {
+                        Button {
+                            side = option
+                        } label: {
                             Text(option.rawValue)
                                 .font(.pitBold(44)).tracking(-1.1)
-                                .overlay(alignment: .bottom) { if side == option { Rectangle().frame(height: 5).offset(y: -1) } }
+                                .overlay(alignment: .bottom) {
+                                    if side == option { Rectangle().frame(height: 5).offset(y: -1) }
+                                }
                                 .opacity(side == option ? 1 : 0.8)
                                 .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
                                 .contentShape(Rectangle())
@@ -163,17 +196,21 @@ struct LogView: View {
                 }
                 Rule(faint: true).padding(.top, 6)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
-                    ForEach(markets, id: \.self) { name in 
+                    ForEach(markets, id: \.self) { name in
                         Answer(label: name, size: 40, height: 62, market: name) { use(name) }
                     }
                     Answer(label: "Other", size: 40, height: 62) { choosing = .others }
                 }
                 if let name = pit.ledger.account(account)?.name {
                     Rule(faint: true).padding(.top, 6).modifier(Arrives())
-                    Button { choosing = .account } label: {
-                        HStack { Text("On \(name)").lineLimit(1); Spacer(); Text("Change") }
-                            .modifier(Arrives())
-                            .font(.pitBold(17)).frame(minHeight: 48).contentShape(Rectangle())
+                    Button {
+                        choosing = .account
+                    } label: {
+                        HStack {
+                            Text("On \(name)").lineLimit(1); Spacer(); Text("Change")
+                        }
+                        .modifier(Arrives())
+                        .font(.pitBold(17)).frame(minHeight: 48).contentShape(Rectangle())
                     }
                     .buttonStyle(Pressed())
                 }
@@ -181,7 +218,8 @@ struct LogView: View {
         case .others: otherMarkets
         case .typed:
             Tray(question: "Which market?") {
-                Line(label: "Symbol", text: $typed, limit: 8) { useTyped() }.textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Line(label: "Symbol", text: $typed, limit: 8) { useTyped() }.textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
                 Main(label: "Use \(typed.isEmpty ? "it" : typed.uppercased())", action: useTyped)
                     .disabled(typed.trimmingCharacters(in: .whitespaces).isEmpty).padding(.vertical, 12)
             }
@@ -190,9 +228,13 @@ struct LogView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(pit.ledger.book.accounts) { option in
-                            Answer(label: option.name, size: 30, height: 58) { account = option.id; choosing = .market }
+                            Answer(label: option.name, size: 30, height: 58) {
+                                account = option.id; choosing = .market
+                            }
                         }
-                        Answer(label: "None of them", size: 30, height: 58) { account = nil; choosing = .market }
+                        Answer(label: "None of them", size: 30, height: 58) {
+                            account = nil; choosing = .market
+                        }
                     }
                 }
                 .frame(maxHeight: 300).fixedSize(horizontal: false, vertical: true)
@@ -221,7 +263,9 @@ struct LogView: View {
 
     /// Its name and its code. The code is what goes into the sentence.
     private func otherMarket(_ code: String) -> some View {
-        Flying(text: code, across: false) { use(code) } words: { lifts in
+        Flying(text: code, across: false) {
+            use(code)
+        } words: { lifts in
             HStack(spacing: 12) {
                 MarketTile(market: code, size: 32)
                 VStack(alignment: .leading, spacing: 0) {
@@ -266,10 +310,23 @@ struct LogView: View {
     /// Saved at once. Today takes over as soon as the last answer has landed in the sentence.
     private func save() {
         let result = kind == .lost ? -amount : kind == .made ? amount : 0
-        var trade = Trade(at: Clock.now, day: pit.day, result: result, side: side ?? .long, market: market ?? "", account: account,
-                          inPlan: inPlan ?? true, tag: tag, handled: handled, want: want)
+        var trade = Trade(
+            at: Clock.now,
+            day: pit.day,
+            result: result,
+            side: side ?? .long,
+            market: market ?? "",
+            account: account,
+            inPlan: inPlan ?? true,
+            tag: tag,
+            handled: handled,
+            want: want
+        )
         // Waiting for a strategy and trading the plan is a trade of that strategy.
-        if inPlan == true, pit.checkIn.signedAt != nil, let own = pit.checkIn.own, pit.playbook.strategy(own.id) != nil { trade.strategy = own.id }
+        if inPlan == true, pit.checkIn.signedAt != nil, let own = pit.checkIn.own, pit.playbook.strategy(own.id) != nil
+        {
+            trade.strategy = own.id
+        }
         pit.ledger.add(trade, promise: pit.checkIn.signedAt == nil ? nil : pit.checkIn.promise)
         go(.logged)
     }
@@ -277,7 +334,9 @@ struct LogView: View {
 
 extension Trade {
     var sentence: [Phrase] {
-        var words: [Phrase] = result == 0 ? [.app("I"), .mine("broke even")] : [.app(lost ? "I lost" : "I made"), .mine(abs(result).dollars)]
+        var words: [Phrase] =
+            result == 0
+            ? [.app("I"), .mine("broke even")] : [.app(lost ? "I lost" : "I made"), .mine(abs(result).dollars)]
         words += [.mine("\(side.rawValue) \(market)."), .app("It was"), .plan(inPlan)]
         if let tag { words += [.app("I"), .mine(tag.label + ".")] }
         if let handled { words += [.app("Once in, I"), .mine(handled.label + ".")] }

@@ -23,13 +23,16 @@ extension LiveFloorService: ProfileDetailsService {
     }
 
     func addLink(_ title: String, to address: URL, as category: ResourceLink.Category, position: Int) async throws {
-        try await write("resources", [
-            "user_id": mine(),
-            "title": title,
-            "url": address.absoluteString,
-            "category": category.rawValue,
-            "sort_order": position,
-        ])
+        try await write(
+            "resources",
+            [
+                "user_id": mine(),
+                "title": title,
+                "url": address.absoluteString,
+                "category": category.rawValue,
+                "sort_order": position,
+            ]
+        )
     }
 
     func removeLink(_ id: UUID) async throws {

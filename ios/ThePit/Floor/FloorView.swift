@@ -11,7 +11,11 @@ struct FloorView: View {
         let floor = pit.floor
         Group {
             if floor.service?.isOpen != true {
-                if signingIn { SignInView(to: chats ? "Chats" : "Floor") { signingIn = false } } else { Door { signingIn = true } }
+                if signingIn {
+                    SignInView(to: chats ? "Chats" : "Floor") { signingIn = false }
+                } else {
+                    Door { signingIn = true }
+                }
             } else if let me = floor.me {
                 if me.signed < Floor.rules { RulesPage() } else { pages }
             } else {
@@ -25,7 +29,8 @@ struct FloorView: View {
     private var pages: some View {
         let path = pit.floor.path
         return ZStack {
-            GeometryReader { screen in Group { if chats { ChatsPage() } else { FeedPage() } }.fitted(to: screen.size) }.accessibilityHidden(!path.isEmpty).allowsHitTesting(path.isEmpty)
+            GeometryReader { screen in Group { if chats { ChatsPage() } else { FeedPage() } }.fitted(to: screen.size) }
+                .accessibilityHidden(!path.isEmpty).allowsHitTesting(path.isEmpty)
             FloorStops(path: path)
         }
         .foregroundStyle(Color.ink)
@@ -42,12 +47,17 @@ struct Trouble: View {
         let problem = pit.floor.problem
         ZStack {
             if let problem {
-                Button { pit.floor.problem = nil } label: {
-                    Text(problem).font(.pitButton(18)).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 24).padding(.vertical, 14)
-                        .foregroundStyle(Color.panelInk)
-                        .background(Color.panel.ignoresSafeArea(edges: .top))
-                        .overlay(alignment: .bottom) { Color.paper.frame(height: 1.5) }
+                Button {
+                    pit.floor.problem = nil
+                } label: {
+                    Text(problem).font(.pitButton(18)).multilineTextAlignment(.leading).frame(
+                        maxWidth: .infinity,
+                        alignment: .leading
+                    )
+                    .padding(.horizontal, 24).padding(.vertical, 14)
+                    .foregroundStyle(Color.panelInk)
+                    .background(Color.panel.ignoresSafeArea(edges: .top))
+                    .overlay(alignment: .bottom) { Color.paper.frame(height: 1.5) }
                 }
                 .buttonStyle(Pressed())
                 .transition(still ? .opacity : .move(edge: .top))
@@ -72,8 +82,21 @@ private struct Door: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     Words([.app("The Floor is where traders"), .mine("say what really happened.")], size: 60)
-                    Words([.app("Shared trades, replies, and chats with people I follow. It needs my \(Bundle.main.appName) account, the same one as the website.")], size: 25)
-                    Words([.app("Signing in also keeps a copy of my journal in that account."), .mine("Nobody on the Floor sees a trade until I share it.")], size: 25)
+                    Words(
+                        [
+                            .app(
+                                "Shared trades, replies, and chats with people I follow. It needs my \(Bundle.main.appName) account, the same one as the website."
+                            )
+                        ],
+                        size: 25
+                    )
+                    Words(
+                        [
+                            .app("Signing in also keeps a copy of my journal in that account."),
+                            .mine("Nobody on the Floor sees a trade until I share it."),
+                        ],
+                        size: 25
+                    )
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 24)
             }
@@ -91,7 +114,8 @@ private struct Waiting: View {
             TopBar(left: "Floor") { EmptyView() }
         } content: {
             if pit.floor.away {
-                Words([.app("I can’t reach"), .mine("the Floor"), .app("right now.")], size: 60).padding(.leading, 24).padding(.trailing, 20)
+                Words([.app("I can’t reach"), .mine("the Floor"), .app("right now.")], size: 60).padding(.leading, 24)
+                    .padding(.trailing, 20)
             }
         } panel: {
             if pit.floor.away {
@@ -106,10 +130,16 @@ private struct Waiting: View {
 struct RulesPage: View {
     @Environment(Pit.self) private var pit
     var body: some View {
-        HoldPage(left: "The Floor", phrases: [
-            .app("On the Floor I talk about"), .mine("the trade, not the trader."), .app("No threats, no hate, no harassment, nothing sexual, no selling."),
-            .app("If I do it anyway,"), .mine("it comes down and I’m out."),
-        ], label: "Hold to sign", cancel: { pit.show(.today) }) { Task { await pit.floor.sign() } }
+        HoldPage(
+            left: "The Floor",
+            phrases: [
+                .app("On the Floor I talk about"), .mine("the trade, not the trader."),
+                .app("No threats, no hate, no harassment, nothing sexual, no selling."),
+                .app("If I do it anyway,"), .mine("it comes down and I’m out."),
+            ],
+            label: "Hold to sign",
+            cancel: { pit.show(.today) }
+        ) { Task { await pit.floor.sign() } }
     }
 }
 
@@ -125,8 +155,12 @@ private struct FeedPage: View {
         let floor = pit.floor
         VStack(spacing: 0) {
             TitleBar(title: "Floor", note: floor.service?.isPretend == true ? "Made-up people" : nil) {
-                Button { floor.open(.people) } label: { SymbolPicture(symbol: .find).frame(width: 44, height: 44).contentShape(Rectangle()) }
-                    .buttonStyle(Pressed()).accessibilityLabel("Find someone")
+                Button {
+                    floor.open(.people)
+                } label: {
+                    SymbolPicture(symbol: .find).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(Pressed()).accessibilityLabel("Find someone")
                 NoticesBell()
                 MyPageCorner()
             }
@@ -151,9 +185,17 @@ private struct FeedPage: View {
         return HStack(spacing: 22) {
             ForEach(Floor.Scope.allCases, id: \.self) { scope in
                 let here = floor.scope == scope
-                Button { withAnimation(.settle) { floor.scope = scope } } label: {
-                    Text(scope.rawValue).font(here ? .pitBold(21) : .custom(PitFont.regular, fixedSize: 21)).tracking(-0.4).lineLimit(1).minimumScaleFactor(0.7)
-                        .overlay(alignment: .bottom) { if here { Color.mark.frame(height: 3).offset(y: 3).matchedGeometryEffect(id: "line", in: line) } }
+                Button {
+                    withAnimation(.settle) { floor.scope = scope }
+                } label: {
+                    Text(scope.rawValue).font(here ? .pitBold(21) : .custom(PitFont.regular, fixedSize: 21)).tracking(
+                        -0.4
+                    ).lineLimit(1).minimumScaleFactor(0.7)
+                        .overlay(alignment: .bottom) {
+                            if here {
+                                Color.mark.frame(height: 3).offset(y: 3).matchedGeometryEffect(id: "line", in: line)
+                            }
+                        }
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .foregroundStyle(here ? Color.ink : Color.soft)
@@ -190,7 +232,8 @@ private struct ChatsPage: View {
     }
 }
 
-/// The shared bottom action, drawn so that it can fold: the words and the panel go, and the square stays exactly where it is.
+/// The shared bottom action, drawn so that it can fold: the words and the panel go, and the square stays exactly where
+/// it is.
 private struct FoldingAction: View {
     let label: String
     let folded: Bool
@@ -242,8 +285,13 @@ private struct Feed: View {
         let floor = pit.floor, refs = floor.lists[scope]
         ScrollView {
             if let refs, refs.isEmpty {
-                if scope == .following { NobodyYet() } else {
-                    Words([.app("It’s quiet."), .mine("Go first.")], size: 40).padding(.leading, 24).padding(.trailing, 20).padding(.top, 10)
+                if scope == .following {
+                    NobodyYet()
+                } else {
+                    Words([.app("It’s quiet."), .mine("Go first.")], size: 40).padding(.leading, 24).padding(
+                        .trailing,
+                        20
+                    ).padding(.top, 10)
                 }
             }
             LazyVStack(spacing: 12) {
@@ -255,7 +303,11 @@ private struct Feed: View {
                 }
             }
             .padding(.top, 12)
-            .onGeometryChange(for: CGFloat.self) { -$0.frame(in: .named("feed")).minY } action: { scrolled(to: $0) }
+            .onGeometryChange(for: CGFloat.self) {
+                -$0.frame(in: .named("feed")).minY
+            } action: {
+                scrolled(to: $0)
+            }
         }
         .coordinateSpace(.named("feed"))
         .contentMargins(.bottom, 130, for: .scrollContent)
@@ -277,12 +329,26 @@ private struct NobodyYet: View {
         VStack(alignment: .leading, spacing: 0) {
             if let people {
                 VStack(alignment: .leading, spacing: 14) {
-                    Words(some ? [.app("Nobody I follow has"), .mine("said anything"), .app("yet.")] : [.app("I don’t follow"), .mine("anyone"), .app("yet.")], size: 40)
-                    if people.contains(where: \.following) { FillButton(label: "See what they’ve said", on: false) { Task { await look() } }.transition(.opacity) }
+                    Words(
+                        some
+                            ? [.app("Nobody I follow has"), .mine("said anything"), .app("yet.")]
+                            : [.app("I don’t follow"), .mine("anyone"), .app("yet.")],
+                        size: 40
+                    )
+                    if people.contains(where: \.following) {
+                        FillButton(label: "See what they’ve said", on: false) { Task { await look() } }.transition(
+                            .opacity
+                        )
+                    }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.top, 10).padding(.bottom, 20)
                 PeopleBlock(people: people) { person in
-                    FillButton(label: person.following ? "Following" : "Follow", on: person.following, paper: .card, size: 16) { withAnimation(.settle) { floor.follow(person, in: $people) } }
+                    FillButton(
+                        label: person.following ? "Following" : "Follow",
+                        on: person.following,
+                        paper: .card,
+                        size: 16
+                    ) { withAnimation(.settle) { floor.follow(person, in: $people) } }
                 }
             }
         }
@@ -296,11 +362,14 @@ private struct NobodyYet: View {
         }
     }
 
-    /// With something to read, the feed takes this page's place. Without, it says so, and the others are still here to follow.
+    /// With something to read, the feed takes this page's place. Without, it says so, and the others are still here to
+    /// follow.
     private func look() async {
         await pit.floor.load(.following)
         guard pit.floor.lists[.following]?.isEmpty == true else { return }
-        withAnimation(.settle) { some = true; people?.removeAll(where: \.following) }
+        withAnimation(.settle) {
+            some = true; people?.removeAll(where: \.following)
+        }
     }
 }
 
@@ -311,7 +380,9 @@ struct Written: View {
     var bold = false
     var body: some View {
         VStack(alignment: .leading, spacing: size * 0.35) {
-            ForEach(Array(text.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { _, line in Words([bold ? .mine(String(line)) : .app(String(line))], size: size) }
+            ForEach(Array(text.split(whereSeparator: \.isNewline).enumerated()), id: \.offset) { _, line in
+                Words([bold ? .mine(String(line)) : .app(String(line))], size: size)
+            }
         }
     }
 }

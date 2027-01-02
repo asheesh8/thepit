@@ -24,7 +24,9 @@ struct BossHelp: View {
         @Environment(\.openURL) private var openURL
 
         var body: some View {
-            Button { isChoosing = true } label: {
+            Button {
+                isChoosing = true
+            } label: {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Call or text \(name)").font(.pitButton(19))

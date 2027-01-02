@@ -8,8 +8,13 @@ final class DaysTests: XCTestCase {
 
     private func trade(_ result: Int, inPlan: Bool = true, minute: Int = 0) -> Trade {
         Trade(
-            at: wednesday.middle.addingTimeInterval(Double(minute) * 60), day: wednesday, result: result,
-            side: .long, market: "MNQ", inPlan: inPlan, tag: inPlan ? nil : .chased
+            at: wednesday.middle.addingTimeInterval(Double(minute) * 60),
+            day: wednesday,
+            result: result,
+            side: .long,
+            market: "MNQ",
+            inPlan: inPlan,
+            tag: inPlan ? nil : .chased
         )
     }
 
@@ -41,12 +46,15 @@ final class DaysTests: XCTestCase {
 
     func testMarksAndCountsOnlyItsOwnDays() {
         let december = wednesday.wholeMonth[0].previous
-        let month = JournalMonth(of: wednesday, closings: [
-            closing(.tooMany),
-            closing(.kept, day: wednesday.previous),
-            closing(nil, traded: false, day: wednesday.next),
-            closing(.pastLoss, day: december),
-        ])
+        let month = JournalMonth(
+            of: wednesday,
+            closings: [
+                closing(.tooMany),
+                closing(.kept, day: wednesday.previous),
+                closing(nil, traded: false, day: wednesday.next),
+                closing(.pastLoss, day: december),
+            ]
+        )
         XCTAssertEqual(month.closed, 3)
         XCTAssertEqual(month.kept, 2)
         XCTAssertEqual(month.mark(wednesday), .broke)
@@ -75,17 +83,23 @@ final class DaysTests: XCTestCase {
             trade(-80, inPlan: false, minute: 10), trade(60, minute: 20),
         ]
         let lines = SaidAndDid.lines(checkIn: signed(), closing: closing(.tooMany), trades: trades, minutesAway: 6)
-        XCTAssertEqual(lines, [
-            SaidAndDid(said: "3 trades at most", did: "Took 4", broke: true),
-            SaidAndDid(said: "Lose $300 at most", did: "Lost $175"),
-            SaidAndDid(said: "Wait for a sweep of Asia high", did: "Waited once", broke: true),
-            SaidAndDid(said: "Walk away after two losses", did: "Back in 6 minutes", broke: true),
-        ])
+        XCTAssertEqual(
+            lines,
+            [
+                SaidAndDid(said: "3 trades at most", did: "Took 4", broke: true),
+                SaidAndDid(said: "Lose $300 at most", did: "Lost $175"),
+                SaidAndDid(said: "Wait for a sweep of Asia high", did: "Waited once", broke: true),
+                SaidAndDid(said: "Walk away after two losses", did: "Back in 6 minutes", broke: true),
+            ]
+        )
     }
 
     func testAGoodDayHasNoRed() {
         let lines = SaidAndDid.lines(
-            checkIn: signed(), closing: closing(.kept), trades: [trade(220), trade(-75)], minutesAway: nil
+            checkIn: signed(),
+            closing: closing(.kept),
+            trades: [trade(220), trade(-75)],
+            minutesAway: nil
         )
         XCTAssertEqual(lines.map(\.did), ["Took 2", "Made $145", "Waited every time"])
         XCTAssertFalse(lines.contains(where: \.broke))
@@ -94,7 +108,10 @@ final class DaysTests: XCTestCase {
     /// Nothing logged shows a moved stop, so my own answer has to.
     func testABrokenLimitTheTradesDoNotShow() {
         let lines = SaidAndDid.lines(
-            checkIn: signed(), closing: closing(.movedStop), trades: [trade(-50)], minutesAway: nil
+            checkIn: signed(),
+            closing: closing(.movedStop),
+            trades: [trade(-50)],
+            minutesAway: nil
         )
         XCTAssertEqual(lines.last, SaidAndDid(said: "Keep my limits", did: "Moved my stop", broke: true))
     }

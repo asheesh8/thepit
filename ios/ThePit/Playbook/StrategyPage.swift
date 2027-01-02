@@ -43,8 +43,10 @@ struct StrategyPage: View {
             .confirmationDialog("Share \(strategy.name)?", isPresented: $isSharing, titleVisibility: .visible) {
                 Button("Share these lines") { share(true) }
             } message: {
-                Text("Anyone on \(Bundle.main.appName) can read these lines and copy them. "
-                    + "My trades, tests and counts stay private.")
+                Text(
+                    "Anyone on \(Bundle.main.appName) can read these lines and copy them. "
+                        + "My trades, tests and counts stay private."
+                )
             }
         } else {
             Color.paper.onAppear { pit.show(.strategies) }
@@ -112,7 +114,8 @@ struct RestOfStrategyPage: View {
                         Block { BlockRow(name: "Add a line") { pit.open(.lines(id)) } }
                     }
                 }
-            } panel: {}
+            } panel: {
+            }
         } else {
             Color.paper.onAppear { pit.show(.strategies) }
         }

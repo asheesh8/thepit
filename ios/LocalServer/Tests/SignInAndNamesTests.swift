@@ -10,7 +10,12 @@ import Testing
 
     @Test func aLockedIPhoneStaysSignedIn() async throws {
         var kept: Server.Session?
-        let secrets = Secrets(read: { kept }, save: { kept = $0; return true })
+        let secrets = Secrets(
+            read: { kept },
+            save: {
+                kept = $0; return true
+            }
+        )
         let server = Server(address: URL(string: "http://nowhere.invalid")!, key: "") { request in
             if request.url!.path.contains("token") {
                 let user = "{\"id\":\"\(UUID().uuidString)\",\"email\":\"a@b.c\"}"

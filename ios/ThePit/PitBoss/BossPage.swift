@@ -60,8 +60,13 @@ extension BossPage where Trailing == EmptyView {
         @ViewBuilder panel: () -> Panel
     ) {
         self.init(
-            to: to, back: back, note: note, title: title,
-            trailing: { EmptyView() }, content: content, panel: panel
+            to: to,
+            back: back,
+            note: note,
+            title: title,
+            trailing: { EmptyView() },
+            content: content,
+            panel: panel
         )
     }
 }

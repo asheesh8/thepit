@@ -8,9 +8,14 @@ enum Pictures {
     static func url(_ address: String?) -> URL? {
         #if DEBUG
         // The made-up people's pictures are on the phone.
-        if let address, server == nil, address.hasPrefix(URL.temporaryDirectory.absoluteString) { return URL(string: address) }
+        if let address, server == nil, address.hasPrefix(URL.temporaryDirectory.absoluteString) {
+            return URL(string: address)
+        }
         #endif
-        guard let address, let server, address.hasPrefix(server.appending(path: "storage/v1/object/public/").absoluteString), !address.contains("..") else { return nil }
+        guard let address, let server,
+            address.hasPrefix(server.appending(path: "storage/v1/object/public/").absoluteString),
+            !address.contains("..")
+        else { return nil }
         return URL(string: address)
     }
 }
@@ -58,13 +63,17 @@ struct FloorItem: Codable, Identifiable, Equatable {
         let words = [side == "flat" ? nil : side?.capitalized, symbol].compactMap { $0 }.filter { !$0.isEmpty }
         return words.isEmpty ? nil : words.joined(separator: " ")
     }
-    private static let faults = [("chased", "chased it"), ("revenge", "revenge"), ("fomo", "FOMO"), ("boredom", "bored")]
+    private static let faults = [
+        ("chased", "chased it"), ("revenge", "revenge"), ("fomo", "FOMO"), ("boredom", "bored"),
+    ]
     /// Why it wasn't in the plan, in a word or two.
     var fault: String? { inPlan == false ? Self.faults.first { tags?.contains($0.0) == true }?.1 : nil }
     /// What else the trader marked on it: "Went too big and moved my stop."
     var more: String? {
         let told = inPlan == false ? Self.faults.first { tags?.contains($0.0) == true }?.0 : nil
-        let words = Self.did.filter { tags?.contains($0.0) == true && $0.0 != told }.prefix(2).map(\.1).joined(separator: " and ")
+        let words = Self.did.filter { tags?.contains($0.0) == true && $0.0 != told }.prefix(2).map(\.1).joined(
+            separator: " and "
+        )
         return kind == .trade && !words.isEmpty ? words.prefix(1).uppercased() + words.dropFirst() + "." : nil
     }
 
@@ -77,15 +86,19 @@ struct FloorItem: Codable, Identifiable, Equatable {
     }
 
     private static let did = [
-        ("chased", "chased it"), ("revenge", "was getting it back"), ("fomo", "was scared of missing it"), ("boredom", "was bored"),
-        ("oversized", "went too big"), ("moved_stop", "moved my stop"), ("held_too_long", "held too long"), ("cut_early", "took profit early"),
+        ("chased", "chased it"), ("revenge", "was getting it back"), ("fomo", "was scared of missing it"),
+        ("boredom", "was bored"),
+        ("oversized", "went too big"), ("moved_stop", "moved my stop"), ("held_too_long", "held too long"),
+        ("cut_early", "took profit early"),
         ("hesitated", "hesitated"), ("clean_entry", "got a clean entry"), ("scaled_well", "scaled well"),
     ]
 
     /// The trade as its trader would say it, or their own words.
     var sentence: [Phrase] {
         guard kind == .trade else { return body.isEmpty ? [] : [.mine(body)] }
-        let what = [side == "flat" ? nil : side, symbol].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\u{A0}")
+        let what = [side == "flat" ? nil : side, symbol].compactMap { $0 }.filter { !$0.isEmpty }.joined(
+            separator: "\u{A0}"
+        )
         var words: [Phrase] = practice == true ? [.app("In a backtest,")] : []
         switch result {
         case nil: words += [.app("I traded")]
@@ -126,7 +139,8 @@ struct FloorReply: Codable, Identifiable, Equatable {
 
 /// What one trader can call another's trade. The same list the website has.
 enum Callout: String, CaseIterable {
-    case goodLoss = "good_loss", clean = "clean_execution", late = "late_entry", emotional = "emotional_trade", big = "oversized"
+    case goodLoss = "good_loss", clean = "clean_execution", late = "late_entry", emotional = "emotional_trade", big =
+        "oversized"
     case movedStop = "moved_stop", noWayOut = "no_invalidation", wrongSetup = "strategy_mismatch", other
 
     init(key: String?) { self = key.flatMap(Callout.init) ?? .other }
@@ -225,13 +239,20 @@ enum ReportReason: String, CaseIterable {
 
 /// Something that can be reported. The names are the database's.
 struct Reported: Hashable {
-    enum Kind: String { case trade, post, comment, postComment = "post_comment", callout, calloutReply = "callout_reply", message, person, strategy, backtest, need, resource }
+    enum Kind: String {
+        case trade, post, comment, postComment = "post_comment", callout, calloutReply = "callout_reply", message,
+            person, strategy, backtest, need, resource
+    }
     var kind: Kind
     var id: UUID
     var by: UUID
     var name: String
 
-    init(_ kind: Kind, _ id: UUID, by: UUID, name: String) { self.kind = kind; self.id = id; self.by = by; self.name = name }
+    init(_ kind: Kind, _ id: UUID, by: UUID, name: String) {
+        self.kind = kind; self.id = id; self.by = by; self.name = name
+    }
     init(_ item: FloorItem) { self.init(item.kind == .trade ? .trade : .post, item.id, by: item.by, name: item.name) }
-    init(_ reply: FloorReply) { self.init(Kind(rawValue: reply.kind.rawValue)!, reply.id, by: reply.by, name: reply.name) }
+    init(_ reply: FloorReply) {
+        self.init(Kind(rawValue: reply.kind.rawValue)!, reply.id, by: reply.by, name: reply.name)
+    }
 }

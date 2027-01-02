@@ -60,7 +60,11 @@ struct Server {
     /// Nil when the trader has to open a link in their email first.
     func signUp(username: String, email: String, password: String) async throws -> Session? {
         struct New: Encodable { var email: String, password: String, data: [String: String] }
-        let data = try await ask("auth/v1/signup", body: JSONEncoder().encode(New(email: email, password: password, data: ["username": username])), nil)
+        let data = try await ask(
+            "auth/v1/signup",
+            body: JSONEncoder().encode(New(email: email, password: password, data: ["username": username])),
+            nil
+        )
         return Self.session(from: data)
     }
 
@@ -87,8 +91,13 @@ struct Server {
             var access_token: String, refresh_token: String, expires_in: Double, user: User
         }
         guard let token = try? JSONDecoder().decode(Token.self, from: data) else { return nil }
-        return Session(user: token.user.id, email: token.user.email ?? "", access: token.access_token, refresh: token.refresh_token,
-                       until: Date.now.addingTimeInterval(token.expires_in))
+        return Session(
+            user: token.user.id,
+            email: token.user.email ?? "",
+            access: token.access_token,
+            refresh: token.refresh_token,
+            until: Date.now.addingTimeInterval(token.expires_in)
+        )
     }
 
     private func token(_ grant: String, _ body: [String: String]) async throws -> Session {
@@ -100,8 +109,11 @@ struct Server {
     // MARK: The journal
 
     func sync(since: Int, changes: [Change], kinds: [SyncedItems.Kind], _ session: Session) async throws -> Reply {
-        let rows = changes.map { "{\"kind\":\"\($0.key.kind.rawValue)\",\"key\":\"\($0.key.key)\",\"base\":\($0.base.map(String.init) ?? "null"),\"body\":\($0.body ?? "null")}" }
-        let body = "{\"since\":\(since),\"changes\":[\(rows.joined(separator: ","))],\"kinds\":[\(kinds.map { "\"\($0.rawValue)\"" }.joined(separator: ","))]}"
+        let rows = changes.map {
+            "{\"kind\":\"\($0.key.kind.rawValue)\",\"key\":\"\($0.key.key)\",\"base\":\($0.base.map(String.init) ?? "null"),\"body\":\($0.body ?? "null")}"
+        }
+        let body =
+            "{\"since\":\(since),\"changes\":[\(rows.joined(separator: ","))],\"kinds\":[\(kinds.map { "\"\($0.rawValue)\"" }.joined(separator: ","))]}"
         let data = try await ask("rest/v1/rpc/sync_journal", body: Data(body.utf8), session)
         guard let reply = try? SyncedItems.decoder.decode(Reply.self, from: data) else { throw Failure.broken(200) }
         return reply
@@ -117,8 +129,18 @@ struct Server {
         _ = try await ask("rest/v1/journal_items?kind=eq.\(kind.rawValue)", method: "DELETE", body: nil, session)
     }
 
-    func ask(_ path: String, method: String = "POST", body: Data?, type: String = "application/json", prefer: String? = nil, _ session: Session?) async throws -> Data {
-        var request = URLRequest(url: URL(string: path, relativeTo: address.appending(path: "/"))!.absoluteURL, timeoutInterval: 30)
+    func ask(
+        _ path: String,
+        method: String = "POST",
+        body: Data?,
+        type: String = "application/json",
+        prefer: String? = nil,
+        _ session: Session?
+    ) async throws -> Data {
+        var request = URLRequest(
+            url: URL(string: path, relativeTo: address.appending(path: "/"))!.absoluteURL,
+            timeoutInterval: 30
+        )
         request.httpMethod = method
         request.httpBody = body
         request.setValue(type, forHTTPHeaderField: "Content-Type")
@@ -131,7 +153,8 @@ struct Server {
         let problem = (200..<300).contains(status) ? nil : try? JSONDecoder().decode(Problem.self, from: data)
         switch status {
         case 200..<300: return data
-        case 400..<500 where path.hasPrefix("functions/v1/sign-in") && problem?.error != nil: throw Failure.said(problem!.error!)
+        case 400..<500 where path.hasPrefix("functions/v1/sign-in") && problem?.error != nil:
+            throw Failure.said(problem!.error!)
         case 400 where problem?.error_code == "email_not_confirmed": throw Failure.broken(400, "email_not_confirmed")
         // Supabase answers a wrong password and an ended sign-in with 400.
         case 400 where path.hasPrefix("auth/v1/token"), 401, 403: throw Failure.refused

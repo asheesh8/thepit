@@ -100,7 +100,11 @@ struct Score: Equatable {
     }
 
     /// The same as a figure: "+6.5R", "−$120", "0R"
-    var sum: String { net == "even" ? multiple == nil ? "$0" : "0R" : net.replacingOccurrences(of: "up ", with: "+").replacingOccurrences(of: "down ", with: "−") }
+    var sum: String {
+        net == "even"
+            ? multiple == nil ? "$0" : "0R"
+            : net.replacingOccurrences(of: "up ", with: "+").replacingOccurrences(of: "down ", with: "−")
+    }
 }
 
 extension Double {

@@ -15,7 +15,12 @@ import Testing
             trader = try await Person.make()
             floor = LiveFloorService(sync: phone.sync)
             await phone.signIn(trader)
-            _ = try await Person.call("rest/v1/profiles?id=eq.\(id.key)", ["username": "\(name)_\(id.key.prefix(6))"], trader.access, method: "PATCH")
+            _ = try await Person.call(
+                "rest/v1/profiles?id=eq.\(id.key)",
+                ["username": "\(name)_\(id.key.prefix(6))"],
+                trader.access,
+                method: "PATCH"
+            )
         }
         func log(_ result: Int, tag: Trade.Tag? = nil, note: String = "") async -> Trade {
             let trade = Trade(result: result, side: .short, market: "MNQ", inPlan: tag == nil, tag: tag, note: note)
@@ -23,7 +28,9 @@ import Testing
             await phone.settle()
             return trade
         }
-        func sees(_ id: UUID) async throws -> Bool { try await floor.feed(of: nil, following: false, before: nil).contains { $0.id == id } }
+        func sees(_ id: UUID) async throws -> Bool {
+            try await floor.feed(of: nil, following: false, before: nil).contains { $0.id == id }
+        }
     }
 
     private func friends(_ a: Member, _ b: Member) async throws {
@@ -42,7 +49,8 @@ import Testing
 
     @Test func aTradeIsSharedAndTakenBack() async throws {
         let ann = try await Member("ann"), bo = try await Member("bo")
-        let trade = await ann.log(-150, tag: .chased, note: "left without me"), ref = FloorItem.Ref(kind: .trade, id: trade.id)
+        let trade = await ann.log(-150, tag: .chased, note: "left without me"),
+            ref = FloorItem.Ref(kind: .trade, id: trade.id)
         #expect(try await !bo.sees(trade.id))
         #expect(try await bo.floor.thread(ref) == nil)
         #expect(try await ann.floor.thread(ref)?.item.shared == false)
@@ -50,7 +58,11 @@ import Testing
         #expect(try await !bo.sees(trade.id), "Only its owner can share a trade")
         try await ann.floor.share(trade: trade.id, on: true)
         let item = try #require(try await bo.floor.feed(of: ann.id, following: false, before: nil).first)
-        #expect(item.sentence.map(\.text) == ["I lost", "$150", "short\u{A0}MNQ.", "It was", "not in my plan.", "I", "chased it."])
+        #expect(
+            item.sentence.map(\.text) == [
+                "I lost", "$150", "short\u{A0}MNQ.", "It was", "not in my plan.", "I", "chased it.",
+            ]
+        )
         #expect(item.body == "left without me" && item.inPlan == false && item.name.hasPrefix("ann"))
         try await ann.floor.remove(ref)
         #expect(try await !bo.sees(trade.id))
@@ -93,12 +105,16 @@ import Testing
         #expect(thread.item.props == 1 && thread.replies.map(\.body) == ["true"])
         try await bo.floor.remove(all[1].ref)
         try await ann.floor.remove(all[0].ref)
-        #expect(try await bo.floor.feed(of: ann.id, following: false, before: nil).map(\.id) == all.dropFirst().map(\.id))
+        #expect(
+            try await bo.floor.feed(of: ann.id, following: false, before: nil).map(\.id) == all.dropFirst().map(\.id)
+        )
     }
 
     @Test func aTraderAndTheirPlan() async throws {
         let ann = try await Member("ann"), bo = try await Member("bo")
-        for tag in [nil, nil, Trade.Tag.bored] { let trade = await ann.log(-10, tag: tag); try await ann.floor.share(trade: trade.id, on: true) }
+        for tag in [nil, nil, Trade.Tag.bored] {
+            let trade = await ann.log(-10, tag: tag); try await ann.floor.share(trade: trade.id, on: true)
+        }
         _ = await ann.log(-999, tag: .chased)
         var me = try await ann.floor.me()
         me.bio = "NY open only"; me.markets = ["futures"]
@@ -109,7 +125,10 @@ import Testing
         try await bo.floor.follow(ann.id, on: true)
         try await bo.floor.follow(ann.id, on: true)
         let seen = try #require(try await bo.floor.person(ann.id))
-        #expect(seen.planned == 2 && seen.judged == 3 && seen.followers == 1 && seen.follows == 0 && seen.bio == "NY open only" && seen.markets == ["futures"] && seen.following && !seen.canWrite)
+        #expect(
+            seen.planned == 2 && seen.judged == 3 && seen.followers == 1 && seen.follows == 0
+                && seen.bio == "NY open only" && seen.markets == ["futures"] && seen.following && !seen.canWrite
+        )
         #expect(try await bo.floor.people(String(ann.id.key.prefix(6)).uppercased(), .all).map(\.id) == [ann.id])
         #expect(try await bo.floor.people("", .mutual).isEmpty)
         try await ann.floor.follow(bo.id, on: true)
@@ -141,7 +160,10 @@ import Testing
         let group = try await ann.floor.group("NY open", [bo.id, cy.id])
         _ = try await cy.floor.send("flat till 9:45", to: group)
         let seen = try #require(try await bo.floor.chats().first)
-        #expect(seen.id == group && seen.group && seen.name == "NY open" && Set(seen.people.map(\.id)) == [ann.id, cy.id] && seen.last?.body == "flat till 9:45")
+        #expect(
+            seen.id == group && seen.group && seen.name == "NY open" && Set(seen.people.map(\.id)) == [ann.id, cy.id]
+                && seen.last?.body == "flat till 9:45"
+        )
     }
 
     @Test func aBlockHidesBothFromEachOther() async throws {
@@ -149,7 +171,8 @@ import Testing
         try await friends(ann, bo); try await friends(ann, cy); try await friends(bo, cy)
         let chat = try await ann.floor.chat(with: bo.id), group = try await cy.floor.group("All", [ann.id, bo.id])
         _ = try await bo.floor.send("in the group", to: group)
-        try await ann.floor.post("from ann", picture: nil); try await bo.floor.post("from bo", picture: nil); try await cy.floor.post("from cy", picture: nil)
+        try await ann.floor.post("from ann", picture: nil); try await bo.floor.post("from bo", picture: nil);
+        try await cy.floor.post("from cy", picture: nil)
         let byAnn = try #require(try await bo.floor.feed(of: ann.id, following: false, before: nil).first)
         let byCy = try #require(try await bo.floor.feed(of: cy.id, following: false, before: nil).first)
         try await bo.floor.reply(to: byCy.ref, "bo was here")
@@ -196,7 +219,9 @@ import Testing
         let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
         try await friends(ann, bo)
         let chat = try await ann.floor.chat(with: bo.id)
-        for (function, row) in [("is_hidden", ["other": ann.id.key]), ("chat_peer", ["room": chat.key]), ("hidden_people", [:])] {
+        for (function, row) in [
+            ("is_hidden", ["other": ann.id.key]), ("chat_peer", ["room": chat.key]), ("hidden_people", [:]),
+        ] {
             for who in [cy.trader.access, nil] {
                 let answer = try await Person.call("rest/v1/rpc/\(function)", row, who)
                 #expect(String(decoding: answer, as: UTF8.self).contains("PGRST202"))
@@ -219,10 +244,17 @@ import Testing
         await says(.wordNotAllowed) { _ = try await ann.floor.group("kys", [bo.id]) }
         let group = try await ann.floor.group("Fine", [bo.id])
         for row in [["title": "kys"], ["notes": "kys"]] {
-            let answer = try await Person.call("rest/v1/live_rooms?id=eq.\(group.key)", row, ann.trader.access, method: "PATCH")
+            let answer = try await Person.call(
+                "rest/v1/live_rooms?id=eq.\(group.key)",
+                row,
+                ann.trader.access,
+                method: "PATCH"
+            )
             #expect(String(decoding: answer, as: UTF8.self).contains("PT422"))
         }
-        for words in ["I killed it on $NQ today", "Be kind to yourself", "4 of 5 days, $1,500", "Scunthorpe skyscraper"] { try await ann.floor.post(words, picture: nil) }
+        for words in [
+            "I killed it on $NQ today", "Be kind to yourself", "4 of 5 days, $1,500", "Scunthorpe skyscraper",
+        ] { try await ann.floor.post(words, picture: nil) }
         // A private note is the trader's own business. Sharing it isn't.
         let trade = await ann.log(-50, note: "kys")
         #expect(try await ann.trader.rows("entries?id=eq.\(trade.id.key)").count == 1)
@@ -251,7 +283,9 @@ import Testing
     @Test func theWebsiteStillWorks() async throws {
         let ann = try await Member("ann"), bo = try await Member("bo")
         try await ann.floor.post("hello", picture: nil)
-        #expect(try await bo.trader.rows("posts?user_id=eq.\(ann.id.key)&select=*,post_reactions(type,user_id)").count == 1)
+        #expect(
+            try await bo.trader.rows("posts?user_id=eq.\(ann.id.key)&select=*,post_reactions(type,user_id)").count == 1
+        )
         #expect(try await bo.trader.rows("posts?user_id=eq.\(ann.id.key)", visitor: true).count == 1)
         let feed = try await Person.call("rest/v1/rpc/floor_feed", [String: String](), nil)
         #expect(String(decoding: feed, as: UTF8.self).contains("42501"))
@@ -295,7 +329,10 @@ import Testing
         Pictures.server = URL(string: "https://pit.example")
         defer { Pictures.server = Phone().sync.server?.address }
         #expect(Pictures.url("https://pit.example/storage/v1/object/public/avatars/a.jpg") != nil)
-        for other in ["https://elsewhere.example/a.jpg", "https://pit.example.evil.example/storage/v1/object/public/a.jpg", "https://pit.example/storage/v1/object/public/../../x", "", nil] { #expect(Pictures.url(other) == nil) }
+        for other in [
+            "https://elsewhere.example/a.jpg", "https://pit.example.evil.example/storage/v1/object/public/a.jpg",
+            "https://pit.example/storage/v1/object/public/../../x", "", nil,
+        ] { #expect(Pictures.url(other) == nil) }
     }
 
     @Test(.enabled(if: newer)) func postingTooFast() async throws {

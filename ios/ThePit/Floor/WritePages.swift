@@ -19,18 +19,26 @@ struct WritePage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(left: "To everyone on the Floor") { Button("Cancel", action: leave).buttonStyle(Reach(.trailing)) }.modifier(Settles(by: 0))
+            TopBar(left: "To everyone on the Floor") { Button("Cancel", action: leave).buttonStyle(Reach(.trailing)) }
+                .modifier(Settles(by: 0))
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    TextField("", text: $text, prompt: Text("What happened?").foregroundStyle(Color.soft), axis: .vertical)
-                        .font(.custom(PitFont.regular, fixedSize: size)).tint(.mark)
-                        .focused($typing)
-                        .onChange(of: text) { _, new in if new.count > Self.most { text = String(new.prefix(Self.most)) } }
-                        .frame(minHeight: 76, alignment: .topLeading)
-                        .accessibilityLabel("What happened?")
+                    TextField(
+                        "",
+                        text: $text,
+                        prompt: Text("What happened?").foregroundStyle(Color.soft),
+                        axis: .vertical
+                    )
+                    .font(.custom(PitFont.regular, fixedSize: size)).tint(.mark)
+                    .focused($typing)
+                    .onChange(of: text) { _, new in if new.count > Self.most { text = String(new.prefix(Self.most)) } }
+                    .frame(minHeight: 76, alignment: .topLeading)
+                    .accessibilityLabel("What happened?")
                     if let picture, let image = UIImage(data: picture) {
-                        Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).accessibilityLabel("My picture")
-                            .padding(.leading, -24).padding(.trailing, -20).transition(.opacity)
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).accessibilityLabel(
+                            "My picture"
+                        )
+                        .padding(.leading, -24).padding(.trailing, -20).transition(.opacity)
                     }
                 }
                 .padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 20)
@@ -39,10 +47,19 @@ struct WritePage: View {
             .onTapGesture { typing = true }
             .modifier(Settles(by: 0))
             FloorTray(tabs: false) {
-                if text.count > Self.most - 60 { Text("\((Self.most - text.count).of("letter")) left").font(.pitLabel(15)).monospacedDigit().padding(.bottom, 8) }
+                if text.count > Self.most - 60 {
+                    Text("\((Self.most - text.count).of("letter")) left").font(.pitLabel(15)).monospacedDigit().padding(
+                        .bottom,
+                        8
+                    )
+                }
                 HStack(spacing: 20) {
                     if picture == nil {
-                        PhotosPicker(selection: $picked, matching: .images) { Text("Add a picture").font(.pitButton(20)).lineLimit(1).frame(minHeight: 50).contentShape(Rectangle()) }
+                        PhotosPicker(selection: $picked, matching: .images) {
+                            Text("Add a picture").font(.pitButton(20)).lineLimit(1).frame(minHeight: 50).contentShape(
+                                Rectangle()
+                            )
+                        }
                     } else {
                         Plain(label: "Take it off") { withAnimation(.settle) { picture = nil } }
                     }
@@ -54,7 +71,13 @@ struct WritePage: View {
         .onAppear { typing = true }
         .task(id: picked) {
             guard let picked else { return }
-            if let data = try? await picked.loadTransferable(type: Data.self), let small = UIImage(data: data)?.smaller(1600) { withAnimation(.settle) { picture = small } } else { pit.floor.problem = "That picture couldn’t be read. Try another one." }
+            if let data = try? await picked.loadTransferable(type: Data.self),
+                let small = UIImage(data: data)?.smaller(1600)
+            {
+                withAnimation(.settle) { picture = small }
+            } else {
+                pit.floor.problem = "That picture couldn’t be read. Try another one."
+            }
             self.picked = nil
         }
     }
@@ -90,7 +113,15 @@ struct SharePage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let item {
-                        Words([.app(item.shared ? "Everyone on the Floor sees this:" : "Everyone on the Floor will see this:")], size: 24)
+                        Words(
+                            [
+                                .app(
+                                    item.shared
+                                        ? "Everyone on the Floor sees this:" : "Everyone on the Floor will see this:"
+                                )
+                            ],
+                            size: 24
+                        )
                         FloorRow(item: item, opens: false, still: true).padding(.leading, -24).padding(.trailing, -20)
                         Words([.app("They won’t see which account it was, my check-in, or my other trades.")], size: 19)
                     } else if missing {
@@ -102,7 +133,8 @@ struct SharePage: View {
             }
             FloorTray {
                 if let item {
-                    Main(label: item.shared ? "Stop sharing it" : "Share it") { share(!item.shared) }.disabled(working).padding(.bottom, 10)
+                    Main(label: item.shared ? "Stop sharing it" : "Share it") { share(!item.shared) }.disabled(working)
+                        .padding(.bottom, 10)
                 } else if missing {
                     Main(label: "Try again") { Task { await load() } }.padding(.bottom, 10)
                 }
@@ -153,7 +185,10 @@ struct ReportPage: View {
                 GeometryReader { screen in
                     VStack(spacing: 0) {
                         TopBar(left: "Report") { Button("Done", action: done).buttonStyle(Reach(.trailing)) }
-                        SentenceView(phrases: phrases, largest: 60, ink: .ink).padding(.leading, 24).padding(.trailing, 20).padding(.bottom, 14)
+                        SentenceView(phrases: phrases, largest: 60, ink: .ink).padding(.leading, 24).padding(
+                            .trailing,
+                            20
+                        ).padding(.bottom, 14)
                         Tray(question: "After a block, neither of us sees what the other writes. They aren’t told.") {
                             Main(label: "Block \(what.name) too", action: block).disabled(working).padding(.top, 8)
                             Plain(label: "That’s enough", action: done)
@@ -164,7 +199,9 @@ struct ReportPage: View {
             } else {
                 Asking(left: "Report", cancel: leave, phrases: phrases, largest: 60) {
                     Tray(question: "They aren’t told who reported it.") {
-                        ForEach(ReportReason.allCases, id: \.self) { reason in Answer(label: reason.label, size: 34, height: 58) { send(reason) } }
+                        ForEach(ReportReason.allCases, id: \.self) { reason in
+                            Answer(label: reason.label, size: 34, height: 58) { send(reason) }
+                        }
                     }
                     .disabled(working)
                 }
@@ -174,8 +211,14 @@ struct ReportPage: View {
     }
 
     private var phrases: [Phrase] {
-        if sent { return [.app("Thanks. It went to the people who run"), .mine(Bundle.main.appName + "."), .app("They answer within a day.")] }
-        return what.kind == .person ? [.mine(what.name), .app("is"), .blank] : [.mine(what.name), .app("wrote something that’s"), .blank]
+        if sent {
+            return [
+                .app("Thanks. It went to the people who run"), .mine(Bundle.main.appName + "."),
+                .app("They answer within a day."),
+            ]
+        }
+        return what.kind == .person
+            ? [.mine(what.name), .app("is"), .blank] : [.mine(what.name), .app("wrote something that’s"), .blank]
     }
 
     private func send(_ reason: ReportReason) {
@@ -183,7 +226,9 @@ struct ReportPage: View {
         working = true
         Task {
             if await pit.floor.attempt({ try await service.report(what, reason) }) {
-                if what.kind == .trade || what.kind == .post { pit.floor.drop(.init(kind: what.kind == .trade ? .trade : .post, id: what.id)) }
+                if what.kind == .trade || what.kind == .post {
+                    pit.floor.drop(.init(kind: what.kind == .trade ? .trade : .post, id: what.id))
+                }
                 sent = true
             }
             working = false

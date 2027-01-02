@@ -7,7 +7,10 @@ import UserNotifications
     /// Tapped before the app had opened.
     private var waiting: [AnyHashable: Any]?
 
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         return true
     }
@@ -17,14 +20,24 @@ import UserNotifications
         if let waiting { open(waiting); self.waiting = nil }
     }
 
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { pit?.alerts.address(.alert, token) }
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        pit?.alerts.address(.alert, token)
+    }
     /// Always the case on a free Apple account.
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) { pit?.alerts.address(.alert, nil) }
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        pit?.alerts.address(.alert, nil)
+    }
 
     /// Nothing drops down over the app while it's being used.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.list] }
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions { [.list] }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
         let info = response.notification.request.content.userInfo
         let room = info["room"] as? String, page = info["page"] as? String
         await MainActor.run { open(["room": room as Any, "page": page as Any]) }

@@ -29,7 +29,13 @@ struct SentenceLayout {
     static let steps: [CGFloat] = [124, 96, 76, 60, 50, 42, 36, 30, 24]
 
     /// With a `floor`, the sentence stays at least that large and may be taller than the space.
-    init(_ phrases: [Phrase], in area: CGSize, largest: CGFloat, floor: CGFloat = SentenceLayout.smallest, steady: Bool = false) {
+    init(
+        _ phrases: [Phrase],
+        in area: CGSize,
+        largest: CGFloat,
+        floor: CGFloat = SentenceLayout.smallest,
+        steady: Bool = false
+    ) {
         let largest = steady ? Self.steps.first { $0 <= largest } ?? Self.smallest : largest
         var size = largest
         var result = Self.place(phrases, width: area.width, size: size)
@@ -42,7 +48,9 @@ struct SentenceLayout {
         height = result.height
     }
 
-    private static func place(_ phrases: [Phrase], width: CGFloat, size: CGFloat) -> (words: [Word], height: CGFloat, tooWide: Bool) {
+    private static func place(_ phrases: [Phrase], width: CGFloat, size: CGFloat) -> (
+        words: [Word], height: CGFloat, tooWide: Bool
+    ) {
         let space = measure(" ", bold: false) * size
         let line = lineHeight(size)
         var placed: [Word] = []
@@ -101,7 +109,9 @@ struct SentenceView: View {
             let line = SentenceLayout.lineHeight(layout.size)
             let tail = layout.size * 0.1
             // Whole lines only, so no line is cut in half at the top.
-            let shown = over && scrolls ? max(1, ((area.size.height - tail) / line).rounded(.down)) * line + tail * 0.3 : area.size.height
+            let shown =
+                over && scrolls
+                ? max(1, ((area.size.height - tail) / line).rounded(.down)) * line + tail * 0.3 : area.size.height
             ScrollView {
                 ZStack(alignment: .topLeading) {
                     ForEach(layout.words) { word in
@@ -117,7 +127,10 @@ struct SentenceView: View {
             .scrollIndicators(.hidden)
             // The tails of g, p and y reach a little below the last line.
             .scrollClipDisabled(!over)
-            .onChange(of: Place(words: layout.words, size: layout.size, origin: area.frame(in: .global).origin), initial: true) { _, place in
+            .onChange(
+                of: Place(words: layout.words, size: layout.size, origin: area.frame(in: .global).origin),
+                initial: true
+            ) { _, place in
                 if moves { motion?.arrive(over ? nil : scene(place)) }
             }
         }
@@ -131,7 +144,9 @@ struct SentenceView: View {
         }
     }
 
-    private var answered: [CheckIn.Step] { CheckIn.Step.allCases.filter { step in phrases.contains { $0.answers == step } } }
+    private var answered: [CheckIn.Step] {
+        CheckIn.Step.allCases.filter { step in phrases.contains { $0.answers == step } }
+    }
 
     private func scene(_ place: Place) -> Motion.Scene {
         let size = place.size
@@ -139,17 +154,32 @@ struct SentenceView: View {
         let lines = Array(Set(place.words.map(\.y))).sorted()
         for word in place.words {
             if word.isBlank {
-                scene.blank = .init(x: place.origin.x + word.x, y: place.origin.y + blankTop(word, size), width: word.width)
+                scene.blank = .init(
+                    x: place.origin.x + word.x,
+                    y: place.origin.y + blankTop(word, size),
+                    width: word.width
+                )
             } else {
-                scene.words.append(.init(text: word.text, bold: word.step != nil, x: place.origin.x + word.x, y: place.origin.y + word.y + box(size), width: word.width, size: size,
-                                         line: lines.firstIndex(of: word.y) ?? 0))
+                scene.words.append(
+                    .init(
+                        text: word.text,
+                        bold: word.step != nil,
+                        x: place.origin.x + word.x,
+                        y: place.origin.y + word.y + box(size),
+                        width: word.width,
+                        size: size,
+                        line: lines.firstIndex(of: word.y) ?? 0
+                    )
+                )
             }
         }
         return scene
     }
 
     /// From the top of a line to the top of the font's own box.
-    private func box(_ size: CGFloat) -> CGFloat { (SentenceLayout.lineHeight(size) - size * SentenceLayout.lineBox) / 2 }
+    private func box(_ size: CGFloat) -> CGFloat {
+        (SentenceLayout.lineHeight(size) - size * SentenceLayout.lineBox) / 2
+    }
 
     private func blankTop(_ word: SentenceLayout.Word, _ size: CGFloat) -> CGFloat {
         // A blank alone on its line sits up close to the words it finishes.

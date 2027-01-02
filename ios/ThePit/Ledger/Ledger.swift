@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import UIKit
 
-/// Accounts, trades and closed days, kept in one file on this iPhone. Only `Sync` sends any of it, once the trader signs in.
+/// Accounts, trades and closed days, kept in one file on this iPhone. Only `Sync` sends any of it, once the trader
+/// signs in.
 @Observable
 final class Ledger {
     struct Book: Codable, Equatable {
@@ -38,7 +39,8 @@ final class Ledger {
     private(set) var book: Book
     /// The last change did not reach the phone's storage.
     private(set) var saveFailed = false
-    /// There was no book to open, or this version couldn't read it. An empty book then says nothing about what was deleted.
+    /// There was no book to open, or this version couldn't read it. An empty book then says nothing about what was
+    /// deleted.
     @ObservationIgnored private(set) var hasNoReadableBook = true
     @ObservationIgnored private let file: SavedFile?
 
@@ -116,9 +118,14 @@ final class Ledger {
         let scale = min(1, 1600 / max(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
-        let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }
         do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
             try small.jpegData(compressionQuality: 0.8)?.write(to: url, options: .atomic)
         } catch { return false }
         change { book in
@@ -145,7 +152,8 @@ final class Ledger {
     /// Losses since the last trade that did not lose.
     func lossesInARow(on day: TradingDay) -> Int { trades(on: day).reversed().prefix { $0.lost }.count }
 
-    /// How long they stayed away after the day's first two losses in a row. Nil if that never happened, or nothing followed.
+    /// How long they stayed away after the day's first two losses in a row. Nil if that never happened, or nothing
+    /// followed.
     func minutesAway(on day: TradingDay) -> Int? {
         let trades = trades(on: day)
         for i in trades.indices.dropFirst() where trades[i].lost && trades[i - 1].lost && i + 1 < trades.count {
@@ -156,7 +164,9 @@ final class Ledger {
 
     /// What last time's self wrote for today.
     func noteForToday(_ day: TradingDay) -> (day: TradingDay, note: String)? {
-        (book.closings + [book.reopened].compactMap { $0 }).filter { $0.day < day }.max { $0.day < $1.day }.flatMap { $0.note.isEmpty ? nil : ($0.day, $0.note) }
+        (book.closings + [book.reopened].compactMap { $0 }).filter { $0.day < day }.max { $0.day < $1.day }.flatMap {
+            $0.note.isEmpty ? nil : ($0.day, $0.note)
+        }
     }
 
     // MARK: Changes
@@ -191,18 +201,31 @@ final class Ledger {
         open(trade.day)
         change { book in
             // A trade after the close opens the day again. What was written comes back at the next close.
-            if let i = book.closings.firstIndex(where: { $0.day == trade.day }) { book.reopened = book.closings.remove(at: i) }
+            if let i = book.closings.firstIndex(where: { $0.day == trade.day }) {
+                book.reopened = book.closings.remove(at: i)
+            }
             book.trades.append(trade)
-            if let i = book.accounts.firstIndex(where: { $0.id == trade.account }) { book.accounts[i].traded(trade.result) }
+            if let i = book.accounts.firstIndex(where: { $0.id == trade.account }) {
+                book.accounts[i].traded(trade.result)
+            }
         }
         guard trade.lost else { return }
-        let reason: Hold.Reason? = lossesInARow(on: trade.day) >= 2 ? .twoLosses : trade.want == .moneyBack ? .moneyBack : nil
+        let reason: Hold.Reason? =
+            lossesInARow(on: trade.day) >= 2 ? .twoLosses : trade.want == .moneyBack ? .moneyBack : nil
         guard let reason else { return }
         // A day their own promise already ended stays ended.
         if let hold = book.hold, hold.day == trade.day, hold.signed, hold.promise == .stopForDay { return }
         // They signed that two losses end the day. Wanting the money back after one only brings the walk.
         let kept = reason == .moneyBack && promise == .stopForDay ? .walkAway : promise ?? .walkAway
-        change { $0.hold = Hold(day: trade.day, promise: kept, reason: reason, signed: promise != nil, until: now.addingTimeInterval(Double(CheckIn.walkMinutes) * 60)) }
+        change {
+            $0.hold = Hold(
+                day: trade.day,
+                promise: kept,
+                reason: reason,
+                signed: promise != nil,
+                until: now.addingTimeInterval(Double(CheckIn.walkMinutes) * 60)
+            )
+        }
     }
 
     func write(note: String, on trade: UUID) {
@@ -235,7 +258,9 @@ final class Ledger {
             // The reason for the walk may have been the mistake.
             if let hold = book.hold, hold.day == trade.day {
                 let two = zip(left, left.dropFirst()).contains { $0.lost && $1.lost }
-                if hold.reason == .twoLosses ? !two : !left.contains(where: { $0.want == .moneyBack }) { book.hold = nil }
+                if hold.reason == .twoLosses ? !two : !left.contains(where: { $0.want == .moneyBack }) {
+                    book.hold = nil
+                }
             }
             if let closed = book.reopened, closed.day == trade.day, left.count <= closed.count ?? 0 {
                 book.closings.append(closed)
@@ -325,14 +350,18 @@ final class Ledger {
     func add(_ money: Money) {
         change { book in
             book.money.append(money)
-            if money.kind == .payout, let i = book.accounts.firstIndex(where: { $0.name == money.account }) { book.accounts[i].paidOut(money.amount) }
+            if money.kind == .payout, let i = book.accounts.firstIndex(where: { $0.name == money.account }) {
+                book.accounts[i].paidOut(money.amount)
+            }
         }
     }
 
     func remove(_ money: Money) {
         change { book in
             book.money.removeAll { $0.id == money.id }
-            if money.kind == .payout, let i = book.accounts.firstIndex(where: { $0.name == money.account }) { book.accounts[i].traded(money.amount) }
+            if money.kind == .payout, let i = book.accounts.firstIndex(where: { $0.name == money.account }) {
+                book.accounts[i].traded(money.amount)
+            }
         }
     }
 

@@ -28,7 +28,10 @@ struct DayView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: pit.name(of: pit.beforeDay)) { pit.page = pit.beforeDay } trailing: {}
+            BackBar(to: pit.name(of: pit.beforeDay)) {
+                pit.page = pit.beforeDay
+            } trailing: {
+            }
             PageTitle(text: day.name, note: note)
         } content: {
             ScrollView {
@@ -90,7 +93,8 @@ private struct SaidAndDidTable: View {
     }
 
     private func row(_ line: SaidAndDid) -> some View {
-        let layout = textSize.isAccessibilitySize
+        let layout =
+            textSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
             : AnyLayout(HStackLayout(spacing: 0))
         return layout {

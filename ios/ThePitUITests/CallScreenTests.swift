@@ -7,7 +7,8 @@ final class CallScreenTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func launch(_ extra: String...) {
-        app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed", "-floor", "-calls"] + extra
+        app.launchArguments =
+            ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed", "-floor", "-calls"] + extra
         app.launch()
     }
     private func shot(_ name: String, after seconds: Double = 0.8) {
@@ -17,15 +18,20 @@ final class CallScreenTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
     }
-    private func find(_ text: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch }
-    private func says(_ text: String, within seconds: Double = 8, file: StaticString = #filePath, line: UInt = #line) { XCTAssertTrue(find(text).waitForExistence(timeout: seconds), "Not on screen: \(text)", file: file, line: line) }
+    private func find(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+    private func says(_ text: String, within seconds: Double = 8, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(find(text).waitForExistence(timeout: seconds), "Not on screen: \(text)", file: file, line: line)
+    }
     private func tap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         let button = app.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 8), "No button: \(label)", file: file, line: line)
         button.tap()
     }
 
-    /// A slow simulator can drop everything typed while its keyboard is still coming up, so an empty field is typed again.
+    /// A slow simulator can drop everything typed while its keyboard is still coming up, so an empty field is typed
+    /// again.
     private func write(_ text: String, in name: String) {
         // A field that can hold several lines is a text view on some versions of iOS and a text field on others.
         let isField = NSPredicate(
@@ -39,8 +45,14 @@ final class CallScreenTests: XCTestCase {
         let isWritten = NSPredicate(format: "value == %@", text)
         for _ in 0..<2 {
             field.typeText(text)
-            if XCTWaiter().wait(for: [expectation(for: isWritten, evaluatedWith: field)], timeout: 5) == .completed { return }
-            XCTAssertNotEqual((field.value as? String)?.hasPrefix(String(text.prefix(4))), true, "Only part of it was typed")
+            if XCTWaiter().wait(for: [expectation(for: isWritten, evaluatedWith: field)], timeout: 5) == .completed {
+                return
+            }
+            XCTAssertNotEqual(
+                (field.value as? String)?.hasPrefix(String(text.prefix(4))),
+                true,
+                "Only part of it was typed"
+            )
         }
         XCTFail("Nothing was typed in \(name)")
     }
@@ -52,8 +64,10 @@ final class CallScreenTests: XCTestCase {
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
         XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8)); shot("01c-chat")
         tap("Call marcus"); says("Calling"); shot("02c-calling")
-        says("On a call, "); tap("Mute"); XCTAssertEqual(app.buttons["Mute"].firstMatch.value as? String, "on"); shot("03c-talking")
-        tap("Mute"); tap("More"); XCTAssertTrue(app.buttons["Show my screen"].waitForExistence(timeout: 8)); shot("13c-more"); tap("Notes")
+        says("On a call, "); tap("Mute"); XCTAssertEqual(app.buttons["Mute"].firstMatch.value as? String, "on");
+        shot("03c-talking")
+        tap("Mute"); tap("More"); XCTAssertTrue(app.buttons["Show my screen"].waitForExistence(timeout: 8));
+        shot("13c-more"); tap("Notes")
         write("Wait for the sweep. Two trades, then out.", in: "Call notes")
         shot("04c-notes")
         tap("Back to Call"); tap("Keep using the app")
@@ -88,7 +102,9 @@ final class CallScreenTests: XCTestCase {
         XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
         tap("Notes we share")
         // What was typed in a field is its value, not its label.
-        let notes = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", "Nobody trades the first five minutes")).firstMatch
+        let notes = app.descendants(matching: .any).matching(
+            NSPredicate(format: "value CONTAINS %@", "Nobody trades the first five minutes")
+        ).firstMatch
         XCTAssertTrue(notes.waitForExistence(timeout: 8)); shot("10c-shared-notes")
     }
 

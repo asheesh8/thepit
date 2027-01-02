@@ -88,7 +88,9 @@ private struct RequestCard: View {
 
     var body: some View {
         Block {
-            Button { pit.floor.open(.person(request.authorID)) } label: {
+            Button {
+                pit.floor.open(.person(request.authorID))
+            } label: {
                 Byline(name: request.shownAuthor, note: "Asked for this", at: request.askedAt)
                     .padding(.horizontal, 14).padding(.vertical, 11)
             }

@@ -55,10 +55,17 @@ extension Color {
     static let marketEdge = Color.white.opacity(0.22)
 
     private init(_ light: UInt32, _ dark: UInt32) {
-        self.init(uiColor: UIColor { phone in
-            let hex = phone.userInterfaceStyle == .dark ? dark : light
-            return UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-        })
+        self.init(
+            uiColor: UIColor { phone in
+                let hex = phone.userInterfaceStyle == .dark ? dark : light
+                return UIColor(
+                    red: CGFloat(hex >> 16 & 255) / 255,
+                    green: CGFloat(hex >> 8 & 255) / 255,
+                    blue: CGFloat(hex & 255) / 255,
+                    alpha: 1
+                )
+            }
+        )
     }
 }
 

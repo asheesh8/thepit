@@ -208,7 +208,9 @@ final class CommunityAndProfileTests: XCTestCase {
 
     func testTheLargestText() {
         openCommunityNeeds(
-            "-why", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+            "-why",
+            "-UIPreferredContentSizeCategoryName",
+            "UICTContentSizeCategoryAccessibilityXXXL"
         )
         takePicture("89n-large-list")
         tapButton(containing: "See my trades by session")
@@ -289,7 +291,12 @@ private extension CommunityAndProfileTests {
     func tapButton(containing text: String, file: StaticString = #filePath, line: UInt = #line) {
         waitForThePageToSettle()
         let matches = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text))
-        XCTAssertTrue(matches.firstMatch.waitForExistence(timeout: 6), "No button with: \(text)", file: file, line: line)
+        XCTAssertTrue(
+            matches.firstMatch.waitForExistence(timeout: 6),
+            "No button with: \(text)",
+            file: file,
+            line: line
+        )
         let onTop = matches.allElementsBoundByIndex.last { $0.isHittable } ?? matches.firstMatch
         onTop.tap()
     }

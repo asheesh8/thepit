@@ -41,9 +41,12 @@ import FoundationNetworking
             func read(_ value: Any?) -> [String: [String: String]] {
                 ((value as? [String: Any]) ?? [:]).mapValues { entry in
                     let metas = ((entry as? [String: Any])?["metas"] as? [[String: Any]]) ?? []
-                    return Dictionary(metas.compactMap { meta in
-                        (meta["phx_ref"] as? String).map { ($0, (meta["user_id"] as? String ?? "").lowercased()) }
-                    }, uniquingKeysWith: { $1 })
+                    return Dictionary(
+                        metas.compactMap { meta in
+                            (meta["phx_ref"] as? String).map { ($0, (meta["user_id"] as? String ?? "").lowercased()) }
+                        },
+                        uniquingKeysWith: { $1 }
+                    )
                 }
             }
             if whole {
@@ -72,7 +75,13 @@ import FoundationNetworking
     private var unanswered: String?
     private(set) var connected = false
 
-    init(address: URL, key: String, beat: Duration = .seconds(20), dial: @escaping (URL) async throws -> Socket = Live.overTheNetwork, token: @escaping () async throws -> String) {
+    init(
+        address: URL,
+        key: String,
+        beat: Duration = .seconds(20),
+        dial: @escaping (URL) async throws -> Socket = Live.overTheNetwork,
+        token: @escaping () async throws -> String
+    ) {
         self.address = address; self.key = key; self.beat = beat; self.dial = dial; self.token = token
     }
 
@@ -80,13 +89,17 @@ import FoundationNetworking
         let task = URLSession.shared.webSocketTask(with: url)
         task.maximumMessageSize = 4 << 20
         task.resume()
-        return Socket(send: { try await task.send(.string($0)) }, next: {
-            switch try await task.receive() {
-            case .string(let text): return text
-            case .data(let data): return String(decoding: data, as: UTF8.self)
-            @unknown default: return ""
-            }
-        }, close: { task.cancel(with: .normalClosure, reason: nil) })
+        return Socket(
+            send: { try await task.send(.string($0)) },
+            next: {
+                switch try await task.receive() {
+                case .string(let text): return text
+                case .data(let data): return String(decoding: data, as: UTF8.self)
+                @unknown default: return ""
+                }
+            },
+            close: { task.cancel(with: .normalClosure, reason: nil) }
+        )
     }
 
     // MARK: Topics
@@ -107,14 +120,19 @@ import FoundationNetworking
     func leave(_ channel: Channel) {
         guard let i = channels.firstIndex(where: { $0 === channel }) else { return }
         channels.remove(at: i)
-        channel.onEvent = { _, _ in }; channel.onPeople = { _ in }; channel.onRow = { _ in }; channel.onJoined = {}; channel.onRefused = {}
+        channel.onEvent = { _, _ in }; channel.onPeople = { _ in }; channel.onRow = { _ in }; channel.onJoined = {};
+        channel.onRefused = {}
         if connected, !channel.ref.isEmpty {
             if channel.me != nil { push(channel, "presence", ["type": "presence", "event": "untrack"]) }
             push(channel, "phx_leave", [:])
         }
         channel.joined = false
         // The goodbye is given a moment to get out first.
-        if channels.isEmpty { Task { try? await Task.sleep(for: .seconds(1)); if channels.isEmpty { stop() } } }
+        if channels.isEmpty {
+            Task {
+                try? await Task.sleep(for: .seconds(1)); if channels.isEmpty { stop() }
+            }
+        }
     }
 
     /// Tells everyone on the topic. Held until the topic is joined, in order.
@@ -155,7 +173,10 @@ import FoundationNetworking
     private func talk() async -> Bool {
         do {
             sent = try await token()
-            var parts = URLComponents(url: address.appending(path: "realtime/v1/websocket"), resolvingAgainstBaseURL: false)!
+            var parts = URLComponents(
+                url: address.appending(path: "realtime/v1/websocket"),
+                resolvingAgainstBaseURL: false
+            )!
             parts.scheme = address.scheme == "http" ? "ws" : "wss"
             parts.queryItems = [URLQueryItem(name: "apikey", value: key), URLQueryItem(name: "vsn", value: "1.0.0")]
             let socket = try await dial(parts.url!)
@@ -202,8 +223,13 @@ import FoundationNetworking
         count += 1
         channel.ref = "\(count)"
         channel.joined = false
-        var config: [String: Any] = ["broadcast": ["ack": false, "self": false], "presence": ["key": "", "enabled": true], "private": channel.isPrivate]
-        if let table = channel.table { config["postgres_changes"] = [["event": "INSERT", "schema": "public", "table": table]] }
+        var config: [String: Any] = [
+            "broadcast": ["ack": false, "self": false], "presence": ["key": "", "enabled": true],
+            "private": channel.isPrivate,
+        ]
+        if let table = channel.table {
+            config["postgres_changes"] = [["event": "INSERT", "schema": "public", "table": table]]
+        }
         push(channel, "phx_join", ["config": config, "access_token": sent])
     }
 
@@ -214,7 +240,10 @@ import FoundationNetworking
 
     private func push(_ channel: Channel, _ event: String, _ payload: [String: Any]) {
         count += 1
-        write(["topic": "realtime:" + channel.topic, "event": event, "payload": payload, "ref": event == "phx_join" ? channel.ref : "\(count)", "join_ref": channel.ref])
+        write([
+            "topic": "realtime:" + channel.topic, "event": event, "payload": payload,
+            "ref": event == "phx_join" ? channel.ref : "\(count)", "join_ref": channel.ref,
+        ])
     }
 
     /// Everything goes out in the order it was written.
@@ -222,12 +251,15 @@ import FoundationNetworking
     private func write(_ message: [String: Any]) {
         guard let socket, let data = try? JSONSerialization.data(withJSONObject: message) else { return }
         let before = outgoing, text = String(decoding: data, as: UTF8.self)
-        outgoing = Task { await before?.value; try? await socket.send(text) }
+        outgoing = Task {
+            await before?.value; try? await socket.send(text)
+        }
     }
 
     private func hear(_ text: String) {
         guard let message = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
-              let topic = message["topic"] as? String, let event = message["event"] as? String else { return }
+            let topic = message["topic"] as? String, let event = message["event"] as? String
+        else { return }
         let payload = message["payload"] as? [String: Any] ?? [:]
         if topic == "phoenix" { if message["ref"] as? String == unanswered { unanswered = nil }; return }
         guard let channel = channels.first(where: { "realtime:" + $0.topic == topic }) else { return }
@@ -244,16 +276,23 @@ import FoundationNetworking
             channel.onJoined()
             track(channel)
         case "broadcast":
-            if let name = payload["event"] as? String { channel.onEvent(name, payload["payload"] as? [String: Any] ?? [:]) }
+            if let name = payload["event"] as? String {
+                channel.onEvent(name, payload["payload"] as? [String: Any] ?? [:])
+            }
         case "presence_state": channel.presence(payload, whole: true)
         case "presence_diff": channel.presence(payload, whole: false)
         case "postgres_changes":
             if let row = (payload["data"] as? [String: Any])?["record"] as? [String: Any] { channel.onRow(row) }
         case "phx_error", "phx_close":
             // The server dropped this topic. Ask again, unless this is an old goodbye.
-            guard let ref = message["join_ref"] as? String ?? message["ref"] as? String, ref == channel.ref else { return }
+            guard let ref = message["join_ref"] as? String ?? message["ref"] as? String, ref == channel.ref else {
+                return
+            }
             channel.joined = false
-            Task { try? await Task.sleep(for: .seconds(1)); if connected, channels.contains(where: { $0 === channel }), !channel.joined { await knock(channel) } }
+            Task {
+                try? await Task.sleep(for: .seconds(1));
+                if connected, channels.contains(where: { $0 === channel }), !channel.joined { await knock(channel) }
+            }
         default: break
         }
     }

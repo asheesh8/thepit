@@ -84,7 +84,8 @@ extension [Badge] {
     /// "20 days closed" already says "1 day closed".
     var highestEarned: [Badge] {
         let earned = filter(\.isEarned)
-        return earned
+        return
+            earned
             .filter { badge in
                 !earned.contains { $0.kind.counts == badge.kind.counts && $0.kind.goal > badge.kind.goal }
             }

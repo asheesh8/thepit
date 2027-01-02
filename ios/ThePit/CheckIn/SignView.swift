@@ -14,12 +14,18 @@ struct SignView: View {
                 }
                 .frame(minHeight: 44)
             }
-            SentenceView(phrases: checkIn.sentence(paragraphs: true), largest: 42, ink: .ink, moves: true, change: change)
-                .modifier(WhyBeforeSigning(sentence: checkIn.sentence(paragraphs: true), largestSize: 42))
-                .padding(.leading, 24)
-                .padding(.trailing, 20)
-                .padding(.top, 6)
-                .padding(.bottom, 8)
+            SentenceView(
+                phrases: checkIn.sentence(paragraphs: true),
+                largest: 42,
+                ink: .ink,
+                moves: true,
+                change: change
+            )
+            .modifier(WhyBeforeSigning(sentence: checkIn.sentence(paragraphs: true), largestSize: 42))
+            .padding(.leading, 24)
+            .padding(.trailing, 20)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
             // For anyone who can't hold.
             Button("Can’t hold? Tap here to sign", action: sign)
                 .font(.pitLabel(17))

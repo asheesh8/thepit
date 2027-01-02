@@ -22,7 +22,10 @@ struct CheckInFileTests {
             #expect(store.accounts.map(\.name) == ["Apex", "Topstep 50K"])
             #expect(store.habit == .gym)
         }
-        #expect(defaults.data(forKey: "check-in") == Data(Self.savedByTheFirstVersion.utf8), "an older version finds it")
+        #expect(
+            defaults.data(forKey: "check-in") == Data(Self.savedByTheFirstVersion.utf8),
+            "an older version finds it"
+        )
     }
 
     /// The old value stays where it is, so it must not undo what was changed since.
@@ -115,16 +118,16 @@ struct CheckInFileTests {
 
     /// Written by the code of commit 7acf063, with made-up answers.
     private static let savedByTheFirstVersion = """
-    {"accounts":[{"room":900,"name":"Apex"},{"room":1200,"name":"Topstep 50K"}],"habit":"gym",
-    "draft":{"entryMinutes":5,"sleep":"under5","habit":"gym","keptGoing":false,"day":{"year":2027,"month":1,
-    "weekday":6,"day":1}},
-    "signed":[{"argument":"no","signedAt":820332300,"stop":{"trades":2,"loss":300},"day":{"year":2026,"month":12,
-    "weekday":4,"day":30},"setup":"sweep","level":"asiaHigh","entryMinutes":5,"keptGoing":false,
-    "promise":"walkAway","habitAnswer":"later","push":"nothing","account":{"room":1200,"name":"Topstep 50K"},
-    "body":"fine","sleep":"sixToSeven","habit":"gym","mood":"calm"},
-    {"argument":"no","signedAt":820418700,"stop":{"trades":1,"loss":200},"day":{"day":31,"year":2026,"weekday":5,
-    "month":12},"setup":"sweep","level":"asiaHigh","entryMinutes":5,"keptGoing":false,"promise":"walkAway",
-    "habitAnswer":"later","push":"nothing","account":{"room":900,"name":"Apex"},"body":"fine",
-    "sleep":"sixToSeven","habit":"gym","mood":"calm"}]}
-    """
+        {"accounts":[{"room":900,"name":"Apex"},{"room":1200,"name":"Topstep 50K"}],"habit":"gym",
+        "draft":{"entryMinutes":5,"sleep":"under5","habit":"gym","keptGoing":false,"day":{"year":2027,"month":1,
+        "weekday":6,"day":1}},
+        "signed":[{"argument":"no","signedAt":820332300,"stop":{"trades":2,"loss":300},"day":{"year":2026,"month":12,
+        "weekday":4,"day":30},"setup":"sweep","level":"asiaHigh","entryMinutes":5,"keptGoing":false,
+        "promise":"walkAway","habitAnswer":"later","push":"nothing","account":{"room":1200,"name":"Topstep 50K"},
+        "body":"fine","sleep":"sixToSeven","habit":"gym","mood":"calm"},
+        {"argument":"no","signedAt":820418700,"stop":{"trades":1,"loss":200},"day":{"day":31,"year":2026,"weekday":5,
+        "month":12},"setup":"sweep","level":"asiaHigh","entryMinutes":5,"keptGoing":false,"promise":"walkAway",
+        "habitAnswer":"later","push":"nothing","account":{"room":900,"name":"Apex"},"body":"fine",
+        "sleep":"sixToSeven","habit":"gym","mood":"calm"}]}
+        """
 }

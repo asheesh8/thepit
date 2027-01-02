@@ -59,8 +59,12 @@ struct BossReply: View {
     /// The advice first. The reasons open, and everything else is under the three squares.
     private func critiquePage(_ parts: PitBoss.Parts) -> some View {
         BossPage(
-            to: backTo, back: back, note: "Pit Boss", title: parts.verdict,
-            titleSize: 50, isTitleShown: shownCount > 0
+            to: backTo,
+            back: back,
+            note: "Pit Boss",
+            title: parts.verdict,
+            titleSize: 50,
+            isTitleShown: shownCount > 0
         ) {
             MoreMenu {
                 Button("What it read") { open(.whatItRead) }

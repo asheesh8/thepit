@@ -13,7 +13,10 @@ struct DetailsView: View {
     var body: some View {
         if let trade = pit.ledger.book.trades.first(where: { $0.id == id }) {
             Screen {
-                BackBar(to: "More") { pit.page = .moreOfTrade(id) } trailing: {}
+                BackBar(to: "More") {
+                    pit.page = .moreOfTrade(id)
+                } trailing: {
+                }
                 PageTitle(text: "Entry, exit and risk")
             } content: {
                 ScrollView {

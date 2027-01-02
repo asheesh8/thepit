@@ -50,11 +50,18 @@ struct CheckInView: View {
         GeometryReader { screen in
             VStack(spacing: 0) {
                 TopBar(left: checkIn.day.name) { Button("Skip for now", action: leave).buttonStyle(Reach(.trailing)) }
-                SentenceView(phrases: phrases(step), largest: largest(step) * min(1.12, max(1, screen.size.width / 402)), ink: .ink, scrolls: true, moves: true, change: change)
-                    .padding(.leading, 24)
-                    .padding(.trailing, 20)
-                    .padding(.top, screen.size.height > 740 ? 10 : 0)
-                    .padding(.bottom, 14)
+                SentenceView(
+                    phrases: phrases(step),
+                    largest: largest(step) * min(1.12, max(1, screen.size.width / 402)),
+                    ink: .ink,
+                    scrolls: true,
+                    moves: true,
+                    change: change
+                )
+                .padding(.leading, 24)
+                .padding(.trailing, 20)
+                .padding(.top, screen.size.height > 740 ? 10 : 0)
+                .padding(.bottom, 14)
                 if step == .sleep, let note, !note.isEmpty {
                     Text("You left yourself a note: \(note)")
                         .font(.pitLabel(18))
@@ -93,7 +100,9 @@ struct CheckInView: View {
 
     @ViewBuilder
     private func tray(_ step: CheckIn.Step) -> some View {
-        if choosingEntry { entryTray } else {
+        if choosingEntry {
+            entryTray
+        } else {
             switch step {
             case .sleep:
                 Tray(question: "How much did you sleep?") {
@@ -110,8 +119,12 @@ struct CheckInView: View {
                     }
                 }
             case .push where checkIn.needsReply(step):
-                reply("The loss is already over. The next trade owes you nothing.", button: "I’ll come back later",
-                      action: { later { $0.push = nil } }, keepGoing: { $0.keptGoingAfterLoss = true })
+                reply(
+                    "The loss is already over. The next trade owes you nothing.",
+                    button: "I’ll come back later",
+                    action: { later { $0.push = nil } },
+                    keepGoing: { $0.keptGoingAfterLoss = true }
+                )
             case .push:
                 Tray(question: "Is anything pushing you to trade today?") {
                     ForEach(CheckIn.Push.allCases, id: \.self) { option in
@@ -121,12 +134,20 @@ struct CheckInView: View {
                     }
                 }
             case .argument where checkIn.needsReply(step):
-                reply("Make it right before you trade. The market will still be here.", button: "I’ll do that first",
-                      action: { later { $0.argument = nil } }, keepGoing: { $0.keptGoing = true })
+                reply(
+                    "Make it right before you trade. The market will still be here.",
+                    button: "I’ll do that first",
+                    action: { later { $0.argument = nil } },
+                    keepGoing: { $0.keptGoing = true }
+                )
             case .argument: argument
             case .body where checkIn.needsReply(step):
-                reply("Sit this one out. There will be another open.", button: "I’ll sit out today",
-                      action: { answer { $0.sitOut() } }, keepGoing: { $0.keptGoingAfterBody = true })
+                reply(
+                    "Sit this one out. There will be another open.",
+                    button: "I’ll sit out today",
+                    action: { answer { $0.sitOut() } },
+                    keepGoing: { $0.keptGoingAfterBody = true }
+                )
             case .body:
                 Tray(question: "Drinking, smoking or sick?") {
                     ForEach(CheckIn.Body.allCases, id: \.self) { option in
@@ -137,20 +158,28 @@ struct CheckInView: View {
                 if let habit = checkIn.habit {
                     Tray(question: habit.question) {
                         ForEach(Habit.Answer.allCases, id: \.self) { option in
-                            Answer(label: habit.label(option), size: 38, height: 66) { answer { $0.habitAnswer = option } }
+                            Answer(label: habit.label(option), size: 38, height: 66) {
+                                answer { $0.habitAnswer = option }
+                            }
                         }
                     }
                 }
             case .room:
                 RoomTray(accounts: store.accounts) { account in answer { $0.answer(account: account) } }
             case .stop:
-                StopTray(room: checkIn.account?.room ?? 0, start: checkIn.stop ?? previous?.stop, note: note(previous?.stop != nil, "filled in")) { stop in
+                StopTray(
+                    room: checkIn.account?.room ?? 0,
+                    start: checkIn.stop ?? previous?.stop,
+                    note: note(previous?.stop != nil, "filled in")
+                ) { stop in
                     answer { $0.stop = stop }
                 }
             case .setup:
                 SetupTray(strategies: strategies, previous: previous, note: { note($0, "first") }) { own in
                     answer { $0.answer(own: own) }
-                } setup: { option in answer { $0.answer(setup: option) } }
+                } setup: { option in
+                    answer { $0.answer(setup: option) }
+                }
             case .level: level
             case .promise:
                 Tray(question: "What will you do?" + note(previous?.promise != nil, "first")) {
@@ -173,8 +202,12 @@ struct CheckInView: View {
     }
 
     /// What the app says back. They can always keep going.
-    private func reply(_ text: String, button: String, action: @escaping () -> Void,
-                       keepGoing: @escaping (inout CheckIn) -> Void) -> some View {
+    private func reply(
+        _ text: String,
+        button: String,
+        action: @escaping () -> Void,
+        keepGoing: @escaping (inout CheckIn) -> Void
+    ) -> some View {
         Tray {
             Reply(text: text).padding(.bottom, 22)
             Main(label: button, action: action)
@@ -197,7 +230,9 @@ struct CheckInView: View {
                 }
             }
             Rectangle().frame(height: 1).opacity(0.45).padding(.top, 8).modifier(Arrives())
-            Button { choosingEntry = true } label: {
+            Button {
+                choosingEntry = true
+            } label: {
                 HStack {
                     Text("Entry off the \(checkIn.entryMinutes)-minute")
                     Spacer()
@@ -279,4 +314,3 @@ extension Array where Element: Equatable {
         return [first] + filter { $0 != first }
     }
 }
-

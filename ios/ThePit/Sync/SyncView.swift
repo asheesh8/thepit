@@ -6,7 +6,10 @@ struct AccountRow: View {
 
     var body: some View {
         if pit.sync.server != nil {
-            BlockRow(name: "My \(Bundle.main.appName) account", value: pit.sync.isOn ? "Signed in" : pit.sync.trouble == .signedOut ? "Signed out" : "Sign in") { pit.page = .sync }
+            BlockRow(
+                name: "My \(Bundle.main.appName) account",
+                value: pit.sync.isOn ? "Signed in" : pit.sync.trouble == .signedOut ? "Signed out" : "Sign in"
+            ) { pit.page = .sync }
         }
     }
 }
@@ -46,8 +49,15 @@ struct SyncView: View {
             // Signing in again starts at the account's own page, not where it was left.
             SignInView(to: to, back: leave).onAppear { way = nil }
         } else if way == .delete {
-            DeletePage(title: "Delete my \(name) account", goes: "Everything in it on the website: my trades, posts and pictures.", stays: "What’s on this iPhone.", cancel: { go(nil) }) {
-                work("Couldn’t reach \(name). My account is still there.") { let gone = await sync.deleteAccount(); go(nil); return gone }
+            DeletePage(
+                title: "Delete my \(name) account",
+                goes: "Everything in it on the website: my trades, posts and pictures.",
+                stays: "What’s on this iPhone.",
+                cancel: { go(nil) }
+            ) {
+                work("Couldn’t reach \(name). My account is still there.") {
+                    let gone = await sync.deleteAccount(); go(nil); return gone
+                }
             }
             .disabled(working)
         } else if way == .sent {
@@ -56,9 +66,14 @@ struct SyncView: View {
             Screen {
                 OpenedTop(title: "My \(name) account", to: to, back: leave)
             } content: {
-                ScrollView { VStack(alignment: .leading, spacing: 12) { account(sync) }.padding(.vertical, 12) }.background(Color.ground)
+                ScrollView { VStack(alignment: .leading, spacing: 12) { account(sync) }.padding(.vertical, 12) }
+                    .background(Color.ground)
             } panel: {
-                PanelButton(label: "Send now") { work(nil) { await sync.now(everything: true); return true } }.padding(.bottom, 10)
+                PanelButton(label: "Send now") {
+                    work(nil) {
+                        await sync.now(everything: true); return true
+                    }
+                }.padding(.bottom, 10)
                 Rule(faint: true)
             }
             .disabled(working)
@@ -74,15 +89,21 @@ struct SyncView: View {
             if let trouble = trouble(sync) { Hair(); said(trouble) }
         }
         Block {
-            Toggle(isOn: Binding { sync.known?.checkIns == true } set: { on in
-                work("Couldn’t reach \(name). Nothing has changed.") { await sync.send(checkIns: on) }
-            }) { Text("Send my check-ins too").font(.custom(PitFont.regular, size: 19, relativeTo: .body)) }
-                .tint(Color.soft)
-                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 52)
+            Toggle(
+                isOn: Binding {
+                    sync.known?.checkIns == true
+                } set: { on in
+                    work("Couldn’t reach \(name). Nothing has changed.") { await sync.send(checkIns: on) }
+                }
+            ) { Text("Send my check-ins too").font(.custom(PitFont.regular, size: 19, relativeTo: .body)) }
+            .tint(Color.soft)
+            .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 52)
             Hair()
-            said(sync.known?.checkIns == true
-                 ? "They say how I slept, how I felt, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here."
-                 : "They aren’t sent now. If I lose this iPhone, only its own backup can bring them back.")
+            said(
+                sync.known?.checkIns == true
+                    ? "They say how I slept, how I felt, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here."
+                    : "They aren’t sent now. If I lose this iPhone, only its own backup can bring them back."
+            )
         }
         Block {
             BlockRow(name: "What gets sent") { go(.sent) }
@@ -95,14 +116,19 @@ struct SyncView: View {
     }
 
     private func said(_ text: String) -> some View {
-        Text(text).font(.custom(PitFont.regular, size: 17, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 12)
+        Text(text).font(.custom(PitFont.regular, size: 17, relativeTo: .body)).fixedSize(
+            horizontal: false,
+            vertical: true
+        )
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 12)
     }
 
     private func last(_ sync: Sync) -> String {
         guard let at = sync.known?.at else { return "Not yet" }
         var time = Date.FormatStyle(date: .omitted, time: .shortened)
-        if !Calendar.current.isDate(at, inSameDayAs: Clock.now) { time = Date.FormatStyle(date: .abbreviated, time: .shortened) }
+        if !Calendar.current.isDate(at, inSameDayAs: Clock.now) {
+            time = Date.FormatStyle(date: .abbreviated, time: .shortened)
+        }
         return at.formatted(time)
     }
 

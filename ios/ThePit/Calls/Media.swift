@@ -18,7 +18,10 @@ final class Media: Sound {
 
     nonisolated(unsafe) private static let factory: RTCPeerConnectionFactory = {
         RTCInitializeSSL()
-        return RTCPeerConnectionFactory(encoderFactory: RTCDefaultVideoEncoderFactory(), decoderFactory: RTCDefaultVideoDecoderFactory())
+        return RTCPeerConnectionFactory(
+            encoderFactory: RTCDefaultVideoEncoderFactory(),
+            decoderFactory: RTCDefaultVideoDecoderFactory()
+        )
     }()
 
     private(set) var pictures: [Picture] = []
@@ -42,7 +45,9 @@ final class Media: Sound {
 
     init(routes: [Route]) {
         config = RTCConfiguration()
-        config.iceServers = routes.map { RTCIceServer(urlStrings: $0.urls, username: $0.username, credential: $0.credential) }
+        config.iceServers = routes.map {
+            RTCIceServer(urlStrings: $0.urls, username: $0.username, credential: $0.credential)
+        }
         config.sdpSemantics = .unifiedPlan
         config.bundlePolicy = .maxBundle
         config.continualGatheringPolicy = .gatherContinually
@@ -75,7 +80,11 @@ final class Media: Sound {
 
     func audio(_ on: Bool) {
         let session = RTCAudioSession.sharedInstance()
-        if on { session.audioSessionDidActivate(AVAudioSession.sharedInstance()) } else { session.audioSessionDidDeactivate(AVAudioSession.sharedInstance()) }
+        if on {
+            session.audioSessionDidActivate(AVAudioSession.sharedInstance())
+        } else {
+            session.audioSessionDidDeactivate(AVAudioSession.sharedInstance())
+        }
         session.isAudioEnabled = on
         if on { route() }
     }
@@ -90,7 +99,11 @@ final class Media: Sound {
 
     func peer(_ id: String, _ news: @escaping @MainActor (PeerNews) -> Void) -> any Peer {
         let link = CallLink(id: id, media: self, news: news)
-        link.connection = Self.factory.peerConnection(with: config, constraints: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil), delegate: link)
+        link.connection = Self.factory.peerConnection(
+            with: config,
+            constraints: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil),
+            delegate: link
+        )
         links[id] = link
         return link
     }
@@ -99,7 +112,9 @@ final class Media: Sound {
         let there = Set(connection.senders.compactMap { $0.track?.trackId })
         if !there.contains(voice.trackId) { connection.add(voice, streamIds: [stream]) }
         if let mine, !there.contains(mine.trackId) { connection.add(mine, streamIds: [stream]) }
-        if let screenTrack, !there.contains(screenTrack.trackId) { connection.add(screenTrack, streamIds: [screenStream]) }
+        if let screenTrack, !there.contains(screenTrack.trackId) {
+            connection.add(screenTrack, streamIds: [screenStream])
+        }
     }
 
     // MARK: My screen
@@ -112,7 +127,11 @@ final class Media: Sound {
             screenTrack = Self.factory.videoTrack(with: source, trackId: screenStream)
             for link in links.values { link.bring() }
         } else if let track = screenTrack {
-            for link in links.values { for sender in link.connection.senders where sender.track?.trackId == track.trackId { link.connection.removeTrack(sender) } }
+            for link in links.values {
+                for sender in link.connection.senders where sender.track?.trackId == track.trackId {
+                    link.connection.removeTrack(sender)
+                }
+            }
             screenTrack = nil; screenSource = nil
         }
         return screenStream
@@ -122,9 +141,18 @@ final class Media: Sound {
     func take(screen data: Data) {
         guard let source = screenSource else { return }
         Self.painter.async {
-            guard let file = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(file, 0, nil), let buffer = Self.paint(image) else { return }
+            guard let file = CGImageSourceCreateWithData(data as CFData, nil),
+                let image = CGImageSourceCreateImageAtIndex(file, 0, nil), let buffer = Self.paint(image)
+            else { return }
             let now = Int64(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
-            source.capturer(RTCVideoCapturer(delegate: source), didCapture: RTCVideoFrame(buffer: RTCCVPixelBuffer(pixelBuffer: buffer), rotation: ._0, timeStampNs: now))
+            source.capturer(
+                RTCVideoCapturer(delegate: source),
+                didCapture: RTCVideoFrame(
+                    buffer: RTCCVPixelBuffer(pixelBuffer: buffer),
+                    rotation: ._0,
+                    timeStampNs: now
+                )
+            )
         }
     }
 
@@ -132,13 +160,27 @@ final class Media: Sound {
         // Video wants even sides.
         let width = image.width & ~1, height = image.height & ~1
         var made: CVPixelBuffer?
-        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary, &made)
+        CVPixelBufferCreate(
+            nil,
+            width,
+            height,
+            kCVPixelFormatType_32BGRA,
+            [kCVPixelBufferIOSurfacePropertiesKey: [:], kCVPixelBufferMetalCompatibilityKey: true] as CFDictionary,
+            &made
+        )
         guard let buffer = made else { return nil }
         CVPixelBufferLockBaseAddress(buffer, [])
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        CGContext(data: CVPixelBufferGetBaseAddress(buffer), width: width, height: height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
-                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)?
-            .draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        CGContext(
+            data: CVPixelBufferGetBaseAddress(buffer),
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
+        )?
+        .draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         return buffer
     }
 
@@ -176,10 +218,15 @@ final class Media: Sound {
     /// The smallest picture that still looks sharp on a phone, so a call doesn't eat the trader's data.
     private func start(_ device: AVCaptureDevice) {
         let formats = RTCCameraVideoCapturer.supportedFormats(for: device)
-        func width(_ format: AVCaptureDevice.Format) -> Int32 { CMVideoFormatDescriptionGetDimensions(format.formatDescription).width }
-        guard let format = formats.filter({ width($0) >= 640 }).min(by: { width($0) < width($1) }) ?? formats.last else { return }
+        func width(_ format: AVCaptureDevice.Format) -> Int32 {
+            CMVideoFormatDescriptionGetDimensions(format.formatDescription).width
+        }
+        guard let format = formats.filter({ width($0) >= 640 }).min(by: { width($0) < width($1) }) ?? formats.last
+        else { return }
         // Keeps my camera on in the small window while I'm in another app, where the iPhone allows it.
-        if let session = camera?.captureSession, session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true }
+        if let session = camera?.captureSession, session.isMultitaskingCameraAccessSupported {
+            session.isMultitaskingCameraAccessEnabled = true
+        }
         camera?.startCapture(with: device, format: format, fps: 24)
     }
 
@@ -187,13 +234,25 @@ final class Media: Sound {
     /// Something to look at where there's no camera.
     func pretend(_ picture: UIImage, mine isMine: Bool, screen: Bool = false, by person: String = "them") {
         guard let image = picture.cgImage else { return }
-        let source = Self.factory.videoSource(), track = Self.factory.videoTrack(with: source, trackId: UUID().key), capturer = RTCVideoCapturer(delegate: source)
+        let source = Self.factory.videoSource(), track = Self.factory.videoTrack(with: source, trackId: UUID().key),
+            capturer = RTCVideoCapturer(delegate: source)
         guard let buffer = Self.paint(image) else { return }
-        if isMine { mine = track } else { pictures.append(Picture(person: person, stream: track.trackId, track: track, isScreen: screen)) }
+        if isMine {
+            mine = track
+        } else {
+            pictures.append(Picture(person: person, stream: track.trackId, track: track, isScreen: screen))
+        }
         Task { [weak self] in
             while self?.stopped == false {
                 let now = Int64(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
-                source.capturer(capturer, didCapture: RTCVideoFrame(buffer: RTCCVPixelBuffer(pixelBuffer: buffer), rotation: ._0, timeStampNs: now))
+                source.capturer(
+                    capturer,
+                    didCapture: RTCVideoFrame(
+                        buffer: RTCCVPixelBuffer(pixelBuffer: buffer),
+                        rotation: ._0,
+                        timeStampNs: now
+                    )
+                )
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
@@ -202,23 +261,36 @@ final class Media: Sound {
     func count(_ id: String, _ kind: String, _ what: String) async -> Int {
         guard let connection = links[id]?.connection else { return 0 }
         let report = await connection.statistics()
-        return report.statistics.values.filter { $0.type == "inbound-rtp" && $0.values["kind"] as? String == kind }.compactMap { ($0.values[what] as? NSNumber)?.intValue }.reduce(0, +)
+        return report.statistics.values.filter { $0.type == "inbound-rtp" && $0.values["kind"] as? String == kind }
+            .compactMap { ($0.values[what] as? NSNumber)?.intValue }.reduce(0, +)
     }
     #endif
 
     // MARK: Everyone else
 
     fileprivate func arrived(_ person: String, _ track: RTCVideoTrack, in stream: String) {
-        let picture = Picture(person: person, stream: stream, track: track, isScreen: screens[person]?.contains(stream) == true)
+        let picture = Picture(
+            person: person,
+            stream: stream,
+            track: track,
+            isScreen: screens[person]?.contains(stream) == true
+        )
         pictures = pictures.filter { $0.id != picture.id } + [picture]
     }
 
-    fileprivate func went(_ person: String, track: String) { pictures.removeAll { $0.person == person && $0.track.trackId == track } }
+    fileprivate func went(_ person: String, track: String) {
+        pictures.removeAll { $0.person == person && $0.track.trackId == track }
+    }
 
     func screen(_ id: String, _ stream: String, _ on: Bool) {
         if on { screens[id, default: []].insert(stream) } else { screens[id]?.remove(stream) }
-        if on { pictures = pictures.map { var new = $0; if new.person == id, new.stream == stream { new.isScreen = true }; return new } }
-        else { pictures.removeAll { $0.person == id && $0.stream == stream } }
+        if on {
+            pictures = pictures.map {
+                var new = $0; if new.person == id, new.stream == stream { new.isScreen = true }; return new
+            }
+        } else {
+            pictures.removeAll { $0.person == id && $0.stream == stream }
+        }
         onScreens(Set(screens.filter { !$0.value.isEmpty }.keys))
     }
 
@@ -248,7 +320,9 @@ final class CallLink: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Send
     @MainActor fileprivate(set) var connection: RTCPeerConnection!
     @MainActor private(set) var state = PeerState.connecting
 
-    fileprivate init(id: String, media: Media, news: @escaping @MainActor (PeerNews) -> Void) { self.id = id; self.media = media; self.news = news }
+    fileprivate init(id: String, media: Media, news: @escaping @MainActor (PeerNews) -> Void) {
+        self.id = id; self.media = media; self.news = news
+    }
 
     private static let plain = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
 
@@ -270,7 +344,9 @@ final class CallLink: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Send
         if session.type == "offer", connection.signalingState == .haveLocalOffer {
             try await connection.setLocalDescription(RTCSessionDescription(type: .rollback, sdp: ""))
         }
-        try await connection.setRemoteDescription(RTCSessionDescription(type: session.type == "offer" ? .offer : .answer, sdp: session.sdp))
+        try await connection.setRemoteDescription(
+            RTCSessionDescription(type: session.type == "offer" ? .offer : .answer, sdp: session.sdp)
+        )
     }
 
     @MainActor func add(_ ice: Signal.Ice) async throws {
@@ -281,7 +357,9 @@ final class CallLink: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Send
     @MainActor func restart() { connection.restartIce() }
     @MainActor func close() { state = .closed; connection.delegate = nil; connection.close() }
 
-    private func say(_ work: @escaping @MainActor (CallLink) -> Void) { Task { @MainActor in if self.state != .closed { work(self) } } }
+    private func say(_ work: @escaping @MainActor (CallLink) -> Void) {
+        Task { @MainActor in if self.state != .closed { work(self) } }
+    }
 
     func peerConnectionShouldNegotiate(_ peerConnection: RTCPeerConnection) { say { $0.news(.wantsOffer) } }
 
@@ -302,7 +380,11 @@ final class CallLink: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Send
         }
     }
 
-    func peerConnection(_ peerConnection: RTCPeerConnection, didAdd rtpReceiver: RTCRtpReceiver, streams mediaStreams: [RTCMediaStream]) {
+    func peerConnection(
+        _ peerConnection: RTCPeerConnection,
+        didAdd rtpReceiver: RTCRtpReceiver,
+        streams mediaStreams: [RTCMediaStream]
+    ) {
         guard let track = rtpReceiver.track as? RTCVideoTrack else { return }
         let stream = mediaStreams.first?.streamId ?? ""
         say { $0.media?.arrived($0.id, track, in: stream) }
@@ -373,7 +455,9 @@ enum Tone {
         func bytes<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
         let size = samples.count * 2
         var wav = Data("RIFF".utf8) + bytes(UInt32(36 + size)) + Data("WAVEfmt ".utf8)
-        wav += bytes(UInt32(16)) + bytes(UInt16(1)) + bytes(UInt16(1)) + bytes(UInt32(rate)) + bytes(UInt32(rate * 2)) + bytes(UInt16(2)) + bytes(UInt16(16))
+        wav +=
+            bytes(UInt32(16)) + bytes(UInt16(1)) + bytes(UInt16(1)) + bytes(UInt32(rate)) + bytes(UInt32(rate * 2))
+            + bytes(UInt16(2)) + bytes(UInt16(16))
         wav += Data("data".utf8) + bytes(UInt32(size))
         for sample in samples { wav += bytes(sample) }
         return wav

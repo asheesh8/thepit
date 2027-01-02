@@ -2,15 +2,21 @@ import SwiftUI
 
 /// Pictures seen once are kept until the app is closed, so a page that opens has them at once.
 @MainActor enum PictureBox {
-    private static let box: NSCache<NSString, UIImage> = { let box = NSCache<NSString, UIImage>(); box.totalCostLimit = 120_000_000; return box }()
-    private static func key(_ url: URL, _ side: CGFloat) -> NSString { "\(Int(side)) \(url.absoluteString)" as NSString }
+    private static let box: NSCache<NSString, UIImage> = {
+        let box = NSCache<NSString, UIImage>(); box.totalCostLimit = 120_000_000; return box
+    }()
+    private static func key(_ url: URL, _ side: CGFloat) -> NSString {
+        "\(Int(side)) \(url.absoluteString)" as NSString
+    }
 
     static func kept(_ url: URL, _ side: CGFloat) -> UIImage? { box.object(forKey: key(url, side)) }
 
     /// No larger than it is shown. Someone's photo can be five megabytes.
     static func load(_ url: URL, _ side: CGFloat) async -> UIImage? {
         if let old = kept(url, side) { return old }
-        guard let (data, answer) = try? await URLSession.shared.data(from: url), (answer as? HTTPURLResponse)?.statusCode ?? 200 == 200, let full = UIImage(data: data) else { return nil }
+        guard let (data, answer) = try? await URLSession.shared.data(from: url),
+            (answer as? HTTPURLResponse)?.statusCode ?? 200 == 200, let full = UIImage(data: data)
+        else { return nil }
         let share = min(1, side / max(full.size.width, full.size.height, 1))
         let size = CGSize(width: max(1, full.size.width * share), height: max(1, full.size.height * share))
         guard let image = await full.byPreparingThumbnail(ofSize: size) else { return nil }
@@ -52,7 +58,9 @@ struct Photo: View {
             if let url = Pictures.url(address) {
                 Loaded(url: url, side: size * 3) { image in
                     image.resizable().scaledToFill().grayscale(1)
-                } waiting: { Color.clear }
+                } waiting: {
+                    Color.clear
+                }
             }
         }
         .frame(width: size, height: size).clipped().accessibilityHidden(true)
@@ -69,9 +77,14 @@ struct Chart: View {
 
     var body: some View {
         Loaded(url: url, side: 1600) { image in
-            image.resizable().scaledToFit().frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true).frame(maxHeight: tallest, alignment: .top).clipped()
-        } waiting: { ink.opacity(0.12).frame(height: 230) }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .ignore).accessibilityLabel("A picture \(name) added").accessibilityAddTraits(.isImage)
+            image.resizable().scaledToFit().frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: tallest, alignment: .top).clipped()
+        } waiting: {
+            ink.opacity(0.12).frame(height: 230)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore).accessibilityLabel("A picture \(name) added").accessibilityAddTraits(
+            .isImage
+        )
     }
 }

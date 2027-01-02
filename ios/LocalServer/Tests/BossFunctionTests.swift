@@ -7,7 +7,8 @@ import Testing
 
 /// The app's own code against the real Pit Boss function, a real sign-in and a real database, all on this machine.
 /// The AI is a stand-in that answers with what it was given.
-@MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PIT_BOSS"] == "1")) struct BossFunctionTests {
+@MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PIT_BOSS"] == "1"))
+struct BossFunctionTests {
     private func ready(_ trader: Person) async -> (Phone, PitBoss, PitBoss.Subject) {
         let phone = Phone(), trade = Trade(result: -100, market: "MNQ", note: "never to be sent")
         phone.ledger.change { $0.trades = [trade] }
@@ -21,10 +22,19 @@ import Testing
         let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
         #expect(await boss.ask(about: trade, words: "I lost $100 short MNQ. I “chased” it.") == nil)
         let critique = try #require(boss.critique(of: trade))
-        #expect(critique.parts?.verdict == "You chased it." && critique.parts?.right == "You logged it." && critique.parts?.next == "Wait for the sweep.")
-        #expect(critique.text.contains("about one trade") && critique.text.contains("<notes>\nI lost $100 short MNQ. I “chased” it.\n</notes>"))
+        #expect(
+            critique.parts?.verdict == "You chased it." && critique.parts?.right == "You logged it."
+                && critique.parts?.next == "Wait for the sweep."
+        )
+        #expect(
+            critique.text.contains("about one trade")
+                && critique.text.contains("<notes>\nI lost $100 short MNQ. I “chased” it.\n</notes>")
+        )
         // Not the saved trade, and not who is asking.
-        #expect(!critique.text.contains("never to be sent") && !critique.text.contains(trader.email) && !critique.text.contains(trader.id.key))
+        #expect(
+            !critique.text.contains("never to be sent") && !critique.text.contains(trader.email)
+                && !critique.text.contains(trader.id.key)
+        )
         // The longest day the app will send.
         #expect(await boss.ask(about: trade, words: String(repeating: "é", count: PitBoss.characterLimit)) == nil)
     }
@@ -41,7 +51,10 @@ import Testing
         let trader = try await Person.make(), (_, boss, trade) = await ready(trader)
         #expect(await boss.ask(about: trade, words: "in real trouble") == nil)
         let critique = try #require(boss.critique(of: trade))
-        #expect(critique.parts == nil && critique.paragraphs == ["This matters more than any trade.", "Talk to someone you trust."])
+        #expect(
+            critique.parts == nil
+                && critique.paragraphs == ["This matters more than any trade.", "Talk to someone you trust."]
+        )
     }
 
     @Test func praiseIsLeftOutWhenThereIsNone() async throws {

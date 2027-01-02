@@ -26,12 +26,19 @@ struct PersonPage: View {
             }
             ScrollView {
                 VStack(spacing: 12) {
-                    if gone { Words([.app("There’s"), .mine("nobody here"), .app("any more.")], size: 40).padding(.leading, 24).padding(.trailing, 20) }
+                    if gone {
+                        Words([.app("There’s"), .mine("nobody here"), .app("any more.")], size: 40).padding(
+                            .leading,
+                            24
+                        ).padding(.trailing, 20)
+                    }
                     if let person {
                         Block {
                             Face(name: person.name, photo: person.photo, about: about(person))
                             Hair()
-                            if person.blocked { blocked(person) } else {
+                            if person.blocked {
+                                blocked(person)
+                            } else {
                                 PlanLine(person: person)
                                 if !mine { Hair(); reaching(person) }
                             }
@@ -40,7 +47,9 @@ struct PersonPage: View {
                             PersonDetailsBlock(person: person)
                             if strategyCount > 0 { strategiesRow(person) }
                         }
-                        if person.blocked { ForEach(floor.groups(with: id)) { group(in: $0) } } else if let refs {
+                        if person.blocked {
+                            ForEach(floor.groups(with: id)) { group(in: $0) }
+                        } else if let refs {
                             if !refs.isEmpty { BlockTitle(title: "Posts") }
                             OnePersonsPosts(refs: refs)
                         }
@@ -52,17 +61,28 @@ struct PersonPage: View {
             .modifier(Grounded())
             FloorTray(room: TrayRoom.tabsAlone) {}
         }
-        .task(id: floor.path.last?.page) { if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() } }
+        .task(id: floor.path.last?.page) {
+            if floor.path.last?.page == .person(id) || floor.path.last?.page == .seen { await load() }
+        }
         // Without a connection the page already says so, and without these it only says less.
         .task { try? await floor.profileDetails.load(id) }
         .task { await countStrategies() }
         .confirmationDialog("Block \(person?.name ?? "")?", isPresented: $asking, titleVisibility: .visible) {
             if let person {
                 Button("Block \(person.name)", role: .destructive) {
-                    act { try await $0.block(id, on: true) } change: { $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id); pit.calls.shut(out: id); Task { await floor.loadChats() } }
+                    act {
+                        try await $0.block(id, on: true)
+                    } change: {
+                        $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id);
+                        pit.calls.shut(out: id); Task { await floor.loadChats() }
+                    }
                 }
             }
-        } message: { Text("After a block, neither of you sees what the other writes. They aren’t told. You both stay in the groups you share until one of you leaves.") }
+        } message: {
+            Text(
+                "After a block, neither of you sees what the other writes. They aren’t told. You both stay in the groups you share until one of you leaves."
+            )
+        }
     }
 
     private func strategiesRow(_ person: FloorPerson) -> some View {
@@ -76,14 +96,34 @@ struct PersonPage: View {
     /// Follow and Message, always both, so it is clear that one leads to the other.
     @ViewBuilder private func reaching(_ person: FloorPerson) -> some View {
         HStack(spacing: 0) {
-            FillButton(label: person.following ? "Following" : person.followsMe ? "Follow back" : "Follow", on: !person.following, paper: .card, size: 17, height: 56, wide: true, selected: person.following, edge: false) {
+            FillButton(
+                label: person.following ? "Following" : person.followsMe ? "Follow back" : "Follow",
+                on: !person.following,
+                paper: .card,
+                size: 17,
+                height: 56,
+                wide: true,
+                selected: person.following,
+                edge: false
+            ) {
                 let on = !person.following
-                act { try await $0.follow(id, on: on) } change: { $0.following = on; $0.followers = ($0.followers ?? 0) + (on ? 1 : -1) }
+                act {
+                    try await $0.follow(id, on: on)
+                } change: {
+                    $0.following = on; $0.followers = ($0.followers ?? 0) + (on ? 1 : -1)
+                }
             }
             Color.line.frame(width: 1, height: 48).accessibilityHidden(true)
             FillButton(
-                label: "Message", symbol: .reply,
-                on: person.canWrite, paper: .card, size: 17, height: 56, wide: true, selected: false, edge: false
+                label: "Message",
+                symbol: .reply,
+                on: person.canWrite,
+                paper: .card,
+                size: 17,
+                height: 56,
+                wide: true,
+                selected: false,
+                edge: false
             ) {
                 // Dimmed, but a tap still says why.
                 if person.canWrite { message() } else { pit.floor.problem = closed(person) }
@@ -102,19 +142,39 @@ struct PersonPage: View {
     }
 
     @ViewBuilder private func blocked(_ person: FloorPerson) -> some View {
-        Text("\(person.name) is blocked. We don’t see each other.").font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(horizontal: false, vertical: true).padding(14)
+        Text("\(person.name) is blocked. We don’t see each other.").font(
+            .custom(PitFont.regular, size: 18, relativeTo: .body)
+        ).fixedSize(horizontal: false, vertical: true).padding(14)
         Hair()
-        FillButton(label: "Unblock \(person.name)", on: false, paper: .card, size: 17, height: 56, wide: true, edge: false) { act { try await $0.block(id, on: false) } change: { $0.blocked = false } }
-            .disabled(working).padding(1)
+        FillButton(
+            label: "Unblock \(person.name)",
+            on: false,
+            paper: .card,
+            size: 17,
+            height: 56,
+            wide: true,
+            edge: false
+        ) {
+            act {
+                try await $0.block(id, on: false)
+            } change: {
+                $0.blocked = false
+            }
+        }
+        .disabled(working).padding(1)
     }
 
     /// A block doesn't end a group, and they could still be on a call in it.
     private func group(in chat: FloorChat) -> some View {
         Block {
             HStack(spacing: 12) {
-                (Text("We’re both still in ") + Text(chat.name.ended).font(.pitButton(18))).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(horizontal: false, vertical: true)
+                (Text("We’re both still in ") + Text(chat.name.ended).font(.pitButton(18))).font(
+                    .custom(PitFont.regular, size: 18, relativeTo: .body)
+                ).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                FillButton(label: chat.mine ? "Take them out" : "Leave it", on: false, paper: .card) { Task { _ = await pit.floor.part(chat, from: id) } }
+                FillButton(label: chat.mine ? "Take them out" : "Leave it", on: false, paper: .card) {
+                    Task { _ = await pit.floor.part(chat, from: id) }
+                }
             }
             .padding(14)
         }
@@ -123,7 +183,9 @@ struct PersonPage: View {
     /// Why Message can't be used, and what would change that.
     private func closed(_ person: FloorPerson) -> String {
         if person.following { return "\(person.name) doesn’t follow me back yet. We can chat once they do." }
-        return person.followsMe ? "\(person.name) follows me. Once I follow back, we can chat." : "We can chat once we both follow each other."
+        return person.followsMe
+            ? "\(person.name) follows me. Once I follow back, we can chat."
+            : "We can chat once we both follow each other."
     }
 
     private func load() async {
@@ -133,7 +195,9 @@ struct PersonPage: View {
             let found = try await service.person(id), new = try await items
             pit.floor.keep(new)
             if let found { pit.floor.met(found) }
-            withAnimation(.settle) { person = found; gone = found == nil; refs = new.map(\.ref) }
+            withAnimation(.settle) {
+                person = found; gone = found == nil; refs = new.map(\.ref)
+            }
             if found?.blocked == true { await pit.floor.loadChats() }
         }
     }
@@ -145,18 +209,27 @@ struct PersonPage: View {
         withAnimation(.settle) { strategyCount = shared?.count ?? 0 }
     }
 
-    private func act(_ work: @escaping (FloorService) async throws -> Void, change: @escaping (inout FloorPerson) -> Void) {
+    private func act(
+        _ work: @escaping (FloorService) async throws -> Void,
+        change: @escaping (inout FloorPerson) -> Void
+    ) {
         guard let service = pit.floor.service, !working else { return }
         working = true
         Task {
-            if await pit.floor.attempt({ try await work(service) }), var new = person { change(&new); withAnimation(.settle) { person = new } }
+            if await pit.floor.attempt({ try await work(service) }), var new = person {
+                change(&new); withAnimation(.settle) { person = new }
+            }
             working = false
         }
     }
 
     private func message() {
         guard let service = pit.floor.service else { return }
-        Task { await pit.floor.attempt { let chat = try await service.chat(with: id); await pit.floor.loadChats(); pit.floor.open(.chat(chat)) } }
+        Task {
+            await pit.floor.attempt {
+                let chat = try await service.chat(with: id); await pit.floor.loadChats(); pit.floor.open(.chat(chat))
+            }
+        }
     }
 }
 
@@ -238,7 +311,11 @@ struct PersonRow<Side: View>: View {
                     Photo(name: person.name, address: person.photo, size: 44)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(person.name).font(.pitButton(18)).lineLimit(1).minimumScaleFactor(0.6)
-                        if !person.bio.isEmpty || person.followsMe { Text(person.bio.isEmpty ? "Follows me" : person.bio).font(.pitLabel(15)).foregroundStyle(Color.soft).lineLimit(1) }
+                        if !person.bio.isEmpty || person.followsMe {
+                            Text(person.bio.isEmpty ? "Follows me" : person.bio).font(.pitLabel(15)).foregroundStyle(
+                                Color.soft
+                            ).lineLimit(1)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
@@ -260,7 +337,11 @@ struct PeopleBlock<Side: View>: View {
         Block {
             ForEach(people) { person in
                 if person.id != people.first?.id { Hair() }
-                PersonRow(person: person) { pit.floor.open(.person(person.id)) } side: { side(person) }
+                PersonRow(person: person) {
+                    pit.floor.open(.person(person.id))
+                } side: {
+                    side(person)
+                }
             }
         }
     }
@@ -276,7 +357,9 @@ struct PeoplePage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BackBar(to: pit.floor.under(pit.floor.path.last { $0.page == .people }), back: leave) {}.modifier(Settles(by: 0))
+            BackBar(to: pit.floor.under(pit.floor.path.last { $0.page == .people }), back: leave) {}.modifier(
+                Settles(by: 0)
+            )
             HStack(spacing: 12) {
                 SymbolPicture(symbol: .find, grows: true)
                 TextField("", text: $search, prompt: Text("Find someone by name").foregroundStyle(Color.soft))
@@ -285,7 +368,9 @@ struct PeoplePage: View {
                     .onChange(of: search) { _, new in if new.count > 40 { search = String(new.prefix(40)) } }
             }
             .padding(.horizontal, 14).frame(minHeight: 52)
-            .background(Color.card).overlay { Rectangle().strokeBorder(Color.ink, lineWidth: 1.5).allowsHitTesting(false) }
+            .background(Color.card).overlay {
+                Rectangle().strokeBorder(Color.ink, lineWidth: 1.5).allowsHitTesting(false)
+            }
             .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 14)
             .modifier(Settles(by: 0))
             Hair().modifier(Settles(by: 0))
@@ -293,12 +378,22 @@ struct PeoplePage: View {
                 VStack(spacing: 12) {
                     if let people {
                         if people.isEmpty {
-                            Words(search.trimmed.isEmpty ? [.mine("Nobody else"), .app("is here yet.")] : [.app("Nobody is called"), .mine(search.trimmed + ".")], size: 30).padding(.leading, 24).padding(.trailing, 20)
+                            Words(
+                                search.trimmed.isEmpty
+                                    ? [.mine("Nobody else"), .app("is here yet.")]
+                                    : [.app("Nobody is called"), .mine(search.trimmed + ".")],
+                                size: 30
+                            ).padding(.leading, 24).padding(.trailing, 20)
                         }
                         ForEach(groups) { group in
                             BlockTitle(title: group.id)
                             PeopleBlock(people: people.filter { group.people.contains($0.id) }) { person in
-                                FillButton(label: person.following ? "Following" : "Follow", on: person.following, paper: .card, size: 16) { pit.floor.follow(person, in: $people) }
+                                FillButton(
+                                    label: person.following ? "Following" : "Follow",
+                                    on: person.following,
+                                    paper: .card,
+                                    size: 16
+                                ) { pit.floor.follow(person, in: $people) }
                             }
                         }
                     }
@@ -313,20 +408,30 @@ struct PeoplePage: View {
         .task(id: [search, "\(pit.floor.path.last?.page == .people)"]) {
             // Waits for a pause in the typing.
             if people != nil { try? await Task.sleep(for: .milliseconds(250)) }
-            guard !Task.isCancelled, pit.floor.path.last?.page == .people, let service = pit.floor.service else { return }
+            guard !Task.isCancelled, pit.floor.path.last?.page == .people, let service = pit.floor.service else {
+                return
+            }
             await pit.floor.attempt {
                 let found = try await service.people(search.trimmed, .all)
-                withAnimation(.settle) { people = found; groups = sorted(found) }
+                withAnimation(.settle) {
+                    people = found; groups = sorted(found)
+                }
             }
         }
     }
     @Environment(\.leave) private var leave
 
     private func sorted(_ found: [FloorPerson]) -> [Kin] {
-        guard search.trimmed.isEmpty else { return found.isEmpty ? [] : [Kin(id: "Found", people: Set(found.map(\.id)))] }
+        guard search.trimmed.isEmpty else {
+            return found.isEmpty ? [] : [Kin(id: "Found", people: Set(found.map(\.id)))]
+        }
         let mine = Set(pit.floor.me?.markets ?? []), new = found.filter { !$0.following }
-        let alike = new.filter { !mine.isDisjoint(with: $0.markets) }, others = new.filter { mine.isDisjoint(with: $0.markets) }
-        let all: [(String, [FloorPerson])] = [("Trades what I trade", alike), (alike.isEmpty ? "People I don’t follow yet" : "Everyone else", others), ("People I follow", found.filter(\.following))]
+        let alike = new.filter { !mine.isDisjoint(with: $0.markets) },
+            others = new.filter { mine.isDisjoint(with: $0.markets) }
+        let all: [(String, [FloorPerson])] = [
+            ("Trades what I trade", alike), (alike.isEmpty ? "People I don’t follow yet" : "Everyone else", others),
+            ("People I follow", found.filter(\.following)),
+        ]
         return all.filter { !$0.1.isEmpty }.map { Kin(id: $0.0, people: Set($0.1.map(\.id))) }
     }
 }

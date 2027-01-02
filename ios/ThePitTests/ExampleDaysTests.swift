@@ -138,8 +138,15 @@ final class ExampleDaysTests: XCTestCase {
         let name = example.name ?? "A"
         if let room = example.typedRoom { return PropAccount(name: name, told: room, now: morning) }
         return PropAccount(
-            name: name, start: 50_000, maxLoss: 2_000, rule: example.rule, lock: example.lock,
-            dailyLoss: example.dailyLoss, balance: example.balance, highest: example.highest, now: morning
+            name: name,
+            start: 50_000,
+            maxLoss: 2_000,
+            rule: example.rule,
+            lock: example.lock,
+            dailyLoss: example.dailyLoss,
+            balance: example.balance,
+            highest: example.highest,
+            now: morning
         )
     }
 

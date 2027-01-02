@@ -135,7 +135,9 @@ final class Alerts {
                 }
                 if saved.isUnsent {
                     let now = choices
-                    try await sync.asking { try await $0.allow(calls: now.calls, messages: now.messages, groups: now.groups, $1) }
+                    try await sync.asking {
+                        try await $0.allow(calls: now.calls, messages: now.messages, groups: now.groups, $1)
+                    }
                     if now == choices {
                         saved.isUnsent = false
                         save()
@@ -171,7 +173,13 @@ final class Alerts {
             content.sound = .default
             content.userInfo = ["page": "close"]
             let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
-            center.add(UNNotificationRequest(identifier: "close-\(i)", content: content, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+            center.add(
+                UNNotificationRequest(
+                    identifier: "close-\(i)",
+                    content: content,
+                    trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+                )
+            )
         }
     }
 
@@ -183,8 +191,10 @@ final class Alerts {
         for i in 0..<12 where found.count < 5 {
             defer { day = TradingDay(day.middle.addingTimeInterval(86_400)) }
             if i == 0, closed { continue }
-            guard !calendar.isDateInWeekend(day.middle), let at = calendar.date(bySettingHour: 16, minute: 15, second: 0, of: day.middle), at > now,
-                  found.last.map({ at > $0 }) ?? true else { continue }
+            guard !calendar.isDateInWeekend(day.middle),
+                let at = calendar.date(bySettingHour: 16, minute: 15, second: 0, of: day.middle), at > now,
+                found.last.map({ at > $0 }) ?? true
+            else { continue }
             found.append(at)
         }
         return found

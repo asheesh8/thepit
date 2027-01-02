@@ -64,14 +64,21 @@ final class Calls {
     @ObservationIgnored private var limit: Task<Void, Never>?
     @ObservationIgnored private let patience: (ring: Double, answer: Double, lost: Double, said: Double)
 
-    init(sync: Sync, tools: Tools?, live: Live? = nil, patience: (ring: Double, answer: Double, lost: Double, said: Double) = (30, 40, 20, 3)) {
+    init(
+        sync: Sync,
+        tools: Tools?,
+        live: Live? = nil,
+        patience: (ring: Double, answer: Double, lost: Double, said: Double) = (30, 40, 20, 3)
+    ) {
         self.sync = sync; self.tools = tools; self.patience = patience
-        self.live = live ?? sync.server.map { server in
-            Live(address: server.address, key: server.key) { [weak sync] in
-                guard let sync else { throw Server.Failure.refused }
-                return try await sync.asking { _, session in session.access }
+        self.live =
+            live
+            ?? sync.server.map { server in
+                Live(address: server.address, key: server.key) { [weak sync] in
+                    guard let sync else { throw Server.Failure.refused }
+                    return try await sync.asking { _, session in session.access }
+                }
             }
-        }
         tools?.bell.hand(to: self)
     }
 
@@ -111,7 +118,9 @@ final class Calls {
 
     /// Someone is calling, heard over the live line. Whatever the invitation says, the room itself says who it is.
     func invited(to id: UUID) async {
-        guard call == nil || isEnded, let room = try? await sync.asking({ try await $0.room(id, $1) }), !room.isGroup, call == nil || isEnded else { return }
+        guard call == nil || isEnded, let room = try? await sync.asking({ try await $0.room(id, $1) }), !room.isGroup,
+            call == nil || isEnded
+        else { return }
         arrive(Call(room: room, stage: .incoming, mine: false))
     }
 
@@ -142,7 +151,11 @@ final class Calls {
         watch(new.room) { [weak self] people in
             guard let self, call?.id == new.id, call?.stage == .incoming else { return }
             if let me, people.contains(me) { finish("Answered somewhere else."); return }
-            if let other, people.contains(other) { seen = true } else if seen { finish("Missed a call from \(new.room.name).") }
+            if let other, people.contains(other) {
+                seen = true
+            } else if seen {
+                finish("Missed a call from \(new.room.name).")
+            }
         }
         wait(patience.ring) { [weak self] in
             guard self?.call?.id == new.id, self?.call?.stage == .incoming else { return }
@@ -176,7 +189,9 @@ final class Calls {
                 let name = (try? await server.myName(session)) ?? "Someone"
                 if let other = room.other { try? await server.ring(other, room, as: name, session) }
                 // A group that is already talking doesn't need telling.
-                if !room.isGroup || self.people.subtracting([session.user.key]).isEmpty { try await server.announce(room, as: name, session) }
+                if !room.isGroup || self.people.subtracting([session.user.key]).isEmpty {
+                    try await server.announce(room, as: name, session)
+                }
             }
         } catch {
             guard call?.id == new.id, people.count < 2 else { return }
@@ -258,10 +273,14 @@ final class Calls {
         tools.bell.use(sound)
         if channel == nil { watch(now.room) { _ in } }
         let channel = channel!
-        let line = CallLine(me: me, send: { [weak self] signal in
-            guard let self, let channel = self.channel else { return }
-            live.tell(channel, "signal", signal.payload)
-        }, make: { sound.peer($0, $1) })
+        let line = CallLine(
+            me: me,
+            send: { [weak self] signal in
+                guard let self, let channel = self.channel else { return }
+                live.tell(channel, "signal", signal.payload)
+            },
+            make: { sound.peer($0, $1) }
+        )
         self.line = line
         line.shut(out: shut)
         line.onState = { [weak self] in self?.heard(from: $0, $1) }
@@ -272,7 +291,9 @@ final class Calls {
         }
         channel.onEvent = { [weak self] event, payload in
             if event == "signal", let signal = Signal(payload) { line.hear(signal) }
-            if event == "declined", let self, call?.room.isGroup == false, call?.stage == .ringing { finish("\(call!.room.name) can’t talk now.") }
+            if event == "declined", let self, call?.room.isGroup == false, call?.stage == .ringing {
+                finish("\(call!.room.name) can’t talk now.")
+            }
         }
         channel.onPeople = { [weak self] people in
             guard let self else { return }
@@ -282,10 +303,18 @@ final class Calls {
             line.see(people)
             for id in left where line.peers[id]?.state != .connected { gone(id) }
         }
-        if channel.joined { line.enter(); live.appear(me, in: channel); line.see(channel.people) } else { live.appear(me, in: channel) }
+        if channel.joined {
+            line.enter(); live.appear(me, in: channel); line.see(channel.people)
+        } else {
+            live.appear(me, in: channel)
+        }
         var entered = channel.joined
         channel.onJoined = {
-            if entered { live.tell(channel, "signal", Signal(from: me, .ready).payload) } else { entered = true; line.enter() }
+            if entered {
+                live.tell(channel, "signal", Signal(from: me, .ready).payload)
+            } else {
+                entered = true; line.enter()
+            }
         }
         people = channel.people.subtracting(shut)
         channel.onRefused = { [weak self] in self?.finish("This call isn’t open to me.") }
@@ -340,7 +369,9 @@ final class Calls {
 
     func camera(_ on: Bool) async {
         problem = nil
-        if on, await tools?.camera() != true { problem = "The camera is off for \(Bundle.main.appName) in the iPhone’s Settings."; return }
+        if on, await tools?.camera() != true {
+            problem = "The camera is off for \(Bundle.main.appName) in the iPhone’s Settings."; return
+        }
         guard call != nil, let sound else { return }
         guard sound.show(on) else { problem = "The camera isn’t working right now."; return }
         call?.camera = on
@@ -369,7 +400,9 @@ final class Calls {
             if case .talking(let since) = now.stage { lasted = Clock.now.timeIntervalSince(since) }
             unsent.append(Notes(room: now.room, words: words, lasted: lasted))
         }
-        let end: BellEnd = now.stage == .ringing ? .unanswered : why == nil ? .me : why == "Answered somewhere else." ? .elsewhere : .them
+        let end: BellEnd =
+            now.stage == .ringing
+            ? .unanswered : why == nil ? .me : why == "Answered somewhere else." ? .elsewhere : .them
         clear()
         tools?.bell.end(now.id, end)
         guard let why else { call = nil; isOpen = !unsent.isEmpty; return }
@@ -393,17 +426,23 @@ final class Calls {
 
     private func watch(_ room: Room, _ seen: @escaping (Set<String>) -> Void) {
         channel = live?.join("call:\(room.id.key)")
-        channel?.onPeople = { [weak self] in self?.people = $0; seen($0) }
+        channel?.onPeople = { [weak self] in
+            self?.people = $0; seen($0)
+        }
     }
 
     private func wait(_ seconds: Double, _ then: @escaping @MainActor () -> Void) {
         limit?.cancel()
-        limit = Task { try? await Task.sleep(for: .seconds(seconds)); if !Task.isCancelled { then() } }
+        limit = Task {
+            try? await Task.sleep(for: .seconds(seconds)); if !Task.isCancelled { then() }
+        }
     }
 
     #if DEBUG
     /// A call for pictures.
-    func pretend(_ call: Call, sound: (any Sound)? = nil, people: Set<String> = []) { self.call = call; self.people = people; self.sound = sound; pretending = true; isOpen = true }
+    func pretend(_ call: Call, sound: (any Sound)? = nil, people: Set<String> = []) {
+        self.call = call; self.people = people; self.sound = sound; pretending = true; isOpen = true
+    }
     #endif
 }
 

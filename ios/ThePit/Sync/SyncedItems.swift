@@ -28,11 +28,19 @@ struct SyncedItems: Equatable {
         for closing in book.closings { put(closing, .closing, closing.day.key) }
         for money in book.money { put(money, .money, money.id.key) }
         for week in book.weeks { put(week, .week, week.week.key) }
-        let today = Today(hold: book.hold, doneDay: book.doneDay, doneCount: book.doneCount, reopened: book.reopened, taken: book.taken)
+        let today = Today(
+            hold: book.hold,
+            doneDay: book.doneDay,
+            doneCount: book.doneCount,
+            reopened: book.reopened,
+            taken: book.taken
+        )
         if today != Today() { put(today, .state, "today") }
     }
 
-    private mutating func put(_ value: some Encodable, _ kind: Kind, _ key: String) { items[Key(kind: kind, key: key)] = Self.text(value) }
+    private mutating func put(_ value: some Encodable, _ kind: Kind, _ key: String) {
+        items[Key(kind: kind, key: key)] = Self.text(value)
+    }
 
     // MARK: Text
 
@@ -49,16 +57,22 @@ struct SyncedItems: Equatable {
 
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { Date(timeIntervalSince1970: Double(try $0.singleValueContainer().decode(Int64.self)) / 1000) }
+        decoder.dateDecodingStrategy = .custom {
+            Date(timeIntervalSince1970: Double(try $0.singleValueContainer().decode(Int64.self)) / 1000)
+        }
         return decoder
     }()
 
     static func text(_ value: some Encodable) -> String { String(decoding: try! encoder.encode(value), as: UTF8.self) }
-    static func read<T: Decodable>(_ text: String, as type: T.Type = T.self) -> T? { try? decoder.decode(T.self, from: Data(text.utf8)) }
+    static func read<T: Decodable>(_ text: String, as type: T.Type = T.self) -> T? {
+        try? decoder.decode(T.self, from: Data(text.utf8))
+    }
 
     /// A piece from the server, in this phone's own form. Nil when this version of the app can't read it.
     static func text(_ kind: Kind, from container: KeyedDecodingContainer<Row.CodingKeys>) -> String? {
-        func read<T: Codable>(_ type: T.Type) -> String? { (try? container.decode(T.self, forKey: .body)).map { text($0) } }
+        func read<T: Codable>(_ type: T.Type) -> String? {
+            (try? container.decode(T.self, forKey: .body)).map { text($0) }
+        }
         return switch kind {
         case .checkin: read(CheckIn.self)
         case .trade: read(Trade.self)
@@ -109,7 +123,9 @@ struct SyncedItems: Equatable {
         case .account:
             // The smaller room, so the app never shows more dollars left than either phone did.
             guard let a: PropAccount = read(here), let b: PropAccount = read(there) else { return here }
-            guard let roomA = a.room(on: day), let roomB = b.room(on: day), roomA != roomB else { return a.typedAt >= b.typedAt ? here : there }
+            guard let roomA = a.room(on: day), let roomB = b.room(on: day), roomA != roomB else {
+                return a.typedAt >= b.typedAt ? here : there
+            }
             return roomA < roomB ? here : there
         default: return here
         }
@@ -125,7 +141,9 @@ extension Ledger {
                     let value: T? = text.flatMap { SyncedItems.read($0) }
                     if let i = list.firstIndex(where: { id($0) == piece.key }) {
                         if let value { list[i] = value } else { list.remove(at: i) }
-                    } else if let value { list.append(value) }
+                    } else if let value {
+                        list.append(value)
+                    }
                 }
                 switch piece.kind {
                 case .account: replace(&book.accounts) { $0.id.key }

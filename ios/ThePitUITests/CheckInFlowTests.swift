@@ -44,7 +44,10 @@ final class CheckInFlowTests: XCTestCase {
         // Any bold word can be changed at any question: the first line is "I slept 5 to 6".
         let words = app.descendants(matching: .any)["sentence"].firstMatch
         words.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: words.frame.width * 0.55, dy: 26)).tap()
-        XCTAssertTrue(app.buttons["under 5 hours"].waitForExistence(timeout: 5), "Tapping a bold word should ask it again")
+        XCTAssertTrue(
+            app.buttons["under 5 hours"].waitForExistence(timeout: 5),
+            "Tapping a bold word should ask it again"
+        )
         tap("5 to 6 hours"); tap("sober and well")
         shot("07-setup"); tap("a liquidity sweep")
         shot("08-level"); tap("Asia high")
@@ -114,7 +117,7 @@ final class CheckInFlowTests: XCTestCase {
             }
             // Apple's checker sometimes gives up on a slow simulator, so it gets three goes. It has to finish one.
             for go in 1... {
-                do { try run(); break } catch where go < 3 {
+                do { try run(); break } catch  where go < 3 {
                     print("AUDIT \(page): try \(go) did not finish")
                     Thread.sleep(forTimeInterval: 5)
                 }
@@ -130,8 +133,10 @@ final class CheckInFlowTests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["5 to 6 hours"].waitForExistence(timeout: 10))
         try audit("sleep"); tap("5 to 6 hours", to: "tired"); self.tap("tired"); self.tap("I’m scared of missing out")
-        self.tap("Yes, and it’s not right yet"); try audit("reply"); tap("Keep going anyway", to: "hungover or drinking")
-        tap("hungover or drinking", to: "I’ll sit out today"); try audit("body-reply"); tap("Keep going anyway", to: "a failed breakout")
+        self.tap("Yes, and it’s not right yet"); try audit("reply");
+        tap("Keep going anyway", to: "hungover or drinking")
+        tap("hungover or drinking", to: "I’ll sit out today"); try audit("body-reply");
+        tap("Keep going anyway", to: "a failed breakout")
         try audit("setup"); tap("a failed breakout", to: "New York high")
         try audit("level"); tap("New York high", to: "Yes, $700 left")
         try audit("room"); tap("Yes, $700 left", to: "Stop at $300 or 2 trades")
@@ -173,7 +178,10 @@ final class CheckInFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["I’ll sit out today"].waitForExistence(timeout: 5))
         shot("16-body-reply"); tap("I’ll sit out today")
         XCTAssertTrue(app.descendants(matching: .any)["sign"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertEqual(sentence, "I slept under 5 hours. I’m tired. I’m bored. I argued with no one. I’m sick. I’m not trading today.")
+        XCTAssertEqual(
+            sentence,
+            "I slept under 5 hours. I’m tired. I’m bored. I argued with no one. I’m sick. I’m not trading today."
+        )
         shot("23-not-trading")
         tap("Can’t hold? Tap here to sign")
         tap("Done")

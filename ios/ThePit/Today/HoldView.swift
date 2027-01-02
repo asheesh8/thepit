@@ -83,7 +83,8 @@ struct HoldView: View {
     private var why: [Phrase] {
         let isMicro = hold.promise == .oneMicro
         guard hold.signed else {
-            let reason: Phrase = hold.reason == .twoLosses ? .app("Two losses in a row,") : .app("I want my money back,")
+            let reason: Phrase =
+                hold.reason == .twoLosses ? .app("Two losses in a row,") : .app("I want my money back,")
             return [reason, .app("and I never checked in."), .mine("I walk away.")]
         }
         switch hold.reason {

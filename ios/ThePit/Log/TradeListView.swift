@@ -53,7 +53,9 @@ struct TradeListView: View {
 
     /// The line above the trades already says when some are hidden, so the button looks the same.
     private var filterButton: some View {
-        Button { pit.page = .showOnly } label: {
+        Button {
+            pit.page = .showOnly
+        } label: {
             SymbolPicture(symbol: .filter, size: 20)
                 .foregroundStyle(Color.ink)
                 .frame(width: 44, height: 44)
@@ -65,7 +67,9 @@ struct TradeListView: View {
 
     private func showEveryTrade(isEmpty: Bool) -> some View {
         Block {
-            Button { pit.showEveryTrade() } label: {
+            Button {
+                pit.showEveryTrade()
+            } label: {
                 HStack(spacing: 12) {
                     Text(isEmpty ? "No trades like that." : "Some trades are hidden.")
                         .font(.custom(PitFont.regular, size: 18, relativeTo: .body))
@@ -159,7 +163,8 @@ struct ResultRow: View {
 
     var body: some View {
         let isLarge = textSize.isAccessibilitySize
-        let layout = isLarge
+        let layout =
+            isLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
             : AnyLayout(HStackLayout(spacing: 12))
         // Beside one line the tile is centered. Beside three large ones it belongs to the first, the name.

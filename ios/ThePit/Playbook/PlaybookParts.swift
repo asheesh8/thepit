@@ -5,7 +5,10 @@ struct PlaybookGround<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) { content }.padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 12) { content }.padding(.vertical, 12).frame(
+                maxWidth: .infinity,
+                alignment: .leading
+            )
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Color.ground)
@@ -19,7 +22,10 @@ struct PlaybookTitle: View {
     var note = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.pitBold(34)).tracking(-1).lineLimit(2).minimumScaleFactor(0.6).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            Text(name).font(.pitBold(34)).tracking(-1).lineLimit(2).minimumScaleFactor(0.6).fixedSize(
+                horizontal: false,
+                vertical: true
+            ).accessibilityAddTraits(.isHeader)
             if !note.isEmpty { Text(note).font(.pitLabel(15)).foregroundStyle(Color.soft) }
         }
         .foregroundStyle(Color.ink)

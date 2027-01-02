@@ -34,13 +34,14 @@ extension Pit {
     /// Losing the trade before is often why the next one was chased.
     private func resultBefore(_ trade: Trade) -> [Phrase] {
         let amount = abs(trade.result).dollars
-        let result = if trade.result == 0 {
-            "broke even."
-        } else if trade.lost {
-            "lost \(amount)."
-        } else {
-            "made \(amount)."
-        }
+        let result =
+            if trade.result == 0 {
+                "broke even."
+            } else if trade.lost {
+                "lost \(amount)."
+            } else {
+                "made \(amount)."
+            }
         return [.app("The trade before it"), .mine(result)]
     }
 
@@ -49,7 +50,8 @@ extension Pit {
         guard let closing = ledger.closing(day) else { return [] }
         let trades = ledger.trades(on: day)
         for shownCount in stride(from: trades.count, through: 0, by: -1) {
-            let words = signedPlan(for: day)
+            let words =
+                signedPlan(for: day)
                 + whatWasTraded(trades, showing: shownCount, closing: closing)
                 + closing.wordsForPitBoss
             if words.spoken.utf16.count <= PitBoss.characterLimit { return words }
@@ -59,7 +61,8 @@ extension Pit {
 
     private func whatWasTraded(_ trades: [Trade], showing shownCount: Int, closing: Closing) -> [Phrase] {
         guard !trades.isEmpty else {
-            var words: [Phrase] = closing.traded
+            var words: [Phrase] =
+                closing.traded
                 ? [.app("I traded, and didn’t log it.")]
                 : [.app("I"), .mine("didn’t trade.")]
             if let waited = closing.waited { words += [.app("My setup"), .mine("\(waited.label).")] }

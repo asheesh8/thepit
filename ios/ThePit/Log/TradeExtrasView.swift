@@ -20,7 +20,10 @@ struct TradeExtrasView: View {
 
     private func page(_ trade: Trade) -> some View {
         Screen {
-            BackBar(to: "Trade") { pit.page = .trade(id) } trailing: {}
+            BackBar(to: "Trade") {
+                pit.page = .trade(id)
+            } trailing: {
+            }
             PageTitle(text: trade.name, note: "\(trade.result.signedDollars), \(trade.time(today: pit.day))")
         } content: {
             ScrollView {

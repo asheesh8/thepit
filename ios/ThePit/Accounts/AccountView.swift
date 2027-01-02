@@ -9,7 +9,10 @@ struct AccountView: View {
     var body: some View {
         if let account = pit.ledger.account(id) {
             Screen {
-                BackBar(to: "Accounts") { pit.show(.accounts) } trailing: {}
+                BackBar(to: "Accounts") {
+                    pit.show(.accounts)
+                } trailing: {
+                }
                 PageTitle(text: account.name)
             } content: {
                 ScrollView {

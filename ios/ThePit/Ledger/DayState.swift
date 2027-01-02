@@ -49,14 +49,21 @@ struct DayState: Equatable {
         let reopened = ledger.book.reopened?.day == day, done = ledger.book.doneDay == day
         let stopped = Why.stopping(after: ledger.book.doneCount, count: count)
         guard checkIn.signedAt != nil else {
-            page = reopened ? .stopped(.reopened) : done ? .stopped(stopped)
-                : ledger.book.hold.map { .hold($0) } ?? .notCheckedIn(started: checkIn.sleep != nil)
+            page =
+                reopened
+                ? .stopped(.reopened)
+                : done
+                    ? .stopped(stopped)
+                    : ledger.book.hold.map { .hold($0) } ?? .notCheckedIn(started: checkIn.sleep != nil)
             return
         }
         let main = checkIn.account.flatMap { ledger.account(named: $0.name) }
         account = main
         // The account from the morning, and any other one traded today.
-        let used = [main].compactMap { $0 } + ledger.book.accounts.filter { other in other.id != main?.id && trades.contains { $0.account == other.id } }
+        let used =
+            [main].compactMap { $0 }
+            + ledger.book.accounts.filter { other in other.id != main?.id && trades.contains { $0.account == other.id }
+            }
         unlogged = used.reduce(0) { $0 + ($1.unlogged ?? 0) }
         if let stop = checkIn.stop {
             // A win never buys a bigger loss, and never reopens a day that reached its stop.
@@ -74,12 +81,20 @@ struct DayState: Equatable {
         left = max(0, left)
         tradesLeft = max(0, tradesLeft)
 
-        if let failed = used.first(where: \.failed) { account = failed; page = .stopped(.account) }
-        else if checkIn.notTrading { page = count == 0 ? .notTrading : .stopped(.noTrade) }
-        else if left == 0 { page = .stopped(nearest == .account ? .account : .loss) }
-        else if tradesLeft == 0 { page = .stopped(.trades) }
-        else if reopened { page = .stopped(.reopened) }
-        else if done { page = .stopped(stopped) }
-        else if let hold = ledger.book.hold { page = hold.promise == .stopForDay && hold.signed ? .stopped(.promised) : .hold(hold) }
+        if let failed = used.first(where: \.failed) {
+            account = failed; page = .stopped(.account)
+        } else if checkIn.notTrading {
+            page = count == 0 ? .notTrading : .stopped(.noTrade)
+        } else if left == 0 {
+            page = .stopped(nearest == .account ? .account : .loss)
+        } else if tradesLeft == 0 {
+            page = .stopped(.trades)
+        } else if reopened {
+            page = .stopped(.reopened)
+        } else if done {
+            page = .stopped(stopped)
+        } else if let hold = ledger.book.hold {
+            page = hold.promise == .stopForDay && hold.signed ? .stopped(.promised) : .hold(hold)
+        }
     }
 }

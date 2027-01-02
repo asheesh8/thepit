@@ -10,9 +10,13 @@ struct FeatureRequestRow: View {
             HStack(spacing: 0) {
                 VoteBox(request: request)
                 Color.line.frame(width: 1).accessibilityHidden(true)
-                Button { pit.floor.open(.featureRequest(request.id)) } label: { words }
-                    .buttonStyle(Pressed())
-                    .accessibilityHint("Opens it")
+                Button {
+                    pit.floor.open(.featureRequest(request.id))
+                } label: {
+                    words
+                }
+                .buttonStyle(Pressed())
+                .accessibilityHint("Opens it")
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -51,7 +55,9 @@ private struct VoteBox: View {
 
     var body: some View {
         if request.status.acceptsVotes {
-            Button { pit.toggleVote(for: request) } label: {
+            Button {
+                pit.toggleVote(for: request)
+            } label: {
                 count(under: "Me too", ink: .ink, paper: .card)
                     .overlay {
                         count(under: "Me too", ink: .onInk, paper: .on)

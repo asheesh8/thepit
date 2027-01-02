@@ -147,7 +147,7 @@ final class PitBoss {
         do {
             data = try Data(contentsOf: file)
         } catch CocoaError.fileReadNoSuchFile {
-            return // Never asked yet.
+            return  // Never asked yet.
         } catch {
             isLocked = true
             return

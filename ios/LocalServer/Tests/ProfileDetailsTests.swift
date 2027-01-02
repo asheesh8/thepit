@@ -2,7 +2,8 @@ import Foundation
 import Testing
 @testable import ThePit
 
-/// Whys and links on people's pages against a real database, including the ways people might try to get around its rules.
+/// Whys and links on people's pages against a real database, including the ways people might try to get around its
+/// rules.
 @MainActor @Suite(.serialized) struct ProfileDetailsTests {
     private typealias Member = FloorTests.Member
 
@@ -57,7 +58,13 @@ import Testing
 
     @Test func linksKeepTheirOrder() async throws {
         let ann = try await Member("ann"), bo = try await Member("bo")
-        try await addLink("Second", to: "https://www.youtube.com/watch?v=abc&t=1", as: .mentorship, position: 1, by: ann)
+        try await addLink(
+            "Second",
+            to: "https://www.youtube.com/watch?v=abc&t=1",
+            as: .mentorship,
+            position: 1,
+            by: ann
+        )
         try await addLink("First", position: 0, by: ann)
         let found = try await links(of: ann, seenBy: bo)
         #expect(found.map(\.title) == ["First", "Second"])
@@ -84,7 +91,8 @@ import Testing
         let ann = try await Member("ann")
         let badAddresses = [
             "javascript:alert(1)", "JavaScript://example.com/%0aalert(1)", "data:text/html,x", "file:///etc/passwd",
-            "https://bank.example@evil.example/", "https://example.com/\"onclick=", "https://example.com/a b", "http://",
+            "https://bank.example@evil.example/", "https://example.com/\"onclick=", "https://example.com/a b",
+            "http://",
             "https://example.com/" + String(repeating: "a", count: ResourceLink.longestAddress),
         ]
         for address in badAddresses {

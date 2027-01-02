@@ -23,8 +23,14 @@ struct AddAccountView: View {
         case .firm:
             ask([.app("It’s with"), .blank], 100) {
                 Tray(question: "Which firm?") {
-                    ForEach(Plan.firms, id: \.self) { option in Answer(label: option, size: 46, height: 76) { firm = option; go(.plan) } }
-                    Answer(label: "another firm", size: 46, height: 76) { plan = nil; go(.name) }
+                    ForEach(Plan.firms, id: \.self) { option in
+                        Answer(label: option, size: 46, height: 76) {
+                            firm = option; go(.plan)
+                        }
+                    }
+                    Answer(label: "another firm", size: 46, height: 76) {
+                        plan = nil; go(.name)
+                    }
                 }
             }
         case .plan:
@@ -35,7 +41,9 @@ struct AddAccountView: View {
                             ForEach(Plan.all.filter { $0.firm == firm }) { option in
                                 Answer(label: option.name, size: 31, height: 52) { choose(option) }
                             }
-                            Answer(label: "a different one", size: 31, height: 52) { plan = nil; name = firm + " "; go(.name) }
+                            Answer(label: "a different one", size: 31, height: 52) {
+                                plan = nil; name = firm + " "; go(.name)
+                            }
                         }
                     }
                     .frame(maxHeight: 380).fixedSize(horizontal: false, vertical: true).scrollIndicators(.visible)
@@ -49,35 +57,70 @@ struct AddAccountView: View {
                 }
             }
         case .start:
-            number([.app("\(title) started at")], "The balance on its first day. Some funded accounts start at $0.") { start = $0; go(.maxLoss) }
+            number([.app("\(title) started at")], "The balance on its first day. Some funded accounts start at $0.") {
+                start = $0; go(.maxLoss)
+            }
         case .maxLoss:
-            number([.app("The most it can lose is")], "The firm calls it maximum loss or drawdown.", above: 0) { maxLoss = $0; go(.rule) }
+            number([.app("The most it can lose is")], "The firm calls it maximum loss or drawdown.", above: 0) {
+                maxLoss = $0; go(.rule)
+            }
         case .rule:
-            RuleQuestion(name: title, maxLoss: maxLoss ?? 0, back: back, cancel: cancel) { rule = $0; go(.balance) }
+            RuleQuestion(name: title, maxLoss: maxLoss ?? 0, back: back, cancel: cancel) {
+                rule = $0; go(.balance)
+            }
         case .balance:
-            number([.app("\(title) is at")], plan?.note ?? "The balance the firm shows now.", suggest: start, says: "It’s new, \((start ?? 0).balance)") { value in
+            number(
+                [.app("\(title) is at")],
+                plan?.note ?? "The balance the firm shows now.",
+                suggest: start,
+                says: "It’s new, \((start ?? 0).balance)"
+            ) { value in
                 balance = value
                 // A limit that follows has to know how high it has been.
                 if rule?.follows == true, value != start { go(.highest) } else { save(highest: nil) }
             }
         case .highest:
             let top = max(start ?? 0, balance ?? 0)
-            number([.app(rule == .highestClose ? "Its highest close was" : "The highest it’s been is")],
-                   rule == .highestClose ? "End-of-day balances only." : "Count open profit, even if you gave it back.", suggest: top, says: "It was \(top.balance)", above: top - 1) { save(highest: $0) }
+            number(
+                [.app(rule == .highestClose ? "Its highest close was" : "The highest it’s been is")],
+                rule == .highestClose ? "End-of-day balances only." : "Count open profit, even if you gave it back.",
+                suggest: top,
+                says: "It was \(top.balance)",
+                above: top - 1
+            ) { save(highest: $0) }
         }
     }
 
     private func ask<T: View>(_ phrases: [Phrase], _ largest: CGFloat, @ViewBuilder _ tray: () -> T) -> some View {
-        Asking(left: "New account", back: path.count > 1 ? back : nil, cancel: cancel, phrases: phrases, largest: largest, answers: tray)
+        Asking(
+            left: "New account",
+            back: path.count > 1 ? back : nil,
+            cancel: cancel,
+            phrases: phrases,
+            largest: largest,
+            answers: tray
+        )
     }
 
-    private func number(_ words: [Phrase], _ question: String, suggest: Int? = nil, says: String = "", above: Int = .min, _ done: @escaping (Int) -> Void) -> some View {
+    private func number(
+        _ words: [Phrase],
+        _ question: String,
+        suggest: Int? = nil,
+        says: String = "",
+        above: Int = .min,
+        _ done: @escaping (Int) -> Void
+    ) -> some View {
         let ready = typed.map { $0 > above } ?? false
         return ask(words + [typed.map { .mine($0.balance) } ?? .blank], 72) {
-            Tray(question: typed != nil && !ready && above > 0 ? "It has to be at least \((above + 1).balance)." : question) {
+            Tray(
+                question: typed != nil && !ready && above > 0
+                    ? "It has to be at least \((above + 1).balance)." : question
+            ) {
                 Keypad(digits: $digits, minus: start == 0 && (step == .balance || step == .highest))
-                Main(label: typed == nil && suggest != nil ? says : "That’s it", carries: false) { if let typed { done(typed) } else if let suggest { done(suggest) } }
-                    .disabled(!ready && !(typed == nil && suggest != nil)).padding(.vertical, 8)
+                Main(label: typed == nil && suggest != nil ? says : "That’s it", carries: false) {
+                    if let typed { done(typed) } else if let suggest { done(suggest) }
+                }
+                .disabled(!ready && !(typed == nil && suggest != nil)).padding(.vertical, 8)
             }
         }
     }
@@ -97,7 +140,8 @@ struct AddAccountView: View {
 
     private func save(highest: Int?) {
         guard let start, let maxLoss, let rule, let balance else { return }
-        var account = plan?.account(balance: balance, highest: highest)
+        var account =
+            plan?.account(balance: balance, highest: highest)
             ?? PropAccount(name: title, start: start, maxLoss: maxLoss, rule: rule, balance: balance, highest: highest)
         account.name = pit.ledger.freeName(like: account.name)
         pit.ledger.add(account)

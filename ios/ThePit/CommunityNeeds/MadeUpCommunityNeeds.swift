@@ -19,16 +19,18 @@ import Foundation
 
     func ask(for title: String, because reason: String) async throws {
         try MadeUpWordFilter.check(title, reason)
-        list.requests.append(FeatureRequest(
-            id: UUID(),
-            authorID: me,
-            authorName: "me_trading",
-            title: title,
-            reason: reason,
-            askedAt: Clock.now,
-            voteCount: 1,
-            hasMyVote: true
-        ))
+        list.requests.append(
+            FeatureRequest(
+                id: UUID(),
+                authorID: me,
+                authorName: "me_trading",
+                title: title,
+                reason: reason,
+                askedAt: Clock.now,
+                voteCount: 1,
+                hasMyVote: true
+            )
+        )
     }
 
     func setVote(_ wantsIt: Bool, for request: UUID) async throws {
@@ -53,16 +55,29 @@ import Foundation
     private static var examples: [FeatureRequest] {
         [
             example(
-                "dee_trades", "See my trades by session", .building, votes: 14, daysAgo: 9, hasMyVote: true,
+                "dee_trades",
+                "See my trades by session",
+                .building,
+                votes: 14,
+                daysAgo: 9,
+                hasMyVote: true,
                 because: "I think my New York trades are worse than London, but I can’t check it."
             ),
             example(
-                "marcus", "Bring trades in from Topstep", .planned, votes: 11, daysAgo: 6,
+                "marcus",
+                "Bring trades in from Topstep",
+                .planned,
+                votes: 11,
+                daysAgo: 6,
                 because: "Typing twelve trades after a red day is the last thing I want to do."
             ),
             example("lena_es", "A widget with what’s left today", .open, votes: 6, daysAgo: 3),
             example(
-                "kofi", "Remind me to close the day", .open, votes: 4, daysAgo: 1,
+                "kofi",
+                "Remind me to close the day",
+                .open,
+                votes: 4,
+                daysAgo: 1,
                 because: "I forget on the green days."
             ),
             example("marcus", "Chart pictures on a trade", .shipped, votes: 9, daysAgo: 30),

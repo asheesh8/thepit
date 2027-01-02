@@ -7,9 +7,13 @@ struct NoticesBell: View {
     var body: some View {
         if pit.sync.isOn {
             let new = !pit.notices.new().isEmpty
-            Button { pit.page = .notices } label: {
+            Button {
+                pit.page = .notices
+            } label: {
                 SymbolPicture(symbol: .notices, size: 21)
-                    .overlay(alignment: .topTrailing) { if new { Color.mark.frame(width: 9, height: 9).offset(x: 4, y: -3) } }
+                    .overlay(alignment: .topTrailing) {
+                        if new { Color.mark.frame(width: 9, height: 9).offset(x: 4, y: -3) }
+                    }
             }
             .buttonStyle(Reach(.center))
             .accessibilityLabel(new ? "Notices, something new" : "Notices")
@@ -30,7 +34,9 @@ struct NoticesView: View {
         Screen {
             VStack(spacing: 0) {
                 BackBar(to: pit.under, back: { pit.page = .tabs }) {
-                    Button("What can interrupt me") { pit.page = .alerts(fromNotices: true) }.buttonStyle(Reach(.trailing))
+                    Button("What can interrupt me") { pit.page = .alerts(fromNotices: true) }.buttonStyle(
+                        Reach(.trailing)
+                    )
                 }
                 TitleBar(title: "Notices") { EmptyView() }
                 Hair()
@@ -53,12 +59,15 @@ struct NoticesView: View {
             }
             .background(Color.ground)
             .refreshable { await load() }
-        } panel: { EmptyView() }
+        } panel: {
+            EmptyView()
+        }
         .task { await load(first: true) }
     }
 
     private func quiet(_ words: String) -> some View {
-        Text(words).font(.pitLabel(17)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26)
+        Text(words).font(.pitLabel(17)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 26)
     }
 
     @ViewBuilder private func list(_ title: String, _ notices: [Notice]) -> some View {
@@ -69,8 +78,14 @@ struct NoticesView: View {
                 ForEach(lines) { line in
                     if line != lines.first { Hair() }
                     if let target = line.notice.target, pit.floor.service != nil {
-                        Button { pit.show(.floor); pit.floor.path = [.init(.item(target))] } label: { NoticeRow(line: line) }.buttonStyle(Pressed())
-                    } else { NoticeRow(line: line) }
+                        Button {
+                            pit.show(.floor); pit.floor.path = [.init(.item(target))]
+                        } label: {
+                            NoticeRow(line: line)
+                        }.buttonStyle(Pressed())
+                    } else {
+                        NoticeRow(line: line)
+                    }
                 }
             }
             .padding(.bottom, 8)
@@ -93,8 +108,12 @@ private struct NoticeRow: View {
         HStack(alignment: .top, spacing: 12) {
             Photo(name: notice.who, address: notice.photo, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                (Text(notice.who).font(.pitButton(18)) + Text(line.others == 0 ? " \(notice.deed)" : " and \(line.others.of("other")) \(notice.deed)").font(.custom(PitFont.regular, size: 18, relativeTo: .body)))
-                if let words = notice.words, !words.isEmpty { Text(words).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(2) }
+                (Text(notice.who).font(.pitButton(18))
+                    + Text(line.others == 0 ? " \(notice.deed)" : " and \(line.others.of("other")) \(notice.deed)")
+                    .font(.custom(PitFont.regular, size: 18, relativeTo: .body)))
+                if let words = notice.words, !words.isEmpty {
+                    Text(words).font(.pitLabel(16)).foregroundStyle(Color.soft).lineLimit(2)
+                }
             }
             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,7 +134,10 @@ struct AlertsView: View {
         let alerts = pit.alerts, choices = alerts.choices, signedIn = pit.sync.isOn
         Screen {
             VStack(spacing: 0) {
-                BackBar(to: fromNotices ? "Notices" : "Settings", back: { pit.page = fromNotices ? .notices : .settings }) { EmptyView() }
+                BackBar(
+                    to: fromNotices ? "Notices" : "Settings",
+                    back: { pit.page = fromNotices ? .notices : .settings }
+                ) { EmptyView() }
                 TitleBar(title: "What can interrupt me") { EmptyView() }
                 Hair()
             }
@@ -125,11 +147,18 @@ struct AlertsView: View {
                     if alerts.allowed != .yes { notAllowedYet }
                     Block {
                         if signedIn {
-                            row("Calls", "Rings like a phone call.", choices.calls, needsPermission: false) { $0.calls.toggle() }; Hair()
-                            row("Direct messages", "From people who follow me back.", choices.messages) { $0.messages.toggle() }; Hair()
-                            row("Group chats", "Every message in my groups.", choices.groups) { $0.groups.toggle() }; Hair()
+                            row("Calls", "Rings like a phone call.", choices.calls, needsPermission: false) {
+                                $0.calls.toggle()
+                            }; Hair()
+                            row("Direct messages", "From people who follow me back.", choices.messages) {
+                                $0.messages.toggle()
+                            }; Hair()
+                            row("Group chats", "Every message in my groups.", choices.groups) { $0.groups.toggle() };
+                            Hair()
                         }
-                        row("Close the day", "4:15 PM New York, if it’s still open.", choices.close) { $0.close.toggle() }
+                        row("Close the day", "4:15 PM New York, if it’s still open.", choices.close) {
+                            $0.close.toggle()
+                        }
                     }
                     if signedIn { quiet("Props, replies and follows never interrupt. They wait under the bell.") }
                     if signedIn, alerts.allowed == .yes, !alerts.reachable {
@@ -140,7 +169,12 @@ struct AlertsView: View {
             }
             .background(Color.ground)
         } panel: {
-            if alerts.allowed == .unasked { PanelButton(label: "Let \(Bundle.main.appName) notify me") { Task { await alerts.ask() } }.padding(.bottom, 12) }
+            if alerts.allowed == .unasked {
+                PanelButton(label: "Let \(Bundle.main.appName) notify me") { Task { await alerts.ask() } }.padding(
+                    .bottom,
+                    12
+                )
+            }
         }
         .task { await alerts.look() }
     }
@@ -149,9 +183,11 @@ struct AlertsView: View {
     /// come through the iPhone's own phone screen, which needs no permission.
     @ViewBuilder private var notAllowedYet: some View {
         let callsCanRing = pit.sync.isOn && pit.alerts.choices.calls
-        quiet(callsCanRing
-            ? "Only calls can interrupt me yet. My iPhone has to allow the rest first."
-            : "Nothing can interrupt me yet. My iPhone has to allow it first.")
+        quiet(
+            callsCanRing
+                ? "Only calls can interrupt me yet. My iPhone has to allow the rest first."
+                : "Nothing can interrupt me yet. My iPhone has to allow it first."
+        )
         if pit.alerts.allowed == .no {
             Block { BlockRow(name: "Allow it in the iPhone’s Settings", action: openPhoneSettings) }
         }
@@ -163,7 +199,8 @@ struct AlertsView: View {
     }
 
     private func quiet(_ words: String) -> some View {
-        Text(words).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 26)
+        Text(words).font(.pitLabel(15)).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 26)
     }
 
     private func row(
