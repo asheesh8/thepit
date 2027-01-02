@@ -9,7 +9,7 @@ enum Links {
 }
 
 /// ThePit's server. Signing in appears once both are filled in, and nothing can be sent before that.
-enum Home {
+enum ServerSettings {
     static let address: URL? = nil
     /// The publishable key, which the website already shows to everyone. Never the secret one.
     static let key = ""

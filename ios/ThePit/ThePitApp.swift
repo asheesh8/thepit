@@ -7,7 +7,7 @@ struct ThePitApp: App {
     @Environment(\.scenePhase) private var phase
     // Without a server nobody can call, so the iPhone isn't asked for anything to do with calls.
     @State private var launch = Launch(
-        callTools: Home.server == nil ? nil : Calls.Tools.phone,
+        callTools: ServerSettings.server == nil ? nil : Calls.Tools.phone,
         makePit: ThePitApp.makePit
     )
 
@@ -33,8 +33,8 @@ struct ThePitApp: App {
         if arguments.contains("-morning") { Clock.moveToThisMorning() }
         #endif
         let store = CheckInStore(), ledger = Ledger(), playbook = Playbook()
-        let sync = Sync(server: Home.server, secrets: .keychain, store: store, ledger: ledger)
-        var home: FloorHome? = Home.server == nil ? nil : LiveFloor(sync: sync)
+        let sync = Sync(server: ServerSettings.server, secrets: .keychain, store: store, ledger: ledger)
+        var home: FloorHome? = ServerSettings.server == nil ? nil : LiveFloor(sync: sync)
         #if DEBUG
         // Until there is a server, a build from Xcode shows the Floor with made-up people.
         if home == nil { home = PretendFloor(ledger: ledger) }
