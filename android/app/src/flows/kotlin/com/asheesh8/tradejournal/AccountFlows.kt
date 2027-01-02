@@ -77,6 +77,8 @@ abstract class AccountFlows {
         toTheAccount("Off")
         tap("Sign in")
         tap("I forgot it")
+        // Half an address first, as it is typed. The link goes to the whole one.
+        write("trader@", into = "Email")
         write("trader@example.com", into = "Email")
         shot("93-forgot")
         tap("Send me a link")

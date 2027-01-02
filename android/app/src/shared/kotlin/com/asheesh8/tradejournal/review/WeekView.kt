@@ -84,8 +84,8 @@ fun WeekView(week: TradingDay) {
         { at = at.copy(answered = false) },
     ) {
         Tray("One thing, small enough to do every day.") {
-            Line("The one change", at.change, done = ::save) { at = at.copy(change = it) }
-            Main("Keep it", Modifier.padding(vertical = 12.dp), at.change.isNotBlank(), ::save)
+            Line("The one change", at.change, done = { save() }) { at = at.copy(change = it) }
+            Main("Keep it", Modifier.padding(vertical = 12.dp), at.change.isNotBlank(), { save() })
         }
     }
 }

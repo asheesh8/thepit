@@ -96,7 +96,7 @@ fun WritePage(stop: Floor.Stop) {
                     Button(
                         if (working) "Posting" else "Post it",
                         enabled = !working && (text.isNotBlank() || picture != null),
-                        onClick = ::post,
+                        onClick = { post() },
                     )
                 }
             }

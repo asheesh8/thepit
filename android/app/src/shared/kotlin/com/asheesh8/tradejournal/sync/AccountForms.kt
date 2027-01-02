@@ -105,10 +105,12 @@ fun SignInView(done: () -> Unit) {
         Tray(form.problem ?: "The same as on the website.") {
             Field("Email or username", typed, Fill.Name, focus = true, next = true) { typed = it }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Field("Password", password, Fill.Password, done = ::go) { password = it } }
+                Box(Modifier.weight(1f)) {
+                    Field("Password", password, Fill.Password, done = { go() }) { password = it }
+                }
                 Small("I forgot it") { forgot = true }
             }
-            Main(if (form.working) "Signing in" else "Sign in", Modifier.padding(vertical = 12.dp), ready, ::go)
+            Main(if (form.working) "Signing in" else "Sign in", Modifier.padding(vertical = 12.dp), ready, { go() })
         }
     }
 }
@@ -148,8 +150,13 @@ private fun ForgotView(known: String, back: () -> Unit, cancel: () -> Unit) {
     else
         Asking("Sign in", listOf(app("I forgot"), mine("my password.")), 64, cancel, back) {
             Tray(form.problem ?: "Where should the link go?") {
-                Field("Email", typed, Fill.Email, focus = true, done = ::go) { typed = it }
-                Main(if (form.working) "Sending" else "Send me a link", Modifier.padding(vertical = 12.dp), ready, ::go)
+                Field("Email", typed, Fill.Email, focus = true, done = { go() }) { typed = it }
+                Main(
+                    if (form.working) "Sending" else "Send me a link",
+                    Modifier.padding(vertical = 12.dp),
+                    ready,
+                    { go() },
+                )
             }
         }
 }
@@ -183,7 +190,7 @@ fun SignUpView(done: () -> Unit) {
             }
             Asking("New account", listOf(app("Call me"), if (name.isEmpty()) blank else mine(name)), 84, done) {
                 Tray(form.problem ?: "Other traders see this name on the website. Letters, numbers and _.") {
-                    Field("Username", name, Fill.Name, focus = true, done = ::check) {
+                    Field("Username", name, Fill.Name, focus = true, done = { check() }) {
                         name = cleanUsername(it)
                         form.problem = null
                     }
@@ -191,7 +198,7 @@ fun SignUpView(done: () -> Unit) {
                         if (form.working) "Checking" else if (name.length < 3) "At least 3 letters" else "Next",
                         Modifier.padding(vertical = 12.dp),
                         ready,
-                        ::check,
+                        { check() },
                     )
                 }
             }
@@ -220,12 +227,12 @@ fun SignUpView(done: () -> Unit) {
             ) {
                 Tray(form.problem ?: "How I’ll sign in, here and on the website.") {
                     Field("Email", typed, Fill.Email, focus = true, next = true) { typed = it }
-                    Field("New password", password, Fill.NewPassword, done = ::make) { password = it }
+                    Field("New password", password, Fill.NewPassword, done = { make() }) { password = it }
                     Main(
                         if (form.working) "Making it" else "Make my account",
                         Modifier.padding(vertical = 12.dp),
                         ready,
-                        ::make,
+                        { make() },
                     )
                 }
             }

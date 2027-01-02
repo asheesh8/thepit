@@ -70,7 +70,7 @@ fun NewChatPage() {
         else listOf(app("I’m talking to"), if (chosen.isEmpty()) blank else mine("${chosen.map { it.name }.listed()}."))
     Box(Modifier.settles(0.dp)) {
         Asking("New chat", phrases, 72, leave, if (naming) ({ naming = false }) else null) {
-            if (naming) GroupNameTray(title, canOpen = title.isNotBlank() && !working, ::start) { title = it }
+            if (naming) GroupNameTray(title, canOpen = title.isNotBlank() && !working, { start() }) { title = it }
             else
                 Tray(
                     if (people?.isEmpty() == true) "Nobody yet. Chats open when two people follow each other."

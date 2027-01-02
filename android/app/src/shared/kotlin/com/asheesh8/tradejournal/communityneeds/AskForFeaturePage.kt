@@ -71,7 +71,7 @@ fun AskForFeaturePage() {
                             reason.isBlank() -> "Ask without a reason"
                             else -> "Ask for it"
                         }
-                    Main(label, Modifier.padding(bottom = 12.dp), !isSending, ::send)
+                    Main(label, Modifier.padding(bottom = 12.dp), !isSending, { send() })
                 }
         }
     }

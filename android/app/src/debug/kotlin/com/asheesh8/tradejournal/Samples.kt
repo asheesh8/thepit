@@ -130,6 +130,7 @@ object Samples {
                                 """{"error":"Wrong username or password. You can also sign in with your email."}""",
                             )
                     "signup" -> session
+                    "recover" -> "{}".takeIf { '.' in word("email").orEmpty() }
                     "profiles" -> if ("eq.taken" in request.address) """[{"id":"x"}]""" else "[]"
                     "entries" ->
                         "[${trade(1, "NQ", "long", -400, "Practice account. Entered before London high was swept.", 1)},${trade(2, "ES", "short", null, "", 25)}]"

@@ -84,7 +84,9 @@ fun HoldPage(
             )
             // For anyone who can't hold.
             if (letGo || alwaysInstead)
-                Tap(::finish, Modifier.fillMaxWidth(), align = Alignment.Center) { Short(instead, 17, Modifier.page()) }
+                Tap({ finish() }, Modifier.fillMaxWidth(), align = Alignment.Center) {
+                    Short(instead, 17, Modifier.page())
+                }
         }
         On(LocalLook.current.onPanel) {
             Column(Modifier.fillMaxWidth().background(LocalSurface.current.back)) {
@@ -101,7 +103,7 @@ fun HoldPage(
                                 if (holding && !now) letGo = true
                                 holding = now
                             },
-                            ::finish,
+                            { finish() },
                         )
                         .clearAndSetSemantics {
                             role = Role.Button

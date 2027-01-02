@@ -79,7 +79,7 @@ fun ReportPage(what: Reported) {
         }
     }
     Box(Modifier.settles(0.dp)) {
-        if (sent) ReportSent(what.name, working, ::block, ::done) else WhatIsWrong(what, leave, ::report)
+        if (sent) ReportSent(what.name, working, { block() }, { done() }) else WhatIsWrong(what, leave, { report(it) })
     }
 }
 

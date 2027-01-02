@@ -134,7 +134,7 @@ private fun SendWords(subject: BossSubject, words: List<Phrase>, answered: () ->
         "This is everything it gets",
         note = pit.nameForBoss(subject),
         panel = {
-            Button(label, enabled = pit.boss.subjectBeingRead == null && !isDone, onClick = ::send)
+            Button(label, enabled = pit.boss.subjectBeingRead == null && !isDone, onClick = { send() })
             Gap(4)
         },
     ) {

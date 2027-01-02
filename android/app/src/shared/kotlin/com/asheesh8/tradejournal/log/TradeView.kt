@@ -167,8 +167,8 @@ fun TradeDetailsView(id: String) {
         },
         panel = {
             draft?.let { text ->
-                Line("What do you want to remember?", text, 200, done = ::keepNote) { draft = it }
-                Button("Keep the note", Modifier.padding(top = 12.dp, bottom = 4.dp), onClick = ::keepNote)
+                Line("What do you want to remember?", text, 200, done = { keepNote() }) { draft = it }
+                Button("Keep the note", Modifier.padding(top = 12.dp, bottom = 4.dp), onClick = { keepNote() })
             }
         },
     ) {
@@ -176,7 +176,7 @@ fun TradeDetailsView(id: String) {
             Block {
                 if (trade.note.isEmpty()) Detail("Note", "Add", first = true) { draft = "" }
                 else Told("Note", trade.note, first = true, weight = Medium) { draft = trade.note }
-                Detail("Chart", if (hasChart) "Change" else "Add a picture", open = ::pickChart)
+                Detail("Chart", if (hasChart) "Change" else "Add a picture", open = { pickChart() })
                 val chart =
                     remember(id, hasChart, chartsPicked) {
                         if (hasChart) pit.ledger.chartFile(id)?.let(platform::picture) else null
