@@ -13,7 +13,7 @@ let localKey = "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCA
     let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     let defaults: UserDefaults
     private let port: Int
-    var store: Store, ledger: Ledger, sync: Sync
+    var store: CheckInStore, ledger: Ledger, sync: Sync
     var wire = Wire()
     final class Wire { var down = false; var kept: Server.Session?; var calls = 0; var paths: [String] = []; var before: (() async -> Void)?; var after: (() async -> Void)? }
 
@@ -23,7 +23,7 @@ let localKey = "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCA
         (store, ledger, sync) = Self.open(folder, defaults, wire, port)
     }
 
-    private static func open(_ folder: URL, _ defaults: UserDefaults, _ wire: Wire, _ port: Int) -> (Store, Ledger, Sync) {
+    private static func open(_ folder: URL, _ defaults: UserDefaults, _ wire: Wire, _ port: Int) -> (CheckInStore, Ledger, Sync) {
         let server = Server(address: URL(string: "http://localhost:\(port)")!, key: localKey) { request in
             if wire.down { throw URLError(.notConnectedToInternet) }
             wire.calls += 1
@@ -32,7 +32,7 @@ let localKey = "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJyb2xlIjogImFub24iLCA
             wire.paths.append(request.url!.path); if request.url!.path.contains("sync_journal"), let after = wire.after { wire.after = nil; await after() }
             return answer
         }
-        let store = Store(file: folder.appending(path: "check-ins.json"), defaults: defaults)
+        let store = CheckInStore(file: folder.appending(path: "check-ins.json"), defaults: defaults)
         let ledger = Ledger(file: folder.appending(path: "ledger.json"))
         let secrets = Secrets(read: { wire.kept }, save: { wire.kept = $0; return true })
         return (store, ledger, Sync(server: server, file: folder.appending(path: "account.json"), secrets: secrets, store: store, ledger: ledger))

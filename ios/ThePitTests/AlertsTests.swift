@@ -41,7 +41,7 @@ final class AlertsTests: XCTestCase {
     }
 
     private func makeAlerts() -> Alerts {
-        let store = Store(file: folder.appending(path: "check-ins.json"), defaults: UserDefaults(suiteName: "alerts-tests")!)
+        let store = CheckInStore(file: folder.appending(path: "check-ins.json"), defaults: UserDefaults(suiteName: "alerts-tests")!)
         let ledger = Ledger(file: folder.appending(path: "ledger.json"))
         let signedOut = Secrets(read: { nil }, save: { _ in true })
         let account = folder.appending(path: "account.json")

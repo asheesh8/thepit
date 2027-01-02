@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct CheckInView: View {
-    let store: Store
+    let store: CheckInStore
     /// The line they left themselves at the last close, shown on the first page.
     let note: String?
     /// The trader's strategies, the last one used first.
@@ -14,7 +14,7 @@ struct CheckInView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(Motion.self) private var motion: Motion?
 
-    init(store: Store, note: String? = nil, strategies: [CheckIn.Own] = [], leave: @escaping () -> Void) {
+    init(store: CheckInStore, note: String? = nil, strategies: [CheckIn.Own] = [], leave: @escaping () -> Void) {
         self.store = store
         self.note = note
         self.strategies = strategies

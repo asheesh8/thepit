@@ -22,7 +22,7 @@ import Testing
         let accountFile = folder.appending(path: "account.json")
         func open() -> (ledger: Ledger, sync: Sync) {
             let ledger = Ledger(file: ledgerFile)
-            let store = Store(file: folder.appending(path: "check-ins.json"), defaults: defaults)
+            let store = CheckInStore(file: folder.appending(path: "check-ins.json"), defaults: defaults)
             return (ledger, Sync(server: server, file: accountFile, secrets: secrets, store: store, ledger: ledger))
         }
         let (first, signedIn) = open()

@@ -15,7 +15,7 @@ enum Samples {
             defaults.removePersistentDomain(forName: "uitest")
             try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
         }
-        let store = Store(file: file.deletingLastPathComponent().appending(path: "check-ins.json"), defaults: defaults)
+        let store = CheckInStore(file: file.deletingLastPathComponent().appending(path: "check-ins.json"), defaults: defaults)
         let ledger = Ledger(file: file), playbook = Playbook(file: file.deletingLastPathComponent().appending(path: "playbook.json"))
         let day = TradingDay()
         if arguments.contains("-yesterday") { yesterday(store, ledger, day.previous) }
@@ -169,7 +169,7 @@ enum Samples {
     }
 
     /// Two strategies, a run of tests, a write-up, and a few real trades of the first one.
-    private static func strategies(_ playbook: Playbook, _ store: Store, _ ledger: Ledger, _ today: TradingDay) {
+    private static func strategies(_ playbook: Playbook, _ store: CheckInStore, _ ledger: Ledger, _ today: TradingDay) {
         var sweep = Strategy(name: "London sweep", at: today.previous.middle)
         sweep.words = [.setup: "a sweep of London low", .entry: "the 5-minute closes back inside", .stop: "past the sweep", .target: "the other side of the range",
                        .risk: "$100, two tries a day", .mistakes: "getting in before the sweep", .mantra: "no sweep, no trade"]
@@ -191,7 +191,7 @@ enum Samples {
         ledger.change { book in for i in book.trades.indices where book.trades[i].inPlan && i % 5 == 0 { book.trades[i].strategy = sweep.id } }
     }
 
-    private static func yesterday(_ store: Store, _ ledger: Ledger, _ day: TradingDay) {
+    private static func yesterday(_ store: CheckInStore, _ ledger: Ledger, _ day: TradingDay) {
         var c = checkIn(day)
         c.account = Account(name: "Topstep 50K", room: 700)
         c.stop = .init(loss: 300, trades: 2)
@@ -205,7 +205,7 @@ enum Samples {
     }
 
     /// Twenty-six closed days, three accounts, and some fees.
-    private static func demo(_ store: Store, _ ledger: Ledger, _ today: TradingDay) {
+    private static func demo(_ store: CheckInStore, _ ledger: Ledger, _ today: TradingDay) {
         var days: [TradingDay] = []
         var day = today.previous
         for _ in 0..<26 { days.insert(day, at: 0); day = day.previous }

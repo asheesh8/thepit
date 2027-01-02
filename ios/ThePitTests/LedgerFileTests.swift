@@ -29,7 +29,7 @@ final class LedgerFileTests: XCTestCase {
         let defaults = try XCTUnwrap(LockableDefaults(suiteName: "opening"))
         defaults.removePersistentDomain(forName: "opening")
         let signed = CheckIn(day: TradingDay().previous, sleep: .under5, signedAt: .now)
-        Store(file: checkInsFile, defaults: defaults).sign(signed)
+        CheckInStore(file: checkInsFile, defaults: defaults).sign(signed)
         let trade = saveOneTrade()
 
         defaults.isLocked = true
@@ -47,7 +47,7 @@ final class LedgerFileTests: XCTestCase {
         // Writing something new keeps what was there.
         pit.ledger.change { $0.doneDay = TradingDay() }
         pit.store.habit = .walk
-        XCTAssertEqual(Store(file: checkInsFile, defaults: defaults).signed, [signed])
+        XCTAssertEqual(CheckInStore(file: checkInsFile, defaults: defaults).signed, [signed])
         XCTAssertEqual(Ledger(file: file).book.trades, [trade])
     }
 
@@ -74,7 +74,7 @@ final class LedgerFileTests: XCTestCase {
     }
 
     private func makePit(_ defaults: UserDefaults) -> Pit {
-        let store = Store(file: checkInsFile, defaults: defaults)
+        let store = CheckInStore(file: checkInsFile, defaults: defaults)
         let ledger = Ledger(file: file)
         let noSignIn = Secrets(read: { nil }, save: { _ in true })
         let sync = Sync(

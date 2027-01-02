@@ -10,7 +10,7 @@ struct CheckInFileTests {
     private let december31 = TradingDay(ISO8601DateFormatter().date(from: "2026-12-31T14:00:00Z")!)
     private let january1 = TradingDay(ISO8601DateFormatter().date(from: "2027-01-01T14:00:00Z")!)
 
-    private func open() -> Store { Store(file: file, defaults: defaults) }
+    private func open() -> CheckInStore { CheckInStore(file: file, defaults: defaults) }
     private func putOldCheckIns() { defaults.set(Data(Self.savedByTheFirstVersion.utf8), forKey: "check-in") }
 
     @Test func checkInsFromTheFirstVersionMove() {
@@ -46,10 +46,10 @@ struct CheckInFileTests {
     }
 
     @Test func anUpdateKeepsTheCheckInsAsItFoundThem() throws {
-        Store(file: file, defaults: defaults, build: "4").habit = .gym
+        CheckInStore(file: file, defaults: defaults, build: "4").habit = .gym
         let before = try Data(contentsOf: file)
-        Store(file: file, defaults: defaults, build: "5").habit = .run
-        _ = Store(file: file, defaults: defaults, build: "5")
+        CheckInStore(file: file, defaults: defaults, build: "5").habit = .run
+        _ = CheckInStore(file: file, defaults: defaults, build: "5")
 
         let copy = file.deletingLastPathComponent().appending(path: "check-ins.before-5.json")
         #expect(try Data(contentsOf: copy) == before)

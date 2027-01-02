@@ -3,7 +3,7 @@ import Observation
 
 /// Keeps check-ins on this iPhone. They are only sent to ThePit if the trader turns that on.
 @Observable
-final class Store {
+final class CheckInStore {
     private struct Saved: Codable {
         var draft: CheckIn?
         var signed: [CheckIn] = []
@@ -29,7 +29,7 @@ final class Store {
 
     static var home: URL { URL.applicationSupportDirectory.appending(path: "check-ins.json") }
 
-    init(file: URL = Store.home, defaults: UserDefaults = .standard, build: String = Ledger.appBuild) {
+    init(file: URL = CheckInStore.home, defaults: UserDefaults = .standard, build: String = Ledger.appBuild) {
         let file = SavedFile(file)
         self.file = file
         self.defaults = defaults

@@ -66,14 +66,14 @@ final class Sync {
     @ObservationIgnored var onLeaving: (Server, Server.Session) async -> Void = { await $0.signOut($1) }
     @ObservationIgnored private let file: SavedFile
     @ObservationIgnored private let secrets: Secrets
-    @ObservationIgnored private let store: Store
+    @ObservationIgnored private let store: CheckInStore
     @ObservationIgnored private let ledger: Ledger
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var refreshing: Task<Server.Session, Error>?
     /// Goes up whenever the account changes hands, so an answer that was on its way is thrown out.
     @ObservationIgnored private var turn = 0
 
-    init(server: Server?, file: URL = Sync.home, secrets: Secrets, store: Store, ledger: Ledger) {
+    init(server: Server?, file: URL = Sync.home, secrets: Secrets, store: CheckInStore, ledger: Ledger) {
         self.server = server
         self.file = SavedFile(file)
         self.secrets = secrets

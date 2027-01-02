@@ -34,7 +34,7 @@ enum Page: Equatable {
 /// Where the trader is, and what the app knows. One per app.
 @MainActor @Observable
 final class Pit {
-    let store: Store
+    let store: CheckInStore
     let ledger: Ledger
     let sync: Sync
     let calls: Calls
@@ -78,7 +78,7 @@ final class Pit {
     var earlierMonth: TradingDay?
 
     init(
-        store: Store,
+        store: CheckInStore,
         ledger: Ledger,
         sync: Sync,
         playbook: Playbook,

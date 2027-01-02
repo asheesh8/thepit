@@ -31,7 +31,7 @@ import Testing
             if signedIn { try! JSONEncoder().encode(Sync.Known(user: user, email: "a@example.com")).write(to: file) }
             let session = Server.Session(user: user, email: "a@example.com", access: "old", refresh: "r", until: .distantFuture)
             sync = Sync(server: server, file: file, secrets: Secrets(read: { session }, save: { _ in true }),
-                        store: Store(file: folder.appending(path: "check-ins.json"), defaults: UserDefaults(suiteName: folder.lastPathComponent)!), ledger: opened)
+                        store: CheckInStore(file: folder.appending(path: "check-ins.json"), defaults: UserDefaults(suiteName: folder.lastPathComponent)!), ledger: opened)
             book = opened
             boss = PitBoss(file: folder.appending(path: "pit-boss.json"), sync: sync, ledger: opened)
             box.desk = self
