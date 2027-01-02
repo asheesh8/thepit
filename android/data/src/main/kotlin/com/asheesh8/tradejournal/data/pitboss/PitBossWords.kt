@@ -111,13 +111,15 @@ private val Trade.withNote: List<Phrase>
 private val Closing.withoutTheHit: List<Phrase>
     get() = buildList {
         if (result.isNotEmpty()) addAll(listOf(app("At the close, I")) + result)
-        if (goalNote != null && goal != null)
+        val promised = goalNote
+        val kept = goal
+        if (promised != null && kept != null)
             addAll(
                 listOf(
                     app("I’d told myself"),
-                    mine("${goalNote.unended},"),
+                    mine("${promised.unended},"),
                     app("and"),
-                    mine("${goal.label}."),
+                    mine("${kept.label}."),
                 )
             )
         if (note.isNotEmpty()) addAll(listOf(app("Next time,"), mine(note.ended)))
