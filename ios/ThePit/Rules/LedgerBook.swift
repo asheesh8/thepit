@@ -186,10 +186,11 @@ extension LedgerBook {
     /// The balance the firm shows now. `closed` when it is the day's last one.
     mutating func type(balance: Int, for id: UUID, closed: Bool, checkIn: CheckIn) {
         guard let account = account(id) else { return }
-        // The signed check-in, or a trade today, already said what this account had. Any extra drop is from today.
-        let isFromCheckIn = checkIn.signedAt != nil && checkIn.account?.name == account.name
+        // Once I signed for today, the check-in or a trade said what this account had. Any extra drop is from today.
+        let isSigned = checkIn.signedAt != nil
+        let isFromCheckIn = checkIn.account?.name == account.name
         let wasTradedToday = trades(on: checkIn.day).contains { $0.account == id }
-        update(id) { $0.type(balance: balance, closed: closed, counts: isFromCheckIn || wasTradedToday) }
+        update(id) { $0.type(balance: balance, closed: closed, counts: isSigned && (isFromCheckIn || wasTradedToday)) }
     }
 
     /// Gives an account a new name everywhere the journal mentions it.

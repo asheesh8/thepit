@@ -46,6 +46,7 @@ var journalPart by mutableStateOf(JournalPart.Trades)
 - One word, one meaning. `Journal` is the tab, so what sync sends is `SyncedItems`.
 - Short names are fine when they live for two or three lines: `i`, `a`, `b`.
 - Keep the app's own words: Ledger, Playbook, Floor, check-in, room, stop. Explain each once, where its type is declared.
+- In Compose, give a button `{ go() }`, not `::go`, when `go` is a function inside the same composable. Compose can take two of those references for the same one, and the button keeps acting on old values. It happened once, in the forgotten password link.
 - Kotlin enum cases are written `LikeThis`. If the saved name has to differ, say so with `@SerialName`.
 
 **Saved names are promises.** A property or enum case that is written to the phone or sent to the account can't simply be renamed, or old entries stop opening. Keep the old name with `CodingKeys` or `@SerialName`, and add a test that opens an old entry. Types and functions can be renamed freely.

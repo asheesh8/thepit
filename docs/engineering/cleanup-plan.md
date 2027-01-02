@@ -108,7 +108,8 @@ The iPhone cleanup started on January 1, 2027, from `a134b60`, the first version
 - **8. Main thread:** done on the iPhone. The stores are marked, and the compiler refuses a wrong thread. [architecture.md](architecture.md), choice 8, says why it isn't the default for the whole app. That clears 9.
 - **9. Smaller `Pit`:** done on the iPhone. `WaysBack` decides where Back goes, with its own tests. The counting number no longer reaches into `Pit`. That clears 10.
 - **Also cleared:** 15, because a failed request now says what went wrong by name, and 18, because the firms' rules and the date they were checked are alone in `Rules/Plan.swift`.
-- **Left:** Android, and a look at the motion on a real iPhone.
+- **Android:** the same steps are done on its own branch, at `eb41c2f`, with the iPhone's names and a folder for each feature. `rules`, `data` and `app` are three modules. `Pit.kt` is still over the 200 lines we set in [architecture.md](architecture.md), choice 5.
+- **Left:** a look at the motion on a real iPhone.
 
 Order matters. The safety net comes first because everything after it moves code. Layout comes before splitting, so a split shows only what moved. Packages come late, because names and wrong arrows are cheaper to fix inside one module.
 

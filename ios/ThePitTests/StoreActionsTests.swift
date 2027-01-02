@@ -91,6 +91,27 @@ import XCTest
         XCTAssertNil(saved.unlogged)
     }
 
+    /// A trade can be logged before checking in. Without my signature the day has no number to count a drop from.
+    func testADropBeforeCheckingInIsNotTodaysEvenAfterATrade() async throws {
+        let apex = account("Apex 50K")
+        ledger.add(apex)
+        ledger.change { $0.trades = [Trade(day: self.today, result: -100, account: apex.id)] }
+        ledger.type(balance: 49_700, for: apex.id, closed: false, checkIn: CheckIn(day: today))
+        XCTAssertNil(try XCTUnwrap(ledger.account(apex.id)).unlogged)
+    }
+
+    /// I signed for one account and traded another, so that trade says what the other one had.
+    func testADropOnAnotherAccountCountsOnceItWasTradedToday() async throws {
+        let apex = account("Apex 50K")
+        ledger.add(apex)
+        ledger.change { $0.trades = [Trade(day: self.today, result: -100, account: apex.id)] }
+        var checkIn = CheckIn(day: today)
+        checkIn.account = Account(name: "Topstep 50K", room: 2_000)
+        checkIn.signedAt = Clock.now
+        ledger.type(balance: 49_700, for: apex.id, closed: false, checkIn: checkIn)
+        XCTAssertNotNil(try XCTUnwrap(ledger.account(apex.id)).unlogged)
+    }
+
     // MARK: Write-ups
 
     func testAWriteUpKeepsItsWordsWhenItIsDoneOrShared() async {
