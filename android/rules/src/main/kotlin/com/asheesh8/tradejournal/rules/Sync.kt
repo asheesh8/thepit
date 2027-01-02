@@ -492,8 +492,8 @@ class Sync(
         }
         if (taken.isNotEmpty()) {
             makeRoom(taken)
-            ledger.take(taken)
-            store.take(taken)
+            ledger.apply(taken)
+            store.apply(taken)
             // Not written down yet, so it is not agreed yet either.
             if (ledger.saveFailed || store.saveFailed) throw Server.Failure.Broken(0)
         }

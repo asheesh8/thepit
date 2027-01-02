@@ -49,7 +49,7 @@ object Samples {
         if ("-why" in arguments) store.why = "to be home when my daughter gets out of school"
         // Everything is answered, and only the signing is left.
         if ("-ready" in arguments) store.keep(checkIn(day).copy(signedAt = null))
-        if ("-demo" in arguments) store.today(day).account?.let { ledger.take(it) }
+        if ("-demo" in arguments) store.today(day).account?.let { ledger.useRoomFromCheckIn(it) }
         val playbook = Playbook(File(folder, "playbook.json"))
         if ("-strategies" in arguments) fillPlaybook(playbook, ledger, day)
         val scope = MainScope()

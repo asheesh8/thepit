@@ -263,10 +263,10 @@ class LedgerTest {
     @Test
     fun theCheckInAndAccountsAgree() {
         val l = ledger()
-        l.take(Account("A", 500), monday)
+        l.useRoomFromCheckIn(Account("A", 500), monday)
         assertEquals(500, l.book.accounts[0].room(today))
         assertEquals(49_500, l.book.accounts[0].limit)
-        l.take(Account("New", 900), monday)
+        l.useRoomFromCheckIn(Account("New", 900), monday)
         assertEquals(listOf("New", "A"), l.rooms(today, "New").map { it.name })
     }
 
@@ -276,11 +276,11 @@ class LedgerTest {
     fun readingTheCheckInAgainDoesNotEraseLosses() {
         val l = ledger()
         val c = signed()
-        l.take(c.account!!, monday)
+        l.useRoomFromCheckIn(c.account!!, monday)
         l.trade(-250, c)
-        l.take(c.account!!, monday)
+        l.useRoomFromCheckIn(c.account!!, monday)
         assertEquals(450, l.book.accounts[0].room(today))
-        l.take(Account("A", 400), monday)
+        l.useRoomFromCheckIn(Account("A", 400), monday)
         assertEquals(400, l.book.accounts[0].room(today), "A new answer still counts")
     }
 
@@ -416,7 +416,7 @@ class LedgerTest {
         val l = ledger()
         val c = signed()
         repeat(2) { l.trade(-20, c) }
-        l.stop(today)
+        l.stopForToday(today)
         assertEquals(stopped(Why.chose), state(c, l).page)
         l.trade(-20, c)
         assertEquals(stopped(Why.again), state(c, l).page)

@@ -34,13 +34,13 @@ class SameNameTest {
      */
     @Test
     fun theCheckInsRoomIsNotTakenTwice() {
-        ledger.take(Account("Apex", 2_000))
+        ledger.useRoomFromCheckIn(Account("Apex", 2_000))
         val id = ledger.book.accounts.single().id
         ledger.add(Trade(result = -300, account = id), promise = null)
         val roomAfterTheLoss = ledger.account(id)?.room(TradingDay.at())
 
         receiveTheOtherAccount()
-        ledger.take(Account("Apex #2", 2_000))
+        ledger.useRoomFromCheckIn(Account("Apex #2", 2_000))
 
         assertEquals(roomAfterTheLoss, ledger.account(id)?.room(TradingDay.at()))
     }

@@ -90,7 +90,7 @@ class CheckInStore(file: File?) {
     }
 
     /** Signed check-ins from the trader's other phone. Null takes one out. */
-    fun take(pieces: Map<SyncedItems.Key, String?>) {
+    fun apply(pieces: Map<SyncedItems.Key, String?>) {
         val checkIns = pieces.filterKeys { it.kind == SyncedItems.Kind.checkin }
         if (checkIns.isEmpty()) return
         val new = checkIns.values.mapNotNull { text -> text?.let { SyncedItems.read(CheckIn.serializer(), it) } }

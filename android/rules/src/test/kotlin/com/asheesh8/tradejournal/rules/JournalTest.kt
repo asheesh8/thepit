@@ -31,8 +31,8 @@ class JournalTest {
         // And the long way: into the book, and out again.
         val ledger = Ledger(null)
         val store = CheckInStore(null)
-        ledger.take(pieces)
-        store.take(pieces)
+        ledger.apply(pieces)
+        store.apply(pieces)
         assertEquals(pieces, SyncedItems(store.signed, ledger.book).items)
         assertEquals(SyncedItems.Kind.entries.toSet(), pieces.keys.map { it.kind }.toSet())
     }
@@ -87,7 +87,7 @@ class JournalTest {
         val ledger = Ledger(null)
         ledger.change { it.copy(trades = listOf(one, two)) }
         fun key(trade: Trade) = SyncedItems.Key(SyncedItems.Kind.trade, trade.id.lowercase())
-        ledger.take(
+        ledger.apply(
             mapOf(
                 key(one) to null,
                 key(two) to SyncedItems.text(Trade.serializer(), two.copy(result = 5)),
@@ -95,11 +95,11 @@ class JournalTest {
             )
         )
         assertEquals(listOf(3, 5), ledger.book.trades.map { it.result })
-        ledger.take(
+        ledger.apply(
             mapOf(SyncedItems.today to """{"doneDay":{"day":1,"month":1,"weekday":6,"year":2027},"doneCount":2}""")
         )
         assertEquals(day, ledger.book.doneDay)
-        ledger.take(mapOf(SyncedItems.today to null))
+        ledger.apply(mapOf(SyncedItems.today to null))
         assertNull(ledger.book.doneDay)
     }
 

@@ -117,7 +117,7 @@ class ExampleDaysTest {
         when (step.action) {
             Action.FinishWalk -> ledger.change { it.copy(hold = null) }
             Action.UndoTrade -> ledger.remove(ledger.book.trades.last())
-            Action.Stop -> ledger.stop(today)
+            Action.Stop -> ledger.stopForToday(today)
             Action.Close ->
                 ledger.close(Closing(day = today, traded = true, kept = Limits.kept, count = ledger.trades(today).size))
             Action.NextDay -> ledger.open(today)

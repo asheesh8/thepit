@@ -455,7 +455,7 @@ class Pit(
     }
 
     fun leaveCheckIn() {
-        checkIn.account?.let { ledger.take(it) }
+        checkIn.account?.let { ledger.useRoomFromCheckIn(it) }
         show(Tab.today)
     }
 
@@ -467,7 +467,7 @@ class Pit(
     }
 
     /** They chose to stop for the day. */
-    fun stop() = ledger.stop(day)
+    fun stop() = ledger.stopForToday(day)
 
     /** The walk is over, or the size is down. */
     fun carryOn() = ledger.endHold()

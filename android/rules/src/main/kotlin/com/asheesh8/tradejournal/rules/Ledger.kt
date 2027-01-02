@@ -42,7 +42,7 @@ class Ledger(private val file: File?) {
     }
 
     /** Puts pieces from the account into the book. Null takes one out. */
-    fun take(pieces: Map<SyncedItems.Key, String?>) {
+    fun apply(pieces: Map<SyncedItems.Key, String?>) {
         fun <T> List<T>.with(kind: SyncedItems.Kind, serializer: KSerializer<T>, key: (T) -> String): List<T> {
             val new =
                 pieces
@@ -127,7 +127,7 @@ class Ledger(private val file: File?) {
 
     fun open(day: TradingDay = TradingDay.at()) = change { it.open(day) }
 
-    fun stop(day: TradingDay) = change { it.stopForToday(day) }
+    fun stopForToday(day: TradingDay) = change { it.stopForToday(day) }
 
     fun endHold() = change { it.endHold() }
 
@@ -164,7 +164,7 @@ class Ledger(private val file: File?) {
 
     fun bringBackAccount() = change { it.bringBackAccount() }
 
-    fun take(told: Account, now: Instant = Clock.now) = change { it.useRoomFromCheckIn(told, now) }
+    fun useRoomFromCheckIn(told: Account, now: Instant = Clock.now) = change { it.useRoomFromCheckIn(told, now) }
 
     fun add(money: Money) = change { it.add(money) }
 
