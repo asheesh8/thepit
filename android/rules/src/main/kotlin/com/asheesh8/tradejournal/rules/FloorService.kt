@@ -107,7 +107,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
 
     override suspend fun me() =
         one("floor_me", FloorMe.serializer())?.let { it.copy(photo = ours(it.photo)) }
-            ?: throw Server.Failure.Broken(404)
+            ?: throw Server.Failure.NotThere()
 
     override suspend fun sign(version: Int) =
         write(
@@ -224,7 +224,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
         // Reporting the same thing twice is fine.
         try {
             write("reports", row("kind" to what.kind, "target_id" to key(what.id), "reason" to reason.name))
-        } catch (twice: Server.Failure.Broken) {
+        } catch (twice: Server.Failure.TurnedDown) {
             if (twice.status != 409) throw twice
         }
     }
@@ -254,7 +254,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
 
     override suspend fun send(body: String, chat: String) =
         one("floor_say", FloorMessage.serializer(), "room" to key(chat), "body" to body)
-            ?: throw Server.Failure.Broken(200)
+            ?: throw Server.Failure.Unreadable()
 
     override suspend fun chatWith(person: String) =
         call("open_chat", "peer" to key(person)).read { it.jsonPrimitive.content }

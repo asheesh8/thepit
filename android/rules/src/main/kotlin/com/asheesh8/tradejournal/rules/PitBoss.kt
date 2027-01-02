@@ -90,7 +90,7 @@ class PitBoss(file: File?, private val sync: Sync, private val ledger: Ledger) {
         when {
             failure is Server.Failure.Refused -> Trouble.SignedOut
             failure is Server.Failure.Unreachable -> Trouble.Offline
-            failure is Server.Failure.Broken && failure.status == 429 -> Trouble.DoneForToday
+            failure is Server.Failure.TurnedDown && failure.status == 429 -> Trouble.DoneForToday
             else -> Trouble.CannotAnswer
         }
 

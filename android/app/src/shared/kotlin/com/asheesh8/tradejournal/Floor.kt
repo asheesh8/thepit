@@ -366,9 +366,10 @@ class Floor(val service: FloorService?, private val kept: File) {
             when (failure) {
                 is Server.Failure.Unreachable -> "No connection. Nothing was sent."
                 is Server.Failure.Refused -> "That isn’t allowed any more."
-                is Server.Failure.Broken ->
+                is Server.Failure.NotThere -> NOT_THERE
+                is Server.Failure.TurnedDown ->
                     when (failure.status) {
-                        404 -> "That isn’t there any more."
+                        404 -> NOT_THERE
                         409 -> "Someone already has that name."
                         412 -> "That’s as many as fit. Take one down first."
                         422 -> "There’s a word in that we don’t allow here."
@@ -379,6 +380,7 @@ class Floor(val service: FloorService?, private val kept: File) {
                 else -> BROKEN
             }
 
+        private const val NOT_THERE = "That isn’t there any more."
         private const val BROKEN = "Something went wrong on our side. Try again later."
     }
 }

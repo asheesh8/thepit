@@ -311,7 +311,7 @@ class PretendFloor(
 
     override suspend fun save(me: FloorMe) {
         check(me.bio)
-        if (who.any { it.name == me.name }) throw Server.Failure.Broken(409)
+        if (who.any { it.name == me.name }) throw Server.Failure.TurnedDown(409)
         mine = me
     }
 

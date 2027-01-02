@@ -147,7 +147,7 @@ private class Round(private val trader: Trader, private val before: Playbook.Boo
             trader.ask("rest/v1/${table.path}", "POST", "${JsonArray(rows.map(::JsonObject))}", "return=minimal")
         try {
             send(rows)
-        } catch (failure: Server.Failure.Broken) {
+        } catch (failure: Server.Failure.TurnedDown) {
             if (failure.status != 409 || table != Table.Strategies) throw failure
             // The strategy one was copied from has been deleted since.
             send(rows.map { it + ("source_strategy_id" to JsonNull) })
@@ -194,9 +194,9 @@ private fun readRows(text: String): List<JsonObject> =
     try {
         (json.parseToJsonElement(text) as JsonArray).map { it as JsonObject }
     } catch (_: IllegalArgumentException) {
-        throw Server.Failure.Broken(200)
+        throw Server.Failure.Unreadable()
     } catch (_: ClassCastException) {
-        throw Server.Failure.Broken(200)
+        throw Server.Failure.Unreadable()
     }
 
 private suspend fun deleteRows(trader: Trader, table: Table, ids: List<String>, only: String = "") {

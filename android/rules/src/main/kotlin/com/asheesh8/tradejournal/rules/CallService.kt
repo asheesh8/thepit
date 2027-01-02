@@ -132,7 +132,7 @@ class LiveCalls(private val sync: Sync, private val floor: LiveFloorService) : C
 
     override suspend fun loadSharedNotes(room: String): String {
         val found = list<Notes>("live_rooms?id=eq.${floor.key(room)}&select=notes").firstOrNull()
-        return found?.notes ?: throw Server.Failure.Broken(404)
+        return found?.notes ?: throw Server.Failure.NotThere()
     }
 
     override suspend fun saveSharedNotes(new: String, old: String, room: String): String? {
@@ -160,6 +160,6 @@ class LiveCalls(private val sync: Sync, private val floor: LiveFloorService) : C
         try {
             json.decodeFromString<T>(answer)
         } catch (_: IllegalArgumentException) {
-            throw Server.Failure.Broken(200)
+            throw Server.Failure.Unreadable()
         }
 }

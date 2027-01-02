@@ -142,7 +142,7 @@ class Website(file: File?) {
             if (account.name.isEmpty() || ledger.book.accounts.any { it.name.equals(account.name, true) }) continue
             ledger.add(account)
         }
-        if (ledger.saveFailed) throw Server.Failure.Broken(0)
+        if (ledger.saveFailed) throw Server.Failure.NotSaved()
         fetched = System.currentTimeMillis()
         val entries = trades.mapNotNull { row ->
             date(row.created_at)?.let { Entry(row.id, row.symbol, row.direction, row.pnl, row.reflection, it) }
@@ -183,7 +183,7 @@ class Website(file: File?) {
                 try {
                     json.decodeFromString(ListSerializer(serializer), text)
                 } catch (_: IllegalArgumentException) {
-                    throw Server.Failure.Broken(200)
+                    throw Server.Failure.Unreadable()
                 }
             rows += page
             if (page.size < 1000) return rows

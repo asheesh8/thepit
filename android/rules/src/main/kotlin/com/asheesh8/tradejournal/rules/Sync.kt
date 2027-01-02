@@ -232,7 +232,7 @@ class Sync(
             is Server.Failure.Refused -> Problem.Wrong
             is Server.Failure.Unreachable -> Problem.Offline
             is Server.Failure.Said -> Problem.Said(failure.words)
-            is Server.Failure.Broken ->
+            is Server.Failure.TurnedDown ->
                 when (failure.code) {
                     "email_not_confirmed" -> Problem.Unconfirmed
                     "weak_password" -> Problem.EasyPassword
@@ -244,6 +244,9 @@ class Sync(
                     "over_request_rate_limit" -> Problem.TooMany
                     else -> Problem.Broken
                 }
+            is Server.Failure.NotThere,
+            is Server.Failure.Unreadable,
+            is Server.Failure.NotSaved -> Problem.Broken
         }
 
     /** The journal stays on this phone, and the copy stays in the account. */
@@ -495,7 +498,7 @@ class Sync(
             ledger.apply(taken)
             store.apply(taken)
             // Not written down yet, so it is not agreed yet either.
-            if (ledger.saveFailed || store.saveFailed) throw Server.Failure.Broken(0)
+            if (ledger.saveFailed || store.saveFailed) throw Server.Failure.NotSaved()
         }
         keep(before.copy(rev = maxOf(before.rev, reply.rev), items = items, at = Clock.now))
     }

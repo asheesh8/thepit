@@ -71,5 +71,5 @@ class PretendProfileDetails(private val me: String) : ProfileDetailsService {
 
 /** Stands in for the server's word filter, with one word that is on its list. */
 fun refuseRudeWords(vararg texts: String) {
-    if (texts.any { "kys" in it.lowercase() }) throw Server.Failure.Broken(422)
+    if (texts.any { "kys" in it.lowercase() }) throw Server.Failure.TurnedDown(422)
 }

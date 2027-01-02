@@ -53,11 +53,20 @@ class Server(
         /** The sign-in has ended, or the password was wrong. */
         class Refused : Failure()
 
-        /** The server answered, and it won't work by trying again. */
-        class Broken(val status: Int, val code: String = "") : Failure() {
+        /** The server said no, and it won't work by trying again. The status and the code say why. */
+        class TurnedDown(val status: Int, val code: String = "") : Failure() {
             override val message
                 get() = "$status $code"
         }
+
+        /** What was asked for isn't there, or isn't for this trader to see. */
+        class NotThere : Failure()
+
+        /** The server answered with something this version can't read. */
+        class Unreadable : Failure()
+
+        /** What came back couldn't be saved on the phone. */
+        class NotSaved : Failure()
 
         /** The server said why, in words for the trader. */
         class Said(val words: String) : Failure()
@@ -91,7 +100,7 @@ class Server(
     }
 
     private suspend fun token(grant: String, body: String) =
-        session(ask("auth/v1/token?grant_type=$grant", body)) ?: throw Failure.Broken(200)
+        session(ask("auth/v1/token?grant_type=$grant", body)) ?: throw Failure.Unreadable()
 
     private fun session(text: String): Session? =
         try {
@@ -106,7 +115,7 @@ class Server(
                     System.currentTimeMillis() + (word("expires_in").double * 1000).toLong(),
                 )
             }
-        } catch (_: Failure.Broken) {
+        } catch (_: Failure.Unreadable) {
             null
         }
 
@@ -208,14 +217,14 @@ class Server(
         val said = (problem?.get("error") as? JsonPrimitive)?.contentOrNull
         throw when {
             status in 400..499 && path.startsWith("functions/v1/sign-in") && said != null -> Failure.Said(said)
-            status == 400 && code == "email_not_confirmed" -> Failure.Broken(400, code)
+            status == 400 && code == "email_not_confirmed" -> Failure.TurnedDown(400, code)
             // Supabase answers a wrong password and an ended sign-in with 400.
             status == 400 && path.startsWith("auth/v1/token") || status == 401 || status == 403 -> Failure.Refused()
             // The website's limits on how fast anyone can post.
-            status == 400 && "too fast" in answer.body -> Failure.Broken(429)
-            status == 429 && code != null -> Failure.Broken(429, code)
+            status == 400 && "too fast" in answer.body -> Failure.TurnedDown(429)
+            status == 429 && code != null -> Failure.TurnedDown(429, code)
             status == 408 || status == 429 || status >= 500 -> Failure.Unreachable()
-            else -> Failure.Broken(status, code.orEmpty())
+            else -> Failure.TurnedDown(status, code.orEmpty())
         }
     }
 
@@ -244,9 +253,9 @@ class Server(
             try {
                 what(json.parseToJsonElement(this))
             } catch (_: IllegalArgumentException) {
-                throw Failure.Broken(200)
+                throw Failure.Unreadable()
             } catch (_: NoSuchElementException) {
-                throw Failure.Broken(200)
+                throw Failure.Unreadable()
             }
 
         /** A picture anyone with its address can see. Nothing about this trader goes along. */

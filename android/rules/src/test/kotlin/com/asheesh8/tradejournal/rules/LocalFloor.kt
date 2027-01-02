@@ -44,7 +44,7 @@ abstract class LocalFloor : LocalServer() {
         get() = System.getenv("NEWER") == "yes"
 
     protected suspend fun says(status: Int, work: suspend () -> Unit) {
-        assertEquals(status, assertFailsWith<Server.Failure.Broken> { work() }.status)
+        assertEquals(status, assertFailsWith<Server.Failure.TurnedDown> { work() }.status)
     }
 
     protected suspend fun refused(work: suspend () -> Unit) {

@@ -17,7 +17,7 @@ internal suspend fun Server.askPitBoss(
     return when (answer.status) {
         200 -> readAnswer(answer.body)
         401 -> throw Server.Failure.Refused()
-        else -> throw Server.Failure.Broken(answer.status)
+        else -> throw Server.Failure.TurnedDown(answer.status)
     }
 }
 
@@ -26,8 +26,8 @@ private fun readAnswer(body: String): BossAnswer {
         try {
             json.decodeFromString(BossAnswer.serializer(), body)
         } catch (_: IllegalArgumentException) {
-            throw Server.Failure.Broken(200)
+            throw Server.Failure.Unreadable()
         }
-    if (answer.text.isBlank()) throw Server.Failure.Broken(200)
+    if (answer.text.isBlank()) throw Server.Failure.Unreadable()
     return answer
 }
