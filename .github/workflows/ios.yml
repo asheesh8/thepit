@@ -183,14 +183,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # What may go on the phone next: the version that was cleared for it, and this one.
-        newer: [c444036c155d151c3f5ee77305b674fc026269d0, "${{ github.sha }}"]
-    env:
-      # On the phone since January 1, 2027, 5:39 PM in New York.
-      OLDER: d15a508
+        # On the phone since January 1, 2027, 5:39 PM in New York, and the version cleared to follow it.
+        older: [d15a508, a134b60]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - run: sudo xcode-select -s /Applications/Xcode_26.3.app
       - name: Write in the old one, read in the new one
-        run: ios/UpgradeCheck/run.sh "$OLDER" ${{ matrix.newer }}
+        run: ios/UpgradeCheck/run.sh ${{ matrix.older }} "$GITHUB_SHA"
