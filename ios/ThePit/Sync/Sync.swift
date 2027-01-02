@@ -71,7 +71,7 @@ final class Sync {
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var refreshing: Task<Server.Session, Error>?
     /// Goes up whenever the account changes hands, so an answer that was on its way is thrown out.
-    @ObservationIgnored private var turn = 0
+    @ObservationIgnored private var accountSession = 0
 
     init(server: Server?, file: URL = Sync.home, secrets: Secrets, store: CheckInStore, ledger: Ledger) {
         self.server = server
@@ -102,7 +102,7 @@ final class Sync {
     /// With an email or a username.
     func signIn(_ name: String, password: String) async -> SignInProblem? {
         guard let server, !isLocked else { return .broken }
-        await free()
+        await waitUntilIdle()
         busy = true
         defer { busy = false }
         do {
@@ -122,7 +122,7 @@ final class Sync {
         guard let server, !isLocked else { return .failed(.broken) }
         // Asked first, so no account is made that this phone then couldn't use.
         if let known { return .failed(.someoneElse(known.email)) }
-        await free()
+        await waitUntilIdle()
         busy = true
         defer { busy = false }
         do {
@@ -139,7 +139,7 @@ final class Sync {
     private func begin(_ new: Server.Session) async -> SignInProblem? {
         if let known, known.user != new.user { await server?.signOut(new); return .someoneElse(known.email) }
         guard secrets.write(new) else { await server?.signOut(new); return .broken }
-        turn += 1
+        accountSession += 1
         session = new
         var next = known ?? Known(user: new.user, email: new.email)
         next.email = new.email
@@ -175,7 +175,7 @@ final class Sync {
     }
 
     private func drop() {
-        turn += 1
+        accountSession += 1
         waiting?.cancel()
         refreshing = nil
         session = nil
@@ -188,7 +188,7 @@ final class Sync {
         if session != nil {
             // Something on its way must not land after the account was emptied.
             waiting?.cancel()
-            await free()
+            await waitUntilIdle()
             busy = true
             defer { busy = false }
             do {
@@ -205,7 +205,7 @@ final class Sync {
     /// Deletes the account itself, and everything in it on the website. What is on this iPhone stays.
     func deleteAccount() async -> Bool {
         waiting?.cancel()
-        await free()
+        await waitUntilIdle()
         guard session != nil else { return false }
         busy = true
         defer { busy = false }
@@ -225,7 +225,7 @@ final class Sync {
 
     /// Turning check-ins off also takes them out of the account. False when that didn’t happen.
     func send(checkIns on: Bool) async -> Bool {
-        await free()
+        await waitUntilIdle()
         guard var next = known, next.checkIns != on else { return false }
         if !on {
             busy = true
@@ -269,11 +269,11 @@ final class Sync {
             for companion in companions {
                 do { try await companion.sync(trader) } catch Server.Failure.refused { throw Server.Failure.refused } catch { late = error }
             }
-            try await agree()
+            try await syncUntilSettled()
             // After the journal, so an account that is in both keeps what the phone knows about it.
             let accounts = known?.items.keys.filter { $0.kind == .account }.map(\.key) ?? []
             try await website.fetch(trader, into: ledger, known: Set(accounts), now: everything)
-            if !changes().isEmpty { try await agree() }
+            if !changes().isEmpty { try await syncUntilSettled() }
             if let late { throw late }
             trouble = nil
         } catch Server.Failure.refused { trouble = .signedOut
@@ -282,11 +282,11 @@ final class Sync {
         } catch { trouble = .broken }
     }
 
-    private func free() async { while busy { try? await Task.sleep(for: .milliseconds(50)) } }
+    private func waitUntilIdle() async { while busy { try? await Task.sleep(for: .milliseconds(50)) } }
 
-    private func agree() async throws {
+    private func syncUntilSettled() async throws {
         for _ in 0..<50 {
-            try await round(Array(changes().prefix(500)))
+            try await exchange(Array(changes().prefix(500)))
             if changes().isEmpty { break }
         }
     }
@@ -313,11 +313,11 @@ final class Sync {
             .sorted { (SyncedItems.Kind.allCases.firstIndex(of: $0.key.kind)!, $0.key.key) < (SyncedItems.Kind.allCases.firstIndex(of: $1.key.kind)!, $1.key.key) }
     }
 
-    private func round(_ changes: [Server.Change]) async throws {
+    private func exchange(_ changes: [Server.Change]) async throws {
         guard let before = known else { return }
-        let turn = turn, kinds = kinds
+        let accountSession = accountSession, kinds = kinds
         let reply = try await asking { server, session in try await server.sync(since: before.rev, changes: changes, kinds: kinds, session) }
-        guard turn == self.turn, var next = known else { throw CancellationError() }
+        guard accountSession == self.accountSession, var next = known else { throw CancellationError() }
 
         let sent = Dictionary(uniqueKeysWithValues: changes.map { ($0.key, $0.body) })
         let here = syncedItems.items, day = TradingDay()
@@ -363,18 +363,18 @@ final class Sync {
     private func renew() async throws -> Server.Session {
         if let refreshing { return try await refreshing.value }
         guard let server, let session else { throw Server.Failure.refused }
-        let turn = turn
+        let accountSession = accountSession
         let task = Task { try await server.refresh(session) }
         refreshing = task
         defer { refreshing = nil }
         do {
             let new = try await task.value
-            guard turn == self.turn else { throw CancellationError() }
+            guard accountSession == self.accountSession else { throw CancellationError() }
             self.session = new
             secrets.write(new)
             return new
         } catch Server.Failure.refused {
-            if turn == self.turn { drop() }
+            if accountSession == self.accountSession { drop() }
             throw Server.Failure.refused
         }
     }
