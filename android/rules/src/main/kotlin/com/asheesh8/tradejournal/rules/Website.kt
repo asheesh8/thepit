@@ -140,7 +140,7 @@ class Website(file: File?) {
             val account = account(row)
             // The same name is almost surely the same account, set up on the phone already.
             if (account.name.isEmpty() || ledger.book.accounts.any { it.name.equals(account.name, true) }) continue
-            ledger.change { it.copy(accounts = it.accounts + account) }
+            ledger.add(account)
         }
         if (ledger.saveFailed) throw Server.Failure.Broken(0)
         fetched = System.currentTimeMillis()

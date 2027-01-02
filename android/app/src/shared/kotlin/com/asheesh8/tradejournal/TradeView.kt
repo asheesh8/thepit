@@ -120,7 +120,7 @@ fun TradeDetailsView(id: String) {
     var chartsPicked by remember { mutableStateOf(0) }
     val hasChart = trade.hasChart == true
     fun keepNote() {
-        pit.ledger.writeNote(id, draft.orEmpty().trim())
+        pit.ledger.writeNote(id, draft.orEmpty())
         draft = null
     }
     fun pickChart() =

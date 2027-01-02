@@ -140,6 +140,15 @@ class Playbook(file: File?) {
 
     fun put(writeUp: WriteUp) = change { book -> book.copy(writeUps = book.writeUps.putting(writeUp) { it.id }) }
 
+    /** Ticks off what a write-up said to do next. */
+    fun markWriteUp(id: String, isDone: Boolean) = editWriteUp(id) { it.copy(done = isDone) }
+
+    fun shareWriteUp(id: String, isShared: Boolean) = editWriteUp(id) { it.copy(shared = isShared) }
+
+    private fun editWriteUp(id: String, edit: (WriteUp) -> WriteUp) = change { book ->
+        book.copy(writeUps = book.writeUps.map { if (it.id == id) edit(it) else it })
+    }
+
     fun removeWriteUp(id: String) = change { book -> book.copy(writeUps = book.writeUps.filter { it.id != id }) }
 }
 

@@ -500,7 +500,7 @@ class Pit(
     fun stop() = ledger.stop(day)
 
     /** The walk is over, or the size is down. */
-    fun carryOn() = ledger.change { it.copy(hold = null) }
+    fun carryOn() = ledger.endHold()
 
     /** A day that was traded or checked in and never closed: today, or the trading day before. */
     val unclosed: TradingDay?

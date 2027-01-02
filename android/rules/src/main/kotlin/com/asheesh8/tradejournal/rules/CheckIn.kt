@@ -236,6 +236,11 @@ data class CheckIn(
     fun answer(value: Setup) = copy(setup = value, level = if (value != setup) null else level, own = null)
 
     fun answer(value: Own) = answer(Setup.own).copy(own = value)
+
+    companion object {
+        /** How long a walk lasts. The promise says the same in words. */
+        const val walkMinutes = 15L
+    }
 }
 
 // The sentence

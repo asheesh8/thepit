@@ -60,7 +60,7 @@ data class Badge(
 }
 
 /** All eleven, earned or not. */
-fun countBadges(book: Ledger.Book): List<Badge> {
+fun countBadges(book: LedgerBook): List<Badge> {
     val history = BadgeHistory(book)
     return BadgeKind.entries.map { kind -> countBadge(kind, history.steps(kind)) }
 }
@@ -101,7 +101,7 @@ private class BadgeStep(val day: TradingDay, val counts: Boolean)
 private val LONG_ENOUGH_AWAY: Duration = Duration.ofMinutes(15)
 
 /** The closed days and their trades, oldest first. */
-private class BadgeHistory(book: Ledger.Book) {
+private class BadgeHistory(book: LedgerBook) {
     private val closings = book.closings.sortedBy { it.day }
     private val tradesByDay = book.trades.sortedBy { it.at }.groupBy { it.day }
 

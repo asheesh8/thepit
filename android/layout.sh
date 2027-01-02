@@ -40,3 +40,9 @@ if long=$(grep -rnE --include='*.kt' '^.{121,}' app rules | grep -E '^[^:]+:[0-9
   echo "$long"
   exit 1
 fi
+# A rule in a screen can't be tested without the screen. Saved data changes through a named action.
+if by_hand=$(grep -rnE --include='*.kt' '(ledger|playbook)\.(change|keep) *\{' app/src/shared app/src/main); then
+  echo "A screen changes saved data by hand:"
+  echo "$by_hand"
+  exit 1
+fi

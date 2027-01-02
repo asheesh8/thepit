@@ -96,11 +96,7 @@ fun AddAccountView() {
         val account =
             at.plan?.account(balance, highest)
                 ?: PropAccount.new(at.title, at.start!!, at.maxLoss!!, at.rule!!, balance = balance, highest = highest)
-        val name =
-            generateSequence(1) { it + 1 }
-                .map { if (it == 1) account.name else "${account.name} #$it" }
-                .first { pit.ledger.accountNamed(it) == null }
-        pit.ledger.change { it.copy(accounts = it.accounts + account.copy(name = name)) }
+        pit.ledger.add(account.copy(name = pit.ledger.freeName(like = account.name)))
         pit.page = Page.OneAccount(account.id)
     }
 

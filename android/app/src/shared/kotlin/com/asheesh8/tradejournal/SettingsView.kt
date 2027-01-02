@@ -21,7 +21,7 @@ import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.Critique
 import com.asheesh8.tradejournal.rules.Habit
-import com.asheesh8.tradejournal.rules.Ledger
+import com.asheesh8.tradejournal.rules.LedgerBook
 import com.asheesh8.tradejournal.rules.PitBoss
 import com.asheesh8.tradejournal.rules.Plan
 import com.asheesh8.tradejournal.rules.Strategy
@@ -227,7 +227,7 @@ fun LearnView() {
 private data class Copy(
     val checkIns: List<CheckIn>,
     val whyITrade: String?,
-    val book: Ledger.Book,
+    val book: LedgerBook,
     val strategies: List<Strategy>,
     val tests: List<TestTrade>,
     val writeUps: List<WriteUp>,

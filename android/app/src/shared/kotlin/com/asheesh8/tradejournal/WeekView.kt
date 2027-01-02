@@ -49,12 +49,7 @@ fun WeekView(week: TradingDay) {
     fun save() {
         val text = at.change.trim()
         if (text.isEmpty()) return
-        pit.ledger.change { book ->
-            book.copy(
-                weeks =
-                    book.weeks.filter { it.week != week } + WeekNote(week, at.broke.takeIf { it != Limits.kept }, text)
-            )
-        }
+        pit.ledger.keep(WeekNote(week, at.broke.takeIf { it != Limits.kept }, text))
         cancel()
     }
     // Fees against payouts this month, if any were written down.

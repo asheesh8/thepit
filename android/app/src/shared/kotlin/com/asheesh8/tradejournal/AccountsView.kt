@@ -316,12 +316,7 @@ fun BalanceView(id: String) {
     }
     val typed = digits.toIntOrNull()
     fun save(closed: Boolean) {
-        val new = typed ?: return
-        // The signed check-in, or a trade today, already said what this account had. Any extra drop is from today.
-        val known =
-            pit.checkIn.signedAt != null &&
-                (account.name == pit.checkIn.account?.name || pit.ledger.trades(pit.day).any { it.account == id })
-        pit.ledger.update(id) { it.typeBalance(new, closed, counts = known) }
+        pit.ledger.typeBalance(id, typed ?: return, closed, pit.checkIn)
         pit.page = Page.OneAccount(id)
     }
     Asking(

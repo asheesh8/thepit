@@ -176,7 +176,7 @@ private fun AboutWriteUp(
     val pit = LocalPit.current
     val name = LocalPlatform.current.appName
     fun share(isShared: Boolean) {
-        pit.playbook.put(writeUp.copy(shared = isShared))
+        pit.playbook.shareWriteUp(writeUp.id, isShared)
         close()
     }
     when (asking) {
@@ -226,7 +226,7 @@ private fun NextTime(writeUp: WriteUp) {
     val says = "Next time I’ll ${writeUp.next}, ${if (isDone) "done" else "not done yet"}"
     Hair()
     Tap(
-        { pit.playbook.put(writeUp.copy(done = !isDone)) },
+        { pit.playbook.markWriteUp(writeUp.id, isDone = !isDone) },
         Modifier.fillMaxWidth(),
         says = says,
         chosen = isDone,

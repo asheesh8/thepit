@@ -3,7 +3,6 @@ package com.asheesh8.tradejournal
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import com.asheesh8.tradejournal.rules.Trade
-import com.asheesh8.tradejournal.rules.moveTrades
 import com.asheesh8.tradejournal.rules.of
 import com.asheesh8.tradejournal.rules.tradesWithoutTheirAccount
 

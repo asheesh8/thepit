@@ -17,13 +17,13 @@ class BadgeTest {
         Closing(day, traded = true, kept = kept, signedAt = day.middle)
 
     private fun book(closings: List<Closing>, trades: List<Trade> = emptyList()) =
-        Ledger.Book(closings = closings, trades = trades)
+        LedgerBook(closings = closings, trades = trades)
 
-    private fun Ledger.Book.badge(kind: BadgeKind) = countBadges(this).first { it.kind == kind }
+    private fun LedgerBook.badge(kind: BadgeKind) = countBadges(this).first { it.kind == kind }
 
     @Test
     fun aNewTraderHasNoneYet() {
-        val all = countBadges(Ledger.Book())
+        val all = countBadges(LedgerBook())
         assertEquals(11, all.size)
         assertTrue(all.all { !it.isEarned && it.count == 0 && it.progress == 0f })
     }
@@ -32,7 +32,7 @@ class BadgeTest {
     fun theNextOneIsTheClosest() {
         assertEquals(
             BadgeKind.Closed1,
-            countBadges(Ledger.Book()).next?.kind,
+            countBadges(LedgerBook()).next?.kind,
             "Before any has begun, the easiest one",
         )
         val fourDays = book(tradingDays(4).map { closing(it) })
