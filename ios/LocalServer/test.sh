@@ -15,7 +15,7 @@ export ANON; ANON=$(token anon); export SERVICE; SERVICE=$(token service_role)
 # The app's files, minus the one thing Linux has no word for: pictures and file protection.
 rm -rf Sources && mkdir Sources
 app=../ThePit
-cp $app/Ledger/{Ledger,Entries,TradeDetails,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,CheckInStore,Sentence}.swift $app/Shared/{Clock,SavedFile,TradingDay}.swift $app/Sync/{Journal,Server,Sync,Website}.swift $app/Calls/{Live,CallLine,CallServer,Calls}.swift $app/Notices/{NoticeServer,NoticeBook}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift $app/PitBoss/{PitBoss,Critique,PitBossServer}.swift $app/Floor/{FloorItems,FloorService}.swift Sources/
+cp $app/Ledger/{Ledger,Entries,TradeDetails,PropAccount,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,CheckInStore,Sentence}.swift $app/Shared/{Clock,SavedFile,TradingDay}.swift $app/Sync/{SyncedItems,Server,Sync,Website}.swift $app/Calls/{Live,CallLine,CallServer,Calls}.swift $app/Notices/{NoticeServer,NoticeBook}.swift $app/Playbook/{Strategy,Playbook,PlaybookSync}.swift $app/PitBoss/{PitBoss,Critique,PitBossServer}.swift $app/Floor/{FloorItems,FloorService}.swift Sources/
 cp $app/CommunityNeeds/{FeatureRequest,CommunityNeedsService}.swift $app/Profile/{ProfileDetails,ProfileDetailsService}.swift $app/Badges/Badge.swift Sources/
 sed -i -e '/^import UIKit/d' -e '/MARK: Charts/,/MARK: Days/{/private func chartFile/,/^    }/!d}' Sources/Ledger.swift
 sed -i 's/\[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/.atomic/' Sources/*.swift

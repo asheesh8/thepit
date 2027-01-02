@@ -21,8 +21,8 @@ struct Server {
         case said(String)
     }
 
-    struct Change: Equatable { var key: Journal.Key; var base: Int?; var body: String? }
-    struct Reply: Decodable { var rev: Int; var items: [Journal.Row] }
+    struct Change: Equatable { var key: SyncedItems.Key; var base: Int?; var body: String? }
+    struct Reply: Decodable { var rev: Int; var items: [SyncedItems.Row] }
 
     var address: URL
     /// The publishable key, the same one the website carries.
@@ -99,11 +99,11 @@ struct Server {
 
     // MARK: The journal
 
-    func sync(since: Int, changes: [Change], kinds: [Journal.Kind], _ session: Session) async throws -> Reply {
+    func sync(since: Int, changes: [Change], kinds: [SyncedItems.Kind], _ session: Session) async throws -> Reply {
         let rows = changes.map { "{\"kind\":\"\($0.key.kind.rawValue)\",\"key\":\"\($0.key.key)\",\"base\":\($0.base.map(String.init) ?? "null"),\"body\":\($0.body ?? "null")}" }
         let body = "{\"since\":\(since),\"changes\":[\(rows.joined(separator: ","))],\"kinds\":[\(kinds.map { "\"\($0.rawValue)\"" }.joined(separator: ","))]}"
         let data = try await ask("rest/v1/rpc/sync_journal", body: Data(body.utf8), session)
-        guard let reply = try? Journal.decoder.decode(Reply.self, from: data) else { throw Failure.broken(200) }
+        guard let reply = try? SyncedItems.decoder.decode(Reply.self, from: data) else { throw Failure.broken(200) }
         return reply
     }
 
@@ -113,7 +113,7 @@ struct Server {
     }
 
     /// Takes one kind of thing out of the account, and leaves it on every phone.
-    func forget(_ kind: Journal.Kind, _ session: Session) async throws {
+    func forget(_ kind: SyncedItems.Kind, _ session: Session) async throws {
         _ = try await ask("rest/v1/journal_items?kind=eq.\(kind.rawValue)", method: "DELETE", body: nil, session)
     }
 

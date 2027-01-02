@@ -132,13 +132,13 @@ final class CheckInStore {
     }
 
     /// Signed check-ins from the trader's other phone. Nil takes one out.
-    func take(_ pieces: [Journal.Key: String?]) {
+    func take(_ pieces: [SyncedItems.Key: String?]) {
         let checkIns = pieces.filter { $0.key.kind == .checkin }
         guard !checkIns.isEmpty else { return }
         var next = saved
         for (piece, text) in checkIns {
             next.signed.removeAll { $0.day.key == piece.key }
-            guard let checkIn: CheckIn = text.flatMap({ Journal.read($0) }) else { continue }
+            guard let checkIn: CheckIn = text.flatMap({ SyncedItems.read($0) }) else { continue }
             next.signed.append(checkIn)
             if next.draft?.day == checkIn.day { next.draft = nil }
         }

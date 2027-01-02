@@ -111,7 +111,7 @@ struct Person {
 
     /// The same words either way, whatever order the lists are in.
     private func same(_ a: Phone, _ b: Phone, checkIns: Bool = false) -> Bool {
-        Journal(checkIns: checkIns ? a.store.signed : nil, book: a.ledger.book) == Journal(checkIns: checkIns ? b.store.signed : nil, book: b.ledger.book)
+        SyncedItems(checkIns: checkIns ? a.store.signed : nil, book: a.ledger.book) == SyncedItems(checkIns: checkIns ? b.store.signed : nil, book: b.ledger.book)
     }
 
     @Test func aNewPhoneGetsTheWholeJournalBack() async throws {

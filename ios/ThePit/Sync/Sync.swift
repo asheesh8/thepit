@@ -32,7 +32,7 @@ final class Sync {
         var user: UUID
         var email: String
         var rev = 0
-        var items: [Journal.Key: Seen] = [:]
+        var items: [SyncedItems.Key: Seen] = [:]
         /// Sleep, mood and arguments are only sent when the trader says so.
         var checkIns = false
         var at: Date?
@@ -299,18 +299,18 @@ final class Sync {
         }
     }
 
-    private var kinds: [Journal.Kind] { Journal.Kind.allCases.filter { $0 != .checkin || known?.checkIns == true } }
-    private var journal: Journal { Journal(checkIns: known?.checkIns == true ? store.signed : nil, book: ledger.book) }
+    private var kinds: [SyncedItems.Kind] { SyncedItems.Kind.allCases.filter { $0 != .checkin || known?.checkIns == true } }
+    private var syncedItems: SyncedItems { SyncedItems(checkIns: known?.checkIns == true ? store.signed : nil, book: ledger.book) }
 
     private func changes() -> [Server.Change] {
         guard let known else { return [] }
-        let here = journal.items
+        let here = syncedItems.items
         return Set(here.keys).union(known.items.keys)
             // No screen deletes a single check-in, so a missing one was lost, not deleted.
             .filter { here[$0] != known.items[$0]?.body && !($0.kind == .checkin && here[$0] == nil) }
             .map { Server.Change(key: $0, base: known.items[$0]?.rev, body: here[$0]) }
             // Accounts go first, because the website names a trade after its account.
-            .sorted { (Journal.Kind.allCases.firstIndex(of: $0.key.kind)!, $0.key.key) < (Journal.Kind.allCases.firstIndex(of: $1.key.kind)!, $1.key.key) }
+            .sorted { (SyncedItems.Kind.allCases.firstIndex(of: $0.key.kind)!, $0.key.key) < (SyncedItems.Kind.allCases.firstIndex(of: $1.key.kind)!, $1.key.key) }
     }
 
     private func round(_ changes: [Server.Change]) async throws {
@@ -320,14 +320,14 @@ final class Sync {
         guard turn == self.turn, var next = known else { throw CancellationError() }
 
         let sent = Dictionary(uniqueKeysWithValues: changes.map { ($0.key, $0.body) })
-        let here = journal.items, day = TradingDay()
-        var taken: [Journal.Key: String?] = [:]
+        let here = syncedItems.items, day = TradingDay()
+        var taken: [SyncedItems.Key: String?] = [:]
         for row in reply.items {
             let mine = here[row.key], agreed = next.items[row.key]?.body
             next.items[row.key] = .init(rev: row.rev, body: row.body)
             if row.unreadable || mine == row.body { continue }
             if let sent = sent[row.key], sent == row.body { continue }
-            let result = mine == agreed ? row.body : Journal.settle(row.key.kind, here: mine, there: row.body, day: day)
+            let result = mine == agreed ? row.body : SyncedItems.settle(row.key.kind, here: mine, there: row.body, day: day)
             if result != mine { taken[row.key] = .some(result) }
         }
         if !taken.isEmpty {
@@ -343,9 +343,9 @@ final class Sync {
     }
 
     /// Accounts go by their names. One made here with the same name as one that is arriving becomes "#2".
-    private func makeRoom(for taken: [Journal.Key: String?]) {
+    private func makeRoom(for taken: [SyncedItems.Key: String?]) {
         for case (let key, let text?) in taken where key.kind == .account && !ledger.book.accounts.contains(where: { $0.id.key == key.key }) {
-            guard let new: PropAccount = Journal.read(text), let old = ledger.account(named: new.name) else { continue }
+            guard let new: PropAccount = SyncedItems.read(text), let old = ledger.account(named: new.name) else { continue }
             let freeName = ledger.freeName(like: new.name)
             ledger.renameAccount(old.id, to: freeName)
             store.rename(account: old.name, to: freeName)

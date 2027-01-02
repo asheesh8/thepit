@@ -2,7 +2,7 @@ import Foundation
 
 /// Everything the trader wrote, cut into pieces that can travel one at a time. Each piece is plain text in one
 /// fixed form, so two phones holding the same thing hold the same text.
-struct Journal: Equatable {
+struct SyncedItems: Equatable {
     enum Kind: String, Codable, CaseIterable { case account, state, trade, closing, money, week, checkin }
 
     struct Key: Hashable, Codable {
@@ -85,7 +85,7 @@ struct Journal: Equatable {
             key = Key(kind: kind, key: try container.decode(String.self, forKey: .key))
             rev = try container.decode(Int.self, forKey: .rev)
             if try !container.decodeNil(forKey: .body) {
-                body = Journal.text(kind, from: container)
+                body = SyncedItems.text(kind, from: container)
                 unreadable = body == nil
             }
         }
@@ -118,11 +118,11 @@ struct Journal: Equatable {
 
 extension Ledger {
     /// Puts pieces from the account into the book. Nil takes one out.
-    func take(_ pieces: [Journal.Key: String?]) {
+    func take(_ pieces: [SyncedItems.Key: String?]) {
         change { book in
             for (piece, text) in pieces {
                 func replace<T: Decodable>(_ list: inout [T], _ id: (T) -> String) {
-                    let value: T? = text.flatMap { Journal.read($0) }
+                    let value: T? = text.flatMap { SyncedItems.read($0) }
                     if let i = list.firstIndex(where: { id($0) == piece.key }) {
                         if let value { list[i] = value } else { list.remove(at: i) }
                     } else if let value { list.append(value) }
@@ -134,7 +134,7 @@ extension Ledger {
                 case .money: replace(&book.money) { $0.id.key }
                 case .week: replace(&book.weeks) { $0.week.key }
                 case .state:
-                    let today = text.flatMap { Journal.read($0, as: Journal.Today.self) } ?? Journal.Today()
+                    let today = text.flatMap { SyncedItems.read($0, as: SyncedItems.Today.self) } ?? SyncedItems.Today()
                     book.hold = today.hold; book.doneDay = today.doneDay; book.doneCount = today.doneCount
                     book.reopened = today.reopened; book.taken = today.taken
                 case .checkin: break

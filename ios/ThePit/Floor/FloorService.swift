@@ -204,7 +204,7 @@ enum Relation: String { case all, mutual, blocked }
     func call<T: Decodable>(_ function: String, _ arguments: [String: Any?] = [:]) async throws -> T? {
         let body = try JSONSerialization.data(withJSONObject: arguments.compactMapValues { $0 })
         let data = try await ask { server, session in try await server.ask("rest/v1/rpc/\(function)", body: body, session) }
-        do { return try Journal.decoder.decode(T?.self, from: data) } catch { throw FloorProblem.unexpected }
+        do { return try SyncedItems.decoder.decode(T?.self, from: data) } catch { throw FloorProblem.unexpected }
     }
 
     /// Where the picture can be seen from then on.
