@@ -130,7 +130,7 @@ class Sync(
     private var again = false
     private var refreshing: Deferred<Result<Server.Session>>? = null
     /** Goes up whenever the account changes hands, so an answer that was on its way is thrown out. */
-    private var turn = 0
+    private var accountSession = 0
 
     val isOn
         get() = session != null && known != null
@@ -167,7 +167,7 @@ class Sync(
     /** With an email or a username. */
     suspend fun signIn(name: String, password: String): Problem? {
         val server = server ?: return Problem.Broken
-        return alone {
+        return oneAtATime {
             try {
                 begin(server, if ('@' in name) server.signIn(name, password) else server.signInAs(name, password))
             } catch (failure: Server.Failure) {
@@ -189,7 +189,7 @@ class Sync(
         known?.let {
             return SignUp.Failed(Problem.SomeoneElse(it.email))
         }
-        return alone {
+        return oneAtATime {
             try {
                 val new = server.signUp(username, email, password)
                 if (new == null) SignUp.CheckEmail else begin(server, new)?.let { SignUp.Failed(it) } ?: SignUp.SignedIn
@@ -219,7 +219,7 @@ class Sync(
             server.signOut(new)
             return Problem.Broken
         }
-        turn++
+        accountSession++
         session = new
         trouble = null
         keep((known ?: Known(new.user, new.email, build = build)).copy(email = new.email))
@@ -262,7 +262,7 @@ class Sync(
     }
 
     private fun drop() {
-        turn++
+        accountSession++
         waiting?.cancel()
         refreshing = null
         session = null
@@ -277,16 +277,16 @@ class Sync(
     suspend fun erase(): Boolean {
         // Something on its way must not land after the account was emptied.
         waiting?.cancel()
-        return alone {
+        return oneAtATime {
             if (session != null) {
                 try {
                     val trader = trader()
                     for (part in parts) part.erase(trader)
                     asking { server, session -> server.erase(session) }
                 } catch (_: Server.Failure) {
-                    return@alone false
+                    return@oneAtATime false
                 } catch (_: Stopped) {
-                    return@alone false
+                    return@oneAtATime false
                 }
                 signOut()
             }
@@ -299,14 +299,14 @@ class Sync(
     /** Deletes the account itself, and everything in it on the website. What is on this phone stays. */
     suspend fun deleteAccount(): Boolean {
         waiting?.cancel()
-        return alone {
-            if (session == null) return@alone false
+        return oneAtATime {
+            if (session == null) return@oneAtATime false
             try {
                 asking { server, session -> server.deleteAccount(session) }
             } catch (_: Server.Failure) {
-                return@alone false
+                return@oneAtATime false
             } catch (_: Stopped) {
-                return@alone false
+                return@oneAtATime false
             }
             for (part in parts) part.forget(phoneToo = false)
             signOut()
@@ -323,17 +323,17 @@ class Sync(
     }
 
     /** Turning check-ins off also takes them out of the account. False when that didn't happen. */
-    suspend fun send(checkIns: Boolean): Boolean = alone {
-        if (known == null || known?.checkIns == checkIns) return@alone false
+    suspend fun send(checkIns: Boolean): Boolean = oneAtATime {
+        if (known == null || known?.checkIns == checkIns) return@oneAtATime false
         if (!checkIns)
             try {
                 asking { server, session -> server.forget(SyncedItems.Kind.checkin, session) }
             } catch (_: Server.Failure) {
-                return@alone false
+                return@oneAtATime false
             } catch (_: Stopped) {
-                return@alone false
+                return@oneAtATime false
             }
-        val now = known ?: return@alone false
+        val now = known ?: return@oneAtATime false
         keep(now.withoutCheckIns.copy(checkIns = checkIns, rev = if (checkIns) 0 else now.rev))
         soon(0)
         true
@@ -367,10 +367,10 @@ class Sync(
             return
         }
         again = false
-        alone {
+        oneAtATime {
             try {
                 val late = syncParts()
-                agree()
+                syncUntilSettled()
                 // After the journal, so an account that is in both keeps what the phone knows about it.
                 val accounts =
                     known
@@ -379,12 +379,12 @@ class Sync(
                         .orEmpty()
                         .filter { it.kind == SyncedItems.Kind.account }
                         .mapTo(HashSet()) { it.key }
-                val turn = turn
+                val accountSession = accountSession
                 website.fetch(known?.user ?: throw Stopped(), ledger, accounts, everything) { path ->
                     asking { server, session -> server.ask(path, null, session, "GET") }
-                        .also { if (turn != this.turn) throw Stopped() }
+                        .also { if (accountSession != this.accountSession) throw Stopped() }
                 }
-                if (changes().isNotEmpty()) agree()
+                if (changes().isNotEmpty()) syncUntilSettled()
                 late?.let { throw it }
                 trouble = null
             } catch (_: Server.Failure.Refused) {
@@ -419,19 +419,19 @@ class Sync(
 
     /** Asks as whoever is signed in now. Once someone else is, every answer is thrown out. */
     private fun trader(): Trader {
-        val turn = turn
+        val accountSession = accountSession
         return Trader(known?.user ?: throw Stopped()) { request ->
             val answer = asking { server, session ->
-                if (turn != this.turn) throw Stopped()
+                if (accountSession != this.accountSession) throw Stopped()
                 server.ask(request.path, request.body, session, request.method, request.prefer)
             }
-            if (turn != this.turn) throw Stopped()
+            if (accountSession != this.accountSession) throw Stopped()
             answer
         }
     }
 
     /** One thing at a time with the account. */
-    private suspend fun <T> alone(what: suspend () -> T): T {
+    private suspend fun <T> oneAtATime(what: suspend () -> T): T {
         while (busy) delay(20)
         busy = true
         try {
@@ -441,9 +441,9 @@ class Sync(
         }
     }
 
-    private suspend fun agree() {
+    private suspend fun syncUntilSettled() {
         repeat(50) {
-            round(changes().take(500))
+            exchange(changes().take(500))
             if (changes().isEmpty()) return
         }
     }
@@ -472,14 +472,14 @@ class Sync(
             .map { Server.Change(it, there[it]?.rev, here[it]) }
     }
 
-    private suspend fun round(changes: List<Server.Change>) {
-        val turn = turn
+    private suspend fun exchange(changes: List<Server.Change>) {
+        val accountSession = accountSession
         val since = known?.rev ?: return
         val reply = asking { server, session -> server.sync(since, changes, kinds, session) }
         val here = here()
         // From here to the end nothing else gets a word in.
         val before = known
-        if (turn != this.turn || before == null) throw Stopped()
+        if (accountSession != this.accountSession || before == null) throw Stopped()
 
         val sent = changes.associate { it.key to it.body }
         val day = TradingDay.at()
@@ -565,20 +565,20 @@ class Sync(
         refreshing?.let {
             return it.await().getOrThrow()
         }
-        val turn = turn
+        val accountSession = accountSession
         val answer = CompletableDeferred<Result<Server.Session>>()
         refreshing = answer
         scope.launch {
             val result =
                 try {
                     val new = server.refresh(old)
-                    if (turn == this@Sync.turn) {
+                    if (accountSession == this@Sync.accountSession) {
                         session = new
                         secrets.save(new)
                         Result.success(new)
                     } else Result.failure(Stopped())
                 } catch (refused: Server.Failure.Refused) {
-                    if (turn == this@Sync.turn) drop()
+                    if (accountSession == this@Sync.accountSession) drop()
                     Result.failure(refused)
                 } catch (other: Throwable) {
                     Result.failure(other)
