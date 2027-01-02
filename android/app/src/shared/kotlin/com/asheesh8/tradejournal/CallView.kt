@@ -30,9 +30,7 @@ import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.question
 import com.asheesh8.tradejournal.rules.start
 
-/**
- * The page of a call, from the ringing until the notes are dealt with. It lies over the whole app.
- */
+/** The page of a call, from the ringing until the notes are dealt with. It lies over the whole app. */
 @Composable
 fun CallView() {
     val calls = currentCalls()
@@ -135,12 +133,7 @@ private fun NoAnswerView(call: Call) {
 @Composable
 private fun Caller(call: Call, phrases: List<Phrase>, above: String? = null) {
     val scale = LocalScale.current
-    Column(
-        Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .page(20.dp)
-            .padding(top = 36.dp * scale)
-    ) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).page(20.dp).padding(top = 36.dp * scale)) {
         if (above != null) Ink(LocalLook.current.soft) { Label(above, 17) }
         Words(phrases, if (phrases.size == 1) 38 else 56, heading = true)
         Gap(22)

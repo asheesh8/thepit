@@ -126,7 +126,11 @@ fun Over(base: @Composable () -> Unit) {
     // Pages underneath stay as they were, but nothing on them can be touched or read out.
     Box(Modifier.fillMaxSize().then(if (top == null) Modifier else Modifier.clearAndSetSemantics {})) { base() }
     for (stop in path) key(stop.id) {
-        Box(Modifier.fillMaxSize().then(if (stop.leaving) Modifier else Modifier.pointerInput(Unit) {}).then(if (stop == top) Modifier else Modifier.clearAndSetSemantics {})) {
+        Box(
+            Modifier.fillMaxSize()
+                .then(if (stop.leaving) Modifier else Modifier.pointerInput(Unit) {})
+                .then(if (stop == top) Modifier else Modifier.clearAndSetSemantics {})
+        ) {
             Arriving(stop) {
                 when (val page = stop.page) {
                     is FloorPage.Item -> ItemPage(page.ref)
@@ -159,11 +163,27 @@ fun Trouble() {
     val problem = floor.problem
     var said by remember { mutableStateOf("") }
     if (problem != null) said = problem
-    LaunchedEffect(problem) { if (problem != null) { withContext(Dispatchers.Default) { delay(5000) }; floor.problem = null } }
-    AnimatedVisibility(problem != null, enter = if (still) fadeIn() else slideInVertically(tween(400, easing = Settle)) { -it }, exit = if (still) fadeOut() else slideOutVertically(tween(300)) { -it }) {
+    LaunchedEffect(problem) {
+        if (problem != null) {
+            withContext(Dispatchers.Default) { delay(5000) }
+            floor.problem = null
+        }
+    }
+    AnimatedVisibility(
+        problem != null,
+        enter = if (still) fadeIn() else slideInVertically(tween(400, easing = Settle)) { -it },
+        exit = if (still) fadeOut() else slideOutVertically(tween(300)) { -it },
+    ) {
         On(LocalLook.current.onPanel) {
             Column(Modifier.background(LocalSurface.current.back).belowClock()) {
-                Tap({ floor.problem = null }, Modifier.fillMaxWidth().page().padding(vertical = 14.dp).semantics { liveRegion = LiveRegionMode.Assertive }) { Label(said, 18, weight = Bold) }
+                Tap(
+                    { floor.problem = null },
+                    Modifier.fillMaxWidth().page().padding(vertical = 14.dp).semantics {
+                        liveRegion = LiveRegionMode.Assertive
+                    },
+                ) {
+                    Label(said, 18, weight = Bold)
+                }
                 Hair()
             }
         }
@@ -189,11 +209,12 @@ private fun Waiting(top: @Composable () -> Unit) {
     val pit = LocalPit.current
     Screen(top) {
         Ground {
-            if (pit.floor.away) Block {
-                val edges = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)
-                Words(listOf(mine("I can’t reach the Floor."), app("My journal still works.")), 18, edges)
-                Foot("Try again") { pit.work { pit.floor.enter() } }
-            }
+            if (pit.floor.away)
+                Block {
+                    val edges = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp)
+                    Words(listOf(mine("I can’t reach the Floor."), app("My journal still works.")), 18, edges)
+                    Foot("Try again") { pit.work { pit.floor.enter() } }
+                }
         }
     }
 }
@@ -209,21 +230,44 @@ private fun FeedPage() {
     var folded by remember(floor.scope) { mutableStateOf(false) }
     LaunchedEffect(floor.scope) { floor.load(floor.scope) }
     Column(Modifier.fillMaxSize().background(look.paper).belowClock()) {
-        TitleBar("Floor") { Tap({ floor.open(FloorPage.People) }, says = "Find someone", align = Alignment.Center) { Picture(Symbol.Find) } }
+        TitleBar("Floor") {
+            Tap({ floor.open(FloorPage.People) }, says = "Find someone", align = Alignment.Center) {
+                Picture(Symbol.Find)
+            }
+        }
         Segments(Floor.Scope.entries.map { it.name }, floor.scope.ordinal) { floor.scope = Floor.Scope.entries[it] }
         Hair()
         // The feed goes on behind the panel and never changes its own size, so no post moves when the panel does.
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            Crossfade(floor.scope, animationSpec = tween(if (still) 0 else 220)) { scope -> Feed(scope) { folded = it } }
+            Crossfade(floor.scope, animationSpec = tween(if (still) 0 else 220)) { scope ->
+                Feed(scope) { folded = it }
+            }
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                 val quick = if (still) 0 else 320
-                AnimatedVisibility(folded, Modifier.align(Alignment.End), enter = fadeIn(tween(quick)), exit = fadeOut(tween(quick / 2))) {
-                    Tap({ floor.open(FloorPage.Write) }, Modifier.padding(end = blockEdge, bottom = 12.dp), says = "Say something", tag = "say", align = Alignment.Center) {
-                        Box(Modifier.size(54.dp).background(look.button), Alignment.Center) { Ink(look.buttonInk) { Plus() } }
+                AnimatedVisibility(
+                    folded,
+                    Modifier.align(Alignment.End),
+                    enter = fadeIn(tween(quick)),
+                    exit = fadeOut(tween(quick / 2)),
+                ) {
+                    Tap(
+                        { floor.open(FloorPage.Write) },
+                        Modifier.padding(end = blockEdge, bottom = 12.dp),
+                        says = "Say something",
+                        tag = "say",
+                        align = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(54.dp).background(look.button), Alignment.Center) {
+                            Ink(look.buttonInk) { Plus() }
+                        }
                     }
                 }
                 FloorTray(snug = folded, grows = false) {
-                    AnimatedVisibility(!folded, enter = fadeIn(tween(quick)) + expandVertically(tween(quick, easing = Settle)), exit = fadeOut(tween(quick / 2)) + shrinkVertically(tween(quick, easing = Settle))) {
+                    AnimatedVisibility(
+                        !folded,
+                        enter = fadeIn(tween(quick)) + expandVertically(tween(quick, easing = Settle)),
+                        exit = fadeOut(tween(quick / 2)) + shrinkVertically(tween(quick, easing = Settle)),
+                    ) {
                         Column { Go("Say something") { floor.open(FloorPage.Write) } }
                     }
                 }
@@ -233,7 +277,8 @@ private fun FeedPage() {
 }
 
 /** Room under a list for the panel that lies over it. */
-val underPanel @Composable get() = PaddingValues(top = 12.dp, bottom = 150.dp + bottomSpace() + spaceUnderCallPicture)
+val underPanel
+    @Composable get() = PaddingValues(top = 12.dp, bottom = 150.dp + bottomSpace() + spaceUnderCallPicture)
 
 @Composable
 private fun Feed(scope: Floor.Scope, fold: (Boolean) -> Unit) {
@@ -241,30 +286,54 @@ private fun Feed(scope: Floor.Scope, fold: (Boolean) -> Unit) {
     val refs = floor.lists[scope]
     val list = rememberLazyListState()
     val density = LocalDensity.current
-    val folding = remember(list) {
-        object : NestedScrollConnection {
-            /** How far it has gone since it last turned around. A finger that only wavers changes nothing. */
-            private var way = 0f
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                val by = -consumed.y / density.density
-                if (by * way < 0) way = 0f
-                way += by
-                if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 24 * density.density) { way = 0f; fold(false) } else if (way > 40) fold(true) else if (way < -60) fold(false)
-                return Offset.Zero
+    val folding =
+        remember(list) {
+            object : NestedScrollConnection {
+                /** How far it has gone since it last turned around. A finger that only wavers changes nothing. */
+                private var way = 0f
+
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    val by = -consumed.y / density.density
+                    if (by * way < 0) way = 0f
+                    way += by
+                    if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 24 * density.density) {
+                        way = 0f
+                        fold(false)
+                    } else if (way > 40) fold(true) else if (way < -60) fold(false)
+                    return Offset.Zero
+                }
             }
         }
-    }
     val still = LocalPlatform.current.still
     val arrived = floor.arrived
-    LaunchedEffect(arrived) { if (arrived != floor.shown) { floor.shown = arrived; fold(false); if (still) list.scrollToItem(0) else list.animateScrollToItem(0) } }
-    val nearEnd by remember(list) { derivedStateOf { list.layoutInfo.run { totalItemsCount > 0 && (visibleItemsInfo.lastOrNull()?.index ?: 0) >= totalItemsCount - 3 } } }
+    LaunchedEffect(arrived) {
+        if (arrived != floor.shown) {
+            floor.shown = arrived
+            fold(false)
+            if (still) list.scrollToItem(0) else list.animateScrollToItem(0)
+        }
+    }
+    val nearEnd by
+        remember(list) {
+            derivedStateOf {
+                list.layoutInfo.run {
+                    totalItemsCount > 0 && (visibleItemsInfo.lastOrNull()?.index ?: 0) >= totalItemsCount - 3
+                }
+            }
+        }
     LaunchedEffect(nearEnd, refs?.size) { if (nearEnd && !refs.isNullOrEmpty()) floor.load(scope, more = true) }
     Pulled({ floor.load(scope) }, Modifier.background(LocalLook.current.ground).nestedScroll(folding)) {
         if (refs != null && refs.isEmpty() && scope == Floor.Scope.Following) NobodyYet()
-        else LazyColumn(Modifier.fillMaxSize(), list, underPanel, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (refs != null && refs.isEmpty()) item { Block(Modifier.padding(horizontal = blockEdge)) { Words(listOf(mine("It’s quiet."), app("Go first.")), 18, Modifier.padding(14.dp)) } }
-            items(refs.orEmpty(), { "${it.kind} ${it.id}" }) { ref -> floor.items[ref]?.let { FloorRow(it) } }
-        }
+        else
+            LazyColumn(Modifier.fillMaxSize(), list, underPanel, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (refs != null && refs.isEmpty())
+                    item {
+                        Block(Modifier.padding(horizontal = blockEdge)) {
+                            Words(listOf(mine("It’s quiet."), app("Go first.")), 18, Modifier.padding(14.dp))
+                        }
+                    }
+                items(refs.orEmpty(), { "${it.kind} ${it.id}" }) { ref -> floor.items[ref]?.let { FloorRow(it) } }
+            }
     }
 }
 
@@ -284,20 +353,36 @@ fun Pulled(load: suspend () -> Unit, modifier: Modifier = Modifier, content: @Co
                 pull += back
                 return Offset(0f, back)
             }
+
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.Drag || available.y <= 0 || loading) return Offset.Zero
                 pull += available.y / 2
                 return Offset(0f, available.y)
             }
+
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (pull >= far && !loading) { loading = true; pit.work { try { load() } finally { loading = false; pull = 0f } } } else if (!loading) pull = 0f
+                if (pull >= far && !loading) {
+                    loading = true
+                    pit.work {
+                        try {
+                            load()
+                        } finally {
+                            loading = false
+                            pull = 0f
+                        }
+                    }
+                } else if (!loading) pull = 0f
                 return Velocity.Zero
             }
         }
     }
     Box(modifier.fillMaxSize().nestedScroll(pulling)) {
         content()
-        Box(Modifier.fillMaxWidth().height(4.dp).drawBehind { if (pull > 0) drawRect(ink, size = Size(size.width * (pull / far).coerceAtMost(1f), size.height)) })
+        Box(
+            Modifier.fillMaxWidth().height(4.dp).drawBehind {
+                if (pull > 0) drawRect(ink, size = Size(size.width * (pull / far).coerceAtMost(1f), size.height))
+            }
+        )
     }
 }
 
@@ -319,10 +404,23 @@ private fun NobodyYet() {
     val few = people ?: return
     Ground {
         Block {
-            Words(if (some) listOf(mine("Nobody I follow has said anything yet."), app("Here are more people.")) else listOf(mine("I don’t follow anyone yet."), app("Here are a few people to start with.")), 18, Modifier.padding(14.dp))
-            if (few.any { it.following }) Foot("See what they’ve said") { pit.work { floor.load(Floor.Scope.Following) } }
+            Words(
+                if (some) listOf(mine("Nobody I follow has said anything yet."), app("Here are more people."))
+                else listOf(mine("I don’t follow anyone yet."), app("Here are a few people to start with.")),
+                18,
+                Modifier.padding(14.dp),
+            )
+            if (few.any { it.following })
+                Foot("See what they’ve said") { pit.work { floor.load(Floor.Scope.Following) } }
         }
-        if (few.isNotEmpty()) Block { few.forEachIndexed { i, person -> PersonLine(person, i == 0, if (person.following) "Following" else "Follow", person.following) { pit.work { floor.follow(person) { change -> people = people?.let(change) } } } } }
+        if (few.isNotEmpty())
+            Block {
+                few.forEachIndexed { i, person ->
+                    PersonLine(person, i == 0, if (person.following) "Following" else "Follow", person.following) {
+                        pit.work { floor.follow(person) { change -> people = people?.let(change) } }
+                    }
+                }
+            }
         Gap(150)
     }
 }

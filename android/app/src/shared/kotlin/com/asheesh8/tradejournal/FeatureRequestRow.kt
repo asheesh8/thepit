@@ -28,10 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.FeatureRequest
 import com.asheesh8.tradejournal.rules.RequestStatus
 
-/**
- * One request in the list. The box at the left counts votes, and a tap there adds mine. The rest
- * opens it.
- */
+/** One request in the list. The box at the left counts votes, and a tap there adds mine. The rest opens it. */
 @Composable
 fun FeatureRequestRow(request: FeatureRequest) {
     val floor = LocalPit.current.floor

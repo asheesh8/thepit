@@ -72,46 +72,97 @@ val LocalMargin = compositionLocalOf { 24.dp }
 
 /** Words, lines and buttons inside take their colors from this surface. */
 @Composable
-fun On(surface: Surface, content: @Composable () -> Unit) = CompositionLocalProvider(LocalSurface provides surface, LocalInk provides surface.ink, content = content)
+fun On(surface: Surface, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalSurface provides surface, LocalInk provides surface.ink, content = content)
 
 @Composable
-fun Ink(color: Color, content: @Composable () -> Unit) = CompositionLocalProvider(LocalInk provides color, content = content)
+fun Ink(color: Color, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalInk provides color, content = content)
 
 /** The page margins. Words get a slightly narrower one on the right, as ragged lines look wider there. */
 @Composable
 fun Modifier.page(right: Dp = 24.dp) = padding(start = LocalMargin.current, end = LocalMargin.current - 24.dp + right)
 
 /** A size that ignores the phone's text size setting, for words that already fill the page. */
-val Dp.fixed: TextUnit @Composable get() = with(LocalDensity.current) { this@fixed.toSp() }
+val Dp.fixed: TextUnit
+    @Composable get() = with(LocalDensity.current) { this@fixed.toSp() }
 
-// "Animated" places letters at exact widths. Without it older and less sharp phones round each one, and the spaces close up.
+// "Animated" places letters at exact widths. Without it older and less sharp phones round each one, and the spaces
+// close up.
 @Composable
 fun style(size: TextUnit, weight: FontWeight, tracking: Float = 0f, color: Color = LocalInk.current) =
-    TextStyle(color = color, fontFamily = Familjen, fontWeight = weight, fontSize = size, letterSpacing = tracking.em, textMotion = TextMotion.Animated)
+    TextStyle(
+        color = color,
+        fontFamily = Familjen,
+        fontWeight = weight,
+        fontSize = size,
+        letterSpacing = tracking.em,
+        textMotion = TextMotion.Animated,
+    )
 
 /** Small labels, which grow with the phone's text size. */
 @Composable
-fun Label(text: String, size: Int, modifier: Modifier = Modifier, weight: FontWeight = Medium, lines: Int = Int.MAX_VALUE, align: TextAlign = TextAlign.Start) =
-    BasicText(text, modifier, style(size.sp, weight).copy(textAlign = align, lineHeight = 1.2.em), maxLines = lines, overflow = TextOverflow.Ellipsis)
+fun Label(
+    text: String,
+    size: Int,
+    modifier: Modifier = Modifier,
+    weight: FontWeight = Medium,
+    lines: Int = Int.MAX_VALUE,
+    align: TextAlign = TextAlign.Start,
+) =
+    BasicText(
+        text,
+        modifier,
+        style(size.sp, weight).copy(textAlign = align, lineHeight = 1.2.em),
+        maxLines = lines,
+        overflow = TextOverflow.Ellipsis,
+    )
 
 /** One line that is drawn smaller when it doesn't fit, down to [smallest] of its size. */
 @Composable
-fun OneLine(text: String, size: TextUnit, modifier: Modifier = Modifier, weight: FontWeight = Bold, tracking: Float = -0.025f, smallest: Float = 0.6f) =
-    BasicText(text, modifier.shrinks(smallest), style(size, weight, tracking), softWrap = false, maxLines = 1, overflow = TextOverflow.Visible)
+fun OneLine(
+    text: String,
+    size: TextUnit,
+    modifier: Modifier = Modifier,
+    weight: FontWeight = Bold,
+    tracking: Float = -0.025f,
+    smallest: Float = 0.6f,
+) =
+    BasicText(
+        text,
+        modifier.shrinks(smallest),
+        style(size, weight, tracking),
+        softWrap = false,
+        maxLines = 1,
+        overflow = TextOverflow.Visible,
+    )
 
 fun Modifier.shrinks(smallest: Float) = this then Shrinks(smallest)
 
 private data class Shrinks(val smallest: Float) : LayoutModifier {
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val placeable = measurable.measure(Constraints())
-        val scale = if (constraints.hasBoundedWidth && placeable.width > constraints.maxWidth) (constraints.maxWidth.toFloat() / placeable.width).coerceAtLeast(smallest) else 1f
+        val scale =
+            if (constraints.hasBoundedWidth && placeable.width > constraints.maxWidth)
+                (constraints.maxWidth.toFloat() / placeable.width).coerceAtLeast(smallest)
+            else 1f
         val width = (placeable.width * scale).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
         val height = (placeable.height * scale).roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
-        return layout(width, height) { placeable.placeWithLayer(0, 0) { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) } }
+        return layout(width, height) {
+            placeable.placeWithLayer(0, 0) {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
+        }
     }
+
     // Asked how tall it is before it knows its width, it answers with a whole line.
-    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.minIntrinsicHeight(Constraints.Infinity)
-    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = measurable.maxIntrinsicHeight(Constraints.Infinity)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
+        measurable.minIntrinsicHeight(Constraints.Infinity)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) =
+        measurable.maxIntrinsicHeight(Constraints.Infinity)
 }
 
 @Composable
@@ -123,8 +174,15 @@ fun Rule(modifier: Modifier = Modifier) =
 /** Anything that can be tapped. It fades a little under the finger, and is never smaller than 48 dp. */
 @Composable
 fun Tap(
-    onClick: () -> Unit, modifier: Modifier = Modifier, says: String? = null, tag: String? = null, enabled: Boolean = true, chosen: Boolean? = null,
-    align: Alignment = Alignment.CenterStart, touch: MutableInteractionSource = remember { MutableInteractionSource() }, content: @Composable BoxScope.() -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    says: String? = null,
+    tag: String? = null,
+    enabled: Boolean = true,
+    chosen: Boolean? = null,
+    align: Alignment = Alignment.CenterStart,
+    touch: MutableInteractionSource = remember { MutableInteractionSource() },
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val pressed by touch.collectIsPressedAsState()
     var all = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -135,27 +193,41 @@ fun Tap(
             // Said once, in place of whatever is drawn inside.
             .then(if (says != null) Modifier.clearAndSetSemantics { contentDescription = says } else Modifier)
             .alpha(if (pressed) 0.55f else 1f),
-        align, content = content,
+        align,
+        content = content,
     )
 }
 
 /** One label on one line, drawn smaller when it doesn't fit. */
 @Composable
-fun Short(text: String, size: Int, modifier: Modifier = Modifier, weight: FontWeight = Medium) = OneLine(text, size.sp, modifier, weight, tracking = 0f, smallest = 0f)
+fun Short(text: String, size: Int, modifier: Modifier = Modifier, weight: FontWeight = Medium) =
+    OneLine(text, size.sp, modifier, weight, tracking = 0f, smallest = 0f)
 
 /** A plain text button. */
 @Composable
-fun Plain(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, align: Alignment = Alignment.CenterStart, onClick: () -> Unit) =
-    Tap(onClick, modifier.heightIn(min = 50.dp), enabled = enabled, align = align) { OneLine(label, 20.sp, tracking = 0f, smallest = 0.7f) }
+fun Plain(
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    align: Alignment = Alignment.CenterStart,
+    onClick: () -> Unit,
+) =
+    Tap(onClick, modifier.heightIn(min = 50.dp), enabled = enabled, align = align) {
+        OneLine(label, 20.sp, tracking = 0f, smallest = 0.7f)
+    }
 
 /** The line at the top of a page: where you are on the left, one way out on the right. */
 @Composable
-fun TopBar(left: String, onLeft: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) = Ink(LocalSurface.current.soft) {
-    Row(Modifier.fillMaxWidth().page().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).padding(end = 12.dp)) { if (onLeft != null) Small(left, Alignment.CenterStart, onLeft) else Short(left, 15) }
-        trailing()
+fun TopBar(left: String, onLeft: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) =
+    Ink(LocalSurface.current.soft) {
+        Row(Modifier.fillMaxWidth().page().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(end = 12.dp)) {
+                if (onLeft != null) Small(left, Alignment.CenterStart, onLeft) else Short(left, 15)
+            }
+            trailing()
+        }
     }
-}
 
 @Composable
-fun Small(label: String, align: Alignment = Alignment.CenterEnd, onClick: () -> Unit) = Tap(onClick, align = align) { Short(label, 15) }
+fun Small(label: String, align: Alignment = Alignment.CenterEnd, onClick: () -> Unit) =
+    Tap(onClick, align = align) { Short(label, 15) }

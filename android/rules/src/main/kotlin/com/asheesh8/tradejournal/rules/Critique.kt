@@ -41,14 +41,14 @@ data class Critique(
     val text: String,
     @Serializable(Time::class) val answeredAt: Instant,
     /**
-     * Null when the reply is no critique, such as when the trader needs kind words instead. Then
-     * [text] is all there is.
+     * Null when the reply is no critique, such as when the trader needs kind words instead. Then [text] is all there
+     * is.
      */
     val parts: CritiqueParts? = null,
 ) {
     /**
-     * The first sentence and everything after it, for a page that says the first one larger. The
-     * first is null when it is too long to read as a headline.
+     * The first sentence and everything after it, for a page that says the first one larger. The first is null when it
+     * is too long to read as a headline.
      */
     val openingAndRest: Pair<String?, String>
         get() {
@@ -90,11 +90,7 @@ data class CritiqueParts(
 
 /** An AI sometimes writes Markdown around its words. The app shows plain text, so the marks go. */
 private val String.paragraphsWithoutMarks: List<String>
-    get() =
-        replace(Regex("[*`]+"), "")
-            .lines()
-            .map { it.trim('#', ' ', '\t', '\r') }
-            .filter { it.isNotEmpty() }
+    get() = replace(Regex("[*`]+"), "").lines().map { it.trim('#', ' ', '\t', '\r') }.filter { it.isNotEmpty() }
 
 private val String.onOneLine
     get() = paragraphsWithoutMarks.joinToString(" ")

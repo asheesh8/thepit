@@ -20,8 +20,8 @@ private data class SetupOption(val setup: Setup, val own: Own? = null) {
 private const val FIRST_ANSWERS = 3
 
 /**
- * "What setup are you waiting for?" With strategies of their own, a trader sees those first and the
- * rest one tap away. Sitting out is always on the page.
+ * "What setup are you waiting for?" With strategies of their own, a trader sees those first and the rest one tap away.
+ * Sitting out is always on the page.
  */
 @Composable
 fun SetupTray(

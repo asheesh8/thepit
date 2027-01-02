@@ -54,8 +54,7 @@ class RtcPicture(
     private fun prepare(view: SurfaceViewRenderer) {
         view.init(egl.eglBaseContext, watcher)
         val fit =
-            if (isScreen) RendererCommon.ScalingType.SCALE_ASPECT_FIT
-            else RendererCommon.ScalingType.SCALE_ASPECT_FILL
+            if (isScreen) RendererCommon.ScalingType.SCALE_ASPECT_FIT else RendererCommon.ScalingType.SCALE_ASPECT_FILL
         view.setScalingType(fit)
         view.setMirror(isMirrored)
         // Mine lies over theirs.

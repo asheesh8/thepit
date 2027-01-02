@@ -12,10 +12,7 @@ import java.time.Instant
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 
-/**
- * What others did about me, and how much of it I haven't seen. The bell at the top of each tab
- * looks here.
- */
+/** What others did about me, and how much of it I haven't seen. The bell at the top of each tab looks here. */
 class NoticeBook(
     /** Null when the app has no server. */
     private val service: NoticesService?,

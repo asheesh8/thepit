@@ -5,8 +5,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
- * Keeps one connection to each person in a call. The same rules as the website's: of any two
- * people, the one whose id comes first makes the offer, and gives way if both speak at once.
+ * Keeps one connection to each person in a call. The same rules as the website's: of any two people, the one whose id
+ * comes first makes the offer, and gives way if both speak at once.
  */
 class CallLine(
     private val me: String,

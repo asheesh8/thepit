@@ -24,8 +24,8 @@ data class Goodbye(
 )
 
 /**
- * Lets the server reach this phone while the app is closed. Only when someone is signed in: a phone
- * that signed out must not hear that account's messages.
+ * Lets the server reach this phone while the app is closed. Only when someone is signed in: a phone that signed out
+ * must not hear that account's messages.
  */
 class PhoneReach(
     private val sync: Sync,

@@ -1,5 +1,7 @@
 package com.asheesh8.tradejournal.rules
 
+import java.time.Instant
+import kotlin.math.abs
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -7,13 +9,13 @@ import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
-import java.time.Instant
-import kotlin.math.abs
 
 /** The database gives every time on the Floor in milliseconds. */
 internal object Millis : KSerializer<Instant> {
     override val descriptor = PrimitiveSerialDescriptor("Millis", PrimitiveKind.LONG)
+
     override fun serialize(encoder: Encoder, value: Instant) = encoder.encodeLong(value.toEpochMilli())
+
     override fun deserialize(decoder: Decoder): Instant = Instant.ofEpochMilli(decoder.decodeLong())
 }
 
@@ -43,36 +45,63 @@ data class FloorItem(
     val mine: Boolean = false,
     val replies: Int = 0,
 ) {
-    @Serializable enum class Kind { trade, post }
+    @Serializable
+    enum class Kind {
+        trade,
+        post,
+    }
+
     data class Ref(val kind: Kind, val id: String)
 
-    val ref get() = Ref(kind, id)
+    val ref
+        get() = Ref(kind, id)
 
     /** Null when the trader didn't say either way. */
     val inPlan: Boolean?
-        get() = when {
-            kind != Kind.trade || tags == null -> null
-            tags.any { it in off } -> false
-            "planned" in tags || "followed_rules" in tags -> true
-            else -> null
-        }
+        get() =
+            when {
+                kind != Kind.trade || tags == null -> null
+                tags.any { it in off } -> false
+                "planned" in tags || "followed_rules" in tags -> true
+                else -> null
+            }
 
     /** The trade as its trader would say it, or their own words. */
     val sentence: List<Phrase>
-        get() = if (kind == Kind.post) { if (body.isEmpty()) emptyList() else listOf(mine(body)) } else buildList {
-            if (practice == true) add(app("In a backtest,"))
-            when {
-                result == null -> add(app("I traded"))
-                result == 0L -> { add(app("I")); add(mine("broke even")) }
-                else -> { add(app(if (result < 0) "I lost" else "I made")); add(mine(abs(result).dollars)) }
-            }
-            val what = listOfNotNull(side.takeIf { it != "flat" }, symbol).filter { it.isNotEmpty() }.joinToString("\u00A0")
-            add(mine("${what.ifEmpty { "a trade" }}."))
-            inPlan?.let { add(app("It was")); add(plan(it)) }
-            // Two at most. The rest are on the website.
-            val did = did.filter { tags?.contains(it.first) == true }.take(2).joinToString(" and ") { it.second }
-            if (did.isNotEmpty()) { add(app("I")); add(mine("$did.")) }
-        }
+        get() =
+            if (kind == Kind.post) {
+                if (body.isEmpty()) emptyList() else listOf(mine(body))
+            } else
+                buildList {
+                    if (practice == true) add(app("In a backtest,"))
+                    when {
+                        result == null -> add(app("I traded"))
+                        result == 0L -> {
+                            add(app("I"))
+                            add(mine("broke even"))
+                        }
+                        else -> {
+                            add(app(if (result < 0) "I lost" else "I made"))
+                            add(mine(abs(result).dollars))
+                        }
+                    }
+                    val what =
+                        listOfNotNull(side.takeIf { it != "flat" }, symbol)
+                            .filter { it.isNotEmpty() }
+                            .joinToString("\u00A0")
+                    add(mine("${what.ifEmpty { "a trade" }}."))
+                    inPlan?.let {
+                        add(app("It was"))
+                        add(plan(it))
+                    }
+                    // Two at most. The rest are on the website.
+                    val did =
+                        did.filter { tags?.contains(it.first) == true }.take(2).joinToString(" and ") { it.second }
+                    if (did.isNotEmpty()) {
+                        add(app("I"))
+                        add(mine("$did."))
+                    }
+                }
 
     /** How a long post begins, for the feed. Null when all of it fits there. */
     val beginning: String?
@@ -85,27 +114,48 @@ data class FloorItem(
 
     /** "Short MNQ". */
     val what: String?
-        get() = listOfNotNull(side.takeIf { it != "flat" }?.replaceFirstChar(Char::uppercase), symbol).filter { it.isNotEmpty() }.joinToString(" ").ifEmpty { null }
+        get() =
+            listOfNotNull(side.takeIf { it != "flat" }?.replaceFirstChar(Char::uppercase), symbol)
+                .filter { it.isNotEmpty() }
+                .joinToString(" ")
+                .ifEmpty { null }
 
-    private val told get() = if (inPlan == false) faults.firstOrNull { tags?.contains(it.first) == true } else null
+    private val told
+        get() = if (inPlan == false) faults.firstOrNull { tags?.contains(it.first) == true } else null
+
     /** Why it wasn't in the plan, in a word or two. */
-    val fault: String? get() = told?.second
+    val fault: String?
+        get() = told?.second
+
     /** What else the trader marked on it: "Went too big and moved my stop." */
     val more: String?
         get() {
             if (kind == Kind.post) return null
-            val words = did.filter { tags?.contains(it.first) == true && it.first != told?.first }.take(2).joinToString(" and ") { it.second }
+            val words =
+                did.filter { tags?.contains(it.first) == true && it.first != told?.first }
+                    .take(2)
+                    .joinToString(" and ") { it.second }
             return if (words.isEmpty()) null else words.replaceFirstChar(Char::uppercase) + "."
         }
 
     companion object {
-        private val faults = listOf("chased" to "chased it", "revenge" to "revenge", "fomo" to "FOMO", "boredom" to "bored")
+        private val faults =
+            listOf("chased" to "chased it", "revenge" to "revenge", "fomo" to "FOMO", "boredom" to "bored")
         private val off = setOf("unplanned", "fomo", "revenge", "chased", "boredom")
-        private val did = listOf(
-            "chased" to "chased it", "revenge" to "was getting it back", "fomo" to "was scared of missing it", "boredom" to "was bored",
-            "oversized" to "went too big", "moved_stop" to "moved my stop", "held_too_long" to "held too long", "cut_early" to "took profit early",
-            "hesitated" to "hesitated", "clean_entry" to "got a clean entry", "scaled_well" to "scaled well",
-        )
+        private val did =
+            listOf(
+                "chased" to "chased it",
+                "revenge" to "was getting it back",
+                "fomo" to "was scared of missing it",
+                "boredom" to "was bored",
+                "oversized" to "went too big",
+                "moved_stop" to "moved my stop",
+                "held_too_long" to "held too long",
+                "cut_early" to "took profit early",
+                "hesitated" to "hesitated",
+                "clean_entry" to "got a clean entry",
+                "scaled_well" to "scaled well",
+            )
     }
 }
 
@@ -123,22 +173,39 @@ data class FloorReply(
     @Serializable(Millis::class) val at: Instant,
 ) {
     @Serializable
-    enum class Kind { comment, @SerialName("post_comment") postComment, callout, @SerialName("callout_reply") calloutReply }
+    enum class Kind {
+        comment,
+        @SerialName("post_comment") postComment,
+        callout,
+        @SerialName("callout_reply") calloutReply,
+    }
 
     val sentence: List<Phrase>
-        get() = if (kind != Kind.callout) listOf(app(body)) else buildList {
-            add(app("I call this")); add(mine("${Callout.of(reason).label}."))
-            if (body.isNotEmpty()) add(app(body))
-        }
+        get() =
+            if (kind != Kind.callout) listOf(app(body))
+            else
+                buildList {
+                    add(app("I call this"))
+                    add(mine("${Callout.of(reason).label}."))
+                    if (body.isNotEmpty()) add(app(body))
+                }
 }
 
 /** What one trader can call another's trade. The same list the website has. */
 enum class Callout(val key: String, val label: String) {
-    GoodLoss("good_loss", "a good loss"), Clean("clean_execution", "clean"), Late("late_entry", "a late entry"), Emotional("emotional_trade", "an emotional trade"),
-    Big("oversized", "oversized"), MovedStop("moved_stop", "a moved stop"), NoWayOut("no_invalidation", "a trade with no way to be wrong"),
-    WrongSetup("strategy_mismatch", "not your setup"), Other("other", "worth a second look");
+    GoodLoss("good_loss", "a good loss"),
+    Clean("clean_execution", "clean"),
+    Late("late_entry", "a late entry"),
+    Emotional("emotional_trade", "an emotional trade"),
+    Big("oversized", "oversized"),
+    MovedStop("moved_stop", "a moved stop"),
+    NoWayOut("no_invalidation", "a trade with no way to be wrong"),
+    WrongSetup("strategy_mismatch", "not your setup"),
+    Other("other", "worth a second look");
 
-    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Other }
+    companion object {
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Other
+    }
 }
 
 data class FloorThread(val item: FloorItem, val replies: List<FloorReply>) {
@@ -167,7 +234,8 @@ data class FloorPerson(
     val judged: Int? = null,
 ) {
     /** Only people who follow each other can write to each other. */
-    val canWrite get() = following && followsMe && !blocked
+    val canWrite
+        get() = following && followsMe && !blocked
 }
 
 @Serializable
@@ -182,7 +250,13 @@ data class FloorMe(
 )
 
 @Serializable
-data class FloorMessage(val id: String, val by: String, val name: String, val body: String, @Serializable(Millis::class) val at: Instant)
+data class FloorMessage(
+    val id: String,
+    val by: String,
+    val name: String,
+    val body: String,
+    @Serializable(Millis::class) val at: Instant,
+)
 
 @Serializable
 data class FloorChat(
@@ -196,24 +270,41 @@ data class FloorChat(
     val last: FloorMessage? = null,
 ) {
     @Serializable data class Who(val id: String, val name: String, val photo: String? = null)
-    val name get() = if (group) title else people.firstOrNull()?.name ?: "someone who left"
-    val photo get() = if (group) null else people.firstOrNull()?.photo
+
+    val name
+        get() = if (group) title else people.firstOrNull()?.name ?: "someone who left"
+
+    val photo
+        get() = if (group) null else people.firstOrNull()?.photo
 }
 
 enum class ReportReason(val label: String) {
-    hateful("threatening or hateful"), harassing("harassing someone"), sexual("sexual"), selling("selling something"), other("wrong some other way"),
+    hateful("threatening or hateful"),
+    harassing("harassing someone"),
+    sexual("sexual"),
+    selling("selling something"),
+    other("wrong some other way"),
 }
 
 /** Something that can be reported. The names are the database's. */
 data class Reported(val kind: String, val id: String, val by: String, val name: String) {
     constructor(item: FloorItem) : this(item.kind.name, item.id, item.by, item.name)
-    constructor(reply: FloorReply) : this(
+
+    constructor(
+        reply: FloorReply
+    ) : this(
         when (reply.kind) {
             FloorReply.Kind.comment -> "comment"
             FloorReply.Kind.postComment -> "post_comment"
             FloorReply.Kind.callout -> "callout"
             FloorReply.Kind.calloutReply -> "callout_reply"
-        }, reply.id, reply.by, reply.name)
+        },
+        reply.id,
+        reply.by,
+        reply.name,
+    )
+
     constructor(message: FloorMessage) : this("message", message.id, message.by, message.name)
+
     constructor(person: FloorPerson) : this("person", person.id, person.id, person.name)
 }

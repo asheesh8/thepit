@@ -15,8 +15,8 @@ import androidx.core.content.ContextCompat
 import com.asheesh8.tradejournal.rules.Call
 
 /**
- * Keeps a call going while the trader looks at another app. Android closes apps in the background,
- * but not while one of these shows a notification.
+ * Keeps a call going while the trader looks at another app. Android closes apps in the background, but not while one of
+ * these shows a notification.
  */
 class OngoingCallService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -47,8 +47,7 @@ class OngoingCallService : Service() {
         if (Build.VERSION.SDK_INT < 29) return PHONE_CALL
         var types = PHONE_CALL
         // Only after the trader's yes, and before the first picture of the screen is taken.
-        if (call.isShowingScreen)
-            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        if (call.isShowingScreen) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
         if (Build.VERSION.SDK_INT < 30) return types
         val isListening = call.stage != Call.Incoming && isAllowed(Manifest.permission.RECORD_AUDIO)
         if (isListening) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
@@ -69,9 +68,7 @@ class OngoingCallService : Service() {
 
     companion object {
         private val PHONE_CALL
-            get() =
-                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
-                else 0
+            get() = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL else 0
 
         private var running: OngoingCallService? = null
         private var shown: Pair<Call, Notification>? = null
@@ -95,8 +92,7 @@ class OngoingCallService : Service() {
 
         private fun notify(context: Context, notification: Notification) {
             try {
-                NotificationManagerCompat.from(context)
-                    .notify(CallNotifications.NOTIFICATION, notification)
+                NotificationManagerCompat.from(context).notify(CallNotifications.NOTIFICATION, notification)
             } catch (_: SecurityException) {
                 // The trader doesn't allow notifications, and then the app shows its own page.
             }

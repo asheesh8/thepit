@@ -15,11 +15,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Calls with the made-up people on the Floor. Each of them has a real [Calls] of their own, and all
- * of them meet on an exchange inside this phone. There is no sound.
+ * Calls with the made-up people on the Floor. Each of them has a real [Calls] of their own, and all of them meet on an
+ * exchange inside this phone. There is no sound.
  *
- * Samples can ask for "-ringing", "-talking" or "-group", with "-chart" and "-camera" for something
- * to see. With "-silent" nobody ever answers.
+ * Samples can ask for "-ringing", "-talking" or "-group", with "-chart" and "-camera" for something to see. With
+ * "-silent" nobody ever answers.
  */
 class PretendCalls(
     private val floor: PretendFloor,
@@ -35,8 +35,7 @@ class PretendCalls(
         val server = Server("https://example.invalid", "") { Server.Answer(200, "{}") }
         val line = LiveLine(server, scope, dial = { exchange.dial() }) { "token" }
         val tools = PretendCallTools(scope, PretendBell(canRing = false)) { makeMedia(person) }
-        val patience =
-            if ("-silent" in arguments) CallPatience(waitingForAnswer = 1_500) else CallPatience()
+        val patience = if ("-silent" in arguments) CallPatience(waitingForAnswer = 1_500) else CallPatience()
         return Calls(Service(person), line, tools, scope, patience) { person }
     }
 
@@ -44,8 +43,7 @@ class PretendCalls(
         PretendShownMedia(
             scope,
             theyShowScreen = "-chart" in arguments && person == floor.myId,
-            theyShowCamera =
-                "-group" in arguments && "-camera" in arguments && person == floor.myId,
+            theyShowCamera = "-group" in arguments && "-camera" in arguments && person == floor.myId,
         )
 
     private inner class Service(private val person: String) : PretendCallService(floor.myName) {
@@ -71,8 +69,7 @@ class PretendCalls(
             floor.writeFromCall(said.last(), room.id)
         }
 
-        override suspend fun loadSharedNotes(room: String) =
-            sharedNotes.ifEmpty { NOTES }.also { sharedNotes = it }
+        override suspend fun loadSharedNotes(room: String) = sharedNotes.ifEmpty { NOTES }.also { sharedNotes = it }
     }
 
     private fun callsOf(person: String) = others.getOrPut(person) { makeCalls(person) }
@@ -113,7 +110,6 @@ class PretendCalls(
     }
 
     private companion object {
-        const val NOTES =
-            "Friday. Nobody trades the first five minutes.\n\nAsia low 21,140. London high 21,262."
+        const val NOTES = "Friday. Nobody trades the first five minutes.\n\nAsia low 21,140. London high 21,262."
     }
 }

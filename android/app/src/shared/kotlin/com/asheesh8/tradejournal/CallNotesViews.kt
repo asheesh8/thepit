@@ -76,8 +76,7 @@ fun KeptNotesView(notes: CallNotes) {
             Group("My notes")
             Block { Said(notes.words, 19) }
             Quiet("Only I can see this unless I send it.")
-            if (notebook.hasFailed)
-                Block(marked = true) { Said("That didn’t send. Is there a connection?") }
+            if (notebook.hasFailed) Block(marked = true) { Said("That didn’t send. Is there a connection?") }
         }
     }
 }
@@ -85,8 +84,7 @@ fun KeptNotesView(notes: CallNotes) {
 private fun describeLength(notes: CallNotes): String {
     val name = notes.room.name
     val seconds = notes.seconds ?: return "With $name"
-    return if (seconds < 60) "Under a minute with $name"
-    else "${(seconds / 60).toInt().of("minute")} with $name"
+    return if (seconds < 60) "Under a minute with $name" else "${(seconds / 60).toInt().of("minute")} with $name"
 }
 
 /** A whole page to write on, like paper. */

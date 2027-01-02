@@ -25,8 +25,8 @@ enum class NeedsSection(val title: String) {
 }
 
 /**
- * What traders asked the app to do, as far as this phone knows. Its pages read from here and change
- * it from here. Everything that talks to the server can throw.
+ * What traders asked the app to do, as far as this phone knows. Its pages read from here and change it from here.
+ * Everything that talks to the server can throw.
  */
 class CommunityNeeds(
     /** Null when the app has no server. */
@@ -98,8 +98,8 @@ class CommunityNeeds(
     }
 
     /**
-     * A vote can change the server's order. Requests already on the screen keep their places, so
-     * that nothing moves under a finger, and new ones go on top.
+     * A vote can change the server's order. Requests already on the screen keep their places, so that nothing moves
+     * under a finger, and new ones go on top.
      */
     private fun keepPlaces(new: List<FeatureRequest>): List<FeatureRequest> {
         val shownIds = requests?.map { it.id } ?: return new

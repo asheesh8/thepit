@@ -1,9 +1,9 @@
 package com.asheesh8.tradejournal
 
 import android.content.Intent
+import com.asheesh8.tradejournal.rules.Calls
 import com.asheesh8.tradejournal.rules.FloorHome
 import com.asheesh8.tradejournal.rules.Ledger
-import com.asheesh8.tradejournal.rules.Calls
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 
@@ -17,4 +17,5 @@ fun PitApp.start(intent: Intent): Pit {
 fun PitApp.pretend(ledger: Ledger): FloorHome? = PretendFloor(ledger, File(filesDir, "pretend-signed"))
 
 /** Made-up people can be called too. Their phones are in this one, and there is no sound. */
-fun pretendCalls(home: FloorHome?, scope: CoroutineScope): Calls? = (home as? PretendFloor)?.let { PretendCalls(it, scope).mine }
+fun pretendCalls(home: FloorHome?, scope: CoroutineScope): Calls? =
+    (home as? PretendFloor)?.let { PretendCalls(it, scope).mine }

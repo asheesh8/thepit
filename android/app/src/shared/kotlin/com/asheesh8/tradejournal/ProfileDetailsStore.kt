@@ -6,8 +6,8 @@ import com.asheesh8.tradejournal.rules.ProfileDetails
 import com.asheesh8.tradejournal.rules.ProfileDetailsService
 
 /**
- * The whys and links of everyone whose page was opened, and the trader's own. Everything that talks
- * to the server can throw.
+ * The whys and links of everyone whose page was opened, and the trader's own. Everything that talks to the server can
+ * throw.
  */
 class ProfileDetailsStore(
     /** Null when the app has no server. */

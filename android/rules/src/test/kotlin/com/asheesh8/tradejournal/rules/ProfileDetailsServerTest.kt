@@ -8,16 +8,12 @@ import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
 
-/**
- * Whys and links on people's pages against a real database, including the ways people might get
- * around its rules.
- */
+/** Whys and links on people's pages against a real database, including the ways people might get around its rules. */
 class ProfileDetailsServerTest : LocalFloor() {
     private val Trader.details
         get() = floor.profileDetails
 
-    private suspend fun links(of: Trader, seenBy: Trader) =
-        assertNotNull(seenBy.details.loadDetails(of.id)).links
+    private suspend fun links(of: Trader, seenBy: Trader) = assertNotNull(seenBy.details.loadDetails(of.id)).links
 
     private suspend fun addBook(by: Trader) =
         by.details.addLink("A book", "https://example.com", LinkCategory.Psychology, 0)

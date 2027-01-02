@@ -85,8 +85,8 @@ interface CallMedia {
     fun showCamera(isOn: Boolean): Boolean
 
     /**
-     * Starts showing my screen, and names the stream it is in. Null when it doesn't work.
-     * [stopped] is called when the phone itself ends it, as it does once it's locked.
+     * Starts showing my screen, and names the stream it is in. Null when it doesn't work. [stopped] is called when the
+     * phone itself ends it, as it does once it's locked.
      */
     fun showScreen(consent: ScreenConsent, stopped: () -> Unit): String?
 

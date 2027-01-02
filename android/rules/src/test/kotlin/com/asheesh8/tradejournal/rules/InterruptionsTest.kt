@@ -9,8 +9,7 @@ import kotlin.test.assertFailsWith
 import kotlinx.coroutines.runBlocking
 
 class InterruptionsTest {
-    private val file =
-        File(Files.createTempDirectory("interruptions").toFile(), "interruptions.json")
+    private val file = File(Files.createTempDirectory("interruptions").toFile(), "interruptions.json")
 
     /** Remembers what it was told, and can be out of reach. */
     private class Listener : NoticesService {

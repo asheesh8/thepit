@@ -29,10 +29,7 @@ import com.asheesh8.tradejournal.rules.of
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
-/**
- * The three questions after a run of tests: one thing seen, one thing learned, one thing to carry
- * on with.
- */
+/** The three questions after a run of tests: one thing seen, one thing learned, one thing to carry on with. */
 private enum class WriteUpStep(val start: String, val question: String, val ideas: List<String>) {
     Saw(
         "I saw",
@@ -97,8 +94,7 @@ fun WriteUpTestsView(id: String) {
     }
     Asking(
         left = strategy.name,
-        phrases =
-            listOf(app("In"), mine(count.of("test"))) + before + listOf(app(step.start), blank),
+        phrases = listOf(app("In"), mine(count.of("test"))) + before + listOf(app(step.start), blank),
         largest = if (step == WriteUpStep.Saw) 76 else 46,
         cancel = pit::back,
         back =

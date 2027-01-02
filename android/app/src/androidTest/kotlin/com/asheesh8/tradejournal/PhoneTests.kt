@@ -26,7 +26,11 @@ import org.junit.Rule
 import org.junit.Test
 
 private val instruments = InstrumentationRegistry.getInstrumentation()
-private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(instruments.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+
+private fun shell(command: String) =
+    ParcelFileDescriptor.AutoCloseInputStream(instruments.uiAutomation.executeShellCommand(command)).use {
+        it.readBytes()
+    }
 
 /** The real app on a real or simulated phone, with the phone's own Back, keyboard and pictures of the whole screen. */
 class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
@@ -35,10 +39,19 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
 
     override fun open(arguments: List<String>) {
         quit()
-        running = ActivityScenario.launch(Intent(app, MainActivity::class.java).putExtra("arguments", arguments.toTypedArray()))
+        running =
+            ActivityScenario.launch(
+                Intent(app, MainActivity::class.java).putExtra("arguments", arguments.toTypedArray())
+            )
         rule.waitForIdle()
     }
-    override fun quit() { running?.close(); running = null; app.pit = null }
+
+    override fun quit() {
+        running?.close()
+        running = null
+        app.pit = null
+    }
+
     override fun back() {
         rule.waitForIdle()
         waitForFocus()
@@ -46,13 +59,19 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
         SystemClock.sleep(700)
         rule.waitForIdle()
     }
+
     override fun shot(name: String) {
         if (rule.mainClock.autoAdvance) rule.waitForIdle()
         SystemClock.sleep(700)
         shell("screencap -p $SHOTS/$name.png")
     }
+
     // Android 8 and 9 have no such switch for people, and stay light.
-    override fun night(on: Boolean) { shell("cmd uimode night ${if (on) "yes" else "no"}"); SystemClock.sleep(1000) }
+    override fun night(on: Boolean) {
+        shell("cmd uimode night ${if (on) "yes" else "no"}")
+        SystemClock.sleep(1000)
+    }
+
     override fun wait(what: String, until: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + 10_000
         while (!until()) {
@@ -66,6 +85,7 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
             SystemClock.sleep(20)
         }
     }
+
     /** Android gives the Back button to whatever has the focus, and something of its own may hold it for a moment. */
     private fun waitForFocus() {
         var hasFocus = false
@@ -84,70 +104,108 @@ class PhoneStage(private val rule: ComposeTestRule) : Stage(rule) {
     }
 
     override fun pass(millis: Long) = repeat((millis / 50).toInt()) { rule.mainClock.advanceTimeBy(50) }
-    override fun freeze(frozen: Boolean) { rule.mainClock.autoAdvance = !frozen; if (!frozen) rule.waitForIdle() }
-    override val density get() = Density(app)
-    override fun touch(node: SemanticsNodeInteraction, at: (Int) -> Offset) { node.performTouchInput { click(at(width)) } }
-    override fun down(node: SemanticsNodeInteraction) { node.performTouchInput { down(center) } }
-    override fun lift() { rule.onRoot().performTouchInput { up() } }
 
-    companion object { const val SHOTS = "/data/local/tmp/shots" }
+    override fun freeze(frozen: Boolean) {
+        rule.mainClock.autoAdvance = !frozen
+        if (!frozen) rule.waitForIdle()
+    }
+
+    override val density
+        get() = Density(app)
+
+    override fun touch(node: SemanticsNodeInteraction, at: (Int) -> Offset) {
+        node.performTouchInput { click(at(width)) }
+    }
+
+    override fun down(node: SemanticsNodeInteraction) {
+        node.performTouchInput { down(center) }
+    }
+
+    override fun lift() {
+        rule.onRoot().performTouchInput { up() }
+    }
+
+    companion object {
+        const val SHOTS = "/data/local/tmp/shots"
+    }
 }
 
 private fun play(rule: ComposeTestRule, largeText: Boolean, play: Stage.() -> Unit) {
     shell("mkdir -p ${PhoneStage.SHOTS}")
     letTheAppNotify()
-    if (largeText) { shell("settings put system font_scale 2.0"); SystemClock.sleep(1500) }
+    if (largeText) {
+        shell("settings put system font_scale 2.0")
+        SystemClock.sleep(1500)
+    }
     val stage = PhoneStage(rule)
-    try { stage.play() } finally { stage.quit(); if (largeText) { shell("settings put system font_scale 1.0"); SystemClock.sleep(1500) } }
+    try {
+        stage.play()
+    } finally {
+        stage.quit()
+        if (largeText) {
+            shell("settings put system font_scale 1.0")
+            SystemClock.sleep(1500)
+        }
+    }
 }
 
 class PhoneCheckInTest : CheckInFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneScreenTest : ScreenFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneAccountTest : AccountFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneFloorTest : FloorFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneStrategyTest : StrategyFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneBossTest : BossFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneNeedsTest : NeedsFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneTodayTest : TodayFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneNoticeTest : NoticeFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
 class PhoneCallTest : CallFlows() {
     @get:Rule val rule = createEmptyComposeRule()
+
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
@@ -229,7 +287,10 @@ private fun waitFor(what: String, until: () -> Boolean) {
 /** From Android 13 on the phone asks first, in a window of its own that no test can answer. */
 private fun letTheAppNotify() {
     if (Build.VERSION.SDK_INT < 33) return
-    instruments.uiAutomation.grantRuntimePermission(instruments.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
+    instruments.uiAutomation.grantRuntimePermission(
+        instruments.targetContext.packageName,
+        Manifest.permission.POST_NOTIFICATIONS,
+    )
 }
 
 /** The sign-in, locked with the phone's own key store. */
@@ -237,7 +298,8 @@ class PhoneSecretsTest {
     private val app = instruments.targetContext
     private val session = Server.Session("user", "trader@example.com", "access", "refresh", 5)
 
-    @Test fun keepsASignInLocked() {
+    @Test
+    fun keepsASignInLocked() {
         val secrets = PhoneSecrets(app)
         val file = File(app.noBackupFilesDir, "session")
         try {
@@ -246,10 +308,15 @@ class PhoneSecretsTest {
             check("trader" !in file.readBytes().decodeToString(), "The sign-in can be read from the file")
             file.writeBytes(file.readBytes().also { it[20] = (it[20] + 1).toByte() })
             same(null, PhoneSecrets(app).read())
-        } finally { secrets.save(null) }
+        } finally {
+            secrets.save(null)
+        }
         same(null, PhoneSecrets(app).read())
     }
 
     /** The feed needs this one, and Java on a computer doesn't have it, so only a phone can tell. */
-    @Test fun canAskForAChange() { (java.net.URL("https://localhost").openConnection() as java.net.HttpURLConnection).requestMethod = "PATCH" }
+    @Test
+    fun canAskForAChange() {
+        (java.net.URL("https://localhost").openConnection() as java.net.HttpURLConnection).requestMethod = "PATCH"
+    }
 }

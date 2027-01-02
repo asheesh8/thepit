@@ -1,18 +1,16 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.getValue
-import com.asheesh8.tradejournal.rules.WriteUp
-import com.asheesh8.tradejournal.rules.TestTrade
-import com.asheesh8.tradejournal.rules.StrategyLine
-import com.asheesh8.tradejournal.rules.Strategy
-import com.asheesh8.tradejournal.rules.Playbook
 import com.asheesh8.tradejournal.rules.*
+import com.asheesh8.tradejournal.rules.Playbook
+import com.asheesh8.tradejournal.rules.Strategy
+import com.asheesh8.tradejournal.rules.StrategyLine
+import com.asheesh8.tradejournal.rules.TestTrade
+import com.asheesh8.tradejournal.rules.WriteUp
 import java.io.File
 import java.time.Duration
 import java.time.Instant
-import kotlin.math.floor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -24,7 +22,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Made-up days for pictures and tests. Nothing here belongs to a real trader, and none of it is in the app people install. */
+/**
+ * Made-up days for pictures and tests. Nothing here belongs to a real trader, and none of it is in the app people
+ * install.
+ */
 object Samples {
     /** What the phone was last asked to remind of. Made-up days never really set an alarm. */
     var reminderTimes = emptyList<Instant>()
@@ -35,7 +36,8 @@ object Samples {
     /** [folder] is emptied first, unless "-keep" is given. */
     fun pit(folder: File, arguments: List<String>): Pit {
         val at = arguments.indexOf("-at")
-        Clock.shiftMillis = if (at >= 0) Duration.between(Instant.now(), Instant.parse(arguments[at + 1])).toMillis() else 0
+        Clock.shiftMillis =
+            if (at >= 0) Duration.between(Instant.now(), Instant.parse(arguments[at + 1])).toMillis() else 0
         if ("-keep" !in arguments) folder.deleteRecursively()
         val store = Store(File(folder, "check-ins.json"))
         val ledger = Ledger(File(folder, "ledger.json"))
@@ -51,17 +53,42 @@ object Samples {
         val playbook = Playbook(File(folder, "playbook.json"))
         if ("-strategies" in arguments) fillPlaybook(playbook, ledger, day)
         val scope = MainScope()
-        val secrets = object : Secrets { override fun read() = Server.Session("u", "trader@example.com", "a", "b", Long.MAX_VALUE).takeIf { "-in" in arguments }; override fun save(value: Server.Session?) = true }
+        val secrets =
+            object : Secrets {
+                override fun read() =
+                    Server.Session("u", "trader@example.com", "a", "b", Long.MAX_VALUE).takeIf { "-in" in arguments }
+
+                override fun save(value: Server.Session?) = true
+            }
         val account = File(folder, "account.json")
         if ("-in" in arguments) account.writeText("""{"user":"u","email":"trader@example.com"}""")
-        val sync = Sync(if ("-server" in arguments) pretend(arguments) else null, account, secrets, store, ledger, scope)
+        val sync =
+            Sync(if ("-server" in arguments) pretend(arguments) else null, account, secrets, store, ledger, scope)
         val boss = PitBoss(File(folder, "pit-boss.json"), sync, ledger)
-        val home = PretendFloor(ledger, File(folder, "pretend-signed"), "-unsigned" !in arguments, "-nobody" in arguments, "-owner" in arguments, "-notices-fail" in arguments).takeIf { "-floor" in arguments }
+        val home =
+            PretendFloor(
+                    ledger,
+                    File(folder, "pretend-signed"),
+                    "-unsigned" !in arguments,
+                    "-nobody" in arguments,
+                    "-owner" in arguments,
+                    "-notices-fail" in arguments,
+                )
+                .takeIf { "-floor" in arguments }
         val calls = home?.let { PretendCalls(it, scope, arguments) }
-        val pit = Pit(
-            store, ledger, sync, playbook, Floor(home, File(folder, "floor.json")), boss,
-            Interruptions(File(folder, "interruptions.json")), reminders, scope, caller = calls?.mine,
-        )
+        val pit =
+            Pit(
+                store,
+                ledger,
+                sync,
+                playbook,
+                Floor(home, File(folder, "floor.json")),
+                boss,
+                Interruptions(File(folder, "interruptions.json")),
+                reminders,
+                scope,
+                caller = calls?.mine,
+            )
         calls?.play()
         // As if the notification of a message was tapped.
         if ("-message" in arguments) pit.openChat(PretendFloor.MESSAGE_ROOM)
@@ -69,37 +96,54 @@ object Samples {
     }
 
     /**
-     * Stands in for ThePit's server in pictures. It knows one password and one taken name, and keeps nothing.
-     * The real thing is tested in rules/src/test, SyncTest.
+     * Stands in for ThePit's server in pictures. It knows one password and one taken name, and keeps nothing. The real
+     * thing is tested in rules/src/test, SyncTest.
      */
-    private fun pretend(arguments: List<String>) = Server("https://example.invalid", "") { request ->
-        val body = request.body?.let { json.parseToJsonElement(it) as? JsonObject } ?: JsonObject(emptyMap())
-        fun word(name: String) = body[name]?.jsonPrimitive?.content
-        val session = """{"access_token":"a","refresh_token":"b","expires_in":3600,"user":{"id":"u","email":"${word("email") ?: "trader@example.com"}"}}"""
-        fun trade(n: Int, symbol: String, side: String, pnl: Int?, text: String, hoursAgo: Long) =
-            """{"id":"00000000-0000-0000-0000-00000000000$n","symbol":"$symbol","direction":"$side","pnl":$pnl,"reflection":"$text","created_at":"${Clock.now.minusSeconds(hoursAgo * 3600)}"}"""
-        if ("trade_context=eq.backtest" in request.address) return@Server Server.Answer(200, "[]")
-        val reply = when (request.address.substringBefore("?").substringAfterLast("/")) {
-            "token" -> session.takeIf { "refresh_token" in request.address || word("password") == "correct" }
-            "sign-in" -> if (word("password") == "correct") session else return@Server Server.Answer(400, """{"error":"Wrong username or password. You can also sign in with your email."}""")
-            "signup" -> session
-            "profiles" -> if ("eq.taken" in request.address) """[{"id":"x"}]""" else "[]"
-            "entries" -> "[${trade(1, "NQ", "long", -400, "Practice account. Entered before London high was swept.", 1)},${trade(2, "ES", "short", null, "", 25)}]"
-            "pit-boss" -> {
-                // Long enough to see that it is reading.
-                withContext(Dispatchers.Default) { delay(700) }
-                if ("-boss-done" in arguments) return@Server Server.Answer(429, "{}")
-                if ("-boss-help" in arguments) kindWords else critique
-            }
-            "pinned_rules" -> """[{"id":"1","body":"No trades in the first five minutes."},{"id":"2","body":"Two losses and I’m done."}]"""
-            "prop_accounts", "backtest_reflections" -> "[]"
-            // One other trader has shared one strategy.
-            "strategies" -> if ("is_public=is.true" in request.address) silverBullet else "[]"
-            "sync_journal" -> body.getValue("changes").jsonArray.mapIndexed { i, change -> JsonObject(change.jsonObject + ("rev" to JsonPrimitive(i + 1))) }.let { """{"rev":${it.size},"items":${JsonArray(it)}}""" }
-            else -> "{}"
+    private fun pretend(arguments: List<String>) =
+        Server("https://example.invalid", "") { request ->
+            val body = request.body?.let { json.parseToJsonElement(it) as? JsonObject } ?: JsonObject(emptyMap())
+            fun word(name: String) = body[name]?.jsonPrimitive?.content
+            val session =
+                """{"access_token":"a","refresh_token":"b","expires_in":3600,"user":{"id":"u","email":"${word("email") ?: "trader@example.com"}"}}"""
+            fun trade(n: Int, symbol: String, side: String, pnl: Int?, text: String, hoursAgo: Long) =
+                """{"id":"00000000-0000-0000-0000-00000000000$n","symbol":"$symbol","direction":"$side","pnl":$pnl,"reflection":"$text","created_at":"${Clock.now.minusSeconds(hoursAgo * 3600)}"}"""
+            if ("trade_context=eq.backtest" in request.address) return@Server Server.Answer(200, "[]")
+            val reply =
+                when (request.address.substringBefore("?").substringAfterLast("/")) {
+                    "token" -> session.takeIf { "refresh_token" in request.address || word("password") == "correct" }
+                    "sign-in" ->
+                        if (word("password") == "correct") session
+                        else
+                            return@Server Server.Answer(
+                                400,
+                                """{"error":"Wrong username or password. You can also sign in with your email."}""",
+                            )
+                    "signup" -> session
+                    "profiles" -> if ("eq.taken" in request.address) """[{"id":"x"}]""" else "[]"
+                    "entries" ->
+                        "[${trade(1, "NQ", "long", -400, "Practice account. Entered before London high was swept.", 1)},${trade(2, "ES", "short", null, "", 25)}]"
+                    "pit-boss" -> {
+                        // Long enough to see that it is reading.
+                        withContext(Dispatchers.Default) { delay(700) }
+                        if ("-boss-done" in arguments) return@Server Server.Answer(429, "{}")
+                        if ("-boss-help" in arguments) kindWords else critique
+                    }
+                    "pinned_rules" ->
+                        """[{"id":"1","body":"No trades in the first five minutes."},{"id":"2","body":"Two losses and I’m done."}]"""
+                    "prop_accounts",
+                    "backtest_reflections" -> "[]"
+                    // One other trader has shared one strategy.
+                    "strategies" -> if ("is_public=is.true" in request.address) silverBullet else "[]"
+                    "sync_journal" ->
+                        body
+                            .getValue("changes")
+                            .jsonArray
+                            .mapIndexed { i, change -> JsonObject(change.jsonObject + ("rev" to JsonPrimitive(i + 1))) }
+                            .let { """{"rev":${it.size},"items":${JsonArray(it)}}""" }
+                    else -> "{}"
+                }
+            Server.Answer(if (reply == null) 400 else 200, reply.orEmpty())
         }
-        Server.Answer(if (reply == null) 400 else 200, reply.orEmpty())
-    }
 
     /** Written by hand for pictures. No AI was asked. */
     private val critique =
@@ -121,47 +165,141 @@ object Samples {
             """"entry_rules":"price comes back to the gap","stop_rules":"behind the gap",""" +
             """"take_profit_rules":"twice my risk"}]"""
 
-    private fun checkIn(day: TradingDay, at: Instant? = null, sleep: Sleep = Sleep.sixToSeven, push: Push = Push.nothing, habit: HabitAnswer? = null) = CheckIn(
-        day, habit = if (habit == null) null else Habit.gym, habitAnswer = habit, sleep = sleep, mood = Mood.calm, push = push, argument = Argument.no, keptGoing = true, body = Body.fine,
-        account = Account("Topstep 50K Combine", 700), stop = Stop(300, 3), setup = Setup.sweep, level = Level.asiaHigh, promise = Promise.walkAway, signedAt = at ?: day.middle.minusSeconds(3 * 3600),
-    )
+    private fun checkIn(
+        day: TradingDay,
+        at: Instant? = null,
+        sleep: Sleep = Sleep.sixToSeven,
+        push: Push = Push.nothing,
+        habit: HabitAnswer? = null,
+    ) =
+        CheckIn(
+            day,
+            habit = if (habit == null) null else Habit.gym,
+            habitAnswer = habit,
+            sleep = sleep,
+            mood = Mood.calm,
+            push = push,
+            argument = Argument.no,
+            keptGoing = true,
+            body = Body.fine,
+            account = Account("Topstep 50K Combine", 700),
+            stop = Stop(300, 3),
+            setup = Setup.sweep,
+            level = Level.asiaHigh,
+            promise = Promise.walkAway,
+            signedAt = at ?: day.middle.minusSeconds(3 * 3600),
+        )
 
     private fun yesterday(store: Store, ledger: Ledger, day: TradingDay) {
         store.sign(checkIn(day).copy(account = Account("Topstep 50K", 700), stop = Stop(300, 2)))
-        val account = PropAccount.new("Topstep 50K", 50_000, 2_000, LimitRule.highestClose, lock = 50_000, balance = 50_200, highest = 51_500, now = day.middle)
+        val account =
+            PropAccount.new(
+                "Topstep 50K",
+                50_000,
+                2_000,
+                LimitRule.highestClose,
+                lock = 50_000,
+                balance = 50_200,
+                highest = 51_500,
+                now = day.middle,
+            )
         ledger.change {
-            it.copy(accounts = listOf(account.typeBalance(50_200, closed = true, now = day.middle)),
-                closings = listOf(Closing(day, traded = false, note = "Don’t touch the first five minutes.", signedAt = day.middle)))
+            it.copy(
+                accounts = listOf(account.typeBalance(50_200, closed = true, now = day.middle)),
+                closings =
+                    listOf(
+                        Closing(
+                            day,
+                            traded = false,
+                            note = "Don’t touch the first five minutes.",
+                            signedAt = day.middle,
+                        )
+                    ),
+            )
         }
     }
 
     /** Twenty-six closed days, three accounts, and some fees. */
     private fun demo(store: Store, ledger: Ledger, today: TradingDay) {
-        val days = generateSequence(today.previous) { it.previous }.filter { it.year < 2027 || Session.newYork.hours(it) != null }.take(26).toList().reversed()
+        val days =
+            generateSequence(today.previous) { it.previous }
+                .filter { it.year < 2027 || Session.newYork.hours(it) != null }
+                .take(26)
+                .toList()
+                .reversed()
         val short = setOf(1, 4, 7, 11, 15, 18, 24)
-        val broke = mapOf(1 to Limits.pastLoss, 4 to Limits.tooMany, 6 to Limits.movedStop, 11 to Limits.tooMany, 18 to Limits.pastLoss, 24 to Limits.tooMany)
+        val broke =
+            mapOf(
+                1 to Limits.pastLoss,
+                4 to Limits.tooMany,
+                6 to Limits.movedStop,
+                11 to Limits.tooMany,
+                18 to Limits.pastLoss,
+                24 to Limits.tooMany,
+            )
         val topstep = Plan.all.first { it.name == "50K Combine" }.account(50_200, 51_500)
         val trades = mutableListOf<Trade>()
         val closings = mutableListOf<Closing>()
         days.forEachIndexed { i, day ->
-            store.sign(checkIn(day, sleep = if (i in short) Sleep.fiveToSix else Sleep.sevenPlus, push = if (i % 4 == 1) Push.loss else Push.nothing, habit = listOf(HabitAnswer.later, HabitAnswer.done, HabitAnswer.notToday)[i % 3]))
-            val rest = i == 2 || i == 10 || i == 23
-            if (!rest) for (n in 0 until if (i == 24) 4 else 1 + i % 2) {
-                val off = broke[i] != null && n > 0 || i == 1
-                trades += Trade(
-                    at = day.middle.plusSeconds(n * 360L - 7200), day = day, result = if (off) -listOf(80, 120, 95, 140)[n % 4] else if (i % 3 == 0) 220 else -75, side = if (n % 2 == 0) Side.short else Side.long,
-                    market = if (i % 5 == 0) "MES" else "MNQ", account = topstep.id, inPlan = !off, tag = if (off) (if (i == 4) Tag.bored else Tag.chased) else null, handled = if (off) null else Handled.leftAlone,
+            store.sign(
+                checkIn(
+                    day,
+                    sleep = if (i in short) Sleep.fiveToSix else Sleep.sevenPlus,
+                    push = if (i % 4 == 1) Push.loss else Push.nothing,
+                    habit = listOf(HabitAnswer.later, HabitAnswer.done, HabitAnswer.notToday)[i % 3],
                 )
-            }
-            closings += Closing(day, traded = !rest, kept = if (rest) null else broke[i] ?: Limits.kept, hit = if (rest) null else Hit.little, note = if (i == 25) "wait for the sweep, don’t guess it" else "", signedAt = day.middle)
+            )
+            val rest = i == 2 || i == 10 || i == 23
+            if (!rest)
+                for (n in 0 until if (i == 24) 4 else 1 + i % 2) {
+                    val off = broke[i] != null && n > 0 || i == 1
+                    trades +=
+                        Trade(
+                            at = day.middle.plusSeconds(n * 360L - 7200),
+                            day = day,
+                            result = if (off) -listOf(80, 120, 95, 140)[n % 4] else if (i % 3 == 0) 220 else -75,
+                            side = if (n % 2 == 0) Side.short else Side.long,
+                            market = if (i % 5 == 0) "MES" else "MNQ",
+                            account = topstep.id,
+                            inPlan = !off,
+                            tag = if (off) (if (i == 4) Tag.bored else Tag.chased) else null,
+                            handled = if (off) null else Handled.leftAlone,
+                        )
+                }
+            closings +=
+                Closing(
+                    day,
+                    traded = !rest,
+                    kept = if (rest) null else broke[i] ?: Limits.kept,
+                    hit = if (rest) null else Hit.little,
+                    note = if (i == 25) "wait for the sweep, don’t guess it" else "",
+                    signedAt = day.middle,
+                )
         }
         ledger.change {
             it.copy(
-                trades = trades, closings = closings,
-                accounts = listOf(topstep,
-                    PropAccount.new("Apex 50K intraday", 50_000, 2_000, LimitRule.highestBalance, target = 3_000, rulesChecked = Plan.checked, balance = 51_000, highest = 51_350),
-                    PropAccount.new("Lucid 25K", 25_000, 0, LimitRule.unknown)),
-                money = listOf(Money(kind = MoneyKind.fee, amount = 165, account = "Apex 50K intraday", day = today), Money(kind = MoneyKind.fee, amount = 95, account = "Topstep 50K Combine", day = today)),
+                trades = trades,
+                closings = closings,
+                accounts =
+                    listOf(
+                        topstep,
+                        PropAccount.new(
+                            "Apex 50K intraday",
+                            50_000,
+                            2_000,
+                            LimitRule.highestBalance,
+                            target = 3_000,
+                            rulesChecked = Plan.checked,
+                            balance = 51_000,
+                            highest = 51_350,
+                        ),
+                        PropAccount.new("Lucid 25K", 25_000, 0, LimitRule.unknown),
+                    ),
+                money =
+                    listOf(
+                        Money(kind = MoneyKind.fee, amount = 165, account = "Apex 50K intraday", day = today),
+                        Money(kind = MoneyKind.fee, amount = 95, account = "Topstep 50K Combine", day = today),
+                    ),
             )
         }
     }
@@ -172,18 +310,17 @@ object Samples {
         val sweep = Strategy(name = "London sweep", words = sweepWords, at = before)
         val gap = Strategy(name = "4-hour gap fade", words = gapWords, at = today.previous.previous.middle)
         val results = listOf(1, -1, 2, -1, -1, 3, 2, -1, 0, 1, -1, 2, -1, 2)
-        val tests =
-            results.mapIndexed { i, result ->
-                TestTrade(
-                    strategy = sweep.id,
-                    at = before.plusSeconds(i * 60L),
-                    side = if (i % 3 == 0) Side.short else Side.long,
-                    market = "MNQ",
-                    result = result * 100.0,
-                    risk = 100.0,
-                    note = if (i == 5) "waited for the second sweep" else "",
-                )
-            }
+        val tests = results.mapIndexed { i, result ->
+            TestTrade(
+                strategy = sweep.id,
+                at = before.plusSeconds(i * 60L),
+                side = if (i % 3 == 0) Side.short else Side.long,
+                market = "MNQ",
+                result = result * 100.0,
+                risk = 100.0,
+                note = if (i == 5) "waited for the second sweep" else "",
+            )
+        }
         val writeUp =
             WriteUp(
                 strategy = sweep.id,

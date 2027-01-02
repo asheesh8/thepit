@@ -117,14 +117,10 @@ private fun actionsFor(
     val canTakeDown = isOwner || request.authorId == floor.me?.id
     val report = {
         open(RequestMenu.Closed)
-        floor.open(
-            FloorPage.Report(Reported("need", request.id, request.authorId, request.shownAuthor))
-        )
+        floor.open(FloorPage.Report(Reported("need", request.id, request.authorId, request.shownAuthor)))
     }
-    val last =
-        if (canTakeDown) "Take it down" to { open(RequestMenu.TakeDown) } else "Report" to report
-    return if (isOwner) arrayOf("Change its status" to { open(RequestMenu.Status) }, last)
-    else arrayOf(last)
+    val last = if (canTakeDown) "Take it down" to { open(RequestMenu.TakeDown) } else "Report" to report
+    return if (isOwner) arrayOf("Change its status" to { open(RequestMenu.Status) }, last) else arrayOf(last)
 }
 
 /** The same vote as in the list, as the page's one big button. */

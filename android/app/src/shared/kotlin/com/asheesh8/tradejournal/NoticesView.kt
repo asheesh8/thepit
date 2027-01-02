@@ -132,8 +132,7 @@ private fun OpeningRow(line: NoticeLine) {
 
 @Composable
 private fun spokenLine(line: NoticeLine) =
-    listOfNotNull("${line.notice.name} ${line.deed}", line.notice.words, onTheFloor(line.notice.at))
-        .joinToString(", ")
+    listOfNotNull("${line.notice.name} ${line.deed}", line.notice.words, onTheFloor(line.notice.at)).joinToString(", ")
 
 private fun Pit.openOnFloor(subject: FloorItem.Ref) {
     show(Tab.floor)
@@ -157,5 +156,4 @@ private fun NoticeRow(line: NoticeLine, modifier: Modifier = Modifier) {
 
 /** Small gray words between blocks. */
 @Composable
-fun Quiet(words: String) =
-    Ink(LocalSurface.current.soft) { Label(words, 16, Modifier.padding(horizontal = 14.dp)) }
+fun Quiet(words: String) = Ink(LocalSurface.current.soft) { Label(words, 16, Modifier.padding(horizontal = 14.dp)) }

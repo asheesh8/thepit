@@ -43,75 +43,134 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /**
- * One post, as a square block. Every one has the same parts in the same order: who and when, the picture, what the trade
- * was, the words, then replies and props. In the feed a tap [opens] it. With [still] it is only there to look at.
+ * One post, as a square block. Every one has the same parts in the same order: who and when, the picture, what the
+ * trade was, the words, then replies and props. In the feed a tap [opens] it. With [still] it is only there to look at.
  */
 @Composable
-fun FloorRow(item: FloorItem, opens: Boolean = true, still: Boolean = false, modifier: Modifier = Modifier, /** What stands at the left of the props. */ beside: (@Composable (Modifier) -> Unit)? = null) = On(LocalLook.current.onCard) {
-    val pit = LocalPit.current
-    val floor = pit.floor
-    val surface = LocalSurface.current
-    var top by remember { mutableStateOf(0f) }
-    val open = { floor.open(FloorPage.Item(item.ref), item.ref, top) }
-    val kind = if (item.kind == FloorItem.Kind.post) "Wrote a post" else if (item.practice == true) "Shared a backtest" else "Shared a trade"
-    // Only in the feed. Its own page has all of it.
-    val short = if (opens) item.beginning else null
-    val words = short ?: item.body
-    val next = item.next.orEmpty()
-    // Read out as the sentence its trader would say.
-    val spoken = listOf(
-        if (item.kind == FloorItem.Kind.trade) item.sentence.spoken else "", words, if (next.isEmpty()) "" else "Next time: $next",
-        if (item.picture == null) "" else "With a picture.", if (short == null) "" else "Read it all",
-    ).filter { it.isNotEmpty() }.joinToString(" ")
+fun FloorRow(
+    item: FloorItem,
+    opens: Boolean = true,
+    still: Boolean = false,
+    modifier: Modifier = Modifier,
+    /** What stands at the left of the props. */
+    beside: (@Composable (Modifier) -> Unit)? = null,
+) =
+    On(LocalLook.current.onCard) {
+        val pit = LocalPit.current
+        val floor = pit.floor
+        val surface = LocalSurface.current
+        var top by remember { mutableStateOf(0f) }
+        val open = { floor.open(FloorPage.Item(item.ref), item.ref, top) }
+        val kind =
+            if (item.kind == FloorItem.Kind.post) "Wrote a post"
+            else if (item.practice == true) "Shared a backtest" else "Shared a trade"
+        // Only in the feed. Its own page has all of it.
+        val short = if (opens) item.beginning else null
+        val words = short ?: item.body
+        val next = item.next.orEmpty()
+        // Read out as the sentence its trader would say.
+        val spoken =
+            listOf(
+                    if (item.kind == FloorItem.Kind.trade) item.sentence.spoken else "",
+                    words,
+                    if (next.isEmpty()) "" else "Next time: $next",
+                    if (item.picture == null) "" else "With a picture.",
+                    if (short == null) "" else "Read it all",
+                )
+                .filter { it.isNotEmpty() }
+                .joinToString(" ")
 
-    @Composable fun middle() = Column(Modifier.fillMaxWidth()) {
-        item.picture?.let { Chart(it, item.name, if (opens) 440.dp else Dp.Infinity) }
-        val said = words.isNotEmpty() || item.more != null || next.isNotEmpty()
-        if (item.kind == FloorItem.Kind.trade) {
-            Hair()
-            SharedTrade(item)
-            if (said) Hair()
-        }
-        if (said) Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (item.kind == FloorItem.Kind.post && item.picture == null) 0.dp else 12.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
-            item.more?.let { Ink(surface.soft) { Label(it, 15) } }
-            if (words.isNotEmpty()) Typed(words, if (item.kind == FloorItem.Kind.post && item.body.length <= 90) 22 else 18)
-            if (next.isNotEmpty()) BasicText(buildAnnotatedString { withStyle(SpanStyle(fontWeight = Bold)) { append("Next time: ") }; append(next) }, style = style(17.sp, Regular).copy(lineHeight = 1.3.em))
-            if (short != null) Label("Read it all", 16, weight = Bold)
-        }
-    }
+        @Composable
+        fun middle() =
+            Column(Modifier.fillMaxWidth()) {
+                item.picture?.let { Chart(it, item.name, if (opens) 440.dp else Dp.Infinity) }
+                val said = words.isNotEmpty() || item.more != null || next.isNotEmpty()
+                if (item.kind == FloorItem.Kind.trade) {
+                    Hair()
+                    SharedTrade(item)
+                    if (said) Hair()
+                }
+                if (said)
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .padding(
+                                start = 14.dp,
+                                end = 14.dp,
+                                top = if (item.kind == FloorItem.Kind.post && item.picture == null) 0.dp else 12.dp,
+                                bottom = 14.dp,
+                            ),
+                        Arrangement.spacedBy(8.dp),
+                    ) {
+                        item.more?.let { Ink(surface.soft) { Label(it, 15) } }
+                        if (words.isNotEmpty())
+                            Typed(words, if (item.kind == FloorItem.Kind.post && item.body.length <= 90) 22 else 18)
+                        if (next.isNotEmpty())
+                            BasicText(
+                                buildAnnotatedString {
+                                    withStyle(SpanStyle(fontWeight = Bold)) { append("Next time: ") }
+                                    append(next)
+                                },
+                                style = style(17.sp, Regular).copy(lineHeight = 1.3.em),
+                            )
+                        if (short != null) Label("Read it all", 16, weight = Bold)
+                    }
+            }
 
-    Column(
-        modifier.padding(horizontal = blockEdge).fillMaxWidth().onGloballyPositioned { top = it.positionInRoot().y }.alpha(if (opens && floor.isLifted(item.ref)) 0f else 1f)
-            .background(surface.back).marked(item.inPlan == false).border(1.dp, surface.line),
-    ) {
-        Tap({ floor.open(FloorPage.Person(item.by)) }, Modifier.fillMaxWidth(), enabled = !still, says = "${item.name}, $kind, ${onTheFloor(item.at)}") {
-            Box(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) { Byline(item.name, item.photo, item.at, kind) }
-        }
-        if (opens) Tap(open, Modifier.fillMaxWidth(), says = spoken) { middle() }
-        else Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) { middle() }
-        if (!still) {
-            Hair()
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(end = 1.dp, bottom = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-                val left = beside ?: if (opens) ({ share -> ReplyButton(item.replies, share, open) }) else null
-                if (left != null) { left(Modifier.weight(1f)); Upright() }
-                val given = if (item.mine) ", given" else ""
-                FillButton(
-                    if (item.props == 0) "" else "${item.props}",
-                    item.mine,
-                    Modifier.weight(1f),
-                    size = 16,
-                    height = 48.dp,
-                    edge = false,
-                    wide = true,
-                    symbol = Symbol.ThumbUp,
-                    says = "Props, ${item.props}$given",
-                ) { pit.work { floor.props(item.ref) } }
+        Column(
+            modifier
+                .padding(horizontal = blockEdge)
+                .fillMaxWidth()
+                .onGloballyPositioned { top = it.positionInRoot().y }
+                .alpha(if (opens && floor.isLifted(item.ref)) 0f else 1f)
+                .background(surface.back)
+                .marked(item.inPlan == false)
+                .border(1.dp, surface.line)
+        ) {
+            Tap(
+                { floor.open(FloorPage.Person(item.by)) },
+                Modifier.fillMaxWidth(),
+                enabled = !still,
+                says = "${item.name}, $kind, ${onTheFloor(item.at)}",
+            ) {
+                Box(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
+                    Byline(item.name, item.photo, item.at, kind)
+                }
+            }
+            if (opens) Tap(open, Modifier.fillMaxWidth(), says = spoken) { middle() }
+            else Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) { middle() }
+            if (!still) {
+                Hair()
+                Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(end = 1.dp, bottom = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val left = beside ?: if (opens) ({ share -> ReplyButton(item.replies, share, open) }) else null
+                    if (left != null) {
+                        left(Modifier.weight(1f))
+                        Upright()
+                    }
+                    val given = if (item.mine) ", given" else ""
+                    FillButton(
+                        if (item.props == 0) "" else "${item.props}",
+                        item.mine,
+                        Modifier.weight(1f),
+                        size = 16,
+                        height = 48.dp,
+                        edge = false,
+                        wide = true,
+                        symbol = Symbol.ThumbUp,
+                        says = "Props, ${item.props}$given",
+                    ) {
+                        pit.work { floor.props(item.ref) }
+                    }
+                }
             }
         }
     }
-}
 
-/** The trade in a post: its market, which way, whether it was in the plan, and the result. What wasn't said isn't shown. */
+/**
+ * The trade in a post: its market, which way, whether it was in the plan, and the result. What wasn't said isn't shown.
+ */
 @Composable
 private fun SharedTrade(item: FloorItem) {
     val fault = item.fault?.let { ", $it" }.orEmpty()

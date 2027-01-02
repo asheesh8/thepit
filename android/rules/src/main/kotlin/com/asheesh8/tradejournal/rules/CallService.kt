@@ -10,10 +10,7 @@ import kotlinx.serialization.json.put
 
 /** What a call asks of ThePit's server: the real one, or a made-up one for trying the app out. */
 interface CallService {
-    /**
-     * Looks a room up, and doesn't believe what an invitation says about it. Null when I'm not in
-     * it.
-     */
+    /** Looks a room up, and doesn't believe what an invitation says about it. Null when I'm not in it. */
     suspend fun findRoom(id: String): CallRoom?
 
     /** Calls are between people who follow each other. The server keeps to that too. */
@@ -28,9 +25,7 @@ interface CallService {
     /** Rings someone who has the website or the app open. */
     suspend fun ring(person: String, room: CallRoom)
 
-    /**
-     * Writes in the chat that a call started. That also rings a phone whose app is closed.
-     */
+    /** Writes in the chat that a call started. That also rings a phone whose app is closed. */
     suspend fun announce(room: CallRoom)
 
     suspend fun sendNotes(notes: String, room: CallRoom)
@@ -38,10 +33,7 @@ interface CallService {
     /** The notes a group keeps together. The website keeps them in the same place. */
     suspend fun loadSharedNotes(room: String): String
 
-    /**
-     * Saves them, unless someone else did since I opened them. Then nothing is saved, and theirs
-     * comes back.
-     */
+    /** Saves them, unless someone else did since I opened them. Then nothing is saved, and theirs comes back. */
     suspend fun saveSharedNotes(new: String, old: String, room: String): String?
 }
 
@@ -79,7 +71,12 @@ class LiveCalls(private val sync: Sync, private val floor: LiveFloor) : CallServ
 
     override suspend fun findRoom(id: String): CallRoom? {
         // The id comes out of an invitation, and goes into an address.
-        val room = try { UUID.fromString(id).toString() } catch (_: IllegalArgumentException) { return null }
+        val room =
+            try {
+                UUID.fromString(id).toString()
+            } catch (_: IllegalArgumentException) {
+                return null
+            }
         val host = "host:profiles!live_rooms_host_id_fkey(username,avatar_url)"
         val peer = "peer:profiles!live_rooms_dm_peer_id_fkey(username,avatar_url)"
         val query = "live_rooms?id=eq.$room&select=title,room_type,host_id,dm_peer_id,$host,$peer"

@@ -18,10 +18,7 @@ data class CallSession(val type: String, val sdp: String) {
 /** One way to reach a phone. WebRTC finds these while the call is starting. */
 data class CallCandidate(val text: String, val mid: String?, val line: Int)
 
-/**
- * What the two ends of a call say to each other, in the website's own words, so a phone can call a
- * browser.
- */
+/** What the two ends of a call say to each other, in the website's own words, so a phone can call a browser. */
 data class CallSignal(
     val from: String,
     /** Null is for everyone in the call. */

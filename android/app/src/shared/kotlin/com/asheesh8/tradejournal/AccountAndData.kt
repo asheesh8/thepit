@@ -17,8 +17,7 @@ fun AccountAndDataView() {
             }
             val where = if (sync.isOn) "Here and in my account" else "On this phone"
             Detail("My data", where, first = !hasServer) { pit.open(Page.About) }
-            if (pit.floor.home?.isOpen == true)
-                Detail("People I blocked") { pit.open(Page.BlockedPeople) }
+            if (pit.floor.home?.isOpen == true) Detail("People I blocked") { pit.open(Page.BlockedPeople) }
         }
     }
 }

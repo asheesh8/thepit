@@ -1,9 +1,9 @@
 package com.asheesh8.tradejournal
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.ActivityManager
-import android.animation.ValueAnimator
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -63,42 +63,65 @@ class Phone(private val activity: ComponentActivity) : Platform {
     override val appName = activity.getString(R.string.app_name)
 
     override fun time(at: Instant): String =
-        DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(activity)) "HH:mm" else "h:mm a", Locale.US).format(at.atZone(ZoneId.systemDefault()))
+        DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(activity)) "HH:mm" else "h:mm a", Locale.US)
+            .format(at.atZone(ZoneId.systemDefault()))
 
-    override val still get() = !ValueAnimator.areAnimatorsEnabled()
+    override val still
+        get() = !ValueAnimator.areAnimatorsEnabled()
 
     override fun open(link: String) {
-        try { activity.startActivity(Intent(Intent.ACTION_VIEW, link.toUri())) } catch (_: ActivityNotFoundException) { tell("This phone has no app for that.") }
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            tell("This phone has no app for that.")
+        }
     }
 
     private fun tell(what: String) = Toast.makeText(activity, what, Toast.LENGTH_LONG).show()
 
     private var copy = ""
-    private val copyTo = activity.registerForActivityResult(CreateDocument("application/json")) { place ->
-        if (place == null) return@registerForActivityResult
-        val text = copy
-        activity.lifecycleScope.launch {
-            val saved = text.isNotEmpty() && withContext(Dispatchers.IO) {
-                try { activity.contentResolver.openOutputStream(place, "wt")?.use { it.write(text.toByteArray()) } != null } catch (_: IOException) { false } catch (_: SecurityException) { false }
+    private val copyTo =
+        activity.registerForActivityResult(CreateDocument("application/json")) { place ->
+            if (place == null) return@registerForActivityResult
+            val text = copy
+            activity.lifecycleScope.launch {
+                val saved =
+                    text.isNotEmpty() &&
+                        withContext(Dispatchers.IO) {
+                            try {
+                                activity.contentResolver.openOutputStream(place, "wt")?.use {
+                                    it.write(text.toByteArray())
+                                } != null
+                            } catch (_: IOException) {
+                                false
+                            } catch (_: SecurityException) {
+                                false
+                            }
+                        }
+                tell(if (saved) "Copy saved." else "That copy didn’t save. Try again.")
             }
-            tell(if (saved) "Copy saved." else "That copy didn’t save. Try again.")
         }
-    }
+
     override fun saveCopy(text: String) {
         copy = text
-        try { copyTo.launch("$appName.json") } catch (_: ActivityNotFoundException) { tell("This phone has nowhere to save files.") }
+        try {
+            copyTo.launch("$appName.json")
+        } catch (_: ActivityNotFoundException) {
+            tell("This phone has nowhere to save files.")
+        }
     }
 
     private var pictureToSave: Bitmap? = null
-    private val savePictureTo = activity.registerForActivityResult(CreateDocument("image/png")) { place ->
-        val picture = pictureToSave
-        pictureToSave = null
-        if (place == null) return@registerForActivityResult
-        activity.lifecycleScope.launch {
-            val isSaved = picture != null && withContext(Dispatchers.IO) { writePicture(picture, place) }
-            tell(if (isSaved) "Picture saved." else "That picture didn’t save. Try again.")
+    private val savePictureTo =
+        activity.registerForActivityResult(CreateDocument("image/png")) { place ->
+            val picture = pictureToSave
+            pictureToSave = null
+            if (place == null) return@registerForActivityResult
+            activity.lifecycleScope.launch {
+                val isSaved = picture != null && withContext(Dispatchers.IO) { writePicture(picture, place) }
+                tell(if (isSaved) "Picture saved." else "That picture didn’t save. Try again.")
+            }
         }
-    }
 
     override fun savePicture(picture: ImageBitmap, name: String) {
         pictureToSave = picture.asAndroidBitmap()
@@ -147,12 +170,19 @@ class Phone(private val activity: ComponentActivity) : Platform {
 
     private var picked: ((ByteArray?) -> Unit)? = null
     private var side = CHART
-    private val picker = activity.registerForActivityResult(PickVisualMedia()) { picture ->
-        val then = picked ?: return@registerForActivityResult
-        picked = null
-        if (picture != null) activity.lifecycleScope.launch { then(withContext(Dispatchers.IO) { small(picture, side) }) }
+    private val picker =
+        activity.registerForActivityResult(PickVisualMedia()) { picture ->
+            val then = picked ?: return@registerForActivityResult
+            picked = null
+            if (picture != null)
+                activity.lifecycleScope.launch { then(withContext(Dispatchers.IO) { small(picture, side) }) }
+        }
+
+    override fun pickPicture(side: Int, picked: (ByteArray?) -> Unit) {
+        this.picked = picked
+        this.side = side
+        picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
     }
-    override fun pickPicture(side: Int, picked: (ByteArray?) -> Unit) { this.picked = picked; this.side = side; picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
 
     override fun picture(file: File): ImageBitmap? = BitmapFactory.decodeFile(file.path)?.asImageBitmap()
 
@@ -161,33 +191,78 @@ class Phone(private val activity: ComponentActivity) : Platform {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
         // Halved while reading until it is less than twice as large as it is shown.
         val half = Integer.highestOneBit((maxOf(size.outWidth, size.outHeight) / side).coerceAtLeast(1))
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = half })?.asImageBitmap()
+        return BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                BitmapFactory.Options().apply { inSampleSize = half },
+            )
+            ?.asImageBitmap()
     }
 
     /** The picture as a JPEG no longer than [side] on any side, the right way up. */
-    private fun small(picture: Uri, side: Int): ByteArray? = try {
-        val bitmap = if (Build.VERSION.SDK_INT >= 28) decode(picture, side) else decodeOnOldPhones(picture, side)
-        bitmap?.let { ByteArrayOutputStream().also { out -> it.compress(Bitmap.CompressFormat.JPEG, 80, out) }.toByteArray() }
-    } catch (_: IOException) { null } catch (_: SecurityException) { null }
+    private fun small(picture: Uri, side: Int): ByteArray? =
+        try {
+            val bitmap = if (Build.VERSION.SDK_INT >= 28) decode(picture, side) else decodeOnOldPhones(picture, side)
+            bitmap?.let {
+                ByteArrayOutputStream().also { out -> it.compress(Bitmap.CompressFormat.JPEG, 80, out) }.toByteArray()
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
 
     @androidx.annotation.RequiresApi(28)
-    private fun decode(picture: Uri, side: Int) = ImageDecoder.decodeBitmap(ImageDecoder.createSource(activity.contentResolver, picture)) { decoder, info, _ ->
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        val scale = side.toFloat() / maxOf(info.size.width, info.size.height)
-        if (scale < 1) decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
-    }
+    private fun decode(picture: Uri, side: Int) =
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(activity.contentResolver, picture)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val scale = side.toFloat() / maxOf(info.size.width, info.size.height)
+            if (scale < 1)
+                decoder.setTargetSize(
+                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                    (info.size.height * scale).toInt().coerceAtLeast(1),
+                )
+        }
 
     private fun decodeOnOldPhones(picture: Uri, side: Int): Bitmap? {
-        fun <T> read(what: (java.io.InputStream) -> T): T? = activity.contentResolver.openInputStream(picture)?.use(what)
+        fun <T> read(what: (java.io.InputStream) -> T): T? =
+            activity.contentResolver.openInputStream(picture)?.use(what)
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         read { BitmapFactory.decodeStream(it, null, size) }
         val longest = maxOf(size.outWidth, size.outHeight)
         if (longest <= 0) return null
         // Halved while reading, so a large photo doesn't run out of memory, then brought to size.
-        val rough = read { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit((longest / side).coerceAtLeast(1)) }) } ?: return null
-        val turn = when (read { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
+        val rough =
+            read {
+                BitmapFactory.decodeStream(
+                    it,
+                    null,
+                    BitmapFactory.Options().apply {
+                        inSampleSize = Integer.highestOneBit((longest / side).coerceAtLeast(1))
+                    },
+                )
+            } ?: return null
+        val turn =
+            when (read { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }) {
+                3 -> 180f
+                6 -> 90f
+                8 -> 270f
+                else -> 0f
+            }
         val scale = minOf(1f, side.toFloat() / maxOf(rough.width, rough.height))
-        return Bitmap.createBitmap(rough, 0, 0, rough.width, rough.height, Matrix().apply { postScale(scale, scale); postRotate(turn) }, true)
+        return Bitmap.createBitmap(
+            rough,
+            0,
+            0,
+            rough.width,
+            rough.height,
+            Matrix().apply {
+                postScale(scale, scale)
+                postRotate(turn)
+            },
+            true,
+        )
     }
 
     // Android 13 asks the trader first. Before that the app may notify until it is told not to.
@@ -197,7 +272,8 @@ class Phone(private val activity: ComponentActivity) : Platform {
 
     override val isReachableWhenClosed = Home.google != null
 
-    private val notificationQuestion = activity.registerForActivityResult(RequestPermission()) { lookAtNotificationPermission() }
+    private val notificationQuestion =
+        activity.registerForActivityResult(RequestPermission()) { lookAtNotificationPermission() }
 
     private var permissionAnswer: CompletableDeferred<Boolean>? = null
     private val permissionQuestion =
@@ -268,17 +344,28 @@ class Phone(private val activity: ComponentActivity) : Platform {
     }
 
     override fun fills(what: Fill) = Modifier.semantics {
-        contentType = when (what) { Fill.Name -> ContentType.Username + ContentType.EmailAddress; Fill.Email -> ContentType.EmailAddress; Fill.Password -> ContentType.Password; Fill.NewPassword -> ContentType.NewPassword }
+        contentType =
+            when (what) {
+                Fill.Name -> ContentType.Username + ContentType.EmailAddress
+                Fill.Email -> ContentType.EmailAddress
+                Fill.Password -> ContentType.Password
+                Fill.NewPassword -> ContentType.NewPassword
+            }
     }
 
     @Composable override fun Back(enabled: Boolean, action: () -> Unit) = BackHandler(enabled, action)
 
     @Composable override fun night() = isSystemInDarkTheme()
 
-    @Composable override fun Bars(darkPage: Boolean, darkPanel: Boolean) = SideEffect {
-        // Older phones with little memory keep these bars black, whatever the app asks for, so there the signs stay white.
+    @Composable
+    override fun Bars(darkPage: Boolean, darkPanel: Boolean) = SideEffect {
+        // Older phones with little memory keep these bars black, whatever the app asks for, so there the signs stay
+        // white.
         val black = Build.VERSION.SDK_INT < 29 && activity.getSystemService(ActivityManager::class.java).isLowRamDevice
-        WindowCompat.getInsetsController(activity.window, activity.window.decorView).run { isAppearanceLightStatusBars = !darkPage && !black; isAppearanceLightNavigationBars = !darkPanel && !black }
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).run {
+            isAppearanceLightStatusBars = !darkPage && !black
+            isAppearanceLightNavigationBars = !darkPanel && !black
+        }
     }
 
     private companion object {

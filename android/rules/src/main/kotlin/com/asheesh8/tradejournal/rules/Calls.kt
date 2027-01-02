@@ -20,8 +20,8 @@ data class CallPatience(
 )
 
 /**
- * The call the trader is in, if there is one. Only one at a time. Everything here is called from one
- * thread, the one [scope] runs on.
+ * The call the trader is in, if there is one. Only one at a time. Everything here is called from one thread, the one
+ * [scope] runs on.
  */
 class Calls(
     /** What the server knows about calls. */
@@ -101,12 +101,13 @@ class Calls(
         if (listeningAs != null) leaveAccount()
         listeningAs = me
         if (me == null) return
-        mine = live.join("user-calls-$me").also { topic ->
-            topic.onEvent = { event, payload ->
-                val room = payload.text("roomId")
-                if (event == "call-invite" && room != null) scope.launch { hearInvitation(room) }
+        mine =
+            live.join("user-calls-$me").also { topic ->
+                topic.onEvent = { event, payload ->
+                    val room = payload.text("roomId")
+                    if (event == "call-invite" && room != null) scope.launch { hearInvitation(room) }
+                }
             }
-        }
     }
 
     /** A call and its notes belong to the account that made them. */
@@ -117,8 +118,7 @@ class Calls(
     }
 
     /**
-     * Someone is calling. This can come twice, over the live line and through Google, and then the
-     * second one is late.
+     * Someone is calling. This can come twice, over the live line and through Google, and then the second one is late.
      */
     suspend fun hearInvitation(room: String) {
         val now = Clock.now
@@ -321,8 +321,7 @@ class Calls(
         var hasEntered = topic.isJoined
         topic.onJoined = {
             // After a lost connection the others only need to know that I'm still here.
-            if (hasEntered) live.tell(topic, SIGNAL, CallSignal(me, null, CallSignal.Ready).toJson())
-            else line.enter()
+            if (hasEntered) live.tell(topic, SIGNAL, CallSignal(me, null, CallSignal.Ready).toJson()) else line.enter()
             hasEntered = true
         }
         if (topic.isJoined) line.enter()

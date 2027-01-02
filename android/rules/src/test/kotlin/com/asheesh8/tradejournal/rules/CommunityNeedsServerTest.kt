@@ -11,10 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Assume
 
-/**
- * Community Needs against a real database, including the ways people might try to get around its
- * rules.
- */
+/** Community Needs against a real database, including the ways people might try to get around its rules. */
 class CommunityNeedsServerTest : LocalFloor() {
     private val Trader.needs
         get() = floor.communityNeeds
@@ -22,11 +19,7 @@ class CommunityNeedsServerTest : LocalFloor() {
     /** Asks as somebody, and finds the request again the way the app does. */
     private suspend fun ask(title: String, by: Trader, reason: String = ""): String {
         by.needs.ask(title, reason)
-        return by.needs
-            .loadRequests()
-            .requests
-            .first { it.authorId == by.id && it.title == title.trim() }
-            .id
+        return by.needs.loadRequests().requests.first { it.authorId == by.id && it.title == title.trim() }.id
     }
 
     private suspend fun request(id: String, seenBy: Trader) =

@@ -1,11 +1,11 @@
 package com.asheesh8.tradejournal.rules
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.runBlocking
 
 /** Two phones each have an account called Apex. When the other phone's arrives, the one here becomes "Apex #2". */
 class SameNameTest {
@@ -13,7 +13,8 @@ class SameNameTest {
     private val accountArriving = apex(balance = 25_000, maxLoss = 1_000)
     private val ledger = Ledger(null)
 
-    @Test fun aPayoutStaysWithItsAccount() {
+    @Test
+    fun aPayoutStaysWithItsAccount() {
         ledger.change { it.copy(accounts = listOf(accountHere)) }
         ledger.add(Money(kind = MoneyKind.payout, amount = 500, account = "Apex"))
         assertEquals(49_500, ledger.account(accountHere.id)?.balance)
@@ -27,8 +28,12 @@ class SameNameTest {
         assertEquals(25_000, ledger.account(accountArriving.id)?.balance)
     }
 
-    /** Otherwise opening the check-in again would hand over the morning's room twice, and the day's losses would be gone. */
-    @Test fun theCheckInsRoomIsNotTakenTwice() {
+    /**
+     * Otherwise opening the check-in again would hand over the morning's room twice, and the day's losses would be
+     * gone.
+     */
+    @Test
+    fun theCheckInsRoomIsNotTakenTwice() {
         ledger.take(Account("Apex", 2_000))
         val id = ledger.book.accounts.single().id
         ledger.add(Trade(result = -300, account = id), promise = null)
@@ -40,16 +45,17 @@ class SameNameTest {
         assertEquals(roomAfterTheLoss, ledger.account(id)?.room(TradingDay.at()))
     }
 
-    private fun apex(balance: Int, maxLoss: Int) = PropAccount(
-        name = "Apex",
-        start = balance,
-        maxLoss = maxLoss,
-        rule = LimitRule.fixed,
-        balance = balance,
-        mark = balance,
-        day = TradingDay.at(),
-        typedAt = Clock.now,
-    )
+    private fun apex(balance: Int, maxLoss: Int) =
+        PropAccount(
+            name = "Apex",
+            start = balance,
+            maxLoss = maxLoss,
+            rule = LimitRule.fixed,
+            balance = balance,
+            mark = balance,
+            day = TradingDay.at(),
+            typedAt = Clock.now,
+        )
 
     /** Signs in to an account that holds [accountArriving], and lets the phone catch up. */
     private fun receiveTheOtherAccount() = runBlocking {
@@ -58,19 +64,23 @@ class SameNameTest {
         val firstAnswer = """{"rev":1,"items":[{"kind":"account","key":"$key","rev":1,"body":$body}]}"""
         val laterAnswer = """{"rev":1,"items":[]}"""
         var hasAnswered = false
-        val server = Server("https://pit.example/", "key") { request ->
-            val answer = when {
-                "sync_journal" !in request.address -> "[]"
-                hasAnswered -> laterAnswer
-                else -> firstAnswer.also { hasAnswered = true }
+        val server =
+            Server("https://pit.example/", "key") { request ->
+                val answer =
+                    when {
+                        "sync_journal" !in request.address -> "[]"
+                        hasAnswered -> laterAnswer
+                        else -> firstAnswer.also { hasAnswered = true }
+                    }
+                Server.Answer(200, answer)
             }
-            Server.Answer(200, answer)
-        }
         val session = Server.Session("ME", "a@example.com", "access", "refresh", Long.MAX_VALUE)
-        val secrets = object : Secrets {
-            override fun read() = session
-            override fun save(value: Server.Session?) = true
-        }
+        val secrets =
+            object : Secrets {
+                override fun read() = session
+
+                override fun save(value: Server.Session?) = true
+            }
         val file = File(Files.createTempDirectory("same-name").toFile(), "account.json")
         file.writeText("""{"user":"ME","email":"a@example.com"}""")
         Sync(server, file, secrets, Store(null), ledger, CoroutineScope(coroutineContext)).now()

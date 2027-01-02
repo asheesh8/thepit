@@ -22,10 +22,7 @@ import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.Step
 import com.asheesh8.tradejournal.rules.ended
 
-/**
- * Why I trade, in one small line over the sentence I am about to sign. Null when I haven't written
- * it.
- */
+/** Why I trade, in one small line over the sentence I am about to sign. Null when I haven't written it. */
 @Composable
 fun lineWithWhy(): (@Composable () -> Unit)? {
     val why = LocalPit.current.store.why ?: return null
@@ -43,10 +40,7 @@ fun lineWithWhy(): (@Composable () -> Unit)? {
     }
 }
 
-/**
- * A sentence with one small thing above it. The sentence matters more, so that stays away when both
- * don't fit.
- */
+/** A sentence with one small thing above it. The sentence matters more, so that stays away when both don't fit. */
 @Composable
 fun SentenceUnder(
     above: (@Composable () -> Unit)?,
@@ -76,7 +70,6 @@ private val ABOVE_HEIGHT = 50.dp
 private fun fits(phrases: List<Phrase>, largest: Float, width: Dp, height: Dp): Boolean {
     val ruler = rememberRuler()
     return remember(phrases, largest, width, height) {
-        SentenceLayout.fit(phrases, width.value, height.value, largest, measure = ruler::measure)
-            .height <= height.value
+        SentenceLayout.fit(phrases, width.value, height.value, largest, measure = ruler::measure).height <= height.value
     }
 }

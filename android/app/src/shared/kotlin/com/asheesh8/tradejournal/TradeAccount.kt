@@ -10,8 +10,7 @@ import com.asheesh8.tradejournal.rules.tradesWithoutTheirAccount
 /** The account of one trade, chosen from its own page. */
 @Composable
 fun AccountOfTradeView(id: String) {
-    val trade =
-        LocalPit.current.ledger.book.trades.firstOrNull { it.id == id } ?: return LeaveMissingPage()
+    val trade = LocalPit.current.ledger.book.trades.firstOrNull { it.id == id } ?: return LeaveMissingPage()
     ChooseAccount(listOf(trade), trade.what)
 }
 
@@ -26,8 +25,7 @@ fun TradesWithoutAccountView() {
 private fun ChooseAccount(trades: List<Trade>, about: String) {
     val pit = LocalPit.current
     val accounts = pit.ledger.book.accounts
-    fun sayIfNow(account: String?) =
-        if (trades.isNotEmpty() && trades.all { it.account == account }) "Now" else ""
+    fun sayIfNow(account: String?) = if (trades.isNotEmpty() && trades.all { it.account == account }) "Now" else ""
     fun choose(account: String?) {
         pit.back()
         pit.ledger.moveTrades(trades, account)

@@ -28,37 +28,64 @@ import kotlinx.serialization.builtins.serializer
 
 sealed interface FloorPage {
     data class Item(val ref: FloorItem.Ref) : FloorPage
+
     data class CallOut(val trade: String, val name: String) : FloorPage
+
     data class Person(val id: String) : FloorPage
+
     data object People : FloorPage
+
     /** Changing what others see of this trader. */
     data object Edit : FloorPage
+
     /** What this trader shared, the way it stands in the feed. */
     data object MyPosts : FloorPage
+
     data class Chat(val id: String) : FloorPage
+
     /** What a group wrote down together. */
     data class SharedNotes(val chat: String) : FloorPage
+
     data object NewChat : FloorPage
+
     data object Write : FloorPage
+
     data class Share(val trade: String) : FloorPage
+
     data class Report(val what: Reported) : FloorPage
+
     data class Request(val id: String) : FloorPage
+
     data object AskForFeature : FloorPage
+
     /** Why somebody trades, and what shaped how. */
     data class ResourceLinks(val person: String, val name: String) : FloorPage
+
     data object AddResourceLink : FloorPage
 }
 
 /** What the Floor shows, and where on it the trader is. [kept] remembers which chats were read. */
 class Floor(val home: FloorHome?, private val kept: File) {
-    enum class Scope { Everyone, Following }
+    enum class Scope {
+        Everyone,
+        Following,
+    }
 
     val communityNeeds = CommunityNeeds(home?.communityNeeds)
     val profileDetails = ProfileDetailsStore(home?.profileDetails)
     val notices = NoticeBook(home?.notices, File(kept.parentFile, "notices.json"))
 
-    /** One page on top of the feed. [lifted] is what was tapped and [from] where on the screen it was, so the page can start from there. */
-    class Stop(val page: FloorPage, val lifted: Any? = null, val from: Float? = null, /** Where the panel began on the page before. */ val panel: Float? = null) {
+    /**
+     * One page on top of the feed. [lifted] is what was tapped and [from] where on the screen it was, so the page can
+     * start from there.
+     */
+    class Stop(
+        val page: FloorPage,
+        val lifted: Any? = null,
+        val from: Float? = null,
+        /** Where the panel began on the page before. */
+        val panel: Float? = null,
+    ) {
         val id = count++
         /** On its way out. */
         var leaving by mutableStateOf(false)
@@ -66,7 +93,10 @@ class Floor(val home: FloorHome?, private val kept: File) {
         var here = false
         /** What is being written on it: a picture to go with the words. */
         var picture by mutableStateOf<ByteArray?>(null)
-        private companion object { var count = 0 }
+
+        private companion object {
+            var count = 0
+        }
     }
 
     /** Called with someone this trader just blocked. */
@@ -76,6 +106,7 @@ class Floor(val home: FloorHome?, private val kept: File) {
     var scope by mutableStateOf(Scope.Everyone)
     var me by mutableStateOf<FloorMe?>(null)
         private set
+
     /** Every trade and post seen so far, so giving props in one place shows everywhere. */
     val items = mutableStateMapOf<FloorItem.Ref, FloorItem>()
     val lists = mutableStateMapOf<Scope, List<FloorItem.Ref>>()
@@ -83,53 +114,77 @@ class Floor(val home: FloorHome?, private val kept: File) {
     private val loading = mutableSetOf<Scope>()
     var chats by mutableStateOf<List<FloorChat>?>(null)
         private set
+
     private val seen = mutableStateMapOf<String, Long>()
     /** Something the trader tried that didn't work, in words. */
     var problem by mutableStateOf<String?>(null)
     /** The Floor couldn't be reached when it was opened. */
     var away by mutableStateOf(false)
         private set
+
     /** Goes up when something of this trader's own comes into the feed, which then goes to its top to show it. */
     var arrived by mutableStateOf(0)
         private set
+
     var shown = 0
     /** Where the panel starts on the page now showing. Not drawn from, only handed to the next page. */
     var panel = 0f
 
     init {
-        try { if (kept.exists()) seen.putAll(json.decodeFromString(reading, kept.readText())) } catch (_: IllegalArgumentException) {} catch (_: IOException) {}
+        try {
+            if (kept.exists()) seen.putAll(json.decodeFromString(reading, kept.readText()))
+        } catch (_: IllegalArgumentException) {} catch (_: IOException) {}
     }
 
     /** Everything on this phone is being erased. */
-    fun erase() { seen.clear(); kept.delete(); notices.erase() }
+    fun erase() {
+        seen.clear()
+        kept.delete()
+        notices.erase()
+    }
 
     // Getting around
 
-    val top: FloorPage? get() = path.lastOrNull { !it.leaving }?.page
+    val top: FloorPage?
+        get() = path.lastOrNull { !it.leaving }?.page
 
     fun open(page: FloorPage, lifting: Any? = null, from: Float? = null) {
         if (top != page) path += Stop(page, lifting, from, panel)
     }
+
     /** What a page is called on the way back to it. */
-    fun name(page: FloorPage) = when (page) {
-        is FloorPage.Item -> if (page.ref.kind == FloorItem.Kind.trade) "Trade" else "Post"
-        is FloorPage.Person -> people[page.id] ?: "Back"
-        is FloorPage.Chat -> chats?.firstOrNull { it.id == page.id }?.name ?: "Chat"
-        FloorPage.People -> "Find someone"
-        FloorPage.Edit -> "Edit my page"
-        FloorPage.MyPosts -> "My posts"
-        is FloorPage.Request -> "This request"
-        is FloorPage.ResourceLinks -> if (page.person == me?.id) "What shaped me" else "What shaped ${page.name}"
-        else -> "Back"
-    }
+    fun name(page: FloorPage) =
+        when (page) {
+            is FloorPage.Item -> if (page.ref.kind == FloorItem.Kind.trade) "Trade" else "Post"
+            is FloorPage.Person -> people[page.id] ?: "Back"
+            is FloorPage.Chat -> chats?.firstOrNull { it.id == page.id }?.name ?: "Chat"
+            FloorPage.People -> "Find someone"
+            FloorPage.Edit -> "Edit my page"
+            FloorPage.MyPosts -> "My posts"
+            is FloorPage.Request -> "This request"
+            is FloorPage.ResourceLinks -> if (page.person == me?.id) "What shaped me" else "What shaped ${page.name}"
+            else -> "Back"
+        }
+
     /** Names of the people whose pages were opened. */
     val people = mutableMapOf<String, String>()
+
     fun isLifted(key: Any) = path.any { it.lifted == key }
 
     // Loading
 
     /** Runs something that talks to the server. Says what went wrong and returns false when it didn't work. */
-    suspend fun attempt(work: suspend () -> Unit): Boolean = try { work(); problem = null; true } catch (stopped: CancellationException) { throw stopped } catch (failure: Exception) { problem = words(failure); false }
+    suspend fun attempt(work: suspend () -> Unit): Boolean =
+        try {
+            work()
+            problem = null
+            true
+        } catch (stopped: CancellationException) {
+            throw stopped
+        } catch (failure: Exception) {
+            problem = words(failure)
+            false
+        }
 
     /** Someone else may have signed in since. */
     suspend fun enter() {
@@ -139,15 +194,38 @@ class Floor(val home: FloorHome?, private val kept: File) {
             if (me != null && me?.id != new.id) forget()
             me = new
             away = false
-        } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) { away = me == null }
+        } catch (stopped: CancellationException) {
+            throw stopped
+        } catch (_: Exception) {
+            away = me == null
+        }
     }
 
-    private fun forget() { me = null; items.clear(); lists.clear(); finished.clear(); chats = null; path.clear(); away = false; communityNeeds.forget(); profileDetails.forget(); notices.forget() }
+    private fun forget() {
+        me = null
+        items.clear()
+        lists.clear()
+        finished.clear()
+        chats = null
+        path.clear()
+        away = false
+        communityNeeds.forget()
+        profileDetails.forget()
+        notices.forget()
+    }
 
-    suspend fun sign() { if (attempt { home?.sign(RULES) }) me = me?.copy(signed = RULES) }
+    suspend fun sign() {
+        if (attempt { home?.sign(RULES) }) me = me?.copy(signed = RULES)
+    }
 
     suspend fun save(new: FloorMe): Boolean = attempt { home?.save(new) }.also { if (it) me = new }
-    suspend fun save(photo: ByteArray) { attempt { home?.save(photo); me = home?.me() ?: me } }
+
+    suspend fun save(photo: ByteArray) {
+        attempt {
+            home?.save(photo)
+            me = home?.me() ?: me
+        }
+    }
 
     suspend fun load(scope: Scope, more: Boolean = false) {
         val home = home ?: return
@@ -163,10 +241,16 @@ class Floor(val home: FloorHome?, private val kept: File) {
                 lists[scope] = old + new.map { it.ref }.filter { it !in old }
             }
             if (!worked && scope !in lists) lists[scope] = emptyList()
-        } finally { loading -= scope }
+        } finally {
+            loading -= scope
+        }
     }
 
-    suspend fun loadChats() { val home = home ?: return; if (!attempt { chats = home.chats() }) chats = chats ?: emptyList() }
+    suspend fun loadChats() {
+        val home = home ?: return
+        if (!attempt { chats = home.chats() }) chats = chats ?: emptyList()
+    }
+
     /** Looks for new messages for the mark on the tab. Nobody asked it to, so it says nothing when it can't. */
     suspend fun checkForMessages() {
         val home = home ?: return
@@ -178,19 +262,30 @@ class Floor(val home: FloorHome?, private val kept: File) {
             // The next look is a minute away.
         }
     }
+
     /** Someone has written since this trader last looked. */
-    val waiting get() = chats.orEmpty().any(::isNew)
+    val waiting
+        get() = chats.orEmpty().any(::isNew)
 
     /** Something new of this trader's own goes in at the top, and the rest moves down for it. */
     suspend fun arrive() {
-        val new = try { home?.feed() } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) { null } ?: return
+        val new =
+            try {
+                home?.feed()
+            } catch (stopped: CancellationException) {
+                throw stopped
+            } catch (_: Exception) {
+                null
+            } ?: return
         keep(new)
         arrived++
         val refs = new.map { it.ref }
         lists[Scope.Everyone] = refs + lists[Scope.Everyone].orEmpty().filter { it !in refs && items[it]?.by != me?.id }
     }
 
-    fun keep(new: List<FloorItem>) { for (item in new) items[item.ref] = item }
+    fun keep(new: List<FloorItem>) {
+        for (item in new) items[item.ref] = item
+    }
 
     suspend fun thread(ref: FloorItem.Ref): FloorThread? = home?.thread(ref)?.also { keep(listOf(it.item)) }
 
@@ -202,13 +297,17 @@ class Floor(val home: FloorHome?, private val kept: File) {
         set(ref, on)
         if (!attempt { home?.props(ref, on) }) set(ref, !on)
     }
+
     private fun set(ref: FloorItem.Ref, on: Boolean) {
         val item = items[ref] ?: return
         if (item.mine != on) items[ref] = item.copy(mine = on, props = maxOf(0, item.props + if (on) 1 else -1))
     }
 
     /** Takes something off this trader's screen. */
-    fun drop(ref: FloorItem.Ref) { for (scope in lists.keys.toList()) lists[scope] = lists[scope].orEmpty() - ref }
+    fun drop(ref: FloorItem.Ref) {
+        for (scope in lists.keys.toList()) lists[scope] = lists[scope].orEmpty() - ref
+    }
+
     fun drop(person: String) {
         blocked(person)
         for (scope in lists.keys.toList()) lists[scope] = lists[scope].orEmpty().filter { items[it]?.by != person }
@@ -224,20 +323,35 @@ class Floor(val home: FloorHome?, private val kept: File) {
     suspend fun part(chat: FloorChat, person: String): Boolean {
         val me = me ?: return false
         if (!attempt { home?.take(if (chat.mine) person else me.id, chat.id) }) return false
-        chats = if (chat.mine) chats?.map { if (it.id == chat.id) it.copy(people = it.people.filter { who -> who.id != person }) else it } else chats?.filter { it.id != chat.id }
+        chats =
+            if (chat.mine)
+                chats?.map {
+                    if (it.id == chat.id) it.copy(people = it.people.filter { who -> who.id != person }) else it
+                }
+            else chats?.filter { it.id != chat.id }
         return true
     }
 
-    fun isNew(chat: FloorChat): Boolean { val last = chat.last ?: return false; return last.by != me?.id && last.at.toEpochMilli() > (seen[chat.id] ?: 0) }
+    fun isNew(chat: FloorChat): Boolean {
+        val last = chat.last ?: return false
+        return last.by != me?.id && last.at.toEpochMilli() > (seen[chat.id] ?: 0)
+    }
 
     fun saw(message: FloorMessage, chat: String) {
         val at = message.at.toEpochMilli()
         if (at > (seen[chat] ?: 0)) {
             seen[chat] = at
             // Only which chats look new, so nothing is lost if the phone is full.
-            try { kept.parentFile?.mkdirs(); kept.writeText(json.encodeToString(reading, seen.toMap())) } catch (_: IOException) {}
+            try {
+                kept.parentFile?.mkdirs()
+                kept.writeText(json.encodeToString(reading, seen.toMap()))
+            } catch (_: IOException) {}
         }
-        chats = chats?.map { if (it.id == chat && (it.last == null || it.last!!.at < message.at)) it.copy(last = message, at = message.at) else it }
+        chats = chats?.map {
+            if (it.id == chat && (it.last == null || it.last!!.at < message.at))
+                it.copy(last = message, at = message.at)
+            else it
+        }
     }
 
     companion object {
@@ -248,20 +362,23 @@ class Floor(val home: FloorHome?, private val kept: File) {
         private val reading = MapSerializer(String.serializer(), Long.serializer())
 
         /** What went wrong, for the trader. */
-        fun words(failure: Exception) = when (failure) {
-            is Server.Failure.Unreachable -> "No connection. Nothing was sent."
-            is Server.Failure.Refused -> "That isn’t allowed any more."
-            is Server.Failure.Broken -> when (failure.status) {
-                404 -> "That isn’t there any more."
-                409 -> "Someone already has that name."
-                412 -> "That’s as many as fit. Take one down first."
-                422 -> "There’s a word in that we don’t allow here."
-                423 -> "You can’t post on the Floor any more."
-                429 -> "That was a lot at once. Wait a minute, then try again."
+        fun words(failure: Exception) =
+            when (failure) {
+                is Server.Failure.Unreachable -> "No connection. Nothing was sent."
+                is Server.Failure.Refused -> "That isn’t allowed any more."
+                is Server.Failure.Broken ->
+                    when (failure.status) {
+                        404 -> "That isn’t there any more."
+                        409 -> "Someone already has that name."
+                        412 -> "That’s as many as fit. Take one down first."
+                        422 -> "There’s a word in that we don’t allow here."
+                        423 -> "You can’t post on the Floor any more."
+                        429 -> "That was a lot at once. Wait a minute, then try again."
+                        else -> BROKEN
+                    }
                 else -> BROKEN
             }
-            else -> BROKEN
-        }
+
         private const val BROKEN = "Something went wrong on our side. Try again later."
     }
 }

@@ -133,9 +133,7 @@ private fun SharedStrategyPanel(shared: SharedStrategy, about: About, show: (Abo
                 "Report it" to
                     {
                         close()
-                        pit.open(
-                            Page.ReportStrategy(shared.strategy.id, shared.owner, shared.trader)
-                        )
+                        pit.open(Page.ReportStrategy(shared.strategy.id, shared.owner, shared.trader))
                     },
                 "Block ${shared.trader}" to { show(About.Blocking) },
                 close = close,
@@ -158,10 +156,7 @@ private fun Pit.block(trader: String) = work {
     back()
 }
 
-/**
- * The Floor's report page, opened from a strategy. Leaving it goes back to the strategies others
- * share.
- */
+/** The Floor's report page, opened from a strategy. Leaving it goes back to the strategies others share. */
 @Composable
 fun ReportStrategyView(page: Page.ReportStrategy) {
     val pit = LocalPit.current

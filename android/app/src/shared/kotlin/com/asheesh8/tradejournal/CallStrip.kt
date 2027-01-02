@@ -27,19 +27,16 @@ import com.asheesh8.tradejournal.rules.Call
 import com.asheesh8.tradejournal.rules.Calls
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.app
-import com.asheesh8.tradejournal.rules.of
 import java.time.Duration
 import java.time.Instant
 
-/**
- * The trader looks at something else during a call, and a strip at the top says that it goes on.
- */
+/** The trader looks at something else during a call, and a strip at the top says that it goes on. */
 val Calls.isInStrip
     get() = call != null && !isOpen
 
 /**
- * The calls, for a part of the page that is drawn again after every change to them. Passing them on
- * as a parameter would not do that, because they stay the same object.
+ * The calls, for a part of the page that is drawn again after every change to them. Passing them on as a parameter
+ * would not do that, because they stay the same object.
  */
 @Composable fun currentCalls(): Calls = LocalPit.current.calls ?: error("No calls")
 
@@ -55,10 +52,7 @@ fun UnderCalls(app: @Composable () -> Unit) {
     LaunchedEffect(hasCall) { if (!hasCall) emptyRoom.moved = null }
     Box(Modifier.fillMaxSize()) {
         // What lies under a call can't be read aloud or tapped.
-        Column(
-            Modifier.fillMaxSize()
-                .then(if (isCovered) Modifier.clearAndSetSemantics {} else Modifier)
-        ) {
+        Column(Modifier.fillMaxSize().then(if (isCovered) Modifier.clearAndSetSemantics {} else Modifier)) {
             if (hasStrip) CallStrip()
             val room = Modifier.weight(1f).fillMaxWidth()
             // The strip already leaves room for the clock.
@@ -124,6 +118,5 @@ fun Elapsed(since: Instant, size: Int = 16, weight: FontWeight = Bold) {
 private fun formatLength(seconds: Long): String {
     val minutes = seconds / 60 % 60
     val rest = "%02d".format(seconds % 60)
-    return if (seconds < 3600) "$minutes:$rest"
-    else "%d:%02d:%s".format(seconds / 3600, minutes, rest)
+    return if (seconds < 3600) "$minutes:$rest" else "%d:%02d:%s".format(seconds / 3600, minutes, rest)
 }

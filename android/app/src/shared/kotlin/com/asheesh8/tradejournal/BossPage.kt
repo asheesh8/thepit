@@ -75,8 +75,7 @@ fun BossSettingsView() {
             }
         },
     ) {
-        if (!boss.hasAgreed)
-            Block { Said("I can ask from any trade or closed day, and agree there first.") }
+        if (!boss.hasAgreed) Block { Said("I can ask from any trade or closed day, and agree there first.") }
         BossTerms()
     }
 }

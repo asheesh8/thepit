@@ -7,10 +7,7 @@ import com.asheesh8.tradejournal.rules.FloorPerson
 import com.asheesh8.tradejournal.rules.countBadges
 import com.asheesh8.tradejournal.rules.highestEarned
 
-/**
- * One row on somebody's page that opens why they trade and what shaped them. Not there when they
- * wrote neither.
- */
+/** One row on somebody's page that opens why they trade and what shaped them. Not there when they wrote neither. */
 @Composable
 fun PersonDetailsBlock(person: FloorPerson) {
     val floor = LocalPit.current.floor

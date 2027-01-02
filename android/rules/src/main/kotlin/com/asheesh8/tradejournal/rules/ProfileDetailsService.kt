@@ -38,6 +38,5 @@ class LiveProfileDetails(private val floor: LiveFloor) : ProfileDetailsService {
         floor.write("resources", row)
     }
 
-    override suspend fun removeLink(id: String) =
-        floor.write("resources?id=eq.${floor.key(id)}", method = "DELETE")
+    override suspend fun removeLink(id: String) = floor.write("resources?id=eq.${floor.key(id)}", method = "DELETE")
 }

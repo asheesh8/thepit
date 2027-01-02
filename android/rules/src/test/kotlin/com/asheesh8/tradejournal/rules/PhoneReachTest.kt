@@ -155,8 +155,7 @@ class PhoneReachTest {
 
     @Test
     fun aMessageSaysWhoAndWhere() {
-        val data =
-            mapOf("how" to "tell", "room" to "r", "name" to "bo", "title" to "", "body" to "Hi")
+        val data = mapOf("how" to "tell", "room" to "r", "name" to "bo", "title" to "", "body" to "Hi")
         assertEquals(PushedMessage("r", "bo", "Hi"), PushedMessage.of(data))
         assertEquals("bo in Desk", PushedMessage.of(data + ("title" to "Desk"))?.title)
         assertNull(PushedMessage.of(data + ("how" to "ring")))

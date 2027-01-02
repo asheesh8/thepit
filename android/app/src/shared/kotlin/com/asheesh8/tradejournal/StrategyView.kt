@@ -120,18 +120,14 @@ private fun RemoveStrategy(strategy: Strategy, close: () -> Unit) {
 private fun ShareStrategy(strategy: Strategy, close: () -> Unit) {
     val pit = LocalPit.current
     val name = LocalPlatform.current.appName
-    val more =
-        "Anyone on $name can read these lines and copy them. My trades, tests and counts stay private."
+    val more = "Anyone on $name can read these lines and copy them. My trades, tests and counts stay private."
     Asked("Share ${strategy.name}?", more, "Share these lines", close) {
         setShared(pit, strategy, true)
         close()
     }
 }
 
-/**
- * The lines that matter before or after the trade: risk, markets, notes, and anything not written
- * yet.
- */
+/** The lines that matter before or after the trade: risk, markets, notes, and anything not written yet. */
 @Composable
 fun RestOfStrategyView(id: String) {
     val pit = LocalPit.current
@@ -159,9 +155,7 @@ private fun StrategyLines(strategy: Strategy, lines: List<StrategyLine>) {
 /** A page's name under its way back. A strategy can have a long one, so it may take two lines. */
 @Composable
 fun StrategyTitle(name: String, note: String = "") {
-    Column(
-        Modifier.fillMaxWidth().page().padding(top = 2.dp, bottom = 12.dp).semantics { heading() }
-    ) {
+    Column(Modifier.fillMaxWidth().page().padding(top = 2.dp, bottom = 12.dp).semantics { heading() }) {
         BasicText(
             name,
             style = style((if (name.length > 18) 28 else 34).dp.fixed, Bold, -0.03f),

@@ -13,8 +13,8 @@ import androidx.core.content.edit
 import java.time.Instant
 
 /**
- * Reminds the trader to close the day, by itself and without a server. Android forgets its alarms
- * when the phone restarts, so the times are kept and set again.
+ * Reminds the trader to close the day, by itself and without a server. Android forgets its alarms when the phone
+ * restarts, so the times are kept and set again.
  */
 class CloseReminders(private val context: Context) : Reminders {
     private val alarms = context.getSystemService(AlarmManager::class.java)
@@ -29,8 +29,7 @@ class CloseReminders(private val context: Context) : Reminders {
     /** After a restart or an update of the app. */
     fun setAgain() = setAlarms(readKept().filter { it > System.currentTimeMillis() })
 
-    private fun readKept(): List<Long> =
-        kept.getString(TIMES, "").orEmpty().split(',').mapNotNull(String::toLongOrNull)
+    private fun readKept(): List<Long> = kept.getString(TIMES, "").orEmpty().split(',').mapNotNull(String::toLongOrNull)
 
     private fun setAlarms(millis: List<Long>) {
         for (i in 0 until MOST) {
@@ -54,8 +53,7 @@ class CloseReminders(private val context: Context) : Reminders {
     fun show() {
         val notifications = NotificationManagerCompat.from(context)
         if (!notifications.areNotificationsEnabled()) return
-        val channel =
-            NotificationChannel(CHANNEL, "Close the day", NotificationManager.IMPORTANCE_DEFAULT)
+        val channel = NotificationChannel(CHANNEL, "Close the day", NotificationManager.IMPORTANCE_DEFAULT)
         notifications.createNotificationChannel(channel)
         val notification =
             NotificationCompat.Builder(context, CHANNEL)

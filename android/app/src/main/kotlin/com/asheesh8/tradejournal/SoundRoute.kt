@@ -47,8 +47,7 @@ class SoundRoute(context: Context) {
             audio.availableCommunicationDevices.find {
                 it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
             }
-        if (isLoud && speaker != null) audio.setCommunicationDevice(speaker)
-        else audio.clearCommunicationDevice()
+        if (isLoud && speaker != null) audio.setCommunicationDevice(speaker) else audio.clearCommunicationDevice()
     }
 
     private companion object {

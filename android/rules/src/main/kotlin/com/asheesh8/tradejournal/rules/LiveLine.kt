@@ -13,9 +13,9 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * The live line to ThePit's server: call signals, and who is in a call. It speaks to Supabase
- * Realtime the way the website does, and gets itself back after a lost connection. Everything here
- * is called from one thread, the one [scope] runs on.
+ * The live line to ThePit's server: call signals, and who is in a call. It speaks to Supabase Realtime the way the
+ * website does, and gets itself back after a lost connection. Everything here is called from one thread, the one
+ * [scope] runs on.
  */
 class LiveLine(
     private val server: Server,
@@ -88,10 +88,7 @@ class LiveLine(
         push(topic, "broadcast", message)
     }
 
-    /**
-     * The phone woke up, or its network changed. A dead line is noticed now, and not at the next
-     * heartbeat.
-     */
+    /** The phone woke up, or its network changed. A dead line is noticed now, and not at the next heartbeat. */
     fun check() {
         if (topics.isEmpty()) return
         if (isConnected) {

@@ -27,8 +27,7 @@ class CallsTest {
         val bell = PretendBell()
         val tools = PretendCallTools(scope, bell)
         private val server = Server("http://server", "key")
-        private val live =
-            LiveLine(server, scope, beatMillis = 200, dial = { exchange.dial() }) { "token" }
+        private val live = LiveLine(server, scope, beatMillis = 200, dial = { exchange.dial() }) { "token" }
         val calls = Calls(service, live, tools, scope, patience) { me }
 
         init {

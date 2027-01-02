@@ -20,9 +20,7 @@ class Interruptions(file: File?) {
     @Serializable
     internal data class Saved(
         val choices: InterruptionChoices = InterruptionChoices(),
-        /**
-         * The server starts with the same defaults, so nothing is sent before a switch was touched.
-         */
+        /** The server starts with the same defaults, so nothing is sent before a switch was touched. */
         val hasChosen: Boolean = false,
         /** The account that heard the latest choices. */
         val knownBy: String? = null,
@@ -41,10 +39,7 @@ class Interruptions(file: File?) {
         changed()
     }
 
-    /**
-     * Tells the server, if [trader]'s account doesn't know yet. When that fails, the next call
-     * tries again.
-     */
+    /** Tells the server, if [trader]'s account doesn't know yet. When that fails, the next call tries again. */
     suspend fun share(service: NoticesService, trader: String) {
         if (!kept.value.hasChosen || kept.value.knownBy == trader) return
         val sent = choices
@@ -63,8 +58,8 @@ private val REMINDER_TIME = LocalTime.of(16, 15)
 private const val REMINDER_COUNT = 5
 
 /**
- * When to remind the trader to close the day: 4:15 in the afternoon in New York, when the stock
- * market has closed, on each of the next five weekdays. None for a day that is already closed.
+ * When to remind the trader to close the day: 4:15 in the afternoon in New York, when the stock market has closed, on
+ * each of the next five weekdays. None for a day that is already closed.
  */
 fun findReminderTimes(today: TradingDay, isTodayClosed: Boolean, now: Instant): List<Instant> =
     generateSequence(today) { it.next }

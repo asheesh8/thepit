@@ -81,9 +81,7 @@ private fun SaveForEveryone(page: SharedNotesDraft) {
     Gap(10)
 }
 
-/**
- * The notes as they are being written here, and how they were when they last came from the server.
- */
+/** The notes as they are being written here, and how they were when they last came from the server. */
 private class SharedNotesDraft(private val chat: String, private val service: CallService) {
     private var saved by mutableStateOf<String?>(null)
     var text by mutableStateOf("")

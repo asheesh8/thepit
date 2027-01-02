@@ -41,6 +41,5 @@ class PhoneCallTools(
             null
         }
 
-    override fun openMedia(routes: List<CallRoute>) =
-        RtcMedia(app, routes, scope, bell::useLoudspeaker)
+    override fun openMedia(routes: List<CallRoute>) = RtcMedia(app, routes, scope, bell::useLoudspeaker)
 }

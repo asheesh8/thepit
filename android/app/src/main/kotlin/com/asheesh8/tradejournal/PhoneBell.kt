@@ -14,8 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Tells the phone about a call, so that it rings, shows up on a watch or in a car, and makes room
- * for another call like any other. Where the phone won't have it, the call still works.
+ * Tells the phone about a call, so that it rings, shows up on a watch or in a car, and makes room for another call like
+ * any other. Where the phone won't have it, the call still works.
  */
 class PhoneBell(private val context: Context, private val scope: CoroutineScope) : CallBell {
     /** Where the phone's own buttons end up. */
@@ -70,8 +70,7 @@ class PhoneBell(private val context: Context, private val scope: CoroutineScope)
             displayName = call.room.name,
             address = Uri.fromParts("pit", call.room.id, null),
             direction =
-                if (call.isMine) CallAttributesCompat.DIRECTION_OUTGOING
-                else CallAttributesCompat.DIRECTION_INCOMING,
+                if (call.isMine) CallAttributesCompat.DIRECTION_OUTGOING else CallAttributesCompat.DIRECTION_INCOMING,
             callType = CallAttributesCompat.CALL_TYPE_AUDIO_CALL,
             // Calls with other traders stay out of the phone's own list of calls.
             isLogExcluded = true,
@@ -119,8 +118,7 @@ class PhoneBell(private val context: Context, private val scope: CoroutineScope)
     /** The phone only accepts these four reasons. */
     private fun explain(how: Call.Ending, wasRinging: Boolean) =
         when (how) {
-            Call.Ending.HungUp ->
-                if (wasRinging) DisconnectCause.REJECTED else DisconnectCause.LOCAL
+            Call.Ending.HungUp -> if (wasRinging) DisconnectCause.REJECTED else DisconnectCause.LOCAL
             Call.Ending.Missed -> DisconnectCause.MISSED
             Call.Ending.HungUpByThem,
             Call.Ending.AnsweredElsewhere -> DisconnectCause.REMOTE

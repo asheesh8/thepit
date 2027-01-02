@@ -37,12 +37,35 @@ import com.asheesh8.tradejournal.rules.waitingFor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
-private enum class Turn { goal, traded, waited, kept, hit, balance, note, sign }
+private enum class Turn {
+    goal,
+    traded,
+    waited,
+    kept,
+    hit,
+    balance,
+    note,
+    sign,
+}
 
 @Serializable
-private data class Ending(val path: List<Turn>, val closing: Closing, val balance: Int? = null, val digits: String = "", val fixing: Boolean = false) {
-    val turn get() = path.last()
-    fun go(next: Turn) = copy(path = path + next, fixing = false, closing = if (next == Turn.sign) closing.copy(note = closing.note.trim()) else closing)
+private data class Ending(
+    val path: List<Turn>,
+    val closing: Closing,
+    val balance: Int? = null,
+    val digits: String = "",
+    val fixing: Boolean = false,
+) {
+    val turn
+        get() = path.last()
+
+    fun go(next: Turn) =
+        copy(
+            path = path + next,
+            fixing = false,
+            closing = if (next == Turn.sign) closing.copy(note = closing.note.trim()) else closing,
+        )
+
     fun back() = if (fixing) copy(fixing = false) else copy(path = path.dropLast(1))
 }
 
@@ -52,15 +75,27 @@ fun CloseView(day: TradingDay) {
     val pit = LocalPit.current
     val trades = pit.ledger.trades(day)
     val count = trades.size
-    var at by rememberDraft(Ending.serializer()) {
-        val goal = pit.ledger.noteForToday(day)?.second
-        Ending(listOf(if (goal != null) Turn.goal else if (count > 0) Turn.kept else Turn.traded),
-            Closing(day, traded = count > 0, goalNote = goal, note = pit.ledger.book.reopened?.takeIf { it.day == day }?.note ?: "", count = count))
-    }
+    var at by
+        rememberDraft(Ending.serializer()) {
+            val goal = pit.ledger.noteForToday(day)?.second
+            Ending(
+                listOf(if (goal != null) Turn.goal else if (count > 0) Turn.kept else Turn.traded),
+                Closing(
+                    day,
+                    traded = count > 0,
+                    goalNote = goal,
+                    note = pit.ledger.book.reopened?.takeIf { it.day == day }?.note ?: "",
+                    count = count,
+                ),
+            )
+        }
     val closing = at.closing
     val morning = pit.checkIn(day)
     val waitingFor = morning?.waitingFor
-    val account = pit.ledger.book.accounts.firstOrNull { it.name == morning?.account?.name && it.rule != LimitRule.unknown && !it.failed }
+    val account =
+        pit.ledger.book.accounts.firstOrNull {
+            it.name == morning?.account?.name && it.rule != LimitRule.unknown && !it.failed
+        }
     /** What they signed that morning. Signing no trade means none. */
     val limits = if (morning?.notTrading == true) Stop(0, 0) else morning?.stop
     val cancel = { pit.page = Page.Tabs }
@@ -68,16 +103,21 @@ fun CloseView(day: TradingDay) {
 
     fun sentence(): List<Phrase> {
         // The keyboard takes half the page, so the note is asked for on its own.
-        if (at.turn == Turn.note) return listOf(app("Next time,"), if (closing.note.isEmpty()) blank else mine(closing.note))
+        if (at.turn == Turn.note)
+            return listOf(app("Next time,"), if (closing.note.isEmpty()) blank else mine(closing.note))
         var words = listOf<Phrase>()
         closing.goalNote?.let { note ->
             val goal = closing.goal
-            if (at.turn == Turn.goal || goal == null) return listOf(app("I told myself:"), mine(note.ended), app("I"), blank)
+            if (at.turn == Turn.goal || goal == null)
+                return listOf(app("I told myself:"), mine(note.ended), app("I"), blank)
             words = listOf(app("I told myself"), mine("${note.unended},"), app("and"), mine("${goal.label}."))
         }
         if (at.turn == Turn.traded) return words + app("I") + blank
         if (closing.traded) {
-            words = words + if (count > 0) listOf(app("I traded"), mine(count.times), app("and")) else listOf(app("I traded and"))
+            words =
+                words +
+                    if (count > 0) listOf(app("I traded"), mine(count.times), app("and"))
+                    else listOf(app("I traded and"))
             if (at.turn == Turn.kept || closing.kept == null) return words + blank
             words = words + closing.result + app("It hit me")
             val hit = closing.hit
@@ -85,7 +125,10 @@ fun CloseView(day: TradingDay) {
             words = words + mine("${hit.label}.")
             if (account != null) {
                 val typed = at.digits.toIntOrNull()
-                if (at.turn == Turn.balance) return words + app("${account.name} closed at") + if (at.fixing && typed != null) mine(typed.balance) else blank
+                if (at.turn == Turn.balance)
+                    return words +
+                        app("${account.name} closed at") +
+                        if (at.fixing && typed != null) mine(typed.balance) else blank
                 // It was confirmed on that page, so the last reading leaves it out.
             }
         } else {
@@ -104,62 +147,136 @@ fun CloseView(day: TradingDay) {
         val question = "Did you keep your limits?"
         if (limits == null || count == 0) return question
         val lost = -trades.low
-        return question + when {
-            limits.trades == 0 -> " You said you wouldn’t trade, and logged ${count.of("trade")}."
-            lost > limits.loss -> " You logged ${lost.dollars} lost against a ${limits.loss.dollars} stop."
-            Closing.broken(trades, limits) == Limits.pastLoss -> " You reached your ${limits.loss.dollars} stop, then traded again."
-            count > limits.trades -> " You logged ${count.of("trade")} against a limit of ${limits.trades}."
-            else -> ""
-        }
+        return question +
+            when {
+                limits.trades == 0 -> " You said you wouldn’t trade, and logged ${count.of("trade")}."
+                lost > limits.loss -> " You logged ${lost.dollars} lost against a ${limits.loss.dollars} stop."
+                Closing.broken(trades, limits) == Limits.pastLoss ->
+                    " You reached your ${limits.loss.dollars} stop, then traded again."
+                count > limits.trades -> " You logged ${count.of("trade")} against a limit of ${limits.trades}."
+                else -> ""
+            }
     }
 
     /** How many questions there are, by what has been said so far. The last one is signing. */
-    val all = (if (closing.goalNote != null) 1 else 0) + (if (count == 0) 1 else 0) + 2 + if (closing.traded) (if (account == null) 2 else 3) else if (waitingFor == null) 0 else 1
-    @Composable fun ask(largest: Int, tray: @Composable () -> Unit) = Asking(day.name, sentence(), largest, cancel, back, at.path.size to all, tray)
-    fun answer(next: Turn, set: (Closing) -> Closing) { at = at.copy(closing = set(closing)).go(next) }
+    val all =
+        (if (closing.goalNote != null) 1 else 0) +
+            (if (count == 0) 1 else 0) +
+            2 +
+            if (closing.traded) (if (account == null) 2 else 3) else if (waitingFor == null) 0 else 1
+    @Composable
+    fun ask(largest: Int, tray: @Composable () -> Unit) =
+        Asking(day.name, sentence(), largest, cancel, back, at.path.size to all, tray)
+    fun answer(next: Turn, set: (Closing) -> Closing) {
+        at = at.copy(closing = set(closing)).go(next)
+    }
 
     when (at.turn) {
-        Turn.goal -> ask(60) { Tray("How did last session’s note go?") { for (option in Goal.entries) Answer(option.label, 44, 74) { answer(if (count > 0) Turn.kept else Turn.traded) { it.copy(goal = option) } } } }
-        Turn.traded -> ask(100) {
-            Tray("Did you trade ${if (day == pit.day) "today" else "on ${day.name}"}?") {
-                Answer("didn’t trade", 46, 84) { answer(if (waitingFor == null) Turn.note else Turn.waited) { it.copy(traded = false, kept = null, logged = null, hit = null) } }
-                Answer("traded, and didn’t log it", 33, 72) { answer(Turn.kept) { it.copy(traded = true, waited = null) } }
+        Turn.goal ->
+            ask(60) {
+                Tray("How did last session’s note go?") {
+                    for (option in Goal.entries) Answer(option.label, 44, 74) {
+                        answer(if (count > 0) Turn.kept else Turn.traded) { it.copy(goal = option) }
+                    }
+                }
             }
-        }
-        Turn.waited -> ask(66) { Tray("What happened to your setup?") { for (option in Waited.entries) Answer(option.label, 38, 70) { answer(Turn.note) { it.copy(waited = option) } } } }
-        Turn.kept -> ask(84) {
-            Tray(keptQuestion()) { for (option in Limits.entries) Answer(option.label, 36, 60) { answer(Turn.hit) { it.copy(kept = option, stop = limits, logged = Closing.broken(trades, limits)) } } }
-        }
-        Turn.hit -> ask(66) {
-            Tray("How hard did ${if (day == pit.day) "today" else day.name} hit you?") { for (option in Hit.entries) Answer(option.label, 44, 70) { answer(if (account == null) Turn.note else Turn.balance) { it.copy(hit = option) } } }
-        }
-        Turn.balance -> if (account == null) LaunchedEffect(Unit) { at = at.go(Turn.note) } else ask(56) {
-            if (at.fixing) Tray {
-                val typed = at.digits.toIntOrNull()
-                Keypad(at.digits, minus = account.start == 0) { at = at.copy(digits = it) }
-                Main(if (typed == null) "Where did it close?" else "It closed at ${typed.balance}", Modifier.padding(vertical = 8.dp), typed != null) { at = at.copy(balance = typed).go(Turn.note) }
-            } else Tray("Is this where ${account.name} closed?") {
-                Huge(account.balance.balance, 110, Modifier.padding(top = 10.dp, bottom = 20.dp))
-                Main("Yes, ${account.balance.balance}") { at = at.copy(balance = account.balance).go(Turn.note) }
-                Plain("No, fix it") { at = at.copy(digits = "", fixing = true) }
+        Turn.traded ->
+            ask(100) {
+                Tray("Did you trade ${if (day == pit.day) "today" else "on ${day.name}"}?") {
+                    Answer("didn’t trade", 46, 84) {
+                        answer(if (waitingFor == null) Turn.note else Turn.waited) {
+                            it.copy(traded = false, kept = null, logged = null, hit = null)
+                        }
+                    }
+                    Answer("traded, and didn’t log it", 33, 72) {
+                        answer(Turn.kept) { it.copy(traded = true, waited = null) }
+                    }
+                }
             }
-        }
-        Turn.note -> ask(50) {
-            Tray("One line to yourself for next session. You’ll see it before you check in.") {
-                Line("Next time", closing.note, done = { at = at.go(Turn.sign) }) { at = at.copy(closing = closing.copy(note = it)) }
-                Main(if (closing.note.isBlank()) "Nothing to add" else "That’s it", Modifier.padding(top = 12.dp)) { at = at.go(Turn.sign) }
-                val goal = closing.goalNote
-                if (goal != null && closing.note.isEmpty()) Plain("Same as last time", Modifier.fillMaxWidth(), align = Alignment.Center) { answer(Turn.sign) { it.copy(note = goal) } } else Gap(12)
+        Turn.waited ->
+            ask(66) {
+                Tray("What happened to your setup?") {
+                    for (option in Waited.entries) Answer(option.label, 38, 70) {
+                        answer(Turn.note) { it.copy(waited = option) }
+                    }
+                }
             }
-        }
+        Turn.kept ->
+            ask(84) {
+                Tray(keptQuestion()) {
+                    for (option in Limits.entries) Answer(option.label, 36, 60) {
+                        answer(Turn.hit) {
+                            it.copy(kept = option, stop = limits, logged = Closing.broken(trades, limits))
+                        }
+                    }
+                }
+            }
+        Turn.hit ->
+            ask(66) {
+                Tray("How hard did ${if (day == pit.day) "today" else day.name} hit you?") {
+                    for (option in Hit.entries) Answer(option.label, 44, 70) {
+                        answer(if (account == null) Turn.note else Turn.balance) { it.copy(hit = option) }
+                    }
+                }
+            }
+        Turn.balance ->
+            if (account == null) LaunchedEffect(Unit) { at = at.go(Turn.note) }
+            else
+                ask(56) {
+                    if (at.fixing)
+                        Tray {
+                            val typed = at.digits.toIntOrNull()
+                            Keypad(at.digits, minus = account.start == 0) { at = at.copy(digits = it) }
+                            Main(
+                                if (typed == null) "Where did it close?" else "It closed at ${typed.balance}",
+                                Modifier.padding(vertical = 8.dp),
+                                typed != null,
+                            ) {
+                                at = at.copy(balance = typed).go(Turn.note)
+                            }
+                        }
+                    else
+                        Tray("Is this where ${account.name} closed?") {
+                            Huge(account.balance.balance, 110, Modifier.padding(top = 10.dp, bottom = 20.dp))
+                            Main("Yes, ${account.balance.balance}") {
+                                at = at.copy(balance = account.balance).go(Turn.note)
+                            }
+                            Plain("No, fix it") { at = at.copy(digits = "", fixing = true) }
+                        }
+                }
+        Turn.note ->
+            ask(50) {
+                Tray("One line to yourself for next session. You’ll see it before you check in.") {
+                    Line("Next time", closing.note, done = { at = at.go(Turn.sign) }) {
+                        at = at.copy(closing = closing.copy(note = it))
+                    }
+                    Main(if (closing.note.isBlank()) "Nothing to add" else "That’s it", Modifier.padding(top = 12.dp)) {
+                        at = at.go(Turn.sign)
+                    }
+                    val goal = closing.goalNote
+                    if (goal != null && closing.note.isEmpty())
+                        Plain("Same as last time", Modifier.fillMaxWidth(), align = Alignment.Center) {
+                            answer(Turn.sign) { it.copy(note = goal) }
+                        }
+                    else Gap(12)
+                }
+            }
         Turn.sign -> {
             LocalPlatform.current.Back(true) { at = at.back() }
-            HoldPage(sentence(), 50f, "Hold to close the day", "Hold to close the day", "Can’t hold? Tap here instead", done = {
-                val balance = at.balance
-                if (closing.traded && balance != null && account != null) pit.ledger.update(account.id) { it.typeBalance(balance, closed = true) }
-                pit.ledger.close(closing.copy(signedAt = Clock.now))
-                pit.page = Page.Tabs
-            }) {
+            HoldPage(
+                sentence(),
+                50f,
+                "Hold to close the day",
+                "Hold to close the day",
+                "Can’t hold? Tap here instead",
+                done = {
+                    val balance = at.balance
+                    if (closing.traded && balance != null && account != null)
+                        pit.ledger.update(account.id) { it.typeBalance(balance, closed = true) }
+                    pit.ledger.close(closing.copy(signedAt = Clock.now))
+                    pit.page = Page.Tabs
+                },
+            ) {
                 TopBar("Back", { at = at.back() }) { Small("Cancel", onClick = cancel) }
             }
         }

@@ -5,8 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * A connection that carries no sound. It behaves like WebRTC about whose turn it is to speak, and
- * connects once both sides agree.
+ * A connection that carries no sound. It behaves like WebRTC about whose turn it is to speak, and connects once both
+ * sides agree.
  */
 class PretendPeer(
     private val scope: CoroutineScope,
@@ -61,8 +61,7 @@ open class PretendMedia(private val scope: CoroutineScope) : CallMedia {
     override var isMuted = false
     override var isLoud = false
 
-    override fun makePeer(person: String, report: (CallPeer.News) -> Unit): CallPeer =
-        PretendPeer(scope, report)
+    override fun makePeer(person: String, report: (CallPeer.News) -> Unit): CallPeer = PretendPeer(scope, report)
 
     override fun showCamera(isOn: Boolean) = true
 

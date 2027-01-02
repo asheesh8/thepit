@@ -50,9 +50,9 @@ data class ResourceLink(
 }
 
 /**
- * A page on the web, with the site in the first group. The database has the same rule. No quotes or
- * spaces, which could end an address early on the website, and no
- * "https://bank.example@other.example", which looks like the first site and opens the second.
+ * A page on the web, with the site in the first group. The database has the same rule. No quotes or spaces, which could
+ * end an address early on the website, and no "https://bank.example@other.example", which looks like the first site and
+ * opens the second.
  */
 private val webPage =
     Regex(
@@ -60,10 +60,7 @@ private val webPage =
         RegexOption.IGNORE_CASE,
     )
 
-/**
- * What somebody typed as a web address, with https put in front if they left it off. Null for
- * anything else.
- */
+/** What somebody typed as a web address, with https put in front if they left it off. Null for anything else. */
 fun readWebAddress(typed: String): String? {
     val text = typed.trim()
     val address = if ("://" in text) text else "https://$text"

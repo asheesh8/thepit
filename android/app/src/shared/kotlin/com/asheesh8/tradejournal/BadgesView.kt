@@ -29,10 +29,7 @@ import com.asheesh8.tradejournal.rules.highestEarned
 import com.asheesh8.tradejournal.rules.mine
 import com.asheesh8.tradejournal.rules.next
 
-/**
- * The next badge, and the ones already earned. The rest are one tap away, so that the page stays
- * short.
- */
+/** The next badge, and the ones already earned. The rest are one tap away, so that the page stays short. */
 @Composable
 fun BadgesView() {
     val badges = countBadges(LocalPit.current.ledger.book)
@@ -46,8 +43,7 @@ fun BadgesView() {
     Page("Badges") {
         if (next != null) ProgressBlock(next, "Next one")
         EarnedBadges(badges.highestEarned)
-        if (rest.isNotEmpty())
-            Block { Detail("${rest.size} more to earn", first = true) { isShowingTheRest = true } }
+        if (rest.isNotEmpty()) Block { Detail("${rest.size} more to earn", first = true) { isShowingTheRest = true } }
     }
 }
 
@@ -75,8 +71,7 @@ private fun ProgressBlock(badge: Badge, title: String? = null) = Block {
             contentDescription = says
         }
     ) {
-        if (title != null)
-            Ink(LocalSurface.current.soft) { Label(title, 15, Modifier.padding(bottom = 4.dp)) }
+        if (title != null) Ink(LocalSurface.current.soft) { Label(title, 15, Modifier.padding(bottom = 4.dp)) }
         Words(listOf(mine("${badge.kind.goal}"), app(badge.kind.words)), 26)
         ProgressBar(badge.progress)
         Ink(LocalSurface.current.soft) {
@@ -110,8 +105,7 @@ private fun EarnedBadges(badges: List<Badge>) {
 private fun EarnedBadge(badge: Badge, modifier: Modifier) =
     On(LocalLook.current.onCard) {
         val surface = LocalSurface.current
-        val says =
-            "${badge.kind.goal} ${badge.kind.words}. Earned ${badge.earnedOn?.short.orEmpty()}."
+        val says = "${badge.kind.goal} ${badge.kind.words}. Earned ${badge.earnedOn?.short.orEmpty()}."
         Column(
             modifier
                 .heightIn(min = 138.dp)

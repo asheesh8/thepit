@@ -39,8 +39,7 @@ class CallNotifications(private val context: Context) {
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 1000, 1000)
             }
-        val ongoing =
-            NotificationChannel(ONGOING, "Calls going on", NotificationManager.IMPORTANCE_LOW)
+        val ongoing = NotificationChannel(ONGOING, "Calls going on", NotificationManager.IMPORTANCE_LOW)
         notifications.createNotificationChannel(ringing)
         notifications.createNotificationChannel(ongoing)
     }
@@ -91,8 +90,7 @@ class CallNotifications(private val context: Context) {
             .setContentIntent(opening(call, answers = false))
             .setOngoing(true)
 
-    private fun describe(call: Call) =
-        Person.Builder().setName(call.room.name).setImportant(true).build()
+    private fun describe(call: Call) = Person.Builder().setName(call.room.name).setImportant(true).build()
 
     private fun opening(call: Call, answers: Boolean): PendingIntent {
         val open = Intent(context, MainActivity::class.java)

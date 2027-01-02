@@ -1,25 +1,41 @@
 package com.asheesh8.tradejournal.rules
 
-import kotlinx.serialization.Serializable
 import java.io.File
+import kotlinx.serialization.Serializable
 
 /** Keeps check-ins on this phone. They are only sent to ThePit if the trader turns that on. */
 class Store(file: File?) {
     @Serializable
-    internal data class Saved(val draft: CheckIn? = null, val signed: List<CheckIn> = emptyList(), val accounts: List<Account> = emptyList(), val habit: Habit? = null, val why: String? = null)
+    internal data class Saved(
+        val draft: CheckIn? = null,
+        val signed: List<CheckIn> = emptyList(),
+        val accounts: List<Account> = emptyList(),
+        val habit: Habit? = null,
+        val why: String? = null,
+    )
 
     private val kept = Kept(file, Saved.serializer()) { Saved() }
     private var saved: Saved
         get() = kept.value
-        set(value) { kept.set(value); changed() }
+        set(value) {
+            kept.set(value)
+            changed()
+        }
+
     /** Called after every change, so the screens can follow. */
     var changed: () -> Unit = {}
-    val saveFailed get() = kept.failed
-    fun save() { kept.save(); changed() }
+    val saveFailed
+        get() = kept.failed
+
+    fun save() {
+        kept.save()
+        changed()
+    }
 
     /** Today's check-in. An unfinished one from an earlier trading day is dropped. */
     fun today(day: TradingDay = TradingDay.at()): CheckIn =
-        saved.draft?.takeIf { it.day == day } ?: saved.signed.lastOrNull()?.takeIf { it.day == day }
+        saved.draft?.takeIf { it.day == day }
+            ?: saved.signed.lastOrNull()?.takeIf { it.day == day }
             ?: CheckIn(day, habit = saved.habit, entryMinutes = saved.signed.lastOrNull()?.entryMinutes ?: 5)
 
     /** The last signed check-in from before [day]. */
@@ -39,15 +55,21 @@ class Store(file: File?) {
     /** Why they trade, in their own words. It stays on this phone until they put it on their page. */
     var why: String?
         get() = saved.why
-        set(value) { saved = saved.copy(why = value) }
+        set(value) {
+            saved = saved.copy(why = value)
+        }
 
     /** Every signed check-in, oldest first. */
-    val signed get() = saved.signed
-    val accounts get() = saved.accounts
+    val signed
+        get() = saved.signed
+
+    val accounts
+        get() = saved.accounts
 
     fun keep(checkIn: CheckIn) {
         val account = checkIn.account
-        val accounts = if (account == null) saved.accounts else listOf(account) + saved.accounts.filter { it.name != account.name }
+        val accounts =
+            if (account == null) saved.accounts else listOf(account) + saved.accounts.filter { it.name != account.name }
         saved = saved.copy(draft = checkIn, accounts = accounts)
     }
 
@@ -59,7 +81,12 @@ class Store(file: File?) {
     fun rename(old: String, new: String) {
         fun Account.renamed() = if (name == old) copy(name = new) else this
         fun CheckIn.renamed() = copy(account = account?.renamed())
-        saved = saved.copy(draft = saved.draft?.renamed(), signed = saved.signed.map { it.renamed() }, accounts = saved.accounts.map { it.renamed() })
+        saved =
+            saved.copy(
+                draft = saved.draft?.renamed(),
+                signed = saved.signed.map { it.renamed() },
+                accounts = saved.accounts.map { it.renamed() },
+            )
     }
 
     /** Signed check-ins from the trader's other phone. Null takes one out. */
@@ -67,14 +94,22 @@ class Store(file: File?) {
         val checkIns = pieces.filterKeys { it.kind == Journal.Kind.checkin }
         if (checkIns.isEmpty()) return
         val new = checkIns.values.mapNotNull { text -> text?.let { Journal.read(CheckIn.serializer(), it) } }
-        saved = saved.copy(
-            signed = (saved.signed.filter { Journal.Key(Journal.Kind.checkin, it.day.key) !in checkIns } + new).sortedBy { it.day },
-            draft = saved.draft?.takeIf { draft -> new.none { it.day == draft.day } },
-        )
+        saved =
+            saved.copy(
+                signed =
+                    (saved.signed.filter { Journal.Key(Journal.Kind.checkin, it.day.key) !in checkIns } + new)
+                        .sortedBy { it.day },
+                draft = saved.draft?.takeIf { draft -> new.none { it.day == draft.day } },
+            )
     }
 
     /** The accounts screen is the owner of this list; the check-in only reads it. */
-    fun replace(accounts: List<Account>) { saved = saved.copy(accounts = accounts) }
+    fun replace(accounts: List<Account>) {
+        saved = saved.copy(accounts = accounts)
+    }
 
-    fun erase() { kept.erase(); changed() }
+    fun erase() {
+        kept.erase()
+        changed()
+    }
 }

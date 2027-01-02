@@ -42,8 +42,7 @@ class RtcScreen(
                 capturer.changeCaptureFormat(width, height, FRAMES_PER_SECOND)
             }
 
-            @Deprecated("Android asks for it, and never calls it any more")
-            override fun onLowMemory() {}
+            @Deprecated("Android asks for it, and never calls it any more") override fun onLowMemory() {}
         }
 
     /** False when Android won't allow it after all. */
@@ -62,8 +61,7 @@ class RtcScreen(
 
     /** The whole screen, made small enough to send and still sharp enough to read a chart. */
     private fun findSize(): Pair<Int, Int> {
-        val display =
-            context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
         val size = DisplayMetrics()
         @Suppress("DEPRECATION") display.getRealMetrics(size)
         val scale = minOf(1f, LONGEST_SIDE / maxOf(size.widthPixels, size.heightPixels))

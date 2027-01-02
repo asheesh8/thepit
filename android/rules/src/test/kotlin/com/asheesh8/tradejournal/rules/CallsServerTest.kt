@@ -16,12 +16,12 @@ class CallsServerTest : LocalFloor() {
     private inner class Caller(val trader: Trader, beatMillis: Long) {
         val bell = PretendBell()
         val service = LiveCalls(trader.phone.sync, trader.floor)
-        val live = LiveLine(checkNotNull(trader.phone.sync.server), scope, beatMillis) {
-            trader.phone.sync.ask { _, session -> session.access }
-        }
+        val live =
+            LiveLine(checkNotNull(trader.phone.sync.server), scope, beatMillis) {
+                trader.phone.sync.ask { _, session -> session.access }
+            }
         private val patience = CallPatience(6000, 6000, 3000, 30_000)
-        val calls =
-            Calls(service, live, PretendCallTools(scope, bell), scope, patience) { trader.id }
+        val calls = Calls(service, live, PretendCallTools(scope, bell), scope, patience) { trader.id }
 
         val isTalking
             get() = calls.call?.stage is Call.Talking
@@ -47,8 +47,7 @@ class CallsServerTest : LocalFloor() {
         b.floor.follow(a.id, true)
     }
 
-    private suspend fun caller(name: String, beatMillis: Long = 2000) =
-        Caller(trader(name), beatMillis)
+    private suspend fun caller(name: String, beatMillis: Long = 2000) = Caller(trader(name), beatMillis)
 
     /** The live line needs a moment before it can be rung. */
     private suspend fun settle() = delay(1500)

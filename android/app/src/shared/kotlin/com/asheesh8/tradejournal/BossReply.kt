@@ -63,8 +63,7 @@ fun BossReply(
                 pit.back()
                 pit.boss.forget(subject)
             }
-        else if (parts == null) Options(delete, close = stop)
-        else Options(read, delete, close = stop)
+        else if (parts == null) Options(delete, close = stop) else Options(read, delete, close = stop)
     }
     val openMenu = menu.takeIf { doing != AnswerMenu.Reading }
     if (parts == null) HelpPage(critique, more, openMenu)
@@ -116,8 +115,8 @@ private fun CritiquePage(
 }
 
 /**
- * No critique, so no labels and no verdict. The trader may need help, so nothing here waits to
- * appear, and the people to call are the only thing to tap.
+ * No critique, so no labels and no verdict. The trader may need help, so nothing here waits to appear, and the people
+ * to call are the only thing to tap.
  */
 @Composable
 private fun HelpPage(
@@ -136,8 +135,7 @@ private fun HelpPage(
 
 @Composable
 private fun NotSaved() {
-    if (LocalPit.current.boss.saveFailed)
-        SideNote("This phone is full, so this answer isn’t saved.")
+    if (LocalPit.current.boss.saveFailed) SideNote("This phone is full, so this answer isn’t saved.")
 }
 
 /** How much of each piece shows, from 0 to 1: the verdict, then next time, then the reasons. */

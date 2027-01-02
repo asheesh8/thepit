@@ -41,8 +41,8 @@ enum class BadgeKind(
 /**
  * One of eleven badges for keeping one's word. None of them is for profit.
  *
- * They are worked out from the closed days and trades on this phone each time. Nothing is saved or
- * sent, so nobody else sees them, and a second phone with the same journal shows the same ones.
+ * They are worked out from the closed days and trades on this phone each time. Nothing is saved or sent, so nobody else
+ * sees them, and a second phone with the same journal shows the same ones.
  */
 data class Badge(
     val kind: BadgeKind,
@@ -66,8 +66,8 @@ fun countBadges(book: Ledger.Book): List<Badge> {
 }
 
 /**
- * The ones to show as earned, newest first. Of two that count the same thing, only the higher one,
- * because "20 days closed" already says "1 day closed".
+ * The ones to show as earned, newest first. Of two that count the same thing, only the higher one, because "20 days
+ * closed" already says "1 day closed".
  */
 val List<Badge>.highestEarned: List<Badge>
     get() {
@@ -126,15 +126,10 @@ private class BadgeHistory(book: Ledger.Book) {
 
     private fun tradesOn(day: TradingDay) = tradesByDay[day].orEmpty()
 
-    /**
-     * After the first two losses in a row they stayed away for 15 minutes, or for the rest of the
-     * day.
-     */
+    /** After the first two losses in a row they stayed away for 15 minutes, or for the rest of the day. */
     private fun walkedAway(day: TradingDay): Boolean {
         val trades = tradesOn(day)
-        val secondLoss =
-            (1..trades.lastIndex).firstOrNull { trades[it].lost && trades[it - 1].lost }
-                ?: return false
+        val secondLoss = (1..trades.lastIndex).firstOrNull { trades[it].lost && trades[it - 1].lost } ?: return false
         val next = trades.getOrNull(secondLoss + 1) ?: return true
         return Duration.between(trades[secondLoss].at, next.at) >= LONG_ENOUGH_AWAY
     }

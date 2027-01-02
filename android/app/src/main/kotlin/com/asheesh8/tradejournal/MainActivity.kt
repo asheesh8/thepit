@@ -38,6 +38,7 @@ class PitApp : Application() {
     var pit: Pit? = null
     lateinit var messages: GoogleLine
         private set
+
     /** The trader is looking at the app. */
     @Volatile var isOnScreen = false
     private val scope = MainScope()
@@ -55,21 +56,41 @@ class PitApp : Application() {
     override fun onCreate() {
         super.onCreate()
         messages = GoogleLine(this, Home.google)
-        Familjen = FontFamily(
-            Font(R.font.familjen_grotesk_regular, FontWeight.Normal), Font(R.font.familjen_grotesk_medium, FontWeight.Medium), Font(R.font.familjen_grotesk_bold, FontWeight.Bold),
-        )
+        Familjen =
+            FontFamily(
+                Font(R.font.familjen_grotesk_regular, FontWeight.Normal),
+                Font(R.font.familjen_grotesk_medium, FontWeight.Medium),
+                Font(R.font.familjen_grotesk_bold, FontWeight.Bold),
+            )
     }
 
     fun kept(): Pit {
         val store = Store(File(filesDir, "check-ins.json"))
         val ledger = Ledger(File(filesDir, "ledger.json"))
-        val sync = Sync(Home.server, File(filesDir, "account.json"), PhoneSecrets(this), store, ledger, scope, packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
+        val sync =
+            Sync(
+                Home.server,
+                File(filesDir, "account.json"),
+                PhoneSecrets(this),
+                store,
+                ledger,
+                scope,
+                packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+            )
         val playbook = Playbook(File(filesDir, "playbook.json"))
         val floorHome = if (Home.server == null) pretend(ledger) else LiveFloor(sync)
         return Pit(
-            store, ledger, sync, playbook, Floor(floorHome, File(filesDir, "floor.json")),
-            PitBoss(File(filesDir, "pit-boss.json"), sync, ledger), Interruptions(File(filesDir, INTERRUPTIONS)),
-            CloseReminders(this), scope, reach(sync), makeCalls(sync, floorHome),
+            store,
+            ledger,
+            sync,
+            playbook,
+            Floor(floorHome, File(filesDir, "floor.json")),
+            PitBoss(File(filesDir, "pit-boss.json"), sync, ledger),
+            Interruptions(File(filesDir, INTERRUPTIONS)),
+            CloseReminders(this),
+            scope,
+            reach(sync),
+            makeCalls(sync, floorHome),
         )
     }
 
@@ -120,7 +141,10 @@ class MainActivity : ComponentActivity() {
         if (!app.hasBeenOpened) savedInstanceState?.getString(PLACE)?.let(pit::restore)
         app.hasBeenOpened = true
         // The app draws behind the clock and the gesture bar. Their signs follow its colors: see Phone.Bars.
-        enableEdgeToEdge(SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
+        enableEdgeToEdge(
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         phone = Phone(this)
         setContent { Root(pit, phone) }
@@ -184,7 +208,12 @@ class MainActivity : ComponentActivity() {
         (application as PitApp).askForScreen = phone::askForScreen
     }
 
-    override fun onResume() { super.onResume(); phone.lookAtNotificationPermission(); pit.refresh(); pit.sync.soon(0) }
+    override fun onResume() {
+        super.onResume()
+        phone.lookAtNotificationPermission()
+        pit.refresh()
+        pit.sync.soon(0)
+    }
 
     /** On the way out too, in case something was just written. */
     override fun onStop() {
@@ -193,7 +222,12 @@ class MainActivity : ComponentActivity() {
         pit.sync.soon(0)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); outState.putString(PLACE, pit.place) }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(PLACE, pit.place)
+    }
 
-    private companion object { const val PLACE = "place" }
+    private companion object {
+        const val PLACE = "place"
+    }
 }

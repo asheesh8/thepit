@@ -88,10 +88,7 @@ private val commonWords =
             "more",
         )
 
-/**
- * The request that shares the most telling words with what is being typed, so the same thing isn't
- * asked twice.
- */
+/** The request that shares the most telling words with what is being typed, so the same thing isn't asked twice. */
 fun List<FeatureRequest>.findMostLike(typed: String): FeatureRequest? {
     val typedWords = typed.tellingWords
     fun countShared(request: FeatureRequest) = request.title.tellingWords.intersect(typedWords).size

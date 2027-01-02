@@ -60,12 +60,18 @@ import androidx.compose.ui.unit.sp
 
 /** The panel that holds the answers. It reaches under the gesture bar, or sits on top of the keyboard. */
 @Composable
-fun Tray(question: String? = null, top: Dp = 22.dp, content: @Composable ColumnScope.() -> Unit) = On(LocalLook.current.onPanel) {
-    Column(Modifier.fillMaxWidth().background(LocalSurface.current.back).page().padding(top = top, bottom = 4.dp + bottomSpace())) {
-        if (question != null) Label(question, 16, Modifier.padding(bottom = 8.dp).semantics { heading() })
-        content()
+fun Tray(question: String? = null, top: Dp = 22.dp, content: @Composable ColumnScope.() -> Unit) =
+    On(LocalLook.current.onPanel) {
+        Column(
+            Modifier.fillMaxWidth()
+                .background(LocalSurface.current.back)
+                .page()
+                .padding(top = top, bottom = 4.dp + bottomSpace())
+        ) {
+            if (question != null) Label(question, 16, Modifier.padding(bottom = 8.dp).semantics { heading() })
+            content()
+        }
     }
-}
 
 /** One answer, in large words. */
 @Composable
@@ -73,7 +79,14 @@ fun Answer(label: String, size: Int, height: Int, modifier: Modifier = Modifier,
     val scale = LocalScale.current
     val line = LocalSurface.current.line
     // A thin line under each answer, so it's plain where one ends.
-    Tap(onClick, modifier.fillMaxWidth().heightIn(min = maxOf(48.dp, (height * scale).dp)).drawBehind { drawRect(line, Offset(0f, this.size.height - 1.dp.toPx()), Size(this.size.width, 1.dp.toPx())) }) { OneLine(label, (size * maxOf(scale, 0.8f)).dp.fixed) }
+    Tap(
+        onClick,
+        modifier.fillMaxWidth().heightIn(min = maxOf(48.dp, (height * scale).dp)).drawBehind {
+            drawRect(line, Offset(0f, this.size.height - 1.dp.toPx()), Size(this.size.width, 1.dp.toPx()))
+        },
+    ) {
+        OneLine(label, (size * maxOf(scale, 0.8f)).dp.fixed)
+    }
 }
 
 /** The one button a page is waiting for. */
@@ -81,30 +94,60 @@ fun Answer(label: String, size: Int, height: Int, modifier: Modifier = Modifier,
 fun Main(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val on = LocalSurface.current
     val look = if (enabled) Modifier.background(on.button) else Modifier.border(2.dp, on.button)
-    Tap(onClick, modifier.fillMaxWidth().heightIn(min = 58.dp).then(look).padding(horizontal = 12.dp), enabled = enabled, align = Alignment.Center) {
+    Tap(
+        onClick,
+        modifier.fillMaxWidth().heightIn(min = 58.dp).then(look).padding(horizontal = 12.dp),
+        enabled = enabled,
+        align = Alignment.Center,
+    ) {
         Ink(if (enabled) on.buttonInk else on.button) { OneLine(label, 21.sp, tracking = 0f) }
     }
 }
 
 /** Two answers to a line. */
 @Composable
-fun <T> Pairs(items: List<T>, item: @Composable (T, Modifier) -> Unit) = items.chunked(2).forEach { pair ->
-    Row(Modifier.fillMaxWidth()) { pair.forEach { item(it, Modifier.weight(1f)) }; if (pair.size == 1) Box(Modifier.weight(1f)) }
-}
+fun <T> Pairs(items: List<T>, item: @Composable (T, Modifier) -> Unit) =
+    items.chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth()) {
+            pair.forEach { item(it, Modifier.weight(1f)) }
+            if (pair.size == 1) Box(Modifier.weight(1f))
+        }
+    }
 
 /** A big number with minus and plus. Tap the number to type it. */
 @Composable
-fun Counter(value: Int, shown: String, caption: String, step: Int, range: IntRange, width: Dp, type: () -> Unit, set: (Int) -> Unit) {
+fun Counter(
+    value: Int,
+    shown: String,
+    caption: String,
+    step: Int,
+    range: IntRange,
+    width: Dp,
+    type: () -> Unit,
+    set: (Int) -> Unit,
+) {
     val scale = LocalScale.current
     Column {
-        Tap(type, Modifier.fillMaxWidth(), says = "Type $caption, now $shown", tag = "type $caption") { Huge(shown, (78 * maxOf(scale, 0.75f)).toInt(), width = width) }
+        Tap(type, Modifier.fillMaxWidth(), says = "Type $caption, now $shown", tag = "type $caption") {
+            Huge(shown, (78 * maxOf(scale, 0.75f)).toInt(), width = width)
+        }
         // As tall as the text would be at full size, so both pairs of buttons stay level when one caption shrinks.
-        Box(Modifier.padding(top = 4.dp, bottom = 8.dp).height(with(LocalDensity.current) { 20.sp.toDp() }), Alignment.CenterStart) { Short(caption, 16) }
+        Box(
+            Modifier.padding(top = 4.dp, bottom = 8.dp).height(with(LocalDensity.current) { 20.sp.toDp() }),
+            Alignment.CenterStart,
+        ) {
+            Short(caption, 16)
+        }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
             for (plus in listOf(false, true)) {
                 val change = { set((value + if (plus) step else -step).coerceIn(range.first, range.last)) }
-                Tap(change, Modifier.weight(1f).heightIn(min = maxOf(50.dp, (60 * scale).dp)).border(2.dp, LocalInk.current),
-                    says = "${if (plus) "Raise" else "Lower"} $caption, now $shown", tag = "${if (plus) "plus" else "minus"} $caption", align = Alignment.Center) {
+                Tap(
+                    change,
+                    Modifier.weight(1f).heightIn(min = maxOf(50.dp, (60 * scale).dp)).border(2.dp, LocalInk.current),
+                    says = "${if (plus) "Raise" else "Lower"} $caption, now $shown",
+                    tag = "${if (plus) "plus" else "minus"} $caption",
+                    align = Alignment.Center,
+                ) {
                     val ink = LocalInk.current
                     Canvas(Modifier.size(20.dp)) {
                         drawLine(ink, Offset(0f, center.y), Offset(size.width, center.y), 3.5.dp.toPx())
@@ -126,21 +169,51 @@ fun Keypad(digits: String, minus: Boolean = false, set: (String) -> Unit) {
         val plain = digits.removePrefix("-").let { if (it == "0") "" else it }
         if (plain.length < 7) set("$sign$plain$number")
     }
-    @Composable fun key(label: String, modifier: Modifier, says: String = label, onClick: () -> Unit) =
-        Tap(onClick, modifier.then(height), says = says, tag = "key $label", align = Alignment.Center) { OneLine(label, (44 * maxOf(scale, 0.8f)).dp.fixed, tracking = 0f) }
-    for (row in listOf(1..3, 4..6, 7..9)) Row(Modifier.fillMaxWidth()) { for (number in row) key("$number", Modifier.weight(1f)) { add(number) } }
+    @Composable
+    fun key(label: String, modifier: Modifier, says: String = label, onClick: () -> Unit) =
+        Tap(onClick, modifier.then(height), says = says, tag = "key $label", align = Alignment.Center) {
+            OneLine(label, (44 * maxOf(scale, 0.8f)).dp.fixed, tracking = 0f)
+        }
+    for (row in listOf(1..3, 4..6, 7..9)) Row(Modifier.fillMaxWidth()) {
+        for (number in row) key("$number", Modifier.weight(1f)) { add(number) }
+    }
     Row(Modifier.fillMaxWidth()) {
-        if (minus) key("±", Modifier.weight(1f), "Below zero or above") { set(if (digits.startsWith("-")) digits.drop(1) else "-$digits") } else Box(Modifier.weight(1f))
+        if (minus)
+            key("±", Modifier.weight(1f), "Below zero or above") {
+                set(if (digits.startsWith("-")) digits.drop(1) else "-$digits")
+            }
+        else Box(Modifier.weight(1f))
         key("0", Modifier.weight(1f)) { add(0) }
         Tap({ set(digits.dropLast(1)) }, Modifier.weight(1f).then(height), says = "Delete", align = Alignment.Center) {
             val ink = LocalInk.current
             Canvas(Modifier.size(32.dp, 24.dp)) {
                 val line = Stroke(3.dp.toPx())
-                val edge = Path().apply { moveTo(size.width * 0.3f, 2f); lineTo(size.width - 2f, 2f); lineTo(size.width - 2f, size.height - 2f); lineTo(size.width * 0.3f, size.height - 2f); lineTo(2f, center.y); close() }
+                val edge =
+                    Path().apply {
+                        moveTo(size.width * 0.3f, 2f)
+                        lineTo(size.width - 2f, 2f)
+                        lineTo(size.width - 2f, size.height - 2f)
+                        lineTo(size.width * 0.3f, size.height - 2f)
+                        lineTo(2f, center.y)
+                        close()
+                    }
                 drawPath(edge, ink, style = line)
-                val x = size.width * 0.63f; val arm = size.height * 0.2f
-                drawLine(ink, Offset(x - arm, center.y - arm), Offset(x + arm, center.y + arm), line.width, StrokeCap.Square)
-                drawLine(ink, Offset(x - arm, center.y + arm), Offset(x + arm, center.y - arm), line.width, StrokeCap.Square)
+                val x = size.width * 0.63f
+                val arm = size.height * 0.2f
+                drawLine(
+                    ink,
+                    Offset(x - arm, center.y - arm),
+                    Offset(x + arm, center.y + arm),
+                    line.width,
+                    StrokeCap.Square,
+                )
+                drawLine(
+                    ink,
+                    Offset(x - arm, center.y + arm),
+                    Offset(x + arm, center.y - arm),
+                    line.width,
+                    StrokeCap.Square,
+                )
             }
         }
     }
@@ -149,8 +222,17 @@ fun Keypad(digits: String, minus: Boolean = false, set: (String) -> Unit) {
 /** One line to type on, on the panel. */
 @Composable
 fun Line(
-    label: String, text: String, limit: Int = 90, number: Boolean = false, capitals: KeyboardCapitalization = KeyboardCapitalization.Sentences,
-    focus: Boolean = true, next: Boolean = false, fill: Fill? = null, size: Int = 30, done: () -> Unit = {}, set: (String) -> Unit,
+    label: String,
+    text: String,
+    limit: Int = 90,
+    number: Boolean = false,
+    capitals: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+    focus: Boolean = true,
+    next: Boolean = false,
+    fill: Fill? = null,
+    size: Int = 30,
+    done: () -> Unit = {},
+    set: (String) -> Unit,
 ) {
     val secret = fill == Fill.Password || fill == Fill.NewPassword
     val filled = if (fill == null) Modifier else LocalPlatform.current.fills(fill)
@@ -158,19 +240,34 @@ fun Line(
     var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     if (field.text != text) field = TextFieldValue(text, TextRange(text.length))
     BasicTextField(
-        field, { new ->
-            val clean = if (number) new.text.filter { it in '0'..'9' }.take(7) else new.text.replace("\n", " ").take(limit)
+        field,
+        { new ->
+            val clean =
+                if (number) new.text.filter { it in '0'..'9' }.take(7) else new.text.replace("\n", " ").take(limit)
             field = if (clean == new.text) new else TextFieldValue(clean, TextRange(clean.length))
             set(clean)
         },
-        Modifier.fillMaxWidth().focusRequester(asks).then(filled).semantics { contentDescription = label }, textStyle = style(size.dp.fixed, Bold), singleLine = true, cursorBrush = SolidColor(LocalSurface.current.mark),
-        keyboardOptions = KeyboardOptions(if (number) KeyboardCapitalization.None else capitals, autoCorrect = !number && capitals == KeyboardCapitalization.Sentences,
-            keyboardType = if (number) KeyboardType.Number else if (secret) KeyboardType.Password else if (fill != null) KeyboardType.Email else KeyboardType.Text, imeAction = if (next) ImeAction.Next else ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { done() }), visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        Modifier.fillMaxWidth().focusRequester(asks).then(filled).semantics { contentDescription = label },
+        textStyle = style(size.dp.fixed, Bold),
+        singleLine = true,
+        cursorBrush = SolidColor(LocalSurface.current.mark),
+        keyboardOptions =
+            KeyboardOptions(
+                if (number) KeyboardCapitalization.None else capitals,
+                autoCorrect = !number && capitals == KeyboardCapitalization.Sentences,
+                keyboardType =
+                    if (number) KeyboardType.Number
+                    else if (secret) KeyboardType.Password
+                    else if (fill != null) KeyboardType.Email else KeyboardType.Text,
+                imeAction = if (next) ImeAction.Next else ImeAction.Done,
+            ),
+        keyboardActions = KeyboardActions(onDone = { done() }),
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
         decorationBox = { typed ->
             Column {
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), Alignment.CenterStart) {
-                    if (text.isEmpty()) Ink(LocalInk.current.copy(alpha = FAINT)) { OneLine(label, size.dp.fixed, tracking = 0f) }
+                    if (text.isEmpty())
+                        Ink(LocalInk.current.copy(alpha = FAINT)) { OneLine(label, size.dp.fixed, tracking = 0f) }
                     typed()
                 }
                 Box(Modifier.fillMaxWidth().height(2.dp).background(LocalInk.current))
@@ -190,7 +287,12 @@ fun Modifier.held(millis: Long, holding: (Boolean) -> Unit, done: () -> Unit): M
             awaitFirstDown()
             tell(true)
             var early = false
-            try { withTimeout(millis) { waitForUpOrCancellation(); early = true } } catch (_: androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException) {}
+            try {
+                withTimeout(millis) {
+                    waitForUpOrCancellation()
+                    early = true
+                }
+            } catch (_: androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException) {}
             tell(false)
             if (!early) finish()
         }

@@ -21,10 +21,7 @@ import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.ended
 import com.asheesh8.tradejournal.rules.mine
 
-/**
- * Why somebody trades, and the videos, books and pages that shaped how. My own why has a page to
- * itself.
- */
+/** Why somebody trades, and the videos, books and pages that shaped how. My own why has a page to itself. */
 @Composable
 fun ResourceLinksPage(person: String, name: String) {
     val floor = LocalPit.current.floor
@@ -45,9 +42,7 @@ fun ResourceLinksPage(person: String, name: String) {
                 .background(if (links.isEmpty()) look.paper else look.ground)
                 .verticalScroll(rememberScrollState())
         ) {
-            Box(
-                Modifier.fillMaxWidth().background(look.paper).page(20.dp).padding(vertical = 20.dp)
-            ) {
+            Box(Modifier.fillMaxWidth().background(look.paper).page(20.dp).padding(vertical = 20.dp)) {
                 Words(if (isMine) myHeadline(details) else headlineFor(name, details), 40)
             }
             if (links.isNotEmpty()) LinkList(links, isMine, person, name)
@@ -67,8 +62,7 @@ private fun headlineFor(name: String, details: ProfileDetails?): List<Phrase> =
     when {
         details == null -> emptyList()
         // In their own voice, because what they wrote can say "my".
-        details.why.isNotEmpty() ->
-            listOf(mine("$name:"), app("I do this"), mine(details.why.ended))
+        details.why.isNotEmpty() -> listOf(mine("$name:"), app("I do this"), mine(details.why.ended))
         details.links.isEmpty() -> listOf(mine(name), app("hasn’t listed anything yet."))
         else -> listOf(app("This shaped how"), mine(name), app("trades."))
     }

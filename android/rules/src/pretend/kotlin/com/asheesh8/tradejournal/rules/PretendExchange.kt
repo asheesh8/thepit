@@ -12,8 +12,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * Stands in for Supabase Realtime, for tests and for trying the app out without a server. Every
- * line that dials it hears the others.
+ * Stands in for Supabase Realtime, for tests and for trying the app out without a server. Every line that dials it
+ * hears the others.
  */
 class PretendExchange {
     /** Lines may speak from different threads, and like the real one it hears them one after another. */

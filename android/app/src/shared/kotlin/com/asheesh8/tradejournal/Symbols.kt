@@ -4,9 +4,9 @@ package com.asheesh8.tradejournal
  * Every small picture in the app, as the outline a font would have. There is one list, so one thing never has two
  * pictures. [filled] is for what is on: the open tab, or props that were given.
  *
- * Most are Google's Material Symbols, outlined (Apache 2.0). The wallet, the robot, the coins, the drop and the flame are from
- * Phosphor Icons (MIT), because Google's look like something else at this size. Both licenses are in the app's assets.
- * The long letters and numbers are drawing instructions, copied from those sets. Nobody has to read them.
+ * Most are Google's Material Symbols, outlined (Apache 2.0). The wallet, the robot, the coins, the drop and the flame
+ * are from Phosphor Icons (MIT), because Google's look like something else at this size. Both licenses are in the app's
+ * assets. The long letters and numbers are drawing instructions, copied from those sets. Nobody has to read them.
  */
 enum class Symbol(private val grid: Grid, val outline: String, val filled: String = outline) {
     /** The Today tab. */

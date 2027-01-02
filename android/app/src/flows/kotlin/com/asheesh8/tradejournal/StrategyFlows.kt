@@ -7,10 +7,7 @@ abstract class StrategyFlows {
     protected abstract fun on(largeText: Boolean = false, play: Stage.() -> Unit)
 
     private fun Stage.answerTheMorning() {
-        for (answer in
-            listOf("7 hours or more", "calm", "Nothing is pushing me", "No", "sober and well")) tap(
-            answer
-        )
+        for (answer in listOf("7 hours or more", "calm", "Nothing is pushing me", "No", "sober and well")) tap(answer)
     }
 
     private fun Stage.openStrategies() {
@@ -233,10 +230,7 @@ abstract class StrategyFlows {
         gone("4-hour gap fade")
     }
 
-    /**
-     * Two or more strategies: mine first, the rest one tap away, and sitting out always on the
-     * page.
-     */
+    /** Two or more strategies: mine first, the rest one tap away, and sitting out always on the page. */
     @Test
     fun theSetupQuestionWithStrategies() = on {
         launch("-demo", "-strategies")

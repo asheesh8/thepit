@@ -42,7 +42,9 @@ fun AccountsView() {
         Ground {
             if (accounts.isEmpty()) NoAccounts()
             for (account in accounts) AccountBlock(account)
-            Block { Detail("Fees and payouts", first = true, symbol = Symbol.Receipt) { pit.open(Page.FeesAndPayouts) } }
+            Block {
+                Detail("Fees and payouts", first = true, symbol = Symbol.Receipt) { pit.open(Page.FeesAndPayouts) }
+            }
             if (accounts.isNotEmpty()) TradesLeftBehind()
             val removed = pit.ledger.returnableAccount
             if (removed != null) Plain("Bring back ${removed.name}", onClick = pit.ledger::bringBackAccount)

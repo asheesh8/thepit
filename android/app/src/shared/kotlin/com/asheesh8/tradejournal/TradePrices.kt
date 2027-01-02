@@ -28,8 +28,7 @@ import kotlinx.serialization.builtins.serializer
 /** What is typed for one trade. All of it can stay empty. */
 @Serializable
 private data class PricesDraft(val entry: String, val exit: String, val risk: String) {
-    fun read() =
-        TradeDetails(readPrice(entry), readPrice(exit), risk.toIntOrNull()?.takeIf { it > 0 })
+    fun read() = TradeDetails(readPrice(entry), readPrice(exit), risk.toIntOrNull()?.takeIf { it > 0 })
 }
 
 private fun startDraft(details: TradeDetails?): PricesDraft {
@@ -77,10 +76,7 @@ private fun NumberLine(name: String, text: String, isPrice: Boolean, set: (Strin
         textStyle = style(24.dp.fixed, Bold).copy(textAlign = TextAlign.End),
         singleLine = true,
         cursorBrush = SolidColor(surface.mark),
-        keyboardOptions =
-            KeyboardOptions(
-                keyboardType = if (isPrice) KeyboardType.Decimal else KeyboardType.Number
-            ),
+        keyboardOptions = KeyboardOptions(keyboardType = if (isPrice) KeyboardType.Decimal else KeyboardType.Number),
         decorationBox = { typed ->
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp),

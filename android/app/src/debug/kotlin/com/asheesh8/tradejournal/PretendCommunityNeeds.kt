@@ -9,16 +9,14 @@ import java.time.Duration
 import java.util.UUID
 
 /** Made-up requests, for trying the app out and for tests. Nothing leaves the phone. */
-class PretendCommunityNeeds(private val me: String, private val isOwner: Boolean) :
-    CommunityNeedsService {
+class PretendCommunityNeeds(private val me: String, private val isOwner: Boolean) : CommunityNeedsService {
     private var requests = examples()
 
     override suspend fun loadRequests() = FeatureRequestList(isOwner, requests)
 
     override suspend fun ask(title: String, reason: String) {
         refuseRudeWords(title, reason)
-        requests =
-            requests + request("me_trading", title, reason, votes = 1, by = me, hasMyVote = true)
+        requests = requests + request("me_trading", title, reason, votes = 1, by = me, hasMyVote = true)
     }
 
     override suspend fun setVote(wantsIt: Boolean, request: String) =

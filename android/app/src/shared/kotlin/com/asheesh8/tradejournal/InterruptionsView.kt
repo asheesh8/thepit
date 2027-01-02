@@ -49,8 +49,7 @@ fun InterruptionsView() {
                 copy(closeTheDay = !closeTheDay)
             }
         }
-        if (isSignedIn)
-            Quiet("Props, replies and follows never interrupt. They wait under the bell.")
+        if (isSignedIn) Quiet("Props, replies and follows never interrupt. They wait under the bell.")
         if (isSignedIn && !platform.isReachableWhenClosed)
             Quiet("This test version only hears about calls and messages while it’s open.")
     }

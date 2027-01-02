@@ -102,9 +102,7 @@ class PhoneRealCallTest {
         }
     }
 
-    /**
-     * With everything of the phone's own on bo's side: its ringing, its service and its question.
-     */
+    /** With everything of the phone's own on bo's side: its ringing, its service and its question. */
     @Test
     fun oneSeesTheScreenOfTheOther() {
         allow(Manifest.permission.RECORD_AUDIO)
@@ -146,9 +144,7 @@ class PhoneBellTest {
     private val room = CallRoom("room", "marcus")
 
     private fun findShown() =
-        notifications.activeNotifications
-            .find { it.id == CallNotifications.NOTIFICATION }
-            ?.notification
+        notifications.activeNotifications.find { it.id == CallNotifications.NOTIFICATION }?.notification
 
     @Test
     fun ringsGoesOnAndEnds() {

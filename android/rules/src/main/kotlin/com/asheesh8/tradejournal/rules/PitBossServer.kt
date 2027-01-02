@@ -12,9 +12,7 @@ internal suspend fun Server.askPitBoss(
     words: String,
     session: Server.Session,
 ): BossAnswer {
-    val body =
-        JsonObject(mapOf("about" to JsonPrimitive(kind), "words" to JsonPrimitive(words)))
-            .toString()
+    val body = JsonObject(mapOf("about" to JsonPrimitive(kind), "words" to JsonPrimitive(words))).toString()
     val answer = post("functions/v1/pit-boss", body, session, PATIENCE_MILLIS)
     return when (answer.status) {
         200 -> readAnswer(answer.body)

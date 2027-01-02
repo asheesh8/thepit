@@ -2,18 +2,13 @@ package com.asheesh8.tradejournal
 
 import org.junit.Test
 
-/**
- * Asking Pit Boss about a trade and a day, and turning it off again. Its answers here are written
- * by hand.
- */
+/** Asking Pit Boss about a trade and a day, and turning it off again. Its answers here are written by hand. */
 abstract class BossFlows {
     protected abstract fun on(largeText: Boolean = false, play: Stage.() -> Unit)
 
-    private fun Stage.launchSignedIn(vararg more: String) =
-        launch("-demo", "-signed", "-server", "-in", *more)
+    private fun Stage.launchSignedIn(vararg more: String) = launch("-demo", "-signed", "-server", "-in", *more)
 
-    private val chased =
-        "I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup."
+    private val chased = "I lost $100 short MNQ. It was not in my plan. I chased it. I wanted my next setup."
 
     /** Logs a trade that wasn't in the plan, and opens it. */
     private fun Stage.chase() {

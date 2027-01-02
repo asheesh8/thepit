@@ -1,22 +1,20 @@
 package com.asheesh8.tradejournal.rules
 
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Duration
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
- * Plays the days in `shared/example-days.json`. The iPhone plays the same file, so both apps stop
- * at the same moment.
+ * Plays the days in `shared/example-days.json`. The iPhone plays the same file, so both apps stop at the same moment.
  */
 class ExampleDaysTest {
-    @Serializable
-    private data class ExampleFile(val about: List<String>, val days: List<Day>)
+    @Serializable private data class ExampleFile(val about: List<String>, val days: List<Day>)
 
     @Serializable
     private data class Day(
@@ -120,9 +118,8 @@ class ExampleDaysTest {
             Action.FinishWalk -> ledger.change { it.copy(hold = null) }
             Action.UndoTrade -> ledger.remove(ledger.book.trades.last())
             Action.Stop -> ledger.stop(today)
-            Action.Close -> ledger.close(
-                Closing(day = today, traded = true, kept = Limits.kept, count = ledger.trades(today).size),
-            )
+            Action.Close ->
+                ledger.close(Closing(day = today, traded = true, kept = Limits.kept, count = ledger.trades(today).size))
             Action.NextDay -> ledger.open(today)
             null -> Unit
         }
@@ -140,17 +137,20 @@ class ExampleDaysTest {
         answer.room?.let { assertEquals(it, account?.room(today), "room: $moment") }
     }
 
-    private fun nameOf(page: DayState.Page) = when (page) {
-        is DayState.Page.NotCheckedIn -> "not checked in"
-        DayState.Page.NotTrading -> "not trading"
-        is DayState.Page.Holding -> "hold"
-        DayState.Page.Open -> "open"
-        is DayState.Page.Stopped -> "stopped: ${page.why.name}"
-        DayState.Page.Closed -> "closed"
-    }
+    private fun nameOf(page: DayState.Page) =
+        when (page) {
+            is DayState.Page.NotCheckedIn -> "not checked in"
+            DayState.Page.NotTrading -> "not trading"
+            is DayState.Page.Holding -> "hold"
+            DayState.Page.Open -> "open"
+            is DayState.Page.Stopped -> "stopped: ${page.why.name}"
+            DayState.Page.Closed -> "closed"
+        }
 
     private fun account(example: ExampleAccount): PropAccount {
-        example.typedRoom?.let { return PropAccount.told(example.name, it, firstMorning) }
+        example.typedRoom?.let {
+            return PropAccount.told(example.name, it, firstMorning)
+        }
         return PropAccount.new(
             name = example.name,
             start = 50_000,

@@ -7,7 +7,13 @@ import kotlinx.serialization.Serializable
 /** Strategies, tests and write-ups, kept in their own file on this phone. */
 class Playbook(file: File?) {
     /** What the last run of tests was set to. */
-    @Serializable data class Desk(val market: String, val side: Side = Side.long, /** Dollars in 1R. */ val risk: Int)
+    @Serializable
+    data class Desk(
+        val market: String,
+        val side: Side = Side.long,
+        /** Dollars in 1R. */
+        val risk: Int,
+    )
 
     @Serializable
     data class Book(

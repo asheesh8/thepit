@@ -80,8 +80,7 @@ private fun TestResults(tests: List<TestTrade>) {
         }
         if (shown.size < tests.size) Detail("Show all ${tests.size}") { showsAll = true }
     }
-    if (score.all < Score.ENOUGH)
-        SideNote("Under ${Score.ENOUGH} tests, luck does most of the talking.")
+    if (score.all < Score.ENOUGH) SideNote("Under ${Score.ENOUGH} tests, luck does most of the talking.")
 }
 
 /** As many side by side as fit, all equally wide. */
@@ -105,20 +104,14 @@ private fun <T> Tiled(items: List<T>, modifier: Modifier, item: @Composable (T, 
 private fun TestBox(test: TestTrade, modifier: Modifier, open: () -> Unit) {
     val surface = LocalSurface.current
     val hasNote = test.note.isNotEmpty()
-    val says =
-        "Test, ${test.short}, ${test.side.name} ${test.market}" +
-            if (hasNote) ", with a note" else ""
+    val says = "Test, ${test.short}, ${test.side.name} ${test.market}" + if (hasNote) ", with a note" else ""
     val noteLine = Modifier.drawBehind {
         val thick = 3.dp.toPx()
         if (hasNote) drawRect(surface.ink, Offset(0f, size.height - thick), Size(size.width, thick))
     }
     Tap(
         open,
-        modifier
-            .heightIn(min = 48.dp)
-            .border(1.dp, surface.line)
-            .then(noteLine)
-            .padding(horizontal = 3.dp),
+        modifier.heightIn(min = 48.dp).border(1.dp, surface.line).then(noteLine).padding(horizontal = 3.dp),
         says = says,
         align = Alignment.Center,
     ) {

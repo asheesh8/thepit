@@ -44,26 +44,59 @@ import com.asheesh8.tradejournal.rules.waitingFor
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
-private enum class Ask { kind, amount, market, plan, tag, handled, want }
-private enum class Choosing { market, other, typed, account }
+private enum class Ask {
+    kind,
+    amount,
+    market,
+    plan,
+    tag,
+    handled,
+    want,
+}
+
+private enum class Choosing {
+    market,
+    other,
+    typed,
+    account,
+}
 
 @Serializable
 private data class Logged(
-    val path: List<Ask>, val kind: Kind?, val side: Side, val account: String?, val digits: String = "", val market: String? = null, val inPlan: Boolean? = null,
-    val tag: Tag? = null, val handled: Handled? = null, val choosing: Choosing = Choosing.market, val typed: String = "",
+    val path: List<Ask>,
+    val kind: Kind?,
+    val side: Side,
+    val account: String?,
+    val digits: String = "",
+    val market: String? = null,
+    val inPlan: Boolean? = null,
+    val tag: Tag? = null,
+    val handled: Handled? = null,
+    val choosing: Choosing = Choosing.market,
+    val typed: String = "",
 ) {
-    val step get() = path.last()
-    val amount get() = digits.toIntOrNull() ?: 0
+    val step
+        get() = path.last()
+
+    val amount
+        get() = digits.toIntOrNull() ?: 0
+
     fun go(next: Ask) = copy(path = path + next, choosing = Choosing.market)
+
     fun back() = if (choosing != Choosing.market) copy(choosing = Choosing.market) else copy(path = path.dropLast(1))
 
     val sentence: List<Phrase>
         get() {
-            var words = when (kind) {
-                null -> return listOf(app("I"), blank)
-                Kind.even -> listOf(app("I"), mine("broke even"))
-                else -> listOf(app(if (kind == Kind.lost) "I lost" else "I made"), if (amount > 0) mine(amount.dollars) else blank)
-            }
+            var words =
+                when (kind) {
+                    null -> return listOf(app("I"), blank)
+                    Kind.even -> listOf(app("I"), mine("broke even"))
+                    else ->
+                        listOf(
+                            app(if (kind == Kind.lost) "I lost" else "I made"),
+                            if (amount > 0) mine(amount.dollars) else blank,
+                        )
+                }
             if (step == Ask.amount) return words
             if (step == Ask.market) return words + blank
             words = words + mine("${side.name} ${market ?: ""}.") + app("It was")
@@ -82,80 +115,206 @@ private data class Logged(
 fun LogView(kind: Kind?) {
     val pit = LocalPit.current
     val feel = LocalHapticFeedback.current
-    var at by rememberDraft(Logged.serializer()) {
-        Logged(
-            listOf(when (kind) { null -> Ask.kind; Kind.even -> Ask.market; else -> Ask.amount }), kind, pit.ledger.book.trades.lastOrNull()?.side ?: Side.long,
-            pit.checkIn.account?.let { pit.ledger.accountNamed(it.name)?.id } ?: pit.ledger.book.accounts.firstOrNull()?.id,
-        )
+    var at by
+        rememberDraft(Logged.serializer()) {
+            Logged(
+                listOf(
+                    when (kind) {
+                        null -> Ask.kind
+                        Kind.even -> Ask.market
+                        else -> Ask.amount
+                    }
+                ),
+                kind,
+                pit.ledger.book.trades.lastOrNull()?.side ?: Side.long,
+                pit.checkIn.account?.let { pit.ledger.accountNamed(it.name)?.id }
+                    ?: pit.ledger.book.accounts.firstOrNull()?.id,
+            )
+        }
+    fun set(next: Logged) {
+        feel.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        at = next
     }
-    fun set(next: Logged) { feel.performHapticFeedback(HapticFeedbackType.TextHandleMove); at = next }
     fun save(want: Want?) {
-        val result = when (at.kind) { Kind.lost -> -at.amount; Kind.made -> at.amount; else -> 0 }
+        val result =
+            when (at.kind) {
+                Kind.lost -> -at.amount
+                Kind.made -> at.amount
+                else -> 0
+            }
         // Waiting for a strategy and trading the plan is a trade of that strategy.
         val own = pit.checkIn.own?.takeIf { at.inPlan == true && pit.checkIn.signedAt != null }
         val strategy = pit.playbook.findStrategy(own?.id)?.id
         pit.ledger.add(
-            Trade(day = pit.day, result = result, side = at.side, market = at.market ?: "", account = at.account, inPlan = at.inPlan ?: true, tag = at.tag, handled = at.handled, want = want, strategy = strategy),
+            Trade(
+                day = pit.day,
+                result = result,
+                side = at.side,
+                market = at.market ?: "",
+                account = at.account,
+                inPlan = at.inPlan ?: true,
+                tag = at.tag,
+                handled = at.handled,
+                want = want,
+                strategy = strategy,
+            ),
             if (pit.checkIn.signedAt == null) null else pit.checkIn.promise,
         )
         pit.show(Tab.today)
     }
-    fun next(now: Logged) { if (now.kind == Kind.lost) set(now.go(Ask.want)) else { at = now; save(null) } }
-    fun useTyped() { val name = at.typed.trim().uppercase(); if (name.isNotEmpty()) set(at.copy(market = name).go(Ask.plan)) }
+    fun next(now: Logged) {
+        if (now.kind == Kind.lost) set(now.go(Ask.want))
+        else {
+            at = now
+            save(null)
+        }
+    }
+    fun useTyped() {
+        val name = at.typed.trim().uppercase()
+        if (name.isNotEmpty()) set(at.copy(market = name).go(Ask.plan))
+    }
 
-    val largest = when (at.step) { Ask.kind -> 124; Ask.amount -> 112; Ask.market -> 84; Ask.plan -> 72; else -> 56 }
-    Asking(pit.day.name, at.sentence, largest, pit::back, if (at.path.size > 1 || at.choosing != Choosing.market) ({ at = at.back() }) else null,
-        at.path.size to (if (at.path.first() == Ask.kind) 1 else 0) + when (at.kind) { Kind.even -> 3; Kind.made -> 4; else -> 5 }) {
+    val largest =
         when (at.step) {
-            Ask.kind -> Tray("How did it go?") { for (option in Kind.entries) Answer(option.label, 46, 76) { set(at.copy(kind = option).go(if (option == Kind.even) Ask.market else Ask.amount)) } }
-            Ask.amount -> Tray {
-                Keypad(at.digits) { at = at.copy(digits = it) }
-                Main(if (at.amount > 0) "I ${if (at.kind == Kind.lost) "lost" else "made"} ${at.amount.dollars}" else "How much?", Modifier.padding(vertical = 8.dp), at.amount > 0) { set(at.go(Ask.market)) }
-            }
-            Ask.market -> when (at.choosing) {
-                Choosing.market -> Tray("Which way, and on what?") {
-                    Row(Modifier.fillMaxWidth()) {
-                        for (option in Side.entries) Tap({ at = at.copy(side = option) }, Modifier.weight(1f).heightIn(min = 66.dp), chosen = at.side == option) {
-                            Column(Modifier.width(IntrinsicSize.Max).alpha(if (at.side == option) 1f else 0.8f)) {
-                                OneLine(option.name, 44.dp.fixed)
-                                Box(Modifier.fillMaxWidth().height(5.dp).background(if (at.side == option) LocalSurface.current.mark else Color.Transparent))
+            Ask.kind -> 124
+            Ask.amount -> 112
+            Ask.market -> 84
+            Ask.plan -> 72
+            else -> 56
+        }
+    Asking(
+        pit.day.name,
+        at.sentence,
+        largest,
+        pit::back,
+        if (at.path.size > 1 || at.choosing != Choosing.market) ({ at = at.back() }) else null,
+        at.path.size to
+            (if (at.path.first() == Ask.kind) 1 else 0) +
+                when (at.kind) {
+                    Kind.even -> 3
+                    Kind.made -> 4
+                    else -> 5
+                },
+    ) {
+        when (at.step) {
+            Ask.kind ->
+                Tray("How did it go?") {
+                    for (option in Kind.entries) Answer(option.label, 46, 76) {
+                        set(at.copy(kind = option).go(if (option == Kind.even) Ask.market else Ask.amount))
+                    }
+                }
+            Ask.amount ->
+                Tray {
+                    Keypad(at.digits) { at = at.copy(digits = it) }
+                    Main(
+                        if (at.amount > 0) "I ${if (at.kind == Kind.lost) "lost" else "made"} ${at.amount.dollars}"
+                        else "How much?",
+                        Modifier.padding(vertical = 8.dp),
+                        at.amount > 0,
+                    ) {
+                        set(at.go(Ask.market))
+                    }
+                }
+            Ask.market ->
+                when (at.choosing) {
+                    Choosing.market ->
+                        Tray("Which way, and on what?") {
+                            Row(Modifier.fillMaxWidth()) {
+                                for (option in Side.entries) Tap(
+                                    { at = at.copy(side = option) },
+                                    Modifier.weight(1f).heightIn(min = 66.dp),
+                                    chosen = at.side == option,
+                                ) {
+                                    Column(
+                                        Modifier.width(IntrinsicSize.Max).alpha(if (at.side == option) 1f else 0.8f)
+                                    ) {
+                                        OneLine(option.name, 44.dp.fixed)
+                                        Box(
+                                            Modifier.fillMaxWidth()
+                                                .height(5.dp)
+                                                .background(
+                                                    if (at.side == option) LocalSurface.current.mark
+                                                    else Color.Transparent
+                                                )
+                                        )
+                                    }
+                                }
+                            }
+                            Rule(Modifier.padding(top = 6.dp))
+                            Pairs(usualMarkets(pit) + "Other") { name, modifier ->
+                                if (name == "Other")
+                                    Answer(name, 40, 62, modifier) { at = at.copy(choosing = Choosing.other) }
+                                else MarketAnswer(name, modifier) { set(at.copy(market = name).go(Ask.plan)) }
+                            }
+                            pit.ledger.account(at.account)?.let {
+                                Choice("On ${it.name}") { at = at.copy(choosing = Choosing.account) }
                             }
                         }
-                    }
-                    Rule(Modifier.padding(top = 6.dp))
-                    Pairs(usualMarkets(pit) + "Other") { name, modifier ->
-                        if (name == "Other") Answer(name, 40, 62, modifier) { at = at.copy(choosing = Choosing.other) }
-                        else MarketAnswer(name, modifier) { set(at.copy(market = name).go(Ask.plan)) }
-                    }
-                    pit.ledger.account(at.account)?.let {
-                        Choice("On ${it.name}") { at = at.copy(choosing = Choosing.account) }
-                    }
+                    Choosing.other ->
+                        Tray("Which market?") {
+                            Many(362) {
+                                for (market in
+                                    Instrument.entries.map { it.micro } - usualMarkets(pit).toSet()) NamedMarket(
+                                    market
+                                ) {
+                                    set(at.copy(market = market).go(Ask.plan))
+                                }
+                                Answer("Another one", 30, 58) { at = at.copy(choosing = Choosing.typed) }
+                            }
+                        }
+                    Choosing.typed ->
+                        Tray("Which market?") {
+                            Line(
+                                "Symbol",
+                                at.typed,
+                                8,
+                                capitals = KeyboardCapitalization.Characters,
+                                done = ::useTyped,
+                            ) {
+                                at = at.copy(typed = it)
+                            }
+                            Main(
+                                "Use ${at.typed.trim().uppercase().ifEmpty { "it" }}",
+                                Modifier.padding(vertical = 12.dp),
+                                at.typed.isNotBlank(),
+                                ::useTyped,
+                            )
+                        }
+                    Choosing.account ->
+                        Tray("Which account?") {
+                            Many(300) {
+                                for (option in pit.ledger.book.accounts) Answer(option.name, 30, 58) {
+                                    at = at.copy(account = option.id, choosing = Choosing.market)
+                                }
+                                Answer("None of them", 30, 58) {
+                                    at = at.copy(account = null, choosing = Choosing.market)
+                                }
+                            }
+                        }
                 }
-                Choosing.other -> Tray("Which market?") {
-                    Many(362) {
-                        for (market in Instrument.entries.map { it.micro } - usualMarkets(pit).toSet())
-                            NamedMarket(market) { set(at.copy(market = market).go(Ask.plan)) }
-                        Answer("Another one", 30, 58) { at = at.copy(choosing = Choosing.typed) }
-                    }
+            Ask.plan ->
+                Tray(
+                    "Was that trade in your plan?" +
+                        if (pit.checkIn.signedAt == null) ""
+                        else
+                            pit.checkIn.waitingFor?.let { "\nYou were waiting for $it." }
+                                ?: "\nYou said no trade today."
+                ) {
+                    Answer("in my plan", 46, 84) { set(at.copy(inPlan = true, tag = null).go(Ask.handled)) }
+                    Answer("not in my plan", 46, 84) { set(at.copy(inPlan = false, handled = null).go(Ask.tag)) }
                 }
-                Choosing.typed -> Tray("Which market?") {
-                    Line("Symbol", at.typed, 8, capitals = KeyboardCapitalization.Characters, done = ::useTyped) { at = at.copy(typed = it) }
-                    Main("Use ${at.typed.trim().uppercase().ifEmpty { "it" }}", Modifier.padding(vertical = 12.dp), at.typed.isNotBlank(), ::useTyped)
+            Ask.tag ->
+                Tray("What happened?") {
+                    for (option in Tag.entries) Answer(option.label, 33, 55) { next(at.copy(tag = option)) }
                 }
-                Choosing.account -> Tray("Which account?") {
-                    Many(300) {
-                        for (option in pit.ledger.book.accounts) Answer(option.name, 30, 58) { at = at.copy(account = option.id, choosing = Choosing.market) }
-                        Answer("None of them", 30, 58) { at = at.copy(account = null, choosing = Choosing.market) }
-                    }
+            Ask.handled ->
+                Tray("Once you were in, what did you do?") {
+                    for (option in Handled.entries) Answer(option.label, 38, 66) { next(at.copy(handled = option)) }
                 }
-            }
-            Ask.plan -> Tray("Was that trade in your plan?" + if (pit.checkIn.signedAt == null) "" else pit.checkIn.waitingFor?.let { "\nYou were waiting for $it." } ?: "\nYou said no trade today.") {
-                Answer("in my plan", 46, 84) { set(at.copy(inPlan = true, tag = null).go(Ask.handled)) }
-                Answer("not in my plan", 46, 84) { set(at.copy(inPlan = false, handled = null).go(Ask.tag)) }
-            }
-            Ask.tag -> Tray("What happened?") { for (option in Tag.entries) Answer(option.label, 33, 55) { next(at.copy(tag = option)) } }
-            Ask.handled -> Tray("Once you were in, what did you do?") { for (option in Handled.entries) Answer(option.label, 38, 66) { next(at.copy(handled = option)) } }
-            Ask.want -> Tray("What do you want right now?") { for (option in Want.entries) Answer(option.label, 46, 84) { save(option) } }
+            Ask.want ->
+                Tray("What do you want right now?") {
+                    for (option in Want.entries) Answer(option.label, 46, 84) { save(option) }
+                }
         }
     }
 }

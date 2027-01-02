@@ -109,8 +109,7 @@ fun TestingView(id: String) {
                 goTo(TestingStep.Board)
             }
         TestingStep.Amount ->
-            AskAmount(strategy.name, draft, leave, type = { draft = draft.copy(digits = it) }) {
-                dollars ->
+            AskAmount(strategy.name, draft, leave, type = { draft = draft.copy(digits = it) }) { dollars ->
                 pit.playbook.logTestInDollars(id, dollars.toDouble())
                 goTo(TestingStep.Board)
             }
@@ -263,13 +262,7 @@ private fun SumOfTests(tests: List<TestTrade>, modifier: Modifier) {
     val words =
         if (tests.isEmpty()) listOf(app("Scroll an old chart back until you find the setup."))
         else listOf(app("after"), mine(tests.size.of("test")), app("on old charts"))
-    Column(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .page(20.dp)
-            .padding(top = 28.dp)
-    ) {
+    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).page(20.dp).padding(top = 28.dp)) {
         Huge(if (tests.isEmpty()) "0R" else Score.ofTests(tests).sum, 112)
         Words(words, 23, Modifier.padding(top = 12.dp, bottom = 16.dp))
     }

@@ -42,8 +42,8 @@ class PlaybookSync(private val playbook: Playbook) : SyncedPart {
     }
 
     /**
-     * Takes what this phone wrote out of the account. Shared things stay, the same as shared trades, and so does what was
-     * written on the website.
+     * Takes what this phone wrote out of the account. Shared things stay, the same as shared trades, and so does what
+     * was written on the website.
      */
     override suspend fun erase(trader: Trader) {
         val ids = playbook.book.agreed?.madeHere.orEmpty().sorted()

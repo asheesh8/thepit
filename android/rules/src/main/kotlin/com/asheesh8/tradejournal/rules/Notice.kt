@@ -94,8 +94,7 @@ fun List<Notice>.groupIntoLines(): List<NoticeLine> {
 internal object ServerTime : KSerializer<Instant> {
     override val descriptor = PrimitiveSerialDescriptor("ServerTime", PrimitiveKind.STRING)
 
-    override fun serialize(encoder: Encoder, value: Instant) =
-        encoder.encodeString(value.toString())
+    override fun serialize(encoder: Encoder, value: Instant) = encoder.encodeString(value.toString())
 
     override fun deserialize(decoder: Decoder): Instant =
         try {

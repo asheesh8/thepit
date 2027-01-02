@@ -56,8 +56,7 @@ val StrategyLine.ideas: List<String>
                 listOf("the other side of the range", "twice my risk", "the next session high or low")
             StrategyLine.Risk -> listOf("$100 a trade", "one micro", "$100, two tries a day")
             StrategyLine.Mistakes -> listOf("getting in before the sweep", "moving my stop", "chasing it")
-            StrategyLine.Avoid ->
-                listOf("there’s big news coming", "I missed the first move", "I already lost twice")
+            StrategyLine.Avoid -> listOf("there’s big news coming", "I missed the first move", "I already lost twice")
             StrategyLine.Market -> listOf("MNQ", "MES", "MGC", "NQ", "ES")
             StrategyLine.Timeframes -> listOf("the 4-hour, then the 5-minute", "the 15-minute, then the 1-minute")
             StrategyLine.Notes -> emptyList()

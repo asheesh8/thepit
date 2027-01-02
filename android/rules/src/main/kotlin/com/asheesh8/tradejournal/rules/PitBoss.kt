@@ -5,17 +5,15 @@ import java.time.Instant
 import kotlinx.serialization.Serializable
 
 /**
- * A blunt read of one trade or one closed day, by an AI. It gets only the words the trader has seen
- * and sent. What it answers is kept on this phone and is never synced.
+ * A blunt read of one trade or one closed day, by an AI. It gets only the words the trader has seen and sent. What it
+ * answers is kept on this phone and is never synced.
  */
 class PitBoss(file: File?, private val sync: Sync, private val ledger: Ledger) {
     /** Why no answer came back. */
     enum class Trouble {
         SignedOut,
         Offline,
-        /**
-         * The server allows a number of answers a day, for each trader and for everyone together.
-         */
+        /** The server allows a number of answers a day, for each trader and for everyone together. */
         DoneForToday,
         CannotAnswer,
     }
@@ -63,13 +61,12 @@ class PitBoss(file: File?, private val sync: Sync, private val ledger: Ledger) {
     }
 
     /**
-     * Sends the words and keeps the answer. Gives back what went wrong, or null. Nothing leaves the
-     * phone before the trader has agreed.
+     * Sends the words and keeps the answer. Gives back what went wrong, or null. Nothing leaves the phone before the
+     * trader has agreed.
      */
     suspend fun ask(subject: BossSubject, words: String): Trouble? {
         val canBeRead = words.isNotEmpty() && words.length <= CHARACTER_LIMIT
-        if (!hasAgreed || !canBeRead || subjectBeingRead != null || sync.server == null)
-            return Trouble.CannotAnswer
+        if (!hasAgreed || !canBeRead || subjectBeingRead != null || sync.server == null) return Trouble.CannotAnswer
         if (!sync.isOn) return Trouble.SignedOut
 
         val timesErasedBefore = timesErased

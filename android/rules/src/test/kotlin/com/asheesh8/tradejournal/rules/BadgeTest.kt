@@ -109,8 +109,7 @@ class BadgeTest {
     fun theOthersCountWhatTheyNameOnly() {
         val days = tradingDays(20)
         val closings = days.mapIndexed { i, day ->
-            val closing =
-                closing(day).copy(goal = if (i < 10) Goal.did else Goal.mostly, note = "wait")
+            val closing = closing(day).copy(goal = if (i < 10) Goal.did else Goal.mostly, note = "wait")
             // Every fifth day without a trade. On the first of them the setup did come.
             val waited = if (i == 0) Waited.came else Waited.never
             if (i % 5 == 0) closing.copy(traded = false, kept = null, waited = waited) else closing

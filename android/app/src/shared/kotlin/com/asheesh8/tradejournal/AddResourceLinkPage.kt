@@ -25,8 +25,7 @@ private enum class LinkStep {
     Category,
 }
 
-private val whereItIs =
-    Question("It’s at", "youtube.com/…", ResourceLink.LONGEST_ADDRESS, isAddress = true)
+private val whereItIs = Question("It’s at", "youtube.com/…", ResourceLink.LONGEST_ADDRESS, isAddress = true)
 private val whatItIsCalled = Question("It’s called", "the mentorship", ResourceLink.LONGEST_TITLE)
 
 private const val NAME = "What shaped me"

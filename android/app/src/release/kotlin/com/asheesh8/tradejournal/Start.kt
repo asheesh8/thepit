@@ -12,5 +12,4 @@ fun PitApp.start(@Suppress("UNUSED_PARAMETER") intent: Intent): Pit = kept()
 /** No made-up people either: without a server there is no Floor. */
 fun PitApp.pretend(@Suppress("UNUSED_PARAMETER") ledger: Ledger): FloorHome? = null
 
-@Suppress("UNUSED_PARAMETER")
-fun pretendCalls(home: FloorHome?, scope: CoroutineScope): Calls? = null
+@Suppress("UNUSED_PARAMETER") fun pretendCalls(home: FloorHome?, scope: CoroutineScope): Calls? = null

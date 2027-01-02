@@ -48,8 +48,7 @@ private data class Writing(val strategy: Strategy, val step: Int = 0, val text: 
     }
 
     fun goTo(next: Int): Writing {
-        val words =
-            if (next == 0) strategy.name else strategy.words[StrategyLine.asked[next - 1]].orEmpty()
+        val words = if (next == 0) strategy.name else strategy.words[StrategyLine.asked[next - 1]].orEmpty()
         return copy(step = next, text = words)
     }
 
@@ -61,9 +60,7 @@ private data class Writing(val strategy: Strategy, val step: Int = 0, val text: 
             val said = before?.let {
                 listOf(app(it.start), mine(strategy.words.getValue(it).ended))
             }
-            return listOf(mine(strategy.name.ended)) +
-                said.orEmpty() +
-                listOf(app(line.start), blank)
+            return listOf(mine(strategy.name.ended)) + said.orEmpty() + listOf(app(line.start), blank)
         }
 }
 

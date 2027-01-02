@@ -4,9 +4,9 @@ import java.time.Instant
 import kotlin.math.abs
 
 /**
- * Exactly what Pit Boss gets, in the trader's own sentence. The page shows these words and sends
- * these words. Check-in answers about sleep, mood, arguments and being sober or sick are left out,
- * and so are account names and how the day hit them at the close.
+ * Exactly what Pit Boss gets, in the trader's own sentence. The page shows these words and sends these words. Check-in
+ * answers about sleep, mood, arguments and being sober or sick are left out, and so are account names and how the day
+ * hit them at the close.
  */
 class PitBossWords(
     private val ledger: Ledger,
@@ -40,9 +40,7 @@ class PitBossWords(
     /** Losing the trade before is often why the next one was chased. */
     private fun resultBefore(trade: Trade): List<Phrase> {
         val amount = abs(trade.result).dollars
-        val result =
-            if (trade.result == 0) "broke even."
-            else if (trade.lost) "lost $amount." else "made $amount."
+        val result = if (trade.result == 0) "broke even." else if (trade.lost) "lost $amount." else "made $amount."
         return listOf(app("The trade before it"), mine(result))
     }
 
@@ -51,8 +49,7 @@ class PitBossWords(
         val closing = ledger.closing(day) ?: return emptyList()
         val trades = ledger.trades(day)
         for (shownCount in trades.size downTo 0) {
-            val words =
-                signedPlan(day) + whatWasTraded(trades, shownCount, closing) + closing.withoutTheHit
+            val words = signedPlan(day) + whatWasTraded(trades, shownCount, closing) + closing.withoutTheHit
             if (words.spoken.length <= PitBoss.CHARACTER_LIMIT) return words
         }
         return emptyList()
@@ -80,8 +77,7 @@ class PitBossWords(
 
     private fun whatHappenedWithoutTrades(closing: Closing): List<Phrase> {
         val words =
-            if (closing.traded) listOf(app("I traded, and didn’t log it."))
-            else listOf(app("I"), mine("didn’t trade."))
+            if (closing.traded) listOf(app("I traded, and didn’t log it.")) else listOf(app("I"), mine("didn’t trade."))
         val waited = closing.waited ?: return words
         return words + listOf(app("My setup"), mine("${waited.label}."))
     }
@@ -116,10 +112,7 @@ private val CheckIn.onlyThePlan: List<Phrase>
             add(app("I said I’d wait for"))
             // A strategy of their own says for itself when to get in.
             if (setup == Setup.own) add(mine(setupWords.ended))
-            else
-                addAll(
-                    listOf(mine("$setupWords,"), app("then a"), mine("$entryMinutes-minute entry."))
-                )
+            else addAll(listOf(mine("$setupWords,"), app("then a"), mine("$entryMinutes-minute entry.")))
             stop?.let { addAll(listOf(app("I’d stop at"), mine("${it.label}."))) }
             promise?.let {
                 addAll(listOf(app("If I lost two in a row, I’d"), mine("${it.words}.")))

@@ -38,8 +38,7 @@ class RtcPeer(
         private set
 
     private val given = mutableSetOf<String>()
-    private val connection =
-        factory.createPeerConnection(settings, Listener()) ?: error("No connection was made")
+    private val connection = factory.createPeerConnection(settings, Listener()) ?: error("No connection was made")
 
     override val isSettled
         get() = connection.signalingState() == PeerConnection.SignalingState.STABLE
@@ -58,8 +57,7 @@ class RtcPeer(
 
     override suspend fun take(session: CallSession) {
         val isOffer = session.type == "offer"
-        val isWaiting =
-            connection.signalingState() == PeerConnection.SignalingState.HAVE_LOCAL_OFFER
+        val isWaiting = connection.signalingState() == PeerConnection.SignalingState.HAVE_LOCAL_OFFER
         if (isOffer && isWaiting) {
             val rollback = SessionDescription(SessionDescription.Type.ROLLBACK, "")
             set { connection.setLocalDescription(it, rollback) }

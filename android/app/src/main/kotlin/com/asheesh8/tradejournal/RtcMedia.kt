@@ -19,8 +19,8 @@ import org.webrtc.PeerConnection
 import org.webrtc.VideoTrack
 
 /**
- * The voices and cameras of one call, over WebRTC: straight from phone to phone or browser. WebRTC
- * works on threads of its own, but everything here is called from the main one.
+ * The voices and cameras of one call, over WebRTC: straight from phone to phone or browser. WebRTC works on threads of
+ * its own, but everything here is called from the main one.
  */
 class RtcMedia(
     private val context: Context,
@@ -33,8 +33,7 @@ class RtcMedia(
     private val settings = PeerConnection.RTCConfiguration(routes.map(::describeRoute))
     private val stream = "pit-${UUID.randomUUID()}"
     private val voiceSource = engine.factory.createAudioSource(MediaConstraints())
-    private val voice: AudioTrack =
-        engine.factory.createAudioTrack("voice-${UUID.randomUUID()}", voiceSource)
+    private val voice: AudioTrack = engine.factory.createAudioTrack("voice-${UUID.randomUUID()}", voiceSource)
     private val peers = mutableMapOf<String, RtcPeer>()
     private val screens = mutableMapOf<String, Set<String>>()
     private var camera: RtcCamera? = null
@@ -51,8 +50,7 @@ class RtcMedia(
     init {
         settings.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
         settings.bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
-        settings.continualGatheringPolicy =
-            PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+        settings.continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         earSensor.watch(true)
     }
 

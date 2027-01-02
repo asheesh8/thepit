@@ -13,8 +13,8 @@ import com.google.firebase.messaging.RemoteMessage
 import java.io.File
 
 /**
- * Google carries messages to a phone whose app is closed. It isn't asked for anything before a
- * trader signs in, and without a Google project this does nothing.
+ * Google carries messages to a phone whose app is closed. It isn't asked for anything before a trader signs in, and
+ * without a Google project this does nothing.
  */
 class GoogleLine(context: Context, project: GoogleProject?) : MessageLine {
     private val messaging: FirebaseMessaging? = project?.let {
@@ -48,10 +48,11 @@ class MessageService : FirebaseMessagingService() {
     override fun onRegistered(installationId: String) = app.movePhoneTo(installationId)
 
     override fun onMessageReceived(message: RemoteMessage) {
-        PushedRing.findRoom(message.data)?.let { return hearCall(it) }
+        PushedRing.findRoom(message.data)?.let {
+            return hearCall(it)
+        }
         val pushed = PushedMessage.of(message.data) ?: return
-        if (app.isOnScreen) app.lookForMessages()
-        else if (isWanted()) MessageNotifications(this).show(pushed)
+        if (app.isOnScreen) app.lookForMessages() else if (isWanted()) MessageNotifications(this).show(pushed)
     }
 
     private fun hearCall(room: String) {

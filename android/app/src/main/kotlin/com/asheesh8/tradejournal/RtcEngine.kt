@@ -30,8 +30,7 @@ class RtcEngine private constructor(context: Context) {
     companion object {
         private var engine: RtcEngine? = null
 
-        fun of(context: Context): RtcEngine =
-            engine ?: RtcEngine(context.applicationContext).also { engine = it }
+        fun of(context: Context): RtcEngine = engine ?: RtcEngine(context.applicationContext).also { engine = it }
     }
 }
 
@@ -56,10 +55,7 @@ private constructor(
         capturer.initialize(helper, context, source.capturerObserver)
     }
 
-    /**
-     * The smallest picture that still looks sharp on a phone, so a call doesn't eat the trader's
-     * data.
-     */
+    /** The smallest picture that still looks sharp on a phone, so a call doesn't eat the trader's data. */
     fun start() {
         capturer.startCapture(640, 480, 24)
         track.setEnabled(true)
@@ -100,8 +96,7 @@ private constructor(
         fun open(context: Context, engine: RtcEngine): RtcCamera? {
             val cameras = Camera2Enumerator(context)
             val names = cameras.deviceNames
-            val name =
-                names.firstOrNull(cameras::isFrontFacing) ?: names.firstOrNull() ?: return null
+            val name = names.firstOrNull(cameras::isFrontFacing) ?: names.firstOrNull() ?: return null
             val capturer = cameras.createCapturer(name, null)
             return RtcCamera(context, engine, capturer, cameras.isFrontFacing(name))
         }

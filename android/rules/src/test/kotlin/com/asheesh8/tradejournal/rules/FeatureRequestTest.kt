@@ -19,14 +19,12 @@ class FeatureRequestTest {
             requests.findMostLike("to see my trades by session")?.title,
         )
 
-    @Test
-    fun wordsThatEveryoneUsesDoNotCount() = assertNull(requests.findMostLike("I want trading"))
+    @Test fun wordsThatEveryoneUsesDoNotCount() = assertNull(requests.findMostLike("I want trading"))
 
     @Test
     fun aStatusThisVersionDoesNotKnowIsReadAsWaiting() {
         val form = kotlinx.serialization.json.Json { coerceInputValues = true }
-        val sent =
-            """{"owner":true,"needs":[{"id":"1","by":"2","title":"x","at":5,"status":"someday"}]}"""
+        val sent = """{"owner":true,"needs":[{"id":"1","by":"2","title":"x","at":5,"status":"someday"}]}"""
         val list = form.decodeFromString(FeatureRequestList.serializer(), sent)
         assertEquals(RequestStatus.Waiting, list.requests.single().status)
     }

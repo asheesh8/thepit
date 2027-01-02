@@ -1,8 +1,8 @@
 package com.asheesh8.tradejournal.rules
 
 /**
- * The connection to one other person in a call. The real one speaks WebRTC; tests use a pretend
- * one. Everything that suspends can throw [CallPeer.Confused].
+ * The connection to one other person in a call. The real one speaks WebRTC; tests use a pretend one. Everything that
+ * suspends can throw [CallPeer.Confused].
  */
 interface CallPeer {
     enum class State {

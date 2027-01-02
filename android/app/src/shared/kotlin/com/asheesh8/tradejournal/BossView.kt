@@ -19,10 +19,7 @@ import com.asheesh8.tradejournal.rules.PitBossWords
 import com.asheesh8.tradejournal.rules.signedDollars
 import com.asheesh8.tradejournal.rules.spoken
 
-/**
- * Opens Pit Boss from a trade or a closed day. It isn't there at all until the app has a server to
- * ask.
- */
+/** Opens Pit Boss from a trade or a closed day. It isn't there at all until the app has a server to ask. */
 @Composable
 fun BossButton(subject: BossSubject) {
     val pit = LocalPit.current
@@ -107,8 +104,7 @@ private fun SendWords(subject: BossSubject, words: List<Phrase>, answered: () ->
     var trouble by remember { mutableStateOf<PitBoss.Trouble?>(null) }
     val isReading = pit.boss.subjectBeingRead == subject
     val isDone = trouble == PitBoss.Trouble.DoneForToday
-    val label =
-        if (isReading) "Reading it" else if (isDone) "Done for today" else "Send these words"
+    val label = if (isReading) "Reading it" else if (isDone) "Done for today" else "Send these words"
     fun send() {
         trouble = null
         // What is on the page now, even if it changes while the answer is on its way.
@@ -141,8 +137,7 @@ private fun Pit.nameForBoss(subject: BossSubject): String =
         is BossSubject.OneDay -> "Pit Boss on ${subject.day.name}, ${subject.day.short}"
         is BossSubject.OneTrade -> {
             val trade = ledger.book.trades.firstOrNull { it.id == subject.id }
-            if (trade == null) "Pit Boss"
-            else "Pit Boss on ${trade.result.signedDollars}, ${trade.what}"
+            if (trade == null) "Pit Boss" else "Pit Boss on ${trade.result.signedDollars}, ${trade.what}"
         }
     }
 

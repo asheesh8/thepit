@@ -16,7 +16,12 @@ typealias Cells = Map<String, JsonPrimitive>
 
 /** What the phone and the website both write. Everything else in a row is left alone. */
 @Serializable
-enum class Table(val path: String, val columns: List<String>, /** Which of its rows are ours. */ val filter: String = "") {
+enum class Table(
+    val path: String,
+    val columns: List<String>,
+    /** Which of its rows are ours. */
+    val filter: String = "",
+) {
     // In this order: tests and write-ups name their strategy.
     Strategies("strategies", listOf("name", "is_public") + StrategyLine.entries.map { it.column }),
     Tests(
@@ -107,7 +112,9 @@ private fun writeUpCells(writeUp: WriteUp): Cells =
 
 internal fun idCell(id: String?): JsonPrimitive = if (id == null) JsonNull else JsonPrimitive(id.lowercase())
 
-/** Always the same letters for the same number, because rows are compared. The server writes 100.00 where we write 100. */
+/**
+ * Always the same letters for the same number, because rows are compared. The server writes 100.00 where we write 100.
+ */
 private fun numberCell(number: Double?): JsonPrimitive =
     when {
         number == null -> JsonNull
@@ -120,10 +127,11 @@ private fun numberCell(number: Double?): JsonPrimitive =
 internal fun readRow(table: Table, row: JsonObject): ServerRow? {
     fun cell(column: String) = row[column] as? JsonPrimitive ?: JsonNull
     val id = cell("id").contentOrNull ?: return null
-    val cells = table.columns.associateWith { column ->
-        val cell = cell(column)
-        if (cell.isString || cell.booleanOrNull != null) cell else numberCell(cell.doubleOrNull)
-    }
+    val cells =
+        table.columns.associateWith { column ->
+            val cell = cell(column)
+            if (cell.isString || cell.booleanOrNull != null) cell else numberCell(cell.doubleOrNull)
+        }
     return ServerRow(id, readTime(cell("created_at").contentOrNull), readId(cell("source_strategy_id")), cells)
 }
 

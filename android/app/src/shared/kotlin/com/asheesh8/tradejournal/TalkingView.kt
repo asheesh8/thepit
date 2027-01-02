@@ -38,10 +38,7 @@ import com.asheesh8.tradejournal.rules.Calls
 import com.asheesh8.tradejournal.rules.start
 import kotlin.math.floor
 
-/**
- * The call itself: who is in it, how long it goes on, and everything I can do about it in one
- * place.
- */
+/** The call itself: who is in it, how long it goes on, and everything I can do about it in one place. */
 @Composable
 fun TalkingView(call: Call, write: () -> Unit) {
     val calls = currentCalls()
@@ -67,8 +64,7 @@ fun TalkingView(call: Call, write: () -> Unit) {
 @Composable
 private fun TalkingTop(leave: () -> Unit, openMore: () -> Unit) =
     Row(
-        Modifier.fillMaxWidth()
-            .padding(start = LocalMargin.current - 6.dp, end = LocalMargin.current),
+        Modifier.fillMaxWidth().padding(start = LocalMargin.current - 6.dp, end = LocalMargin.current),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -105,8 +101,7 @@ private fun MoreOptions(call: Call, media: ShownMedia?, write: () -> Unit, close
                 pit.work { calls.showScreen() }
                 close()
             }
-    val options =
-        listOfNotNull(show.takeIf { calls.canShowScreen }, notes, turn.takeIf { call.isCameraOn })
+    val options = listOfNotNull(show.takeIf { calls.canShowScreen }, notes, turn.takeIf { call.isCameraOn })
     Options(*options.toTypedArray(), close = close)
 }
 
@@ -148,8 +143,7 @@ private fun ColumnScope.SharedScreen(call: Call, screen: CallPicture) {
         Photo(name, person?.photo ?: call.room.other?.photo, 56.dp)
         Column {
             OneLine(name, 26.dp.fixed, Modifier.semantics { heading() })
-            val words =
-                if (call.isShowingScreen) "We’re both showing a screen" else "Showing a screen"
+            val words = if (call.isShowingScreen) "We’re both showing a screen" else "Showing a screen"
             Status(words, call)
         }
     }
@@ -162,10 +156,7 @@ private fun ColumnScope.Group(call: Call) {
     val pit = LocalPit.current
     val me = pit.floor.me
     val media = calls.media as? ShownMedia
-    val others =
-        calls.people
-            .filter { !it.equals(me?.id, ignoreCase = true) }
-            .map { it to call.room.findPerson(it) }
+    val others = calls.people.filter { !it.equals(me?.id, ignoreCase = true) }.map { it to call.room.findPerson(it) }
     Column(Modifier.page()) {
         OneLine(call.room.name, 30.dp.fixed, Modifier.semantics { heading() })
         Status(describe(calls, call), call)
@@ -303,10 +294,7 @@ private fun Warning(words: String, modifier: Modifier = Modifier) {
     Label(
         words,
         16,
-        modifier
-            .padding(vertical = 8.dp)
-            .marked(true)
-            .padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
+        modifier.padding(vertical = 8.dp).marked(true).padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
         weight = Bold,
     )
 }

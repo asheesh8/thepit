@@ -55,8 +55,7 @@ private fun StrategyRow(strategy: Strategy) {
     val pit = LocalPit.current
     val trades = pit.ledger.book.trades.filter { it.strategy == strategy.id }
     val score = Score.ofTrades(trades)
-    val record =
-        if (trades.isEmpty()) "Not traded yet" else "${score.won} of ${score.all} made money"
+    val record = if (trades.isEmpty()) "Not traded yet" else "${score.won} of ${score.all} made money"
     val markets = trades.map { it.market } + pit.playbook.listTests(strategy.id).map { it.market }
     val market = strategy.findOnlyMarket(markets)
     val open = { pit.open(Page.OneStrategy(strategy.id)) }
@@ -90,5 +89,4 @@ fun Explained(title: String, text: String) = Block {
 
 /** Something worth knowing about the block above it. */
 @Composable
-fun SideNote(text: String) =
-    Ink(LocalSurface.current.soft) { Label(text, 15, Modifier.padding(horizontal = 2.dp)) }
+fun SideNote(text: String) = Ink(LocalSurface.current.soft) { Label(text, 15, Modifier.padding(horizontal = 2.dp)) }

@@ -37,10 +37,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-/**
- * Where a page is empty, in pixels from the top of the screen, so the small picture can stand
- * there.
- */
+/** Where a page is empty, in pixels from the top of the screen, so the small picture can stand there. */
 class CallPictureRoom {
     /** Where the words above end. Null on pages where the picture may cover anything. */
     var top by mutableStateOf<Float?>(null)
@@ -79,8 +76,8 @@ fun Modifier.beginsBelowCallPicture(): Modifier {
 }
 
 /**
- * A list, which the picture may cover at its lower right corner. The list ends with
- * [spaceUnderCallPicture], so its last rows can be scrolled clear.
+ * A list, which the picture may cover at its lower right corner. The list ends with [spaceUnderCallPicture], so its
+ * last rows can be scrolled clear.
  */
 @Composable
 fun Modifier.liesUnderCallPicture(): Modifier {
@@ -97,9 +94,7 @@ fun Modifier.liesUnderCallPicture(): Modifier {
 val spaceUnderCallPicture: Dp
     @Composable get() = if (findPictureOverApp() == null) 0.dp else largestHeight + gap
 
-/**
- * What the small picture shows while I look at something else: a shared screen first, then a face.
- */
+/** What the small picture shows while I look at something else: a shared screen first, then a face. */
 @Composable
 fun findPictureOverApp(): CallPicture? {
     val calls = LocalPit.current.calls ?: return null
@@ -118,9 +113,9 @@ private val smallestHeight = 64.dp
 private val aboveThePanel = 290.dp
 
 /**
- * Whoever is on camera stays in sight while I use the app, and can be dragged out of the way. A
- * page with words that must stay readable says where it is empty. Without enough room there the
- * picture isn't shown: the strip at the top still says that I'm on a call.
+ * Whoever is on camera stays in sight while I use the app, and can be dragged out of the way. A page with words that
+ * must stay readable says where it is empty. Without enough room there the picture isn't shown: the strip at the top
+ * still says that I'm on a call.
  */
 @Composable
 fun SmallCallPicture(picture: CallPicture, room: CallPictureRoom) {
@@ -129,9 +124,7 @@ fun SmallCallPicture(picture: CallPicture, room: CallPictureRoom) {
         val density = LocalDensity.current
         val screen = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val rightEdge = with(density) { (maxWidth - LocalMargin.current + 4.dp).toPx() }
-        val place =
-            with(density) { findPlace(picture, room, screen, rightEdge) }
-                ?: return@BoxWithConstraints
+        val place = with(density) { findPlace(picture, room, screen, rightEdge) } ?: return@BoxWithConstraints
         val latest by rememberUpdatedState(place)
         val size = with(density) { place.size.toDpSize() }
         picture.Draw(

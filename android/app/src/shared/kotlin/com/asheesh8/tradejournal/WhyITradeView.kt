@@ -108,10 +108,7 @@ private fun WriteWhy(page: MyWhyPage, done: () -> Unit) {
     }
 }
 
-/**
- * The why on my own page on the Floor, where others read it. Without a sign-in there is no such
- * page.
- */
+/** The why on my own page on the Floor, where others read it. Without a sign-in there is no such page. */
 private class MyWhyPage(private val pit: Pit) {
     private val floor = pit.floor
     private val me

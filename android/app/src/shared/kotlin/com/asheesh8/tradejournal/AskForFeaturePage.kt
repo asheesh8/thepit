@@ -17,8 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.rules.FeatureRequest
 
 private val whatIsNeeded = Question("I need", "to filter my log", FeatureRequest.LONGEST_TITLE)
-private val whyItHelps =
-    Question("It would help me because", "I trade London", FeatureRequest.LONGEST_REASON)
+private val whyItHelps = Question("It would help me because", "I trade London", FeatureRequest.LONGEST_REASON)
 
 /** Asking for something, in two short steps: what it is, and why it would help. */
 @Composable

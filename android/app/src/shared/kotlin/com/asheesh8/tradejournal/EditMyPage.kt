@@ -35,9 +35,7 @@ private val allMarkets = listOf("equities", "futures", "forex", "crypto", "optio
 private const val SHORTEST_NAME = 3
 private const val PHOTO_SIDE = 512
 
-/**
- * What others read about me. Each row opens its own question, asked under the sentence it changes.
- */
+/** What others read about me. Each row opens its own question, asked under the sentence it changes. */
 @Composable
 fun EditMyPage() {
     val pit = LocalPit.current
@@ -95,8 +93,7 @@ private val String.asUsername
 
 private fun sentenceAbout(me: FloorMe): List<Phrase> {
     val name = if (me.name.isEmpty()) "…" else "${me.name}."
-    val markets =
-        if (me.markets.isEmpty()) "something I haven’t said." else "${me.markets.listed()}."
+    val markets = if (me.markets.isEmpty()) "something I haven’t said." else "${me.markets.listed()}."
     val start = listOf(app("I’m"), mine(name), app("I trade"), mine(markets))
     return if (me.bio.isEmpty()) start else start + mine(me.bio)
 }

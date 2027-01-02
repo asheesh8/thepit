@@ -63,30 +63,52 @@ import kotlinx.serialization.builtins.serializer
 
 /** Half-finished answers, kept if Android closes the app in the background. */
 @Composable
-fun <T> rememberDraft(serializer: KSerializer<T>, vararg keys: Any?, first: () -> T): MutableState<T> = rememberSaveable(
-    inputs = keys,
-    saver = Saver({ json.encodeToString(serializer, it.value) }, { saved -> mutableStateOf(try { json.decodeFromString(serializer, saved) } catch (_: IllegalArgumentException) { first() }) }),
-) { mutableStateOf(first()) }
+fun <T> rememberDraft(serializer: KSerializer<T>, vararg keys: Any?, first: () -> T): MutableState<T> =
+    rememberSaveable(
+        inputs = keys,
+        saver =
+            Saver(
+                { json.encodeToString(serializer, it.value) },
+                { saved ->
+                    mutableStateOf(
+                        try {
+                            json.decodeFromString(serializer, saved)
+                        } catch (_: IllegalArgumentException) {
+                            first()
+                        }
+                    )
+                },
+            ),
+    ) {
+        mutableStateOf(first())
+    }
 
 @Composable
 fun Root(pit: Pit, platform: Platform) {
     val density = LocalDensity.current
     val look = if (platform.night()) Look.night else Look.day
     CompositionLocalProvider(
-        LocalPit provides pit, LocalPlatform provides platform, LocalLook provides look, LocalSurface provides look.onPaper, LocalInk provides look.ink,
+        LocalPit provides pit,
+        LocalPlatform provides platform,
+        LocalLook provides look,
+        LocalSurface provides look.onPaper,
+        LocalInk provides look.ink,
         // Text grows with the phone's setting up to twice its size. Past that there is no room left for the answers.
         // The check-in fills its pages with large words already, so it stops a little sooner.
-        LocalDensity provides Density(density.density, minOf(density.fontScale, if (pit.page == Page.CheckingIn) 1.6f else 2f)),
+        LocalDensity provides
+            Density(density.density, minOf(density.fontScale, if (pit.page == Page.CheckingIn) 1.6f else 2f)),
     ) {
         // The strip of a call lies behind the clock, in the opposite color.
         val top = if (pit.calls?.isInStrip == true) look.on else look.paper
         platform.Bars(top.luminance() < 0.5f, look.panel.luminance() < 0.5f)
         BoxWithConstraints(Modifier.fillMaxSize().background(look.paper)) {
-            // On tablets and unfolded phones the words keep a phone's line length, in the middle of a full page of color.
+            // On tablets and unfolded phones the words keep a phone's line length, in the middle of a full page of
+            // color.
             val column = minOf(maxWidth, 480.dp)
             CompositionLocalProvider(
                 LocalScale provides ((maxHeight - 60.dp) / 780.dp).coerceIn(0.7f, 1f),
-                LocalWidth provides column - 48.dp, LocalMargin provides 24.dp + (maxWidth - column) / 2,
+                LocalWidth provides column - 48.dp,
+                LocalMargin provides 24.dp + (maxWidth - column) / 2,
             ) {
                 UnderCalls { Here(pit) }
                 pit.heldTab?.let { LargeTab(it, Modifier.align(Alignment.Center)) }
@@ -116,16 +138,21 @@ private fun Here(pit: Pit) {
     }
     LaunchedEffect(pit, me, pit.sync.isOn, pit.visits) { pit.calls?.listen() }
     val page = pit.page
-    if (page == Page.Tabs) LocalPlatform.current.Back(pit.tab != Tab.today) { if (pit.earlier != null) pit.earlier = null else pit.show(Tab.today) }
-    when (page) {
-        Page.Tabs -> when (pit.tab) {
-            Tab.today -> TodayView()
-            Tab.journal -> JournalView()
-            Tab.accounts -> AccountsView()
-            // Both are the same page with another list at the bottom, so what is open on one is never lost to the other.
-            Tab.floor -> FloorView(chats = false)
-            Tab.chats -> FloorView(chats = true)
+    if (page == Page.Tabs)
+        LocalPlatform.current.Back(pit.tab != Tab.today) {
+            if (pit.earlier != null) pit.earlier = null else pit.show(Tab.today)
         }
+    when (page) {
+        Page.Tabs ->
+            when (pit.tab) {
+                Tab.today -> TodayView()
+                Tab.journal -> JournalView()
+                Tab.accounts -> AccountsView()
+                // Both are the same page with another list at the bottom, so what is open on one is never lost to the
+                // other.
+                Tab.floor -> FloorView(chats = false)
+                Tab.chats -> FloorView(chats = true)
+            }
         Page.CheckingIn -> key(pit.day) { CheckInView(pit.ledger.noteForToday(pit.day)?.second) }
         is Page.Logging -> LogView(page.kind)
         is Page.OneTrade -> key(page) { TradeView(page.id) }
@@ -204,8 +231,7 @@ private fun UnderFloorPages(name: String, page: @Composable () -> Unit) =
     }
 
 /** Leaves room for the clock and battery. */
-@Composable
-fun Modifier.belowClock() = windowInsetsPadding(WindowInsets.statusBars)
+@Composable fun Modifier.belowClock() = windowInsetsPadding(WindowInsets.statusBars)
 
 /** The gesture bar, or the keyboard while it is open. */
 @Composable
@@ -218,11 +244,19 @@ fun Ends(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit
 
 /** Plain buttons side by side. Each gets its share of the line, and no more. */
 @Composable
-fun Choices(vararg buttons: Pair<String, () -> Unit>) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-    buttons.forEachIndexed { i, (label, action) ->
-        Plain(label, Modifier.weight(label.length + 2f), align = if (i == 0) Alignment.CenterStart else if (i == buttons.lastIndex) Alignment.CenterEnd else Alignment.Center, onClick = action)
+fun Choices(vararg buttons: Pair<String, () -> Unit>) =
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+        buttons.forEachIndexed { i, (label, action) ->
+            Plain(
+                label,
+                Modifier.weight(label.length + 2f),
+                align =
+                    if (i == 0) Alignment.CenterStart
+                    else if (i == buttons.lastIndex) Alignment.CenterEnd else Alignment.Center,
+                onClick = action,
+            )
+        }
     }
-}
 
 /** The tabs, at the bottom of the panel: a symbol with its word under it. The open one is filled. */
 @Composable
@@ -293,31 +327,63 @@ private fun LargeTab(tab: Tab, modifier: Modifier) {
 
 /** The page, the panel, the tabs. */
 @Composable
-fun Screen(top: @Composable () -> Unit, panel: @Composable ColumnScope.() -> Unit = {}, /** How far the panel's first line is from its edge. */ above: Dp = 14.dp, content: @Composable BoxScope.() -> Unit) {
+fun Screen(
+    top: @Composable () -> Unit,
+    panel: @Composable ColumnScope.() -> Unit = {},
+    /** How far the panel's first line is from its edge. */
+    above: Dp = 14.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val pit = LocalPit.current
     Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         top()
-        if (pit.ledger.saveFailed || pit.store.saveFailed || pit.playbook.saveFailed) On(LocalLook.current.onPanel) {
-            Tap({ pit.ledger.save(); pit.store.save(); pit.playbook.save() }, Modifier.fillMaxWidth().background(LocalSurface.current.back).marked(true).page().padding(vertical = 12.dp)) {
-                Label("This phone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.", 16)
+        if (pit.ledger.saveFailed || pit.store.saveFailed || pit.playbook.saveFailed)
+            On(LocalLook.current.onPanel) {
+                Tap(
+                    {
+                        pit.ledger.save()
+                        pit.store.save()
+                        pit.playbook.save()
+                    },
+                    Modifier.fillMaxWidth()
+                        .background(LocalSurface.current.back)
+                        .marked(true)
+                        .page()
+                        .padding(vertical = 12.dp),
+                ) {
+                    Label(
+                        "This phone is full or locked, so the last thing you wrote isn’t saved. Tap to try again.",
+                        16,
+                    )
+                }
             }
-        }
         Box(Modifier.fillMaxWidth().weight(1f), content = content)
         Hair()
-        Tray(top = above) { panel(); TabBar() }
+        Tray(top = above) {
+            panel()
+            TabBar()
+        }
     }
 }
 
 /** Words that scroll when they don't fit. */
 @Composable
 fun Scrolling(gap: Int = 20, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).page(20.dp).padding(bottom = 24.dp), Arrangement.spacedBy(gap.dp), content = content)
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).page(20.dp).padding(bottom = 24.dp),
+        Arrangement.spacedBy(gap.dp),
+        content = content,
+    )
 
 /** A large tappable line on the panel. */
 @Composable
-fun Shout(label: String, size: Int = 56, onClick: () -> Unit) = Answer(label, size, (size * 1.4f).toInt(), onClick = onClick)
+fun Shout(label: String, size: Int = 56, onClick: () -> Unit) =
+    Answer(label, size, (size * 1.4f).toInt(), onClick = onClick)
 
-/** With a keyboard, the largest text and a small phone there can be no room left for a line. Half of one is worse than none. */
+/**
+ * With a keyboard, the largest text and a small phone there can be no room left for a line. Half of one is worse than
+ * none.
+ */
 private fun Modifier.wholeOrNothing() = layout { measurable, constraints ->
     val words = measurable.measure(constraints)
     layout(words.width, words.height) { if (words.height >= 56.dp.roundToPx()) words.place(0, 0) }
@@ -325,12 +391,26 @@ private fun Modifier.wholeOrNothing() = layout { measurable, constraints ->
 
 /** A question: the sentence so far on the page, the answers on the panel. */
 @Composable
-fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit, back: (() -> Unit)? = null, /** Which question this is, and of how many. */ at: Pair<Int, Int>? = null, answers: @Composable () -> Unit) {
+fun Asking(
+    left: String,
+    phrases: List<Phrase>,
+    largest: Int,
+    cancel: () -> Unit,
+    back: (() -> Unit)? = null,
+    /** Which question this is, and of how many. */
+    at: Pair<Int, Int>? = null,
+    answers: @Composable () -> Unit,
+) {
     LocalPlatform.current.Back(true, back ?: cancel)
     Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         TopBar(if (back != null) "Back" else left, back) { Small("Cancel", onClick = cancel) }
         if (at != null) Ticks(at.first, at.second)
-        SentenceView(phrases, largest.toFloat(), Modifier.weight(1f).wholeOrNothing().fillMaxWidth().page(20.dp).padding(bottom = 14.dp), scrolls = true)
+        SentenceView(
+            phrases,
+            largest.toFloat(),
+            Modifier.weight(1f).wholeOrNothing().fillMaxWidth().page(20.dp).padding(bottom = 14.dp),
+            scrolls = true,
+        )
         answers()
     }
 }
@@ -338,4 +418,7 @@ fun Asking(left: String, phrases: List<Phrase>, largest: Int, cancel: () -> Unit
 /** A list of answers that scrolls inside the panel when there are many. */
 @Composable
 fun Many(most: Int, content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.heightIn(max = (most * LocalScale.current).dp).verticalScroll(rememberScrollState()), content = content)
+    Column(
+        Modifier.heightIn(max = (most * LocalScale.current).dp).verticalScroll(rememberScrollState()),
+        content = content,
+    )

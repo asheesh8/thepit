@@ -1,8 +1,8 @@
 package com.asheesh8.tradejournal.rules
 
+import java.time.Instant
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
@@ -12,33 +12,50 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.time.Instant
 
 /**
- * Everything the trader wrote, cut into pieces that can travel one at a time. Each piece is plain text in one fixed form,
- * so two phones holding the same thing hold the same text. The iPhone app reads and writes the same pieces.
+ * Everything the trader wrote, cut into pieces that can travel one at a time. Each piece is plain text in one fixed
+ * form, so two phones holding the same thing hold the same text. The iPhone app reads and writes the same pieces.
  */
 class Journal(checkIns: List<CheckIn>?, book: Ledger.Book) {
     /** Accounts go first, because the website names a trade after its account. */
     @Suppress("EnumEntryName")
-    enum class Kind { account, state, trade, closing, money, week, checkin }
+    enum class Kind {
+        account,
+        state,
+        trade,
+        closing,
+        money,
+        week,
+        checkin,
+    }
 
     @Serializable(KeyText::class) data class Key(val kind: Kind, val key: String)
 
     private object KeyText : KSerializer<Key> {
         override val descriptor = PrimitiveSerialDescriptor("Key", PrimitiveKind.STRING)
+
         override fun serialize(encoder: Encoder, value: Key) = encoder.encodeString("${value.kind}/${value.key}")
-        override fun deserialize(decoder: Decoder) = decoder.decodeString().split("/", limit = 2).let { Key(Kind.valueOf(it[0]), it[1]) }
+
+        override fun deserialize(decoder: Decoder) =
+            decoder.decodeString().split("/", limit = 2).let { Key(Kind.valueOf(it[0]), it[1]) }
     }
 
     /** What only matters today: the walk, a day stopped early, a day opened again. */
     @Serializable
-    internal data class Today(val hold: Hold? = null, val doneDay: TradingDay? = null, val doneCount: Int? = null, val reopened: Closing? = null, val taken: Ledger.Taken? = null)
+    internal data class Today(
+        val hold: Hold? = null,
+        val doneDay: TradingDay? = null,
+        val doneCount: Int? = null,
+        val reopened: Closing? = null,
+        val taken: Ledger.Taken? = null,
+    )
 
     val items: Map<Key, String> = buildMap {
-        fun <T> put(all: List<T>, kind: Kind, serializer: KSerializer<T>, key: (T) -> String) = all.forEach { put(Key(kind, key(it)), text(serializer, it)) }
+        fun <T> put(all: List<T>, kind: Kind, serializer: KSerializer<T>, key: (T) -> String) = all.forEach {
+            put(Key(kind, key(it)), text(serializer, it))
+        }
         put(checkIns.orEmpty(), Kind.checkin, CheckIn.serializer()) { it.day.key }
         put(book.accounts, Kind.account, PropAccount.serializer()) { it.id.lowercase() }
         put(book.trades, Kind.trade, Trade.serializer()) { it.id.lowercase() }
@@ -51,7 +68,8 @@ class Journal(checkIns: List<CheckIn>?, book: Ledger.Book) {
 
     /** One row from the server. */
     class Row(row: JsonObject) {
-        val key = Key(Kind.valueOf(row.getValue("kind").jsonPrimitive.content), row.getValue("key").jsonPrimitive.content)
+        val key =
+            Key(Kind.valueOf(row.getValue("kind").jsonPrimitive.content), row.getValue("key").jsonPrimitive.content)
         val rev = row.getValue("rev").jsonPrimitive.int
         private val sent = row["body"]?.takeIf { it != JsonNull }
         /** In this phone's own form. Null when it was deleted, or when this version of the app can't read it. */
@@ -62,18 +80,30 @@ class Journal(checkIns: List<CheckIn>?, book: Ledger.Book) {
     companion object {
         internal val today = Key(Kind.state, "today")
 
-        private fun sorted(value: JsonElement): JsonElement = when (value) {
-            is JsonObject -> JsonObject(value.entries.sortedBy { it.key }.associate { it.key to sorted(it.value) })
-            is JsonArray -> JsonArray(value.map(::sorted))
-            else -> value
-        }
+        private fun sorted(value: JsonElement): JsonElement =
+            when (value) {
+                is JsonObject -> JsonObject(value.entries.sortedBy { it.key }.associate { it.key to sorted(it.value) })
+                is JsonArray -> JsonArray(value.map(::sorted))
+                else -> value
+            }
 
-        fun <T> text(serializer: KSerializer<T>, value: T): String = sorted(travel.encodeToJsonElement(serializer, value)).toString()
+        fun <T> text(serializer: KSerializer<T>, value: T): String =
+            sorted(travel.encodeToJsonElement(serializer, value)).toString()
 
-        fun <T> read(serializer: KSerializer<T>, text: String): T? = try { travel.decodeFromString(serializer, text) } catch (_: IllegalArgumentException) { null }
+        fun <T> read(serializer: KSerializer<T>, text: String): T? =
+            try {
+                travel.decodeFromString(serializer, text)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
 
         private fun text(kind: Kind, body: JsonElement): String? {
-            fun <T> own(serializer: KSerializer<T>) = try { text(serializer, travel.decodeFromJsonElement(serializer, body)) } catch (_: IllegalArgumentException) { null }
+            fun <T> own(serializer: KSerializer<T>) =
+                try {
+                    text(serializer, travel.decodeFromJsonElement(serializer, body))
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
             return when (kind) {
                 Kind.checkin -> own(CheckIn.serializer())
                 Kind.trade -> own(Trade.serializer())
@@ -97,14 +127,17 @@ class Journal(checkIns: List<CheckIn>?, book: Ledger.Book) {
             }
             return when (kind) {
                 // The morning's promise was made once. Signing again on another phone doesn't loosen it.
-                Kind.checkin -> both(CheckIn.serializer()) { a, b -> (a.signedAt ?: Instant.MAX) <= (b.signedAt ?: Instant.MAX) }
-                Kind.closing -> both(Closing.serializer()) { a, b -> (a.signedAt ?: Instant.MIN) >= (b.signedAt ?: Instant.MIN) }
+                Kind.checkin ->
+                    both(CheckIn.serializer()) { a, b -> (a.signedAt ?: Instant.MAX) <= (b.signedAt ?: Instant.MAX) }
+                Kind.closing ->
+                    both(Closing.serializer()) { a, b -> (a.signedAt ?: Instant.MIN) >= (b.signedAt ?: Instant.MIN) }
                 // The smaller room, so the app never shows more dollars left than either phone did.
-                Kind.account -> both(PropAccount.serializer()) { a, b ->
-                    val roomA = a.room(day)
-                    val roomB = b.room(day)
-                    if (roomA == null || roomB == null || roomA == roomB) a.typedAt >= b.typedAt else roomA < roomB
-                }
+                Kind.account ->
+                    both(PropAccount.serializer()) { a, b ->
+                        val roomA = a.room(day)
+                        val roomB = b.room(day)
+                        if (roomA == null || roomB == null || roomA == roomB) a.typedAt >= b.typedAt else roomA < roomB
+                    }
                 else -> here
             }
         }

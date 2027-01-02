@@ -20,10 +20,7 @@ import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
 
-/**
- * Community Needs: what traders asked the app to do, and what became of it. It needs the Floor's
- * account and rules.
- */
+/** Community Needs: what traders asked the app to do, and what became of it. It needs the Floor's account and rules. */
 @Composable
 fun CommunityNeedsView() {
     val pit = LocalPit.current
@@ -72,8 +69,7 @@ private fun RequestList(requests: List<FeatureRequest>, section: NeedsSection) =
         contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp + spaceUnderCallPicture),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (requests.isEmpty())
-            item { Words(wordsForNothing(section), 40, Modifier.page(20.dp).padding(top = 4.dp)) }
+        if (requests.isEmpty()) item { Words(wordsForNothing(section), 40, Modifier.page(20.dp).padding(top = 4.dp)) }
         items(requests, { it.id }) { FeatureRequestRow(it) }
     }
 

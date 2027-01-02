@@ -41,10 +41,7 @@ class Question(
     val isAddress: Boolean = false,
 )
 
-/**
- * A page for writing one thing. It opens with a few thin words, and the trader finishes the
- * sentence in bold.
- */
+/** A page for writing one thing. It opens with a few thin words, and the trader finishes the sentence in bold. */
 @Composable
 fun WritingPage(
     /** Stands at the top left when there is no step to go back to. */
@@ -60,11 +57,7 @@ fun WritingPage(
     Column(Modifier.fillMaxSize().background(LocalLook.current.paper).belowClock()) {
         TopBar(if (back != null) "Back" else name, back) { Small("Cancel", onClick = cancel) }
         Column(
-            Modifier.fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .page(20.dp)
-                .padding(bottom = 20.dp)
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).page(20.dp).padding(bottom = 20.dp)
         ) {
             Words(listOf(app(question.opening)), 40)
             LargeTextField(question, text, write)

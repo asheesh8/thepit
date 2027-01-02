@@ -25,14 +25,8 @@ data class CallRoute(
     val password: String? = null,
 ) {
     companion object {
-        /**
-         * Enough for most wifi and phone networks, and free. A strict network needs the relay that
-         * the server adds.
-         */
-        val free =
-            listOf(
-                CallRoute(listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"))
-            )
+        /** Enough for most wifi and phone networks, and free. A strict network needs the relay that the server adds. */
+        val free = listOf(CallRoute(listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302")))
     }
 }
 

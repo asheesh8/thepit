@@ -5,10 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import org.junit.Assume
 
-/**
- * What every test of the Floor's pages needs: traders with a phone and a name, and the ways a
- * server says no.
- */
+/** What every test of the Floor's pages needs: traders with a phone and a name, and the ways a server says no. */
 abstract class LocalFloor : LocalServer() {
     /** A trader with a phone, signed in, with a name of their own. */
     protected inner class Trader(val person: Person) {
@@ -55,10 +52,7 @@ abstract class LocalFloor : LocalServer() {
     }
 
     protected companion object {
-        /**
-         * What the database answers when somebody may not do something, and when a value breaks a
-         * rule.
-         */
+        /** What the database answers when somebody may not do something, and when a value breaks a rule. */
         const val NOT_ALLOWED = "42501"
         const val BREAKS_A_CHECK = "23514"
     }

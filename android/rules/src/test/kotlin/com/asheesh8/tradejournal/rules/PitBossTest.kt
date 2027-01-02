@@ -34,12 +34,10 @@ class PitBossTest {
 
     private fun makeBoss(isSignedIn: Boolean = true): PitBoss {
         val account = File(folder, "account.json")
-        if (isSignedIn) account.writeText("""{"user":"ME","email":"a@example.com"}""")
-        else account.delete()
+        if (isSignedIn) account.writeText("""{"user":"ME","email":"a@example.com"}""") else account.delete()
         val secrets =
             object : Secrets {
-                override fun read() =
-                    Server.Session("ME", "a@example.com", "old", "r", Long.MAX_VALUE)
+                override fun read() = Server.Session("ME", "a@example.com", "old", "r", Long.MAX_VALUE)
 
                 override fun save(value: Server.Session?) = true
             }
@@ -110,8 +108,7 @@ class PitBossTest {
                 (400 to "{}") to PitBoss.Trouble.CannotAnswer,
                 (200 to "{}") to PitBoss.Trouble.CannotAnswer,
                 (200 to """{"text":"  "}""") to PitBoss.Trouble.CannotAnswer,
-                (200 to """{"text":"x","parts":{"verdict":"Half."}}""") to
-                    PitBoss.Trouble.CannotAnswer,
+                (200 to """{"text":"x","parts":{"verdict":"Half."}}""") to PitBoss.Trouble.CannotAnswer,
             )
         for ((answer, trouble) in troubles) {
             answers = listOf(answer)
