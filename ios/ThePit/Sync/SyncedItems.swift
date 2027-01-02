@@ -118,7 +118,7 @@ struct SyncedItems: Equatable {
 
 extension Ledger {
     /// Puts pieces from the account into the book. Nil takes one out.
-    func take(_ pieces: [SyncedItems.Key: String?]) {
+    func apply(_ pieces: [SyncedItems.Key: String?]) {
         change { book in
             for (piece, text) in pieces {
                 func replace<T: Decodable>(_ list: inout [T], _ id: (T) -> String) {

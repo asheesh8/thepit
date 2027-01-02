@@ -132,7 +132,7 @@ final class CheckInStore {
     }
 
     /// Signed check-ins from the trader's other phone. Nil takes one out.
-    func take(_ pieces: [SyncedItems.Key: String?]) {
+    func apply(_ pieces: [SyncedItems.Key: String?]) {
         let checkIns = pieces.filter { $0.key.kind == .checkin }
         guard !checkIns.isEmpty else { return }
         var next = saved
