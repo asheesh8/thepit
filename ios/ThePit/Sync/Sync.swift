@@ -45,12 +45,17 @@ final class Sync {
 
     enum Trouble: Equatable { case offline, signedOut, broken }
     enum SignInProblem: Equatable {
-        case wrong, offline, someoneElse(String), broken
+        case wrong, offline
+        case someoneElse(String)
+        case broken
         case unconfirmed, taken, emailTaken, easyPassword, badEmail, tooMany
         /// Words from the server itself.
         case said(String)
     }
-    enum SignUp: Equatable { case signedIn, checkEmail, failed(SignInProblem) }
+    enum SignUp: Equatable {
+        case signedIn, checkEmail
+        case failed(SignInProblem)
+    }
 
     nonisolated static var build: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
@@ -363,17 +368,20 @@ final class Sync {
 
     private func exchange(_ changes: [Server.Change]) async throws {
         guard let before = known else { return }
-        let accountSession = accountSession, kinds = kinds
+        let accountSession = accountSession
+        let kinds = kinds
         let reply = try await asking { server, session in
             try await server.sync(since: before.rev, changes: changes, kinds: kinds, session)
         }
         guard accountSession == self.accountSession, var next = known else { throw CancellationError() }
 
         let sent = Dictionary(uniqueKeysWithValues: changes.map { ($0.key, $0.body) })
-        let here = syncedItems.items, day = TradingDay()
+        let here = syncedItems.items
+        let day = TradingDay()
         var taken: [SyncedItems.Key: String?] = [:]
         for row in reply.items {
-            let mine = here[row.key], agreed = next.items[row.key]?.body
+            let mine = here[row.key]
+            let agreed = next.items[row.key]?.body
             next.items[row.key] = .init(rev: row.rev, body: row.body)
             if row.unreadable || mine == row.body { continue }
             if let sent = sent[row.key], sent == row.body { continue }

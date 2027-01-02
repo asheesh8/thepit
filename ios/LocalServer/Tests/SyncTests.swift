@@ -1,9 +1,11 @@
 import Foundation
+import Testing
+
+@testable import ThePit
+
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import Testing
-@testable import ThePit
 
 /// The local server’s visitor key, signed with the throwaway secret in docker-compose.yml.
 let localKey =
@@ -187,7 +189,9 @@ struct Person {
     }
 
     @Test func aNewPhoneGetsTheWholeJournalBack() async throws {
-        let trader = try await Person.make(), old = Phone(), new = Phone()
+        let trader = try await Person.make()
+        let old = Phone()
+        let new = Phone()
         _ = full(old)
         await old.signIn(trader)
         await new.signIn(trader)
@@ -207,7 +211,8 @@ struct Person {
     }
 
     @Test func tradesShowOnTheWebsiteAndStayPrivate() async throws {
-        let trader = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let phone = Phone()
         let a = full(phone)
         await phone.signIn(trader)
         let rows = try await trader.rows("entries?select=*&user_id=eq.\(trader.id)")
@@ -245,7 +250,9 @@ struct Person {
     }
 
     @Test func nobodyElseCanReadOrWriteIt() async throws {
-        let trader = try await Person.make(), other = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let other = try await Person.make()
+        let phone = Phone()
         _ = full(phone)
         await phone.signIn(trader)
         #expect(await phone.sync.send(checkIns: true))
@@ -270,7 +277,8 @@ struct Person {
 
     /// Someone who knows a shared trade's id can't change or take over that trade.
     @Test func someoneElsesSharedTradeIsSafe() async throws {
-        let trader = try await Person.make(), other = try await Person.make()
+        let trader = try await Person.make()
+        let other = try await Person.make()
         let id = UUID().uuidString.lowercased()
         _ = try await Person.call(
             "rest/v1/entries",
@@ -294,7 +302,9 @@ struct Person {
     }
 
     @Test func workWithoutAConnectionIsSentLater() async throws {
-        let trader = try await Person.make(), phone = Phone(), other = Phone()
+        let trader = try await Person.make()
+        let phone = Phone()
+        let other = Phone()
         let a = full(phone)
         await phone.signIn(trader)
         phone.wire.down = true
@@ -314,7 +324,8 @@ struct Person {
 
     /// The answer never arrived, so the phone sends the same thing twice.
     @Test func aLostAnswerDoesNotDoubleATrade() async throws {
-        let trader = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let phone = Phone()
         let a = full(phone)
         await phone.signIn(trader)
         phone.ledger.add(trade(-50, a), promise: nil)
@@ -332,7 +343,9 @@ struct Person {
     }
 
     @Test func twoPhonesAtOnceKeepBothTradesAndTheSmallerRoom() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         let a = full(one)
         await one.signIn(trader)
         await two.signIn(trader)
@@ -351,7 +364,9 @@ struct Person {
 
     /// The other phone gets in between this phone reading and writing.
     @Test func aChangeThatLandsInBetweenIsNotOverwritten() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         let a = full(one)
         await one.signIn(trader)
         await two.signIn(trader)
@@ -365,7 +380,9 @@ struct Person {
 
     /// Something is written while the phone is waiting for an answer.
     @Test func writingDuringASyncIsKept() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         let a = full(one)
         await one.signIn(trader)
         one.ledger.add(trade(-10, a), promise: nil)
@@ -376,7 +393,9 @@ struct Person {
     }
 
     @Test func deletingAndEditing() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         _ = full(one)
         await one.signIn(trader)
         await two.signIn(trader)
@@ -394,7 +413,9 @@ struct Person {
     }
 
     @Test func theFirstSignedCheckInStands() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         await one.signIn(trader)
         await two.signIn(trader)
         #expect(await one.sync.send(checkIns: true))
@@ -410,7 +431,9 @@ struct Person {
     }
 
     @Test func turningCheckInsOffTakesThemOutOfTheAccountOnly() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         _ = full(one)
         await one.signIn(trader)
         #expect(await one.sync.send(checkIns: true))
@@ -433,7 +456,8 @@ struct Person {
     }
 
     @Test func aBookThatCannotBeReadDeletesNothing() async throws {
-        let trader = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let phone = Phone()
         _ = full(phone)
         await phone.signIn(trader)
         #expect(await phone.sync.send(checkIns: true))
@@ -475,7 +499,9 @@ struct Person {
     }
 
     @Test func deletingEverythingEmptiesTheAccountAndTheOtherPhone() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         _ = full(one)
         await one.signIn(trader)
         await two.signIn(trader)
@@ -501,7 +527,9 @@ struct Person {
     }
 
     @Test func signingIn() async throws {
-        let trader = try await Person.make(), other = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let other = try await Person.make()
+        let phone = Phone()
         #expect(await phone.sync.signIn(trader.email, password: "wrong") == .wrong)
         phone.wire.down = true
         #expect(await phone.sync.signIn(trader.email, password: "correct horse") == .offline)
@@ -519,7 +547,8 @@ struct Person {
     }
 
     @Test func anOldSignInIsRenewedAndAnEndedOneSaysSo() async throws {
-        let trader = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let phone = Phone()
         _ = full(phone)
         await phone.signIn(trader)
         let first = phone.wire.kept!
@@ -542,7 +571,8 @@ struct Person {
     }
 
     @Test func aFreshInstallStartsSignedOut() async throws {
-        let trader = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let phone = Phone()
         await phone.signIn(trader)
         try FileManager.default.removeItem(at: phone.folder.appending(path: "account.json"))
         phone.reopen()
@@ -551,7 +581,9 @@ struct Person {
 
     /// The same account set up by hand on both phones before signing in.
     @Test func twoAccountsWithOneNameStayApart() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         _ = full(one)
         _ = full(two)
         await one.signIn(trader)
@@ -566,7 +598,9 @@ struct Person {
 
     /// More than Supabase gives in one answer.
     @Test func aLongJournal() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone()
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
         let a = account()
         one.ledger.change { book in
             book.accounts = [a]
@@ -582,7 +616,8 @@ struct Person {
 
     /// A row from a newer app is left alone, not deleted.
     @Test func somethingThisVersionCannotRead() async throws {
-        let trader = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let phone = Phone()
         await phone.signIn(trader)
         let id = UUID().uuidString.lowercased()
         _ = try await Person.call(
@@ -612,7 +647,8 @@ struct Person {
     private func name() -> String { "t_" + String(UUID().uuidString.lowercased().filter(\.isHexDigit).prefix(12)) }
 
     @Test func makingAnAccount() async throws {
-        let phone = Phone(), username = name()
+        let phone = Phone()
+        let username = name()
         _ = full(phone)
         #expect(await phone.sync.isTaken(username) == nil)
         let email = "\(username)@example.com"
@@ -638,7 +674,9 @@ struct Person {
     }
 
     @Test func anAccountThatHasToBeConfirmed() async throws {
-        let phone = Phone(port: 54322), username = name(), email = "\(username)@example.com"
+        let phone = Phone(port: 54322)
+        let username = name()
+        let email = "\(username)@example.com"
         #expect(await phone.sync.signUp(username: username, email: email, password: "correct horse") == .checkEmail)
         #expect(!phone.sync.isOn && phone.sync.known == nil)
         #expect(await phone.sync.signIn(email, password: "correct horse") == .unconfirmed)
@@ -695,7 +733,8 @@ struct Person {
 
     /// From the phone to the email to the new password, the way the website's page does it.
     @Test func aForgottenPassword() async throws {
-        let trader = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let phone = Phone()
         #expect(await phone.sync.forgot(email: trader.email) == nil)
         #expect(await phone.sync.forgot(email: "nobody-\(trader.email)") == nil)
         let link = try await mail(to: trader.email)
@@ -708,7 +747,9 @@ struct Person {
     }
 
     @Test func signingInWithAUsername() async throws {
-        let username = name(), trader = try await Person.make(username), phone = Phone()
+        let username = name()
+        let trader = try await Person.make(username)
+        let phone = Phone()
         let no = await phone.sync.signIn(username, password: "wrong")
         #expect(no == .said("Wrong username or password. You can also sign in with your email."))
         #expect(await phone.sync.signIn(username.uppercased(), password: "correct horse") == nil)
@@ -720,7 +761,9 @@ struct Person {
     }
 
     @Test func deletingTheAccount() async throws {
-        let trader = try await Person.make(), other = try await Person.make(), phone = Phone()
+        let trader = try await Person.make()
+        let other = try await Person.make()
+        let phone = Phone()
         func upload(_ path: String, _ person: Person) async throws {
             var request = URLRequest(url: URL(string: "http://localhost:54321/storage/v1/object/\(path)")!)
             request.httpMethod = "POST"
@@ -735,7 +778,8 @@ struct Person {
                 (URLSession.shared.data(from: URL(string: "http://localhost:54321/storage/v1/object/public/\(path)")!).1
                 as? HTTPURLResponse)?.statusCode == 200
         }
-        let id = trader.id.uuidString.lowercased(), theirs = "charts/\(other.id.uuidString.lowercased())/c.png"
+        let id = trader.id.uuidString.lowercased()
+        let theirs = "charts/\(other.id.uuidString.lowercased())/c.png"
         let files = ["avatars/\(id)/a.png", "charts/\(id)/b.png", "charts/posts/\(id)/c.png"]
         for file in files {
             try await upload(file, trader)
@@ -770,7 +814,9 @@ struct Person {
 
     /// One account can't fill the database, and a full journal doesn't get in anyone else's way.
     @Test func aJournalCanBeFull() async throws {
-        let trader = try await Person.make(), other = try await Person.make(), id = trader.id.uuidString
+        let trader = try await Person.make()
+        let other = try await Person.make()
+        let id = trader.id.uuidString
         func add(_ count: Int, _ text: String, _ prefix: String) async throws -> String {
             let rows = (0..<count).map {
                 ["user_id": id, "kind": "week", "key": "\(prefix)\($0)", "body": ["text": text]] as [String: Any]
@@ -819,7 +865,9 @@ struct Person {
     // MARK: What was on the website
 
     @Test func websiteTradesComeDownAndDoNotCount() async throws {
-        let trader = try await Person.make(), phone = Phone(), id = trader.id.uuidString
+        let trader = try await Person.make()
+        let phone = Phone()
+        let id = trader.id.uuidString
         let rows: [[String: Any]] = (0..<1203).map {
             [
                 "user_id": id, "symbol": "NQ", "pnl": -250.5, "reflection": "r\($0)",
@@ -862,7 +910,10 @@ struct Person {
     }
 
     @Test func vaultAccountsAndRulesComeDown() async throws {
-        let trader = try await Person.make(), one = Phone(), two = Phone(), id = trader.id.uuidString
+        let trader = try await Person.make()
+        let one = Phone()
+        let two = Phone()
+        let id = trader.id.uuidString
         _ = try await Person.call(
             "rest/v1/prop_accounts",
             [
@@ -932,7 +983,9 @@ struct Person {
     }
 
     @Test func companionsTravelWithTheJournal() async throws {
-        let trader = try await Person.make(), phone = Phone(), rider = Rider()
+        let trader = try await Person.make()
+        let phone = Phone()
+        let rider = Rider()
         phone.sync.companions = [rider]
         rider.failure = Server.Failure.broken(0)
         _ = full(phone)

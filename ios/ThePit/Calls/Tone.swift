@@ -3,10 +3,12 @@ import Foundation
 /// Two quiet notes, a second long, then three seconds of nothing.
 enum Tone {
     static let ring: Data = {
-        let rate = 8000, seconds = 4
+        let rate = 8000
+        let seconds = 4
         var samples = [Int16](repeating: 0, count: rate * seconds)
         for i in 0..<rate {
-            let t = Double(i) / Double(rate), edge = min(1, min(t, 1 - t) * 20)
+            let t = Double(i) / Double(rate)
+            let edge = min(1, min(t, 1 - t) * 20)
             samples[i] = Int16((sin(2 * .pi * 440 * t) + sin(2 * .pi * 480 * t)) * 2600 * edge)
         }
         func bytes<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }

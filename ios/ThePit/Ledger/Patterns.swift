@@ -25,7 +25,8 @@ struct Pattern: Equatable, Identifiable {
         let days = days(checkIns, closings)
         guard days.count >= checkInsNeeded else { return [] }
         func compare(_ id: String, _ when: String, _ otherwise: String, _ matches: (CheckIn) -> Bool) -> Pattern? {
-            let yes = days.filter { matches($0.0) }, no = days.filter { !matches($0.0) }
+            let yes = days.filter { matches($0.0) }
+            let no = days.filter { !matches($0.0) }
             guard yes.count >= daysNeeded, no.count >= daysNeeded else { return nil }
             return Pattern(
                 id: id,
@@ -57,7 +58,8 @@ struct Pattern: Equatable, Identifiable {
     /// What is still missing before sleep can be compared, once there are enough days.
     static func missing(_ checkIns: [CheckIn], _ closings: [Closing]) -> String? {
         let days = days(checkIns, closings)
-        let short = days.filter { $0.0.sleep == .under5 || $0.0.sleep == .fiveToSix }.count, long = days.count - short
+        let short = days.filter { $0.0.sleep == .under5 || $0.0.sleep == .fiveToSix }.count
+        let long = days.count - short
         if short < daysNeeded { return "\((daysNeeded - short).of("more short night")) and I can compare sleep." }
         if long < daysNeeded { return "\((daysNeeded - long).of("more full night")) and I can compare sleep." }
         return nil
@@ -71,7 +73,8 @@ struct Pattern: Equatable, Identifiable {
     /// Trades with one reason against every other trade. Both sides need five different days.
     static func mistakes(_ trades: [Trade]) -> [Mistake] {
         Trade.Tag.allCases.compactMap { tag in
-            let some = trades.filter { $0.tag == tag }, others = trades.filter { $0.tag != tag }
+            let some = trades.filter { $0.tag == tag }
+            let others = trades.filter { $0.tag != tag }
             guard Set(some.map(\.day)).count >= daysNeeded, Set(others.map(\.day)).count >= daysNeeded else {
                 return nil
             }
@@ -93,9 +96,11 @@ struct Pattern: Equatable, Identifiable {
             let parts = calendar.dateComponents([.hour, .minute], from: trade.at)
             return (10 * 60 + 30..<17 * 60).contains(parts.hour! * 60 + parts.minute!)
         }
-        let late = trades.filter(isLate), early = trades.filter { !isLate($0) }
+        let late = trades.filter(isLate)
+        let early = trades.filter { !isLate($0) }
         guard late.count >= daysNeeded, early.count >= daysNeeded else { return nil }
-        let a = late.filter { !$0.inPlan }.count, b = early.filter { !$0.inPlan }.count
+        let a = late.filter { !$0.inPlan }.count
+        let b = early.filter { !$0.inPlan }.count
         guard Double(a) / Double(late.count) - Double(b) / Double(early.count) >= 0.2 else { return nil }
         return (a, late.count, b, early.count)
     }
@@ -103,7 +108,8 @@ struct Pattern: Equatable, Identifiable {
     /// Trading days in a row with both the check-in and the closing done. Today counts once it is closed.
     static func streak(_ checkIns: [CheckIn], _ closings: [Closing], today: TradingDay) -> Int {
         let done = Set(days(checkIns, closings).map(\.0.day))
-        var day = done.contains(today) ? today : today.previous, count = 0
+        var day = done.contains(today) ? today : today.previous
+        var count = 0
         while done.contains(day) {
             count += 1
             day = day.previous

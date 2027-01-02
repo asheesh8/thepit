@@ -32,7 +32,9 @@ struct ThePitApp: App {
         if arguments.contains("-uitest") { return Samples.pit(arguments) }
         if arguments.contains("-morning") { Clock.moveToThisMorning() }
         #endif
-        let store = CheckInStore(), ledger = Ledger(), playbook = Playbook()
+        let store = CheckInStore()
+        let ledger = Ledger()
+        let playbook = Playbook()
         let sync = Sync(server: ServerSettings.server, secrets: .keychain, store: store, ledger: ledger)
         var floorService: FloorService? = ServerSettings.server == nil ? nil : LiveFloorService(sync: sync)
         #if DEBUG

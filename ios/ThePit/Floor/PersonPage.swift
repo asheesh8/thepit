@@ -200,7 +200,8 @@ struct PersonPage: View {
         guard let service = pit.floor.service else { return }
         await pit.floor.attempt {
             async let items = service.feed(of: id, following: false, before: nil)
-            let found = try await service.person(id), new = try await items
+            let found = try await service.person(id)
+            let new = try await items
             pit.floor.keep(new)
             if let found { pit.floor.met(found) }
             withAnimation(.settle) {

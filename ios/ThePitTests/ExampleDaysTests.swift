@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// Plays the days in `shared/example-days.json`. Android plays the same file, so both apps stop at the same moment.
@@ -39,7 +40,10 @@ final class ExampleDaysTests: XCTestCase {
         var action: Action?
         var then: Answer?
 
-        enum CodingKeys: String, CodingKey { case trade, want, on, balance, then, action = "do" }
+        enum CodingKeys: String, CodingKey {
+            case trade, want, on, balance, then
+            case action = "do"
+        }
     }
 
     private enum Action: String, Decodable {

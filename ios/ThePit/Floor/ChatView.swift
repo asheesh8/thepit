@@ -23,7 +23,8 @@ struct ChatView: View {
     }
 
     var body: some View {
-        let floor = pit.floor, chat = floor.chats?.first { $0.id == id }
+        let floor = pit.floor
+        let chat = floor.chats?.first { $0.id == id }
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 4) {
                 Button(action: leave) {
@@ -161,7 +162,8 @@ struct ChatView: View {
     }
 
     @ViewBuilder private func row(_ line: Line, after: Line?, in group: FloorChat?) -> some View {
-        let message = line.message, mine = message.by == pit.floor.me?.id
+        let message = line.message
+        let mine = message.by == pit.floor.me?.id
         let pause = after.map { message.at.timeIntervalSince($0.message.at) > 600 } ?? true
         VStack(spacing: 4) {
             if pause {

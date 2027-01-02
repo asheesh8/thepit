@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ThePit
 
 /// The journal when its file can't be opened, as on an iPhone that restarted and wasn't unlocked.

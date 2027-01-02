@@ -54,7 +54,9 @@ struct SentenceLayout {
         let space = measure(" ", bold: false) * size
         let line = lineHeight(size)
         var placed: [Word] = []
-        var x: CGFloat = 0, y: CGFloat = 0, tooWide = false
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var tooWide = false
         func add(_ text: String, _ step: CheckIn.Step?, blank: Bool) {
             var wide = blank ? min(width * 0.93, max(size * 2.4, 130)) : measure(text, bold: step != nil) * size
             if blank, x > 0, x + wide > width, width - x >= max(size * 1.9, 100) { wide = width - x }

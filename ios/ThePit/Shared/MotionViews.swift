@@ -101,7 +101,8 @@ struct Arrives: ViewModifier {
     @State private var here = false
 
     func body(content: Content) -> some View {
-        let here = here, rises = part == .answer
+        let here = here
+        let rises = part == .answer
         let crossing = motion?.crossing == true
         // The line at the top stays while only the question changes.
         let animated = motion?.busy == true && (crossing || part != .bar)

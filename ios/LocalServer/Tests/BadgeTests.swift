@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ThePit
 
 /// What earns a badge. No server needed.

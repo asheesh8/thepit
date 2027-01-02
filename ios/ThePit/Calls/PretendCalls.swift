@@ -62,7 +62,9 @@ extension Samples {
                 420, 380, 440, 500, 470, 560, 610, 590, 680, 740, 720, 800, 930, 980, 860, 760, 700, 720, 610, 540,
             ]
             for (i, close) in closes.enumerated() where i > 0 {
-                let open = closes[i - 1], x = CGFloat(i) * 46 + 10, up = close < open
+                let open = closes[i - 1]
+                let x = CGFloat(i) * 46 + 10
+                let up = close < open
                 (up
                     ? UIColor(red: 0.25, green: 0.7, blue: 0.6, alpha: 1)
                     : UIColor(red: 0.85, green: 0.3, blue: 0.3, alpha: 1)).setFill()

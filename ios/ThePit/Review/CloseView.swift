@@ -175,7 +175,8 @@ struct CloseView: View {
         let question = "Did you keep your limits?"
         guard let stop = limits, count > 0 else { return question }
         if stop.trades == 0 { return question + " You said you wouldn’t trade, and logged \(count.of("trade"))." }
-        let trades = pit.ledger.trades(on: day), lost = -trades.low
+        let trades = pit.ledger.trades(on: day)
+        let lost = -trades.low
         if lost > stop.loss {
             return question + " You logged \(lost.dollars) lost against a \(stop.loss.dollars) stop."
         }

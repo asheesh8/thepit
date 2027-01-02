@@ -188,7 +188,8 @@ final class Alerts {
     nonisolated static func reminders(from today: TradingDay, closed: Bool, now: Date) -> [Date] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York")!
-        var found: [Date] = [], day = today
+        var found: [Date] = []
+        var day = today
         for i in 0..<12 where found.count < 5 {
             defer { day = TradingDay(day.middle.addingTimeInterval(86_400)) }
             if i == 0, closed { continue }

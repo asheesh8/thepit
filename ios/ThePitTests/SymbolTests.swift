@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import ThePit
 
 /// A wrong picture name draws nothing, without an error. These tests load every one.

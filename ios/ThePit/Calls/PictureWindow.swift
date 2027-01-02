@@ -125,7 +125,8 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
     /// A phone's camera sends its pictures lying on their side, with a note saying how to turn them.
     override func layoutSubviews() {
         super.layoutSubviews()
-        let angle = CGFloat(turn.rawValue) * .pi / 180, sideways = turn == ._90 || turn == ._270
+        let angle = CGFloat(turn.rawValue) * .pi / 180
+        let sideways = turn == ._90 || turn == ._270
         transform = CGAffineTransform(rotationAngle: angle)
         if let parent = superview?.bounds {
             bounds.size = sideways ? CGSize(width: parent.height, height: parent.width) : parent.size
@@ -135,7 +136,9 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
 
     /// Browsers often send a kind of video the iPhone decodes into separate colour sheets. This puts them together.
     private nonisolated func copy(_ from: any RTCI420BufferProtocol) -> CVPixelBuffer? {
-        let width = Int(from.width), height = Int(from.height), size = CGSize(width: width, height: height)
+        let width = Int(from.width)
+        let height = Int(from.height)
+        let size = CGSize(width: width, height: height)
         if pool == nil || poolSize != size {
             poolSize = size
             pool = nil
@@ -159,12 +162,13 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
         guard let light = CVPixelBufferGetBaseAddressOfPlane(made, 0)?.assumingMemoryBound(to: UInt8.self),
             let colour = CVPixelBufferGetBaseAddressOfPlane(made, 1)?.assumingMemoryBound(to: UInt8.self)
         else { return nil }
-        let lightRow = CVPixelBufferGetBytesPerRowOfPlane(made, 0),
-            colourRow = CVPixelBufferGetBytesPerRowOfPlane(made, 1)
+        let lightRow = CVPixelBufferGetBytesPerRowOfPlane(made, 0)
+        let colourRow = CVPixelBufferGetBytesPerRowOfPlane(made, 1)
         for y in 0..<height { (light + y * lightRow).update(from: from.dataY + y * Int(from.strideY), count: width) }
         for y in 0..<height / 2 {
-            let row = colour + y * colourRow, u = from.dataU + y * Int(from.strideU),
-                v = from.dataV + y * Int(from.strideV)
+            let row = colour + y * colourRow
+            let u = from.dataU + y * Int(from.strideU)
+            let v = from.dataV + y * Int(from.strideV)
             for x in 0..<width / 2 {
                 row[2 * x] = u[x]
                 row[2 * x + 1] = v[x]

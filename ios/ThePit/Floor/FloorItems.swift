@@ -122,7 +122,12 @@ struct FloorItem: Codable, Identifiable, Equatable {
 }
 
 struct FloorReply: Codable, Identifiable, Equatable {
-    enum Kind: String, Codable { case comment, postComment = "post_comment", callout, calloutReply = "callout_reply" }
+    enum Kind: String, Codable {
+        case comment
+        case postComment = "post_comment"
+        case callout
+        case calloutReply = "callout_reply"
+    }
     var kind: Kind
     var id: UUID
     var by: UUID
@@ -142,9 +147,16 @@ struct FloorReply: Codable, Identifiable, Equatable {
 
 /// What one trader can call another's trade. The same list the website has.
 enum Callout: String, CaseIterable {
-    case goodLoss = "good_loss", clean = "clean_execution", late = "late_entry", emotional = "emotional_trade", big =
+    case goodLoss = "good_loss"
+    case clean = "clean_execution"
+    case late = "late_entry"
+    case emotional = "emotional_trade"
+    case big =
         "oversized"
-    case movedStop = "moved_stop", noWayOut = "no_invalidation", wrongSetup = "strategy_mismatch", other
+    case movedStop = "moved_stop"
+    case noWayOut = "no_invalidation"
+    case wrongSetup = "strategy_mismatch"
+    case other
 
     init(key: String?) { self = key.flatMap(Callout.init) ?? .other }
 
@@ -247,7 +259,11 @@ enum ReportReason: String, CaseIterable {
 /// Something that can be reported. The names are the database's.
 struct Reported: Hashable {
     enum Kind: String {
-        case trade, post, comment, postComment = "post_comment", callout, calloutReply = "callout_reply", message,
+        case trade, post, comment
+        case postComment = "post_comment"
+        case callout
+        case calloutReply = "callout_reply"
+        case message,
             person, strategy, backtest, need, resource
     }
     var kind: Kind

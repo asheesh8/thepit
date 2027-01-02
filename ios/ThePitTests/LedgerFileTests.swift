@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// What happens to saved entries when iOS starts the app before the iPhone has been unlocked.

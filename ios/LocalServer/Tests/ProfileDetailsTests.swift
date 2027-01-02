@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ThePit
 
 /// Whys and links on people's pages against a real database, including the ways people might try to get around its
@@ -25,7 +26,8 @@ import Testing
     // MARK: Whys
 
     @Test func aWhyIsOnlyOnThePageOnceItIsPutThere() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         let why = "to pay off the house"
         ann.phone.store.why = why
         await ann.phone.settle()
@@ -43,7 +45,8 @@ import Testing
     }
 
     @Test func nobodyChangesSomebodyElsesWhy() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         try await ann.floor.showWhy("to pay off the house")
         _ = try await rawAnswer("profiles?id=eq.\(ann.id.key)", ["goal_text": "mine now"], as: bo, method: "PATCH")
         #expect(try await ann.floor.loadDetails(of: ann.id)?.why == "to pay off the house")
@@ -57,7 +60,8 @@ import Testing
     // MARK: Links
 
     @Test func linksKeepTheirOrder() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         try await addLink(
             "Second",
             to: "https://www.youtube.com/watch?v=abc&t=1",
@@ -75,7 +79,8 @@ import Testing
     }
 
     @Test func onlyTheirOwnerAddsOrRemovesLinks() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         try await addLink("A book", by: ann)
         let link = try #require(try await links(of: ann, seenBy: bo).first)
         try await bo.floor.removeLink(link.id)
@@ -116,7 +121,8 @@ import Testing
     // MARK: Blocks and reports
 
     @Test func aBlockHidesThePage() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         try await ann.floor.showWhy("to get my time back")
         try await addLink("A book", as: .psychology, by: ann)
         #expect(try await links(of: ann, seenBy: bo).count == 1)
@@ -127,7 +133,9 @@ import Testing
     }
 
     @Test func aReportedLinkIsHiddenFromWhoeverReportedIt() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let cy = try await Member("cy")
         try await addLink("Signals", by: ann)
         let link = try #require(try await links(of: ann, seenBy: bo).first)
         try await bo.floor.report(Reported(.resource, link.id, by: ann.id, name: ""), .selling)

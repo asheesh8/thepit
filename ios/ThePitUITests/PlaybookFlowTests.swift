@@ -287,7 +287,8 @@ final class PlaybookFlowTests: XCTestCase {
         tap("Settings")
         tap("My account and data")
         tap(starting: "My ThePit account")
-        let name = app.textFields["Email or username"], password = app.secureTextFields["Password"]
+        let name = app.textFields["Email or username"]
+        let password = app.secureTextFields["Password"]
         XCTAssertTrue(name.waitForExistence(timeout: 15))
         name.tap()
         name.typeText("asia_high")

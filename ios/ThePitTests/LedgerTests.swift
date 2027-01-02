@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// Worked numbers from the firms' own help pages, read January 1, 2027, plus what the app adds around them.
@@ -162,7 +163,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testOneLossThenThePromise() {
-        let l = ledger(), c = signed()
+        let l = ledger()
+        let c = signed()
         XCTAssertEqual(state(c, l).left, 300)
         l.add(trade(-100, want: .nextSetup, on: l), promise: c.promise, now: monday)
         XCTAssertEqual(state(c, l).left, 200)
@@ -175,13 +177,15 @@ final class LedgerTests: XCTestCase {
     }
 
     func testWantingTheMoneyBackBringsThePromiseAfterOneLoss() {
-        let l = ledger(), c = signed()
+        let l = ledger()
+        let c = signed()
         l.add(trade(-100, want: .moneyBack, on: l), promise: c.promise, now: monday)
         XCTAssertEqual(l.book.hold?.reason, .moneyBack)
     }
 
     func testAWinBreaksTheRowAndNeverRaisesTheStop() {
-        let l = ledger(), c = signed()
+        let l = ledger()
+        let c = signed()
         l.add(trade(-50, on: l), promise: c.promise, now: monday)
         l.add(trade(400, on: l), promise: c.promise, now: monday)
         l.add(trade(-50, on: l), promise: c.promise, now: monday)
@@ -190,13 +194,16 @@ final class LedgerTests: XCTestCase {
     }
 
     func testStops() {
-        let l = ledger(), c = signed(loss: 200)
+        let l = ledger()
+        let c = signed(loss: 200)
         l.add(trade(-200, on: l), promise: c.promise, now: monday)
         XCTAssertEqual(state(c, l).page, .stopped(.loss))
-        let m = ledger(), d = signed(trades: 1)
+        let m = ledger()
+        let d = signed(trades: 1)
         m.add(trade(50, on: m), promise: d.promise, now: monday)
         XCTAssertEqual(state(d, m).page, .stopped(.trades))
-        let n = ledger(), e = signed(.stopForDay)
+        let n = ledger()
+        let e = signed(.stopForDay)
         for _ in 0..<2 { n.add(trade(-10, on: n), promise: e.promise, now: monday) }
         XCTAssertEqual(state(e, n).page, .stopped(.promised))
     }
@@ -215,7 +222,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testTheNumberIsNeverMoreThanTheAccountHasOrTheMorningAllowed() {
-        let l = ledger(account(.fixed, balance: 48_250)), c = signed()
+        let l = ledger(account(.fixed, balance: 48_250))
+        let c = signed()
         XCTAssertEqual(state(c, l).left, 250, "A $300 stop with $250 of room")
         l.add(trade(200, on: l), promise: c.promise, now: monday)
         XCTAssertEqual(state(c, l).left, 300, "The win made room in the account, and the signed stop still holds")
@@ -238,7 +246,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testTheNearestLimitWins() {
-        let small = ledger(account(.fixed, balance: 48_120)), c = signed()
+        let small = ledger(account(.fixed, balance: 48_120))
+        let c = signed()
         XCTAssertEqual(state(c, small).left, 120)
         XCTAssertEqual(state(c, small).nearest, .account)
         var firm = account(.fixed)
@@ -248,7 +257,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testRemovingATradePutsTheBalanceBackUnlessItWasTypedSince() {
-        let l = ledger(), t = trade(-100, on: l)
+        let l = ledger()
+        let t = trade(-100, on: l)
         l.add(t, promise: nil, now: monday)
         l.remove(t)
         XCTAssertEqual(l.book.accounts[0].balance, 50_200)
@@ -270,7 +280,9 @@ final class LedgerTests: XCTestCase {
     // MARK: A bad day
 
     func testReadingTheCheckInAgainDoesNotEraseLosses() {
-        let l = ledger(), c = signed(), today = TradingDay(monday)
+        let l = ledger()
+        let c = signed()
+        let today = TradingDay(monday)
         l.useRoomFromCheckIn(c.account!, now: monday)
         l.add(trade(-250, on: l), promise: c.promise, now: monday)
         l.useRoomFromCheckIn(c.account!, now: monday)
@@ -280,7 +292,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testWinningItBackDoesNotReopenTheDay() {
-        let l = ledger(), c = signed()
+        let l = ledger()
+        let c = signed()
         l.add(trade(-300, on: l), promise: c.promise, now: monday)
         l.add(trade(250, on: l), promise: c.promise, now: monday)
         XCTAssertEqual(state(c, l).page, .stopped(.loss))
@@ -288,7 +301,9 @@ final class LedgerTests: XCTestCase {
     }
 
     func testAFailedAccountStaysFailedUntilTheFirmSaysOtherwise() {
-        let l = ledger(account(.fixed, balance: 48_100)), c = signed(), loss = trade(-100, on: l)
+        let l = ledger(account(.fixed, balance: 48_100))
+        let c = signed()
+        let loss = trade(-100, on: l)
         l.add(loss, promise: c.promise, now: monday)
         l.add(trade(500, on: l), promise: c.promise, now: monday)
         XCTAssertEqual(state(c, l).page, .stopped(.account))
@@ -301,7 +316,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testAMistypedLossDoesNotFailTheAccount() {
-        let l = ledger(account(.fixed, balance: 48_100)), slip = trade(-1_000, on: l)
+        let l = ledger(account(.fixed, balance: 48_100))
+        let slip = trade(-1_000, on: l)
         l.add(slip, promise: nil, now: monday)
         XCTAssertTrue(l.book.accounts[0].failed)
         l.remove(slip)
@@ -310,7 +326,9 @@ final class LedgerTests: XCTestCase {
     }
 
     func testTradingAfterTheCloseOpensTheDayAgain() {
-        let l = ledger(), c = signed(), today = TradingDay(monday)
+        let l = ledger()
+        let c = signed()
+        let today = TradingDay(monday)
         func close() {
             l.close(
                 Closing(
@@ -343,7 +361,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testWhatTheLogSaysAboutTheLimits() {
-        let l = ledger(), stop = CheckIn.Stop(loss: 300, trades: 2)
+        let l = ledger()
+        let stop = CheckIn.Stop(loss: 300, trades: 2)
         func said(_ results: Int...) -> Closing.Kept? { Closing.broken(results.map { trade($0, on: l) }, stop: stop) }
         XCTAssertNil(said(-100, -200))
         XCTAssertNil(said(-305), "Slippage on the last trade")
@@ -354,7 +373,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testAnotherAccountTradedTodayCounts() {
-        let l = ledger(), c = signed()
+        let l = ledger()
+        let c = signed()
         var other = PropAccount(name: "B", start: 50_000, maxLoss: 2_000, rule: .fixed, balance: 48_150, now: monday)
         l.change { $0.accounts.append(other) }
         XCTAssertEqual(state(c, l).left, 300, "Not traded today, so it says nothing")
@@ -371,14 +391,16 @@ final class LedgerTests: XCTestCase {
     }
 
     func testStoppingWithoutACheckIn() {
-        let l = ledger(), c = CheckIn(day: TradingDay(monday))
+        let l = ledger()
+        let c = CheckIn(day: TradingDay(monday))
         l.add(trade(-100, on: l), promise: nil, now: monday)
         l.change { $0.doneDay = TradingDay(self.monday) }
         XCTAssertEqual(state(c, l).page, .stopped(.chose))
     }
 
     func testOneLossNeverBringsTheTwoLossPromise() {
-        let l = ledger(), c = signed(.stopForDay)
+        let l = ledger()
+        let c = signed(.stopForDay)
         l.add(trade(-50, want: .moneyBack, on: l), promise: c.promise, now: monday)
         XCTAssertEqual(l.book.hold?.promise, .walkAway)
         let slip = trade(-50, want: .nextSetup, on: l)
@@ -389,7 +411,9 @@ final class LedgerTests: XCTestCase {
     }
 
     func testAPromiseThatEndedTheDayIsNotSwappedForAWalk() {
-        let l = ledger(), c = signed(.stopForDay, trades: 9), first = trade(10, on: l)
+        let l = ledger()
+        let c = signed(.stopForDay, trades: 9)
+        let first = trade(10, on: l)
         l.add(first, promise: c.promise, now: monday)
         for _ in 0..<2 { l.add(trade(-20, on: l), promise: c.promise, now: monday) }
         l.add(trade(5, on: l), promise: c.promise, now: monday)
@@ -400,7 +424,8 @@ final class LedgerTests: XCTestCase {
     }
 
     func testTradingAfterChoosingToStopSaysSo() {
-        let l = ledger(), c = signed()
+        let l = ledger()
+        let c = signed()
         for _ in 0..<2 { l.add(trade(-20, on: l), promise: c.promise, now: monday) }
         l.change {
             $0.hold = nil
@@ -413,14 +438,17 @@ final class LedgerTests: XCTestCase {
     }
 
     func testRemovingAnotherTradeKeepsTheAccountFailed() {
-        let l = ledger(account(.fixed, balance: 48_100)), win = trade(10, on: l)
+        let l = ledger(account(.fixed, balance: 48_100))
+        let win = trade(10, on: l)
         for t in [win, trade(-120, on: l), trade(300, on: l)] { l.add(t, promise: nil, now: monday) }
         l.remove(win)
         XCTAssertTrue(l.book.accounts[0].failed)
     }
 
     func testALossThatWasOnlyTypedStillCounts() {
-        let l = ledger(), c = signed(), id = l.book.accounts[0].id
+        let l = ledger()
+        let c = signed()
+        let id = l.book.accounts[0].id
         func type(_ balance: Int, counts: Bool = true) {
             l.update(id) { $0.type(balance: balance, closed: false, counts: counts, now: monday) }
         }
@@ -441,7 +469,9 @@ final class LedgerTests: XCTestCase {
     // MARK: Patterns
 
     private func history(_ count: Int, short: Set<Int>, broke: Set<Int>) -> ([CheckIn], [Closing], TradingDay) {
-        var day = TradingDay(monday), checkIns: [CheckIn] = [], closings: [Closing] = []
+        var day = TradingDay(monday)
+        var checkIns: [CheckIn] = []
+        var closings: [Closing] = []
         for i in 0..<count {
             var c = CheckIn(day: day)
             c.sleep = short.contains(i) ? .under5 : .sevenPlus
@@ -477,8 +507,8 @@ final class LedgerTests: XCTestCase {
     // MARK: Keeping it
 
     func testSavesReadsBackAndNeverWritesOverWhatItCannotRead() throws {
-        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString),
-            file = folder.appending(path: "ledger.json")
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let file = folder.appending(path: "ledger.json")
         let first = Ledger(file: file)
         first.change {
             $0.accounts = [self.account(.fixed)]

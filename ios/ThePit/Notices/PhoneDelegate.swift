@@ -42,7 +42,8 @@ import UserNotifications
         didReceive response: UNNotificationResponse
     ) async {
         let info = response.notification.request.content.userInfo
-        let room = info["room"] as? String, page = info["page"] as? String
+        let room = info["room"] as? String
+        let page = info["page"] as? String
         await MainActor.run { open(["room": room as Any, "page": page as Any]) }
     }
 

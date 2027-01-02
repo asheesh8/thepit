@@ -13,7 +13,10 @@ struct SetupTray: View {
     @State private var more = false
     @Environment(Motion.self) private var motion: Motion?
 
-    private enum Option: Hashable { case own(CheckIn.Own), setup(CheckIn.Setup) }
+    private enum Option: Hashable {
+        case own(CheckIn.Own)
+        case setup(CheckIn.Setup)
+    }
 
     private var last: Option? {
         guard let setup = previous?.setup else { return nil }

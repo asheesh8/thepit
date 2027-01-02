@@ -157,7 +157,8 @@ struct Server {
         request.setValue(key, forHTTPHeaderField: "apikey")
         if let prefer { request.setValue(prefer, forHTTPHeaderField: "Prefer") }
         if let session { request.setValue("Bearer \(session.access)", forHTTPHeaderField: "Authorization") }
-        let data: Data, status: Int
+        let data: Data
+        let status: Int
         do { (data, status) = try await send(request) } catch { throw Failure.unreachable }
         struct Problem: Decodable {
             var error_code: String?

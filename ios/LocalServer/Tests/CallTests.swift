@@ -1,9 +1,11 @@
 import Foundation
+import Testing
+
+@testable import ThePit
+
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import Testing
-@testable import ThePit
 
 /// A connection that carries no sound. It behaves like WebRTC about whose turn it is to speak, and connects once both
 /// sides agree.
@@ -86,7 +88,8 @@ import Testing
     init(_ trader: Person, ring: Double = 6, beat: Duration = .seconds(2)) async {
         self.trader = trader
         await phone.signIn(trader)
-        let sync = phone.sync, server = phone.sync.server!
+        let sync = phone.sync
+        let server = phone.sync.server!
         let live = Live(address: server.address, key: server.key, beat: beat, dial: TestSocket.dial) {
             try await sync.asking { _, session in session.access }
         }
@@ -115,7 +118,9 @@ private func talking(_ calls: Calls) async -> Bool {
 
 /// Two traders who share a direct message, and that room.
 @MainActor private func friends() async throws -> (Person, Person, UUID) {
-    let a = try await Person.make(), b = try await Person.make(), room = UUID()
+    let a = try await Person.make()
+    let b = try await Person.make()
+    let room = UUID()
     for (x, y) in [(a, b), (b, a)] {
         _ = try await Person.call(
             "rest/v1/follows",
@@ -141,7 +146,8 @@ private func talking(_ calls: Calls) async -> Bool {
 
     @Test func callAnswerAndHangUp() async throws {
         let (a, b, id) = try await friends()
-        let one = await Caller(a), two = await Caller(b)
+        let one = await Caller(a)
+        let two = await Caller(b)
         await one.calls.start(try await room(id, for: one))
         #expect(one.calls.call?.stage == .ringing)
         #expect(await until { !two.bell.rang.isEmpty })
@@ -159,7 +165,8 @@ private func talking(_ calls: Calls) async -> Bool {
     @Test func otherWayRound() async throws {
         // Whoever's id comes first makes the offer, so both directions are worth a try.
         let (a, b, id) = try await friends()
-        let one = await Caller(a), two = await Caller(b)
+        let one = await Caller(a)
+        let two = await Caller(b)
         await two.calls.start(try await room(id, for: two))
         #expect(await until { !one.bell.rang.isEmpty })
         await one.calls.answer()
@@ -171,7 +178,8 @@ private func talking(_ calls: Calls) async -> Bool {
 
     @Test func declineGiveUpAndNoAnswer() async throws {
         let (a, b, id) = try await friends()
-        let one = await Caller(a), two = await Caller(b, ring: 20)
+        let one = await Caller(a)
+        let two = await Caller(b, ring: 20)
         let chat = try await room(id, for: one)
         await one.calls.start(chat)
         #expect(await until { two.calls.call?.stage == .incoming })
@@ -202,7 +210,8 @@ private func talking(_ calls: Calls) async -> Bool {
     @Test func strangersCantRingOrListen() async throws {
         let (a, b, id) = try await friends()
         // The server takes its time to say no, and says nothing else meanwhile.
-        let stranger = await Caller(try await Person.make(), beat: .seconds(20)), two = await Caller(b)
+        let stranger = await Caller(try await Person.make(), beat: .seconds(20))
+        let two = await Caller(b)
         #expect(try await stranger.phone.sync.asking { try await $0.room(id, $1) } == nil)
         // The broadcast address answers "accepted" either way; what counts is that nothing rings.
         let fake = Room(id: id, name: "x", other: two.me)
@@ -222,7 +231,8 @@ private func talking(_ calls: Calls) async -> Bool {
 
     @Test func aDroppedLineComesBack() async throws {
         let (a, b, id) = try await friends()
-        let one = await Caller(a), two = await Caller(b)
+        let one = await Caller(a)
+        let two = await Caller(b)
         TestSocket.cut()
         #expect(await until { one.calls.live!.connected && two.calls.live!.connected })
         try await Task.sleep(for: .seconds(1))
@@ -240,7 +250,8 @@ private func talking(_ calls: Calls) async -> Bool {
     }
 
     @Test func aGroupOfThree() async throws {
-        let all = [try await Person.make(), try await Person.make(), try await Person.make()], id = UUID()
+        let all = [try await Person.make(), try await Person.make(), try await Person.make()]
+        let id = UUID()
         for friend in all.dropFirst() {
             for (x, y) in [(all[0], friend), (friend, all[0])] {
                 _ = try await Person.call(
@@ -299,7 +310,8 @@ private func talking(_ calls: Calls) async -> Bool {
     }
 
     @Test func peopleIBlockedGetNoConnection() async throws {
-        var said: [Signal] = [], made: [String] = []
+        var said: [Signal] = []
+        var made: [String] = []
         let line = CallLine(
             me: "b",
             send: { said.append($0) },
@@ -321,7 +333,8 @@ private func talking(_ calls: Calls) async -> Bool {
 
     @Test func onlyPeopleWhoFollowEachOtherCanCall() async throws {
         let (a, b, id) = try await friends()
-        let one = await Caller(a), room = try await room(id, for: one)
+        let one = await Caller(a)
+        let room = try await room(id, for: one)
         _ = try await Person.call("rest/v1/follows?follower_id=eq.\(b.id.uuidString)", nil, b.access, method: "DELETE")
         await one.calls.start(room)
         if case .ended(let why)? = one.calls.call?.stage {
@@ -333,7 +346,8 @@ private func talking(_ calls: Calls) async -> Bool {
 
     @Test func aGroupKeepsNotesTogether() async throws {
         let (a, b, _) = try await friends()
-        let stranger = try await Person.make(), group = UUID()
+        let stranger = try await Person.make()
+        let group = UUID()
         _ = try await Person.call(
             "rest/v1/live_rooms",
             [
@@ -347,7 +361,9 @@ private func talking(_ calls: Calls) async -> Bool {
             [a, b].map { ["room_id": group.uuidString, "user_id": $0.id.uuidString] },
             a.access
         )
-        let one = await Caller(a), two = await Caller(b), three = await Caller(stranger)
+        let one = await Caller(a)
+        let two = await Caller(b)
+        let three = await Caller(stranger)
         #expect(
             try await one.phone.sync.asking { try await $0.save(sharedNotes: "Asia low", over: "", in: group, $1) }
                 == nil
@@ -389,7 +405,8 @@ private func talking(_ calls: Calls) async -> Bool {
 @MainActor @Suite(.serialized) struct NoticeTests {
     @Test func theListShowsWhatOthersDid() async throws {
         let (a, b, _) = try await friends()
-        let entry = UUID(), post = UUID()
+        let entry = UUID()
+        let post = UUID()
         _ = try await Person.call(
             "rest/v1/entries",
             ["id": entry.uuidString, "user_id": a.id.uuidString, "symbol": "MNQ", "is_public": true] as [String: Any],
@@ -434,7 +451,8 @@ private func talking(_ calls: Calls) async -> Bool {
 
     @Test func whatIsNewAndWhatGoesTogether() async throws {
         let (a, b, _) = try await friends()
-        let c = try await Person.make(), entry = UUID()
+        let c = try await Person.make()
+        let entry = UUID()
         _ = try await Person.call(
             "rest/v1/entries",
             ["id": entry.uuidString, "user_id": a.id.uuidString, "symbol": "MNQ", "is_public": true] as [String: Any],
@@ -447,7 +465,8 @@ private func talking(_ calls: Calls) async -> Bool {
                 person.access
             )
         }
-        let phone = Phone(), book = NoticeBook(sync: phone.sync, defaults: phone.defaults)
+        let phone = Phone()
+        let book = NoticeBook(sync: phone.sync, defaults: phone.defaults)
         await phone.signIn(a)
         await book.load()
         #expect(book.new().count == 3)
@@ -467,10 +486,12 @@ private func talking(_ calls: Calls) async -> Bool {
     }
 
     @Test func signingOutWithoutAConnectionIsFinishedLater() async throws {
-        let a = try await Person.make(), phone = Phone(),
-            token = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        let a = try await Person.make()
+        let phone = Phone()
+        let token = UUID().uuidString.replacingOccurrences(of: "-", with: "")
         await phone.signIn(a)
-        let server = phone.sync.server!, session = phone.sync.session!
+        let server = phone.sync.server!
+        let session = phone.sync.session!
         _ = try await Person.call(
             "rest/v1/rpc/register_device",
             ["p_token": token, "p_kind": "alert", "p_platform": "ios", "p_app": "com.example.pit"],

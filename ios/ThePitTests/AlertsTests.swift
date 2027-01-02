@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// What may interrupt the trader has to survive a restart, also one where the iPhone wasn't unlocked yet.

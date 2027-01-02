@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 @MainActor final class PitBossTests: XCTestCase {
@@ -6,11 +7,11 @@ import XCTest
 
     private func pit(_ trades: [Trade], close: Bool = false) -> Pit {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
-        let
-            store = CheckInStore(
-                file: folder.appending(path: "check-ins.json"),
-                defaults: UserDefaults(suiteName: folder.lastPathComponent)!
-            ), ledger = Ledger(file: folder.appending(path: "ledger.json"))
+        let store = CheckInStore(
+            file: folder.appending(path: "check-ins.json"),
+            defaults: UserDefaults(suiteName: folder.lastPathComponent)!
+        )
+        let ledger = Ledger(file: folder.appending(path: "ledger.json"))
         var c = CheckIn(day: day)
         c.sleep = .under5
         c.mood = .angry

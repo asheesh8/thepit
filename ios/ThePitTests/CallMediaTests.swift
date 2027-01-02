@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// Real WebRTC, with real sound and picture streams. Who rings whom is tested in ios/LocalServer.
@@ -35,7 +36,8 @@ import XCTest
     }
 
     func testTwoPhones() async {
-        var one: End!, two: End!
+        var one: End!
+        var two: End!
         // Through the same JSON the server would carry.
         one = End("a") { signal in
             let sent = Signal(signal.payload)!
@@ -51,19 +53,20 @@ import XCTest
         two.line.see(["a", "b"])
         one.line.see(["a", "b"])
         await wait(20, "pictures both ways") {
-            let here = await one.frames(from: "b"), there = await two.frames(from: "a")
+            let here = await one.frames(from: "b")
+            let there = await two.frames(from: "a")
             return here > 3 && there > 3
         }
         XCTAssertEqual(one.media.pictures.count, 1)
         // One shares a screen, the way the recorder would hand it over.
         one.line.share(one.media.share(true), true)
-        let picture = Samples.chart.jpegData(compressionQuality: 0.6)!,
-            showing = Task {
-                while !Task.isCancelled {
-                    one.media.take(screen: picture)
-                    try? await Task.sleep(for: .milliseconds(100))
-                }
+        let picture = Samples.chart.jpegData(compressionQuality: 0.6)!
+        let showing = Task {
+            while !Task.isCancelled {
+                one.media.take(screen: picture)
+                try? await Task.sleep(for: .milliseconds(100))
             }
+        }
         await wait(15, "the shared screen, known as one") {
             two.media.pictures.contains(where: \.isScreen) && two.media.pictures.count == 2
         }
@@ -87,7 +90,8 @@ import XCTest
     }
 
     private func call(room: String, browser: String) async throws {
-        let me = "88888888-0000-4000-8000-000000000001", home = "http://localhost:8797"
+        let me = "88888888-0000-4000-8000-000000000001"
+        let home = "http://localhost:8797"
         struct Report: Decodable {
             var joined: Bool
             var states: [String]
@@ -137,7 +141,8 @@ import XCTest
             phone.media.pictures.contains(where: \.isScreen) && phone.media.pictures.count == 2
         }
         await wait(20, "the phone's picture in the browser") { (await report()?.video ?? 0) > 5 }
-        let heard = await phone.count(browser, "audio", "packetsReceived"), said = await report()
+        let heard = await phone.count(browser, "audio", "packetsReceived")
+        let said = await report()
         print(
             "BROWSER CALL \(room): phone heard \(heard) sound packets, browser heard \(said?.audio ?? 0), browser says \(said?.states ?? [])"
         )

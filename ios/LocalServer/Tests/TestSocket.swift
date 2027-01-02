@@ -1,8 +1,10 @@
 import Foundation
+
+@testable import ThePit
+
 #if canImport(Glibc)
 import Glibc
 #endif
-@testable import ThePit
 
 /// A plain web socket, because Foundation on Linux doesn't come with one. Only for tests on this machine: no
 /// encryption.

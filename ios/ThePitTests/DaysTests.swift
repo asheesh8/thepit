@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// The month, one day's two columns, and a day's steps.

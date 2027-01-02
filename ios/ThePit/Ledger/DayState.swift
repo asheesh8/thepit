@@ -49,7 +49,8 @@ struct DayState: Equatable {
             page = .closed
             return
         }
-        let reopened = ledger.book.reopened?.day == day, done = ledger.book.doneDay == day
+        let reopened = ledger.book.reopened?.day == day
+        let done = ledger.book.doneDay == day
         let stopped = Why.stopping(after: ledger.book.doneCount, count: count)
         guard checkIn.signedAt != nil else {
             page =

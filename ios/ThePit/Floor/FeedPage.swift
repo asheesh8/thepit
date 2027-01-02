@@ -120,7 +120,8 @@ private struct Feed: View {
     }
 
     var body: some View {
-        let floor = pit.floor, refs = floor.lists[scope]
+        let floor = pit.floor
+        let refs = floor.lists[scope]
         ScrollView {
             if let refs, refs.isEmpty {
                 if scope == .following {

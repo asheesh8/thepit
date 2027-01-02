@@ -1,9 +1,11 @@
+import Foundation
+import Testing
+
+@testable import ThePit
+
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import Foundation
-import Testing
-@testable import ThePit
 
 /// The Floor against a real database: who can see, say and do what.
 @MainActor @Suite(.serialized) struct FloorTests {
@@ -54,9 +56,10 @@ import Testing
     }
 
     @Test func aTradeIsSharedAndTakenBack() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
-        let trade = await ann.log(-150, tag: .chased, note: "left without me"),
-            ref = FloorItem.Ref(kind: .trade, id: trade.id)
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let trade = await ann.log(-150, tag: .chased, note: "left without me")
+        let ref = FloorItem.Ref(kind: .trade, id: trade.id)
         #expect(try await !bo.sees(trade.id))
         #expect(try await bo.floor.thread(ref) == nil)
         #expect(try await ann.floor.thread(ref)?.item.shared == false)
@@ -76,8 +79,10 @@ import Testing
     }
 
     @Test func propsRepliesAndCallouts() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
-        let trade = await ann.log(-150), ref = FloorItem.Ref(kind: .trade, id: trade.id)
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let trade = await ann.log(-150)
+        let ref = FloorItem.Ref(kind: .trade, id: trade.id)
         try await ann.floor.share(trade: trade.id, on: true)
         for _ in 1...2 { try await bo.floor.props(ref, on: true) }
         try await bo.floor.callOut(trade: trade.id, .goodLoss, "")
@@ -97,7 +102,8 @@ import Testing
     }
 
     @Test func postsAndTheFeed() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         for n in 1...5 { try await ann.floor.post("No trade is a trade, \(n)", picture: nil) }
         let all = try await bo.floor.feed(of: ann.id, following: false, before: nil)
         #expect(all.map(\.body) == (1...5).reversed().map { "No trade is a trade, \($0)" })
@@ -117,7 +123,8 @@ import Testing
     }
 
     @Test func aTraderAndTheirPlan() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         for tag in [nil, nil, Trade.Tag.bored] {
             let trade = await ann.log(-10, tag: tag)
             try await ann.floor.share(trade: trade.id, on: true)
@@ -147,7 +154,9 @@ import Testing
     }
 
     @Test func chats() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let cy = try await Member("cy")
         await refused { _ = try await ann.floor.chat(with: bo.id) }
         try await friends(ann, bo)
         let chat = try await ann.floor.chat(with: bo.id)
@@ -175,11 +184,14 @@ import Testing
     }
 
     @Test func aBlockHidesBothFromEachOther() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let cy = try await Member("cy")
         try await friends(ann, bo)
         try await friends(ann, cy)
         try await friends(bo, cy)
-        let chat = try await ann.floor.chat(with: bo.id), group = try await cy.floor.group("All", [ann.id, bo.id])
+        let chat = try await ann.floor.chat(with: bo.id)
+        let group = try await cy.floor.group("All", [ann.id, bo.id])
         _ = try await bo.floor.send("in the group", to: group)
         try await ann.floor.post("from ann", picture: nil)
         try await bo.floor.post("from bo", picture: nil)
@@ -212,7 +224,9 @@ import Testing
     }
 
     @Test(.enabled(if: newer)) func leavingAGroup() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let cy = try await Member("cy")
         try await friends(ann, bo)
         try await friends(ann, cy)
         try await friends(bo, cy)
@@ -229,7 +243,9 @@ import Testing
     }
 
     @Test func nobodyCanAskWhoBlockedThem() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let cy = try await Member("cy")
         try await friends(ann, bo)
         let chat = try await ann.floor.chat(with: bo.id)
         for (function, row) in [
@@ -243,7 +259,8 @@ import Testing
     }
 
     @Test func theFilter() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         try await friends(ann, bo)
         let chat = try await ann.floor.chat(with: bo.id)
         for words in ["go kill yourself", "k.y.s? no: KYS", "K1ll   y0urself!!"] {
@@ -275,7 +292,9 @@ import Testing
     }
 
     @Test func reportsAndBans() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let cy = try await Member("cy")
         try await bo.floor.post("buy my signals", picture: nil)
         let post = try #require(try await ann.floor.feed(of: bo.id, following: false, before: nil).first)
         for _ in 1...2 { try await ann.floor.report(Reported(post), .selling) }
@@ -294,7 +313,8 @@ import Testing
 
     /// What the website already does still works, and a visitor still sees nothing new.
     @Test func theWebsiteStillWorks() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         try await ann.floor.post("hello", picture: nil)
         #expect(
             try await bo.trader.rows("posts?user_id=eq.\(ann.id.key)&select=*,post_reactions(type,user_id)").count == 1
@@ -317,7 +337,8 @@ import Testing
         try await friends(a, b)
         _ = try await b.floor.chat(with: a.id)
         #expect(try await b.floor.chats().first?.photo == photo)
-        let trade = await b.log(-50), ref = FloorItem.Ref(kind: .trade, id: trade.id)
+        let trade = await b.log(-50)
+        let ref = FloorItem.Ref(kind: .trade, id: trade.id)
         try await b.floor.share(trade: trade.id, on: true)
         try await a.floor.reply(to: ref, "same here")
         #expect(try await b.floor.thread(ref)?.replies.first?.photo == photo)

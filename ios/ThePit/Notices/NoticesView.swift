@@ -30,7 +30,8 @@ struct NoticesView: View {
     private var book: NoticeBook { pit.notices }
 
     var body: some View {
-        let notices = book.notices ?? [], new = book.new(since: since)
+        let notices = book.notices ?? []
+        let new = book.new(since: since)
         Screen {
             VStack(spacing: 0) {
                 BackBar(to: pit.under, back: { pit.page = .tabs }) {
@@ -132,7 +133,9 @@ struct AlertsView: View {
     @Environment(Pit.self) private var pit
 
     var body: some View {
-        let alerts = pit.alerts, choices = alerts.choices, signedIn = pit.sync.isOn
+        let alerts = pit.alerts
+        let choices = alerts.choices
+        let signedIn = pit.sync.isOn
         Screen {
             VStack(spacing: 0) {
                 BackBar(

@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// The way pictures of the screen get from the recorder to the app.
@@ -7,7 +8,8 @@ final class ScreenPipeTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: file) }
 
     func testTheNewestPictureArrives() throws {
-        let recorder = ScreenPipe(file)!, app = ScreenPipe(file)!
+        let recorder = ScreenPipe(file)!
+        let app = ScreenPipe(file)!
         recorder.clear()
         XCTAssertNil(app.take())
         for i in 1...5 { recorder.put(Data(repeating: UInt8(i), count: 1_000 * i)) }

@@ -75,7 +75,8 @@ struct TodayView: View {
     }
 
     private var closed: some View {
-        let closing = pit.ledger.closing(pit.day), trades = pit.ledger.trades(on: pit.day)
+        let closing = pit.ledger.closing(pit.day)
+        let trades = pit.ledger.trades(on: pit.day)
         var words: [Phrase] = [.app("I didn’t trade, and I"), .mine("kept my limits.")]
         if let closing, closing.traded {
             words =

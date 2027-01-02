@@ -93,7 +93,8 @@ private struct Lines: Layout {
     }
 
     private func arrange(_ subviews: Subviews, width: CGFloat) -> [(x: CGFloat, y: CGFloat, width: CGFloat)] {
-        var x: CGFloat = 0, y: CGFloat = 0
+        var x: CGFloat = 0
+        var y: CGFloat = 0
         return subviews.map { view in
             let wide = min(view.sizeThatFits(.unspecified).width, width)
             if x > 0, x + wide > width {

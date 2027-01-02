@@ -7,9 +7,11 @@ final class TapsTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest", "-at", "2027-01-01T15:07:00Z", "-demo", "-signed"]
         app.launch()
-        var taps = 0, missed: [String] = []
+        var taps = 0
+        var missed: [String] = []
         func tap(_ label: String, until next: String) {
-            let button = app.buttons[label].firstMatch, after = app.buttons[next].firstMatch
+            let button = app.buttons[label].firstMatch
+            let after = app.buttons[next].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 10), "No button: \(label)")
             button.tap()
             taps += 1

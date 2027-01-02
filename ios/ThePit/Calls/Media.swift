@@ -163,7 +163,8 @@ final class Media: Sound {
 
     nonisolated private static func paint(_ image: CGImage) -> CVPixelBuffer? {
         // Video wants even sides.
-        let width = image.width & ~1, height = image.height & ~1
+        let width = image.width & ~1
+        let height = image.height & ~1
         var made: CVPixelBuffer?
         CVPixelBufferCreate(
             nil,
@@ -239,8 +240,9 @@ final class Media: Sound {
     /// Something to look at where there's no camera.
     func pretend(_ picture: UIImage, mine isMine: Bool, screen: Bool = false, by person: String = "them") {
         guard let image = picture.cgImage else { return }
-        let source = Self.factory.videoSource(), track = Self.factory.videoTrack(with: source, trackId: UUID().key),
-            capturer = RTCVideoCapturer(delegate: source)
+        let source = Self.factory.videoSource()
+        let track = Self.factory.videoTrack(with: source, trackId: UUID().key)
+        let capturer = RTCVideoCapturer(delegate: source)
         guard let buffer = Self.paint(image) else { return }
         if isMine {
             mine = track

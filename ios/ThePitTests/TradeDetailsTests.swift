@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// What I add to a trade afterwards, and the ruler on Today.

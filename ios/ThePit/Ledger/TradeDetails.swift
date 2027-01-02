@@ -12,9 +12,9 @@ struct TradeDetails: Codable, Equatable {
     /// "21,450.25 to 21,431"
     var prices: String? {
         switch (entry, exit) {
-        case let (entry?, exit?): "\(entry.price) to \(exit.price)"
-        case let (entry?, nil): "in at \(entry.price)"
-        case let (nil, exit?): "out at \(exit.price)"
+        case (let entry?, let exit?): "\(entry.price) to \(exit.price)"
+        case (let entry?, nil): "in at \(entry.price)"
+        case (nil, let exit?): "out at \(exit.price)"
         case (nil, nil): nil
         }
     }

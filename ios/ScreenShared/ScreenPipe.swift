@@ -37,7 +37,8 @@ final class ScreenPipe {
             let memory = mmap(nil, size, PROT_READ | PROT_WRITE, MAP_SHARED, handle, 0), memory != MAP_FAILED
         else { return nil }
         self.memory = memory
-        var file = file, values = URLResourceValues()
+        var file = file
+        var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? file.setResourceValues(values)
     }
@@ -71,8 +72,9 @@ final class ScreenPipe {
     /// The newest picture, unless it was being replaced just then.
     func take() -> Data? {
         let marks = (0..<2).map { place($0).load(as: UInt64.self) }
-        let i = marks[0] > marks[1] ? 0 : 1, mark = marks[i],
-            length = Int(place(i).load(fromByteOffset: 8, as: UInt64.self))
+        let i = marks[0] > marks[1] ? 0 : 1
+        let mark = marks[i]
+        let length = Int(place(i).load(fromByteOffset: 8, as: UInt64.self))
         guard mark > 0, length > 0, length <= Self.slot else { return nil }
         let picture = Data(bytes: place(i) + Self.head, count: length)
         return place(i).load(as: UInt64.self) == mark ? picture : nil

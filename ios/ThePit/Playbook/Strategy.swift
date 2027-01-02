@@ -4,9 +4,16 @@ import Foundation
 struct Strategy: Codable, Identifiable, Equatable {
     /// Each line is one column in ThePit's strategies table.
     enum Line: String, Codable, CaseIterable, CodingKeyRepresentable {
-        case setup = "setup_conditions", entry = "entry_rules", stop = "stop_rules", target = "take_profit_rules"
-        case risk = "risk_rules", mistakes = "mistakes_to_avoid", avoid = "invalidation_rules"
-        case market, timeframes, notes = "example_notes", mantra
+        case setup = "setup_conditions"
+        case entry = "entry_rules"
+        case stop = "stop_rules"
+        case target = "take_profit_rules"
+        case risk = "risk_rules"
+        case mistakes = "mistakes_to_avoid"
+        case avoid = "invalidation_rules"
+        case market, timeframes
+        case notes = "example_notes"
+        case mantra
 
         /// Asked when a strategy is written. The rest can be added later.
         static let asked: [Line] = [.setup, .entry, .stop, .target, .risk, .mistakes]

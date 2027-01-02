@@ -365,8 +365,8 @@ struct EditMyPage: View {
 extension UIImage {
     /// A JPEG no wider or taller than this, without the place and time a camera adds.
     func smaller(_ side: CGFloat) -> Data? {
-        let share = min(1, side / max(size.width, size.height, 1)),
-            new = CGSize(width: size.width * share, height: size.height * share)
+        let share = min(1, side / max(size.width, size.height, 1))
+        let new = CGSize(width: size.width * share, height: size.height * share)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: new, format: format).jpegData(withCompressionQuality: 0.8) { _ in

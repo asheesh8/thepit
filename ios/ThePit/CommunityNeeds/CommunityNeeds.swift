@@ -6,7 +6,9 @@ import Observation
 final class CommunityNeeds {
     /// The three lists on the page.
     enum Section: String, CaseIterable {
-        case wanted = "Wanted", built = "Built", notNow = "Not now"
+        case wanted = "Wanted"
+        case built = "Built"
+        case notNow = "Not now"
 
         init(_ status: FeatureRequest.Status) {
             switch status {

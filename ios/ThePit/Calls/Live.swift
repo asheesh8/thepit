@@ -1,4 +1,5 @@
 import Foundation
+
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -281,7 +282,8 @@ import FoundationNetworking
     private var outgoing: Task<Void, Never>?
     private func write(_ message: [String: Any]) {
         guard let socket, let data = try? JSONSerialization.data(withJSONObject: message) else { return }
-        let before = outgoing, text = String(decoding: data, as: UTF8.self)
+        let before = outgoing
+        let text = String(decoding: data, as: UTF8.self)
         outgoing = Task {
             await before?.value
             try? await socket.send(text)

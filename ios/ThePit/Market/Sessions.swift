@@ -3,7 +3,9 @@ import Foundation
 /// The three sessions traders mark highs and lows from, by the opening hours of each city's own stock exchange.
 /// Hours are kept in local time, so the weeks when only one side has changed its clocks come out right.
 enum Session: String, CaseIterable {
-    case asia = "Asia", london = "London", newYork = "New York"
+    case asia = "Asia"
+    case london = "London"
+    case newYork = "New York"
 
     struct Hours: Equatable {
         let opens: Date

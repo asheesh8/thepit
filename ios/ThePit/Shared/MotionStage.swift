@@ -222,7 +222,8 @@ final class Stage: UIView {
                     let wait = flies ? 0.16 : Time.wait
                     fade(step.to, from: 0, after: lead + wait, for: Time.all - wait)
                 case .stays, .flies:
-                    let layers = make(step.to, from: step.from), time = step.way == .flies ? Time.flight : Time.slide
+                    let layers = make(step.to, from: step.from)
+                    let time = step.way == .flies ? Time.flight : Time.slide
                     let scale = step.from.size / step.to.size
                     for layer in layers {
                         let there = layer.position
@@ -276,7 +277,7 @@ final class Stage: UIView {
     private func play(_ blank: (Motion.Blank?, Motion.Blank?), flies: Bool, lead: Double) {
         typealias Time = Motion.Time
         switch blank {
-        case let (old?, new?) where !flies || abs(old.y - new.y) <= 8:
+        case (let old?, let new?) where !flies || abs(old.y - new.y) <= 8:
             let line = rule(new)
             for layer in line {
                 layer.go(
@@ -289,7 +290,7 @@ final class Stage: UIView {
                 layer.go("bounds.size.width", from: old.width, to: new.width, after: lead, for: Time.slide)
             }
             lines = [line]
-        case let (old, new):
+        case (let old, let new):
             if let old {
                 let line = rule(old)
                 for layer in line { layer.go("opacity", from: 1, to: 0, for: Time.out, .even) }

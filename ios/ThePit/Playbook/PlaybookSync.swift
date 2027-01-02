@@ -2,7 +2,10 @@ import Foundation
 
 /// One value in a row of ThePit's database.
 enum Cell: Codable, Equatable {
-    case none, yes(Bool), number(Double), text(String)
+    case none
+    case yes(Bool)
+    case number(Double)
+    case text(String)
 
     init(from decoder: Decoder) throws {
         let value = try decoder.singleValueContainer()
@@ -208,7 +211,8 @@ extension Playbook: Companion {
     }
 
     private static func everything(_ table: Table, _ trader: Trader) async throws -> [UUID: Row] {
-        var all: [UUID: Row] = [:], offset = 0
+        var all: [UUID: Row] = [:]
+        var offset = 0
         let columns = (["id", "created_at"] + table.columns + (table == .strategies ? ["source_strategy_id"] : []))
             .joined(separator: ",")
         while true {
@@ -244,15 +248,20 @@ extension Playbook: Companion {
     }
 
     @MainActor private func round(_ trader: Trader) async throws {
-        let mine = Self.rows(book), before = book
+        let mine = Self.rows(book)
+        let before = book
         var agreed = book.agreed.flatMap { $0.user == trader.id ? $0 : nil } ?? Agreed(user: trader.id)
         var gone: [(Table, [UUID])] = []
-        var settled: [Table: [UUID: Cells?]] = [:], theirs: [Table: [UUID: Row]] = [:]
+        var settled: [Table: [UUID: Cells?]] = [:]
+        var theirs: [Table: [UUID: Row]] = [:]
         for table in Table.allCases { theirs[table] = try await Self.everything(table, trader) }
 
         for table in Table.allCases {
-            let here = mine[table] ?? [:], there = theirs[table]!, base = agreed.rows[table] ?? [:]
-            var new: [UUID] = [], deleted: [UUID] = []
+            let here = mine[table] ?? [:]
+            let there = theirs[table]!
+            let base = agreed.rows[table] ?? [:]
+            var new: [UUID] = []
+            var deleted: [UUID] = []
             for id in Set(here.keys).union(there.keys).union(base.keys) {
                 var result = Self.settle(base: base[id], mine: here[id], theirs: there[id]?.cells)
                 // The website drops a strategy's write-ups with it, and unlinks its tests.

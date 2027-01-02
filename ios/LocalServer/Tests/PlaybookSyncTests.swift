@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ThePit
 
 /// A phone with strategies on it.
@@ -42,13 +43,15 @@ import Testing
     }
 
     @Test func itShowsOnTheWebsiteAndOnANewPhone() async throws {
-        let trader = try await Person.make(), old = Desk(), new = Desk()
+        let trader = try await Person.make()
+        let old = Desk()
+        let new = Desk()
         let s = old.fill()
         await old.phone.signIn(trader)
         #expect(old.phone.sync.trouble == nil)
-        let strategy = try await trader.rows("strategies?select=*&user_id=eq.\(trader.id.key)"),
-            tests = try await trader.rows("entries?select=*&user_id=eq.\(trader.id.key)&order=pnl"),
-            notes = try await trader.rows("backtest_reflections?select=*&user_id=eq.\(trader.id.key)")
+        let strategy = try await trader.rows("strategies?select=*&user_id=eq.\(trader.id.key)")
+        let tests = try await trader.rows("entries?select=*&user_id=eq.\(trader.id.key)&order=pnl")
+        let notes = try await trader.rows("backtest_reflections?select=*&user_id=eq.\(trader.id.key)")
         #expect(
             strategy.count == 1 && strategy[0]["setup_conditions"] as? String == "a sweep of London low"
                 && strategy[0]["is_public"] as? Bool == false && strategy[0]["mantra"] as? String == ""
@@ -76,7 +79,9 @@ import Testing
     }
 
     @Test func whatIsAlreadyOnTheWebsiteComesDown() async throws {
-        let trader = try await Person.make(), d = Desk(), id = UUID()
+        let trader = try await Person.make()
+        let d = Desk()
+        let id = UUID()
         _ = try await Person.call(
             "rest/v1/strategies",
             ["id": id.key, "user_id": trader.id.key, "name": "Web one", "setup_conditions": "Line one\nLine two"],
@@ -110,7 +115,9 @@ import Testing
     }
 
     @Test func bothSidesChangeDifferentLines() async throws {
-        let trader = try await Person.make(), d = Desk(), s = d.fill()
+        let trader = try await Person.make()
+        let d = Desk()
+        let s = d.fill()
         await d.phone.signIn(trader)
         try await web("strategies", s.id, ["entry_rules": "from the web", "is_public": true], trader)
         d.playbook.edit(s.id) { $0.words[.stop] = "from the phone" }
@@ -124,7 +131,10 @@ import Testing
     }
 
     @Test func deletingOnEitherSide() async throws {
-        let trader = try await Person.make(), one = Desk(), two = Desk(), s = one.fill()
+        let trader = try await Person.make()
+        let one = Desk()
+        let two = Desk()
+        let s = one.fill()
         await one.phone.signIn(trader)
         await two.phone.signIn(trader)
         let first = one.playbook.book.tests[0].id
@@ -152,7 +162,9 @@ import Testing
     }
 
     @Test func workWithoutAConnectionAndAPhoneThatForgets() async throws {
-        let trader = try await Person.make(), d = Desk(), s = d.fill()
+        let trader = try await Person.make()
+        let d = Desk()
+        let s = d.fill()
         await d.phone.signIn(trader)
         d.phone.wire.down = true
         d.playbook.log(3, for: s.id)
@@ -171,8 +183,12 @@ import Testing
     }
 
     @Test func aTradeCarriesItsStrategy() async throws {
-        let trader = try await Person.make(), d = Desk(), s = d.fill(), other = try await Person.make(),
-            theirs = Desk(), t = theirs.fill()
+        let trader = try await Person.make()
+        let d = Desk()
+        let s = d.fill()
+        let other = try await Person.make()
+        let theirs = Desk()
+        let t = theirs.fill()
         await theirs.phone.signIn(other)
         await d.phone.signIn(trader)
         var trade = Trade(result: 40, side: .long, market: "MNQ")
@@ -197,7 +213,11 @@ import Testing
     }
 
     @Test func sharingAndCopying() async throws {
-        let trader = try await Person.make(), other = try await Person.make(), d = Desk(), reader = Desk(), s = d.fill()
+        let trader = try await Person.make()
+        let other = try await Person.make()
+        let d = Desk()
+        let reader = Desk()
+        let s = d.fill()
         await d.phone.signIn(trader)
         await reader.phone.signIn(other)
         let asker = reader.phone.sync.trader
@@ -227,7 +247,8 @@ import Testing
     }
 
     @Test func deletingEverythingLeavesWhatWasWrittenOnTheWebsite() async throws {
-        let trader = try await Person.make(), d = Desk()
+        let trader = try await Person.make()
+        let d = Desk()
         _ = try await Person.call("rest/v1/strategies", ["user_id": trader.id.key, "name": "Web one"], trader.access)
         _ = d.fill()
         await d.phone.signIn(trader)
@@ -246,7 +267,10 @@ import Testing
 
     /// More than the server gives in one answer.
     @Test func thousandsOfTests() async throws {
-        let trader = try await Person.make(), one = Desk(), two = Desk(), s = one.fill()
+        let trader = try await Person.make()
+        let one = Desk()
+        let two = Desk()
+        let s = one.fill()
         one.playbook.change { book in
             book.tests += (0..<2300).map {
                 TestTrade(strategy: s.id, market: "ES", result: Double($0 % 5 - 2), risk: 1)

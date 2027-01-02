@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// Screens change saved data only through a named action. Each one is checked here, without a screen.

@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import ThePit
 
 /// Pictures of the session clock at hours the screen tests don't stop at, for a person to look at.

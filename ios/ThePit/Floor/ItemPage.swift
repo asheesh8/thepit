@@ -38,7 +38,9 @@ struct ItemPage: View {
     @State private var removing = false
 
     var body: some View {
-        let floor = pit.floor, item = floor.items[ref], mine = item?.by == floor.me?.id
+        let floor = pit.floor
+        let item = floor.items[ref]
+        let mine = item?.by == floor.me?.id
         VStack(spacing: 0) {
             FloorBar(more: item != nil && !gone) {
                 if let item {
@@ -197,7 +199,8 @@ struct ItemPage: View {
     }
 
     private func send() {
-        let words = text.trimmed, under = under
+        let words = text.trimmed
+        let under = under
         guard !words.isEmpty, !working, let service = pit.floor.service else { return }
         working = true
         Task {

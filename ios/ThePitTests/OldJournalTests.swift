@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// Opens a journal that an older version saved on a real day: an account known only by the dollars typed in the

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ThePit
 
 /// Check-ins moved from `UserDefaults` to a file. Nobody may lose one on the way.

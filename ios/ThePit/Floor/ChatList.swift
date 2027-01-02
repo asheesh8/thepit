@@ -77,7 +77,9 @@ private struct ChatRow: View {
     @State private var place = CGPoint.zero
 
     var body: some View {
-        let floor = pit.floor, new = floor.isNew(chat), key = AnyHashable(chat.id)
+        let floor = pit.floor
+        let new = floor.isNew(chat)
+        let key = AnyHashable(chat.id)
         Button {
             floor.open(.chat(chat.id), lifting: key, from: place)
         } label: {
@@ -130,7 +132,8 @@ private struct ChatRow: View {
 
     private var line: String {
         guard let last = chat.last else { return "Nothing written yet" }
-        let said = CallWords.short(last.body), mine = last.by == pit.floor.me?.id
+        let said = CallWords.short(last.body)
+        let mine = last.by == pit.floor.me?.id
         if CallWords.isCall(last.body) { return "\(mine ? "I" : last.name) \(said)" }
         return mine ? "Me: \(said)" : chat.group ? "\(last.name): \(said)" : said
     }

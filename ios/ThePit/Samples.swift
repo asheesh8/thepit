@@ -21,8 +21,8 @@ enum Samples {
             file: file.deletingLastPathComponent().appending(path: "check-ins.json"),
             defaults: defaults
         )
-        let ledger = Ledger(file: file),
-            playbook = Playbook(file: file.deletingLastPathComponent().appending(path: "playbook.json"))
+        let ledger = Ledger(file: file)
+        let playbook = Playbook(file: file.deletingLastPathComponent().appending(path: "playbook.json"))
         let day = TradingDay()
         if arguments.contains("-yesterday") { yesterday(store, ledger, day.previous) }
         if arguments.contains("-why") { store.why = "to be home when my daughter gets out of school" }
@@ -38,7 +38,8 @@ enum Samples {
         if arguments.contains("-strategies") { strategies(playbook, store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.useRoomFromCheckIn(account) }
-        let folder = file.deletingLastPathComponent(), home = folder.appending(path: "account.json")
+        let folder = file.deletingLastPathComponent()
+        let home = folder.appending(path: "account.json")
         var session: Server.Session?
         if arguments.contains("-in") {
             let user = UUID()
@@ -116,12 +117,12 @@ enum Samples {
     private static var pretend: Server {
         Server(address: URL(string: "https://example.invalid")!, key: "") { request in
             let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
-            let query = request.url!.query() ?? "",
-                new =
-                    [
-                        "access_token": "a", "refresh_token": "b", "expires_in": 3600,
-                        "user": ["id": UUID().uuidString, "email": body["email"] ?? "trader@example.com"],
-                    ] as [String: Any]
+            let query = request.url!.query() ?? ""
+            let new =
+                [
+                    "access_token": "a", "refresh_token": "b", "expires_in": 3600,
+                    "user": ["id": UUID().uuidString, "email": body["email"] ?? "trader@example.com"],
+                ] as [String: Any]
             var reply: Any = [:] as [String: Any]
             switch request.url!.lastPathComponent {
             case "token":
@@ -343,10 +344,10 @@ enum Samples {
             days.insert(day, at: 0)
             day = day.previous
         }
-        let short: Set = [1, 4, 7, 11, 15, 18, 24],
-            broke: [Int: Closing.Kept] = [
-                1: .pastLoss, 4: .tooMany, 6: .movedStop, 11: .tooMany, 18: .pastLoss, 24: .tooMany,
-            ]
+        let short: Set = [1, 4, 7, 11, 15, 18, 24]
+        let broke: [Int: Closing.Kept] = [
+            1: .pastLoss, 4: .tooMany, 6: .movedStop, 11: .tooMany, 18: .pastLoss, 24: .tooMany,
+        ]
         let topstep = Plan.all.first { $0.name == "50K Combine" }!.account(balance: 50_200, highest: 51_500)
         for (i, day) in days.enumerated() {
             store.sign(

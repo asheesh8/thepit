@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// Which words stay, fly, fade or go when the sentence changes. Nothing is drawn here.

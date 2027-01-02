@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import ThePit
 
 /// Two ways back: a copy of the journal from before an update, and an account removed by mistake.

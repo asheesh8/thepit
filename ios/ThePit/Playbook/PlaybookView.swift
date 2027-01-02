@@ -3,14 +3,23 @@ import SwiftUI
 /// The pages about strategies and testing. They open from Strategies, under Journal.
 enum PlaybookPage: Equatable {
     case write
-    case strategy(UUID), line(UUID, Strategy.Line), rename(UUID), lines(UUID), picture(UUID)
+    case strategy(UUID)
+    case line(UUID, Strategy.Line)
+    case rename(UUID)
+    case lines(UUID)
+    case picture(UUID)
     /// Its other lines, then its trades and tests, then what the tests taught.
-    case rest(UUID), record(UUID), taught(UUID)
-    case testing(UUID), test(UUID)
+    case rest(UUID)
+    case record(UUID)
+    case taught(UUID)
+    case testing(UUID)
+    case test(UUID)
     case writeUp(UUID)
     /// Which strategy a trade belongs to.
     case link(UUID)
-    case others, other(UUID), report(Reported)
+    case others
+    case other(UUID)
+    case report(Reported)
 }
 
 struct PlaybookView: View {

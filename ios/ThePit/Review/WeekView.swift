@@ -75,8 +75,8 @@ struct WeekView: View {
     /// Fees against payouts this month, if any were written down.
     private var money: [Phrase] {
         let items = pit.ledger.book.money.filter { $0.day.year == pit.day.year && $0.day.month == pit.day.month }
-        let fees = items.filter { $0.kind == .fee }.reduce(0) { $0 + $1.amount },
-            paid = items.filter { $0.kind == .payout }.reduce(0) { $0 + $1.amount }
+        let fees = items.filter { $0.kind == .fee }.reduce(0) { $0 + $1.amount }
+        let paid = items.filter { $0.kind == .payout }.reduce(0) { $0 + $1.amount }
         return fees == 0
             ? []
             : [.app("This month I paid"), .mine(fees.dollars), .app("in fees and was paid"), .mine(paid.dollars + ".")]

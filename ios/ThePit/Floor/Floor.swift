@@ -1,14 +1,23 @@
 import SwiftUI
 
 enum FloorPage: Hashable {
-    case item(FloorItem.Ref), callOut(trade: UUID, name: String)
-    case person(UUID), people, me, editMe, myPosts
+    case item(FloorItem.Ref)
+    case callOut(trade: UUID, name: String)
+    case person(UUID)
+    case people, me, editMe, myPosts
     /// My own page, the way other people see it.
     case seen
-    case chat(UUID), newChat, notes(UUID)
-    case write, share(UUID), report(Reported)
-    case communityNeeds, featureRequest(UUID), askForFeature
-    case resourceLinks(of: UUID, name: String), addResourceLink
+    case chat(UUID)
+    case newChat
+    case notes(UUID)
+    case write
+    case share(UUID)
+    case report(Reported)
+    case communityNeeds
+    case featureRequest(UUID)
+    case askForFeature
+    case resourceLinks(of: UUID, name: String)
+    case addResourceLink
     case strategies(of: UUID, name: String)
 }
 
@@ -19,7 +28,10 @@ final class Floor {
     nonisolated static let rules = 1
 
     /// Whose posts the feed shows.
-    enum Scope: String, CaseIterable { case everyone = "Everyone", following = "Following" }
+    enum Scope: String, CaseIterable {
+        case everyone = "Everyone"
+        case following = "Following"
+    }
 
     /// One page on top of the feed.
     struct Stop: Identifiable, Equatable {
@@ -191,7 +203,8 @@ final class Floor {
             let new = try await service.feed(of: nil, following: scope == .following, before: last)
             keep(new)
             if new.isEmpty || new.count < 30 { finished.insert(scope) } else { finished.remove(scope) }
-            let refs = new.map(\.ref), old = more ? lists[scope] ?? [] : []
+            let refs = new.map(\.ref)
+            let old = more ? lists[scope] ?? [] : []
             lists[scope] = old + refs.filter { !old.contains($0) }
         } catch is CancellationError {} catch {
             if lists[scope] == nil { lists[scope] = [] }
@@ -228,7 +241,8 @@ final class Floor {
     func arrive() async {
         guard let service, let new = try? await service.feed(of: nil, following: false, before: nil) else { return }
         keep(new)
-        let refs = new.map(\.ref), old = lists[.everyone] ?? []
+        let refs = new.map(\.ref)
+        let old = lists[.everyone] ?? []
         withAnimation(.settle) {
             lists[.everyone] = refs + old.filter { !refs.contains($0) && items[$0]?.by != me?.id }
         }

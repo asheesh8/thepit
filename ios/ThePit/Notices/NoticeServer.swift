@@ -42,7 +42,8 @@ struct NoticeLine: Identifiable, Equatable {
     var id: String { notice.id }
 
     static func lines(_ notices: [Notice]) -> [NoticeLine] {
-        var lines: [NoticeLine] = [], places: [UUID: Int] = [:]
+        var lines: [NoticeLine] = []
+        var places: [UUID: Int] = [:]
         for notice in notices {
             guard notice.kind == .props, let what = notice.entry ?? notice.post else {
                 lines.append(NoticeLine(notice: notice))

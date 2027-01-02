@@ -1,9 +1,11 @@
 import Foundation
+import Testing
+
+@testable import ThePit
+
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-import Testing
-@testable import ThePit
 
 /// Pit Boss against a stand-in server: what is asked, when, and what is kept.
 @MainActor @Suite(.serialized) struct BossTests {
@@ -32,7 +34,8 @@ import Testing
             // Written once and opened again, because a brand new book never tidies.
             ledger.change { $0.doneCount = 0 }
             let opened = Ledger(file: folder.appending(path: "ledger.json"))
-            let file = folder.appending(path: "account.json"), user = UUID()
+            let file = folder.appending(path: "account.json")
+            let user = UUID()
             if signedIn { try! JSONEncoder().encode(Sync.Known(user: user, email: "a@example.com")).write(to: file) }
             let session = Server.Session(
                 user: user,
@@ -87,7 +90,8 @@ import Testing
     }
 
     @Test func nothingIsSentBeforeTheTraderAgrees() async {
-        let desk = Desk(), trade = desk.trade()
+        let desk = Desk()
+        let trade = desk.trade()
         #expect(await desk.boss.ask(about: trade, words: "I lost $100.") == .cannotAnswer)
         #expect(desk.asked.isEmpty)
         desk.boss.agree()
@@ -103,7 +107,8 @@ import Testing
     }
 
     @Test func troubleIsSaidPlainly() async {
-        let desk = Desk(), trade = desk.trade()
+        let desk = Desk()
+        let trade = desk.trade()
         desk.boss.agree()
         for (status, body, trouble) in [
             (429, "{}", PitBoss.Trouble.doneForToday), (502, "{}", .cannotAnswer), (400, "{}", .cannotAnswer),
@@ -122,13 +127,15 @@ import Testing
                 == .cannotAnswer
         )
         #expect(desk.asked.count == before)
-        let out = Desk(signedIn: false), other = out.trade()
+        let out = Desk(signedIn: false)
+        let other = out.trade()
         out.boss.agree()
         #expect(await out.boss.ask(about: other, words: "x") == .signedOut && out.asked.isEmpty)
     }
 
     @Test func anOldSignInIsRenewedOnce() async {
-        let desk = Desk(), trade = desk.trade()
+        let desk = Desk()
+        let trade = desk.trade()
         desk.boss.agree()
         desk.answers = [(401, "{}"), (200, #"{"text":"Fine."}"#)]
         #expect(await desk.boss.ask(about: trade, words: "x") == nil)
@@ -136,7 +143,9 @@ import Testing
     }
 
     @Test func anAnswerGoesWithItsTrade() async {
-        let desk = Desk(), trade = desk.trade(), day = PitBoss.Subject.day(TradingDay())
+        let desk = Desk()
+        let trade = desk.trade()
+        let day = PitBoss.Subject.day(TradingDay())
         desk.boss.agree()
         _ = await desk.boss.ask(about: trade, words: "x")
         _ = await desk.boss.ask(about: day, words: "y")
@@ -152,7 +161,8 @@ import Testing
     }
 
     @Test func deletingWhileItReadsKeepsNothing() async {
-        let desk = Desk(), trade = desk.trade()
+        let desk = Desk()
+        let trade = desk.trade()
         desk.boss.agree()
         desk.during = {
             // One at a time.
@@ -193,7 +203,8 @@ import Testing
 
     /// Kind words instead of a critique get no headline and no labels.
     @Test func aReplyWithoutPartsIsOnlyItsWords() async {
-        let desk = Desk(), trade = desk.trade()
+        let desk = Desk()
+        let trade = desk.trade()
         desk.boss.agree()
         desk.answers = [(200, ##"{"text":"**This matters more.**\n\nTalk to someone."}"##)]
         #expect(await desk.boss.ask(about: trade, words: "x") == nil)

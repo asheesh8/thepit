@@ -130,9 +130,10 @@ struct PeoplePage: View {
         guard search.trimmed.isEmpty else {
             return found.isEmpty ? [] : [Kin(id: "Found", people: Set(found.map(\.id)))]
         }
-        let mine = Set(pit.floor.me?.markets ?? []), new = found.filter { !$0.following }
-        let alike = new.filter { !mine.isDisjoint(with: $0.markets) },
-            others = new.filter { mine.isDisjoint(with: $0.markets) }
+        let mine = Set(pit.floor.me?.markets ?? [])
+        let new = found.filter { !$0.following }
+        let alike = new.filter { !mine.isDisjoint(with: $0.markets) }
+        let others = new.filter { mine.isDisjoint(with: $0.markets) }
         let all: [(String, [FloorPerson])] = [
             ("Trades what I trade", alike), (alike.isEmpty ? "People I don’t follow yet" : "Everyone else", others),
             ("People I follow", found.filter(\.following)),

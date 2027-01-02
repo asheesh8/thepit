@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import ThePit
 
 /// Community Needs against a real database, including the ways people might try to get around its rules.
@@ -19,7 +20,8 @@ import Testing
     }
 
     @Test func everyoneHasOneVote() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         let id = try await ask("  Filter my log by session ", because: "My New York trades look worse.", as: ann)
 
         let asked = try #require(try await request(id, seenBy: bo))
@@ -44,7 +46,8 @@ import Testing
     }
 
     @Test func onlyTheOwnerDecides() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         let id = try await ask("A darker version", as: ann)
         #expect(try await !ann.floor.loadRequests().isOwner)
         for person in [ann, bo] {
@@ -61,7 +64,9 @@ import Testing
     }
 
     @Test func aRequestCannotBeForged() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let cy = try await Member("cy")
         let id = try await ask("A darker version", as: ann)
 
         // Not already built, not backdated, and not in somebody else's name.
@@ -133,7 +138,8 @@ import Testing
     }
 
     @Test func aBlockHidesRequests() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
         let id = try await ask("Blocked from this", as: ann)
         try await ann.floor.block(bo.id, on: true)
         #expect(try await request(id, seenBy: bo) == nil)
@@ -142,7 +148,9 @@ import Testing
     }
 
     @Test func aReportHidesItFromWhoeverReportedIt() async throws {
-        let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
+        let ann = try await Member("ann")
+        let bo = try await Member("bo")
+        let cy = try await Member("cy")
         let id = try await ask("Buy my signals", as: ann)
         try await bo.floor.report(Reported(.need, id, by: ann.id, name: ""), .selling)
         #expect(try await request(id, seenBy: bo) == nil)

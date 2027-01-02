@@ -1,5 +1,6 @@
 import SwiftUI
 import XCTest
+
 @testable import ThePit
 
 final class CheckInTests: XCTestCase {
@@ -80,7 +81,8 @@ final class CheckInTests: XCTestCase {
     func testADayOffDoesNotReplaceTheLastPlan() {
         let defaults = UserDefaults(suiteName: "tests")!
         defaults.removePersistentDomain(forName: "tests")
-        let store = CheckInStore(file: file, defaults: defaults), plan = full()
+        let store = CheckInStore(file: file, defaults: defaults)
+        let plan = full()
         store.sign(plan)
         var off = CheckIn(day: TradingDay(date("2027-01-04T15:00:00Z")))
         off.answer(setup: .none)
@@ -117,7 +119,8 @@ final class CheckInTests: XCTestCase {
     }
 
     func testParagraphsNeverChangeTheWords() {
-        let c = full(), three = c.sentence(paragraphs: true)
+        let c = full()
+        let three = c.sentence(paragraphs: true)
         XCTAssertEqual(three.spoken, c.plainText)
         XCTAssertEqual(three.filter(\.startsParagraph).map(\.text), ["I’m waiting for", "Topstep 50K has"])
     }
@@ -159,7 +162,8 @@ final class CheckInTests: XCTestCase {
     func testChangingTheHabitKeepsTheRestOfTheDraft() {
         let defaults = UserDefaults(suiteName: "tests")!
         defaults.removePersistentDomain(forName: "tests")
-        let store = CheckInStore(file: file, defaults: defaults), c = full()
+        let store = CheckInStore(file: file, defaults: defaults)
+        let c = full()
         store.keep(c)
         store.habit = .walk
         XCTAssertEqual(store.today(c.day).nextStep, .habit)
@@ -202,7 +206,9 @@ final class CheckInTests: XCTestCase {
     /// land.
     @MainActor func testMovingWordsLookLikeThePage() throws {
         func box(_ image: UIImage) -> [Int] {
-            let picture = image.cgImage!, w = picture.width, h = picture.height
+            let picture = image.cgImage!
+            let w = picture.width
+            let h = picture.height
             var bytes = [UInt8](repeating: 0, count: w * h * 4)
             let page = CGContext(
                 data: &bytes,
@@ -244,7 +250,8 @@ final class CheckInTests: XCTestCase {
                         ).padding([.top, .leading], spare)
                 )
                 renderer.scale = 3
-                let mine = box(word), page = box(try XCTUnwrap(renderer.uiImage))
+                let mine = box(word)
+                let page = box(try XCTUnwrap(renderer.uiImage))
                 print("INK \(size) \(text) \(mine) \(page)")
                 XCTAssertTrue(zip(mine, page).allSatisfy { abs($0 - $1) <= 2 }, "\(size) \(text) \(mine) \(page)")
             }
