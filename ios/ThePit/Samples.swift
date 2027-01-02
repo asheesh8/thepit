@@ -30,7 +30,11 @@ enum Samples {
         if arguments.contains("-demo") { demo(store, ledger, day) }
         // Every question answered, and not signed yet. After the older days, because signing one clears what is
         // unfinished.
-        if arguments.contains("-ready") { var draft = checkIn(day); draft.signedAt = nil; store.keep(draft) }
+        if arguments.contains("-ready") {
+            var draft = checkIn(day)
+            draft.signedAt = nil
+            store.keep(draft)
+        }
         if arguments.contains("-strategies") { strategies(playbook, store, ledger, day) }
         if arguments.contains("-signed") { store.sign(checkIn(day, at: Clock.now.addingTimeInterval(-3600))) }
         if arguments.contains("-demo"), let account = store.today(day).account { ledger.useRoomFromCheckIn(account) }
@@ -51,7 +55,8 @@ enum Samples {
         let account = Secrets(
             read: { session },
             save: {
-                session = $0; return true
+                session = $0
+                return true
             }
         )
         let sync = Sync(
@@ -238,13 +243,21 @@ enum Samples {
         habit: Habit.Answer? = nil
     ) -> CheckIn {
         var c = CheckIn(day: day)
-        if let habit { c.habit = .gym; c.habitAnswer = habit }
-        c.sleep = sleep; c.mood = mood; c.push = push
-        c.answer(argument: argument); c.keptGoing = true
+        if let habit {
+            c.habit = .gym
+            c.habitAnswer = habit
+        }
+        c.sleep = sleep
+        c.mood = mood
+        c.push = push
+        c.answer(argument: argument)
+        c.keptGoing = true
         c.body = .fine
         c.account = Account(name: "Topstep 50K Combine", room: 700)
         c.stop = .init(loss: 300, trades: 3)
-        c.setup = .sweep; c.level = .asiaHigh; c.promise = .walkAway
+        c.setup = .sweep
+        c.level = .asiaHigh
+        c.promise = .walkAway
         c.signedAt = date ?? day.middle.addingTimeInterval(-3 * 3600)
         return c
     }
@@ -326,7 +339,10 @@ enum Samples {
     private static func demo(_ store: CheckInStore, _ ledger: Ledger, _ today: TradingDay) {
         var days: [TradingDay] = []
         var day = today.previous
-        for _ in 0..<26 { days.insert(day, at: 0); day = day.previous }
+        for _ in 0..<26 {
+            days.insert(day, at: 0)
+            day = day.previous
+        }
         let short: Set = [1, 4, 7, 11, 15, 18, 24],
             broke: [Int: Closing.Kept] = [
                 1: .pastLoss, 4: .tooMany, 6: .movedStop, 11: .tooMany, 18: .pastLoss, 24: .tooMany,

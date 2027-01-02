@@ -64,7 +64,10 @@ extension [Trade] {
     /// The most these trades were down, in order, as zero or less.
     var low: Int {
         var net = 0, low = 0
-        for trade in self { net += trade.result; low = Swift.min(low, net) }
+        for trade in self {
+            net += trade.result
+            low = Swift.min(low, net)
+        }
         return low
     }
 }

@@ -59,7 +59,12 @@ struct PlaybookWords: View {
 
 /// Equal buttons side by side, for answers given many times in a row.
 struct AnswerGrid: View {
-    struct Choice: Identifiable { let label: String; var on = false; let action: () -> Void; var id: String { label } }
+    struct Choice: Identifiable {
+        let label: String
+        var on = false
+        let action: () -> Void
+        var id: String { label }
+    }
     let rows: [[Choice]]
     var size: CGFloat = 24
     var height: CGFloat = 62

@@ -35,7 +35,8 @@ struct CloseView: View {
                 Tray(question: "How did last session’s note go?") {
                     ForEach(Closing.Goal.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 44, height: 74) {
-                            closing.goal = option; go(count > 0 ? .kept : .traded)
+                            closing.goal = option
+                            go(count > 0 ? .kept : .traded)
                         }
                     }
                 }
@@ -45,7 +46,8 @@ struct CloseView: View {
                 Tray(question: "What happened to your setup?") {
                     ForEach(Closing.Waited.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 38, height: 70) {
-                            closing.waited = option; go(.note)
+                            closing.waited = option
+                            go(.note)
                         }
                     }
                 }
@@ -54,11 +56,16 @@ struct CloseView: View {
             ask(100) {
                 Tray(question: "Did you trade \(day == pit.day ? "today" : "on \(day.name)")?") {
                     Answer(label: "didn’t trade", size: 46, height: 84) {
-                        closing.traded = false; closing.kept = nil; closing.logged = nil; closing.hit = nil;
+                        closing.traded = false
+                        closing.kept = nil
+                        closing.logged = nil
+                        closing.hit = nil
                         go(waitingFor == nil ? .note : .waited)
                     }
                     Answer(label: "traded, and didn’t log it", size: 33, height: 72) {
-                        closing.traded = true; closing.waited = nil; go(.kept)
+                        closing.traded = true
+                        closing.waited = nil
+                        go(.kept)
                     }
                 }
             }
@@ -80,7 +87,8 @@ struct CloseView: View {
                 Tray(question: "How hard did \(day == pit.day ? "today" : day.name) hit you?") {
                     ForEach(Closing.Hit.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 44, height: 70) {
-                            closing.hit = option; go(account == nil ? .note : .balance)
+                            closing.hit = option
+                            go(account == nil ? .note : .balance)
                         }
                     }
                 }
@@ -94,7 +102,8 @@ struct CloseView: View {
                         .padding(.top, 12)
                     if let goal = closing.goalNote, closing.note.isEmpty {
                         Plain(label: "Same as last time") {
-                            closing.note = goal; go(.sign)
+                            closing.note = goal
+                            go(.sign)
                         }.frame(maxWidth: .infinity)
                     } else {
                         Color.clear.frame(height: 12)
@@ -131,7 +140,9 @@ struct CloseView: View {
                 Tray {
                     Keypad(digits: $digits, minus: account.start == 0)
                     Main(label: typed.map { "It closed at \($0.balance)" } ?? "Where did it close?") {
-                        balance = typed; fixing = false; go(.note)
+                        balance = typed
+                        fixing = false
+                        go(.note)
                     }
                     .disabled(typed == nil).padding(.vertical, 8)
                 }
@@ -139,10 +150,12 @@ struct CloseView: View {
                 Tray(question: "Is this where \(account.name) closed?") {
                     Huge(text: account.balance.balance, largest: 110).padding(.top, 10).padding(.bottom, 20)
                     Main(label: "Yes, \(account.balance.balance)") {
-                        balance = account.balance; go(.note)
+                        balance = account.balance
+                        go(.note)
                     }
                     Plain(label: "No, fix it") {
-                        digits = ""; fixing = true
+                        digits = ""
+                        fixing = true
                     }
                 }
             }
@@ -212,7 +225,10 @@ struct CloseView: View {
         motion?.move()
         path.append(next)
     }
-    private func back() { motion?.move(); if fixing { fixing = false } else { path.removeLast() } }
+    private func back() {
+        motion?.move()
+        if fixing { fixing = false } else { path.removeLast() }
+    }
     private func cancel() { pit.page = .tabs }
 
     private func save() {

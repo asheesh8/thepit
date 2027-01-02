@@ -91,7 +91,11 @@ final class Media: Sound {
 
     /// The soft tone that says the other phone is ringing.
     func ringing(_ on: Bool) {
-        guard on else { tone?.stop(); tone = nil; return }
+        guard on else {
+            tone?.stop()
+            tone = nil
+            return
+        }
         tone = try? AVAudioPlayer(data: Tone.ring)
         tone?.numberOfLoops = -1
         tone?.play()
@@ -132,7 +136,8 @@ final class Media: Sound {
                     link.connection.removeTrack(sender)
                 }
             }
-            screenTrack = nil; screenSource = nil
+            screenTrack = nil
+            screenSource = nil
         }
         return screenStream
     }
@@ -286,7 +291,9 @@ final class Media: Sound {
         if on { screens[id, default: []].insert(stream) } else { screens[id]?.remove(stream) }
         if on {
             pictures = pictures.map {
-                var new = $0; if new.person == id, new.stream == stream { new.isScreen = true }; return new
+                var new = $0
+                if new.person == id, new.stream == stream { new.isScreen = true }
+                return new
             }
         } else {
             pictures.removeAll { $0.person == id && $0.stream == stream }
@@ -305,8 +312,12 @@ final class Media: Sound {
         stopped = true
         ringing(false)
         camera?.stopCapture()
-        camera = nil; mine = nil; screenTrack = nil; screenSource = nil
-        pictures = []; links = [:]
+        camera = nil
+        mine = nil
+        screenTrack = nil
+        screenSource = nil
+        pictures = []
+        links = [:]
         UIDevice.current.isProximityMonitoringEnabled = false
         RTCAudioSession.sharedInstance().isAudioEnabled = false
     }
@@ -321,7 +332,9 @@ final class CallLink: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Send
     @MainActor private(set) var state = PeerState.connecting
 
     fileprivate init(id: String, media: Media, news: @escaping @MainActor (PeerNews) -> Void) {
-        self.id = id; self.media = media; self.news = news
+        self.id = id
+        self.media = media
+        self.news = news
     }
 
     private static let plain = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
@@ -355,7 +368,11 @@ final class CallLink: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Send
 
     @MainActor func bring() { media?.bring(to: connection) }
     @MainActor func restart() { connection.restartIce() }
-    @MainActor func close() { state = .closed; connection.delegate = nil; connection.close() }
+    @MainActor func close() {
+        state = .closed
+        connection.delegate = nil
+        connection.close()
+    }
 
     private func say(_ work: @escaping @MainActor (CallLink) -> Void) {
         Task { @MainActor in if self.state != .closed { work(self) } }

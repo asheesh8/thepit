@@ -158,7 +158,11 @@ extension Server {
     /// Ways through strict networks, when the server has a relay. Calls work without one, just not everywhere.
     func routes(_ session: Session) async -> [Route] {
         struct Reply: Decodable {
-            struct Ice: Decodable { var urls: [String]; var username: String?; var credential: String? };
+            struct Ice: Decodable {
+                var urls: [String]
+                var username: String?
+                var credential: String?
+            }
             var iceServers: [Ice]
         }
         guard let data = try? await ask("functions/v1/call-routes", body: Data("{}".utf8), session),

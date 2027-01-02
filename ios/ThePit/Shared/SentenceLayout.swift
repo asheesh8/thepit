@@ -58,14 +58,23 @@ struct SentenceLayout {
         func add(_ text: String, _ step: CheckIn.Step?, blank: Bool) {
             var wide = blank ? min(width * 0.93, max(size * 2.4, 130)) : measure(text, bold: step != nil) * size
             if blank, x > 0, x + wide > width, width - x >= max(size * 1.9, 100) { wide = width - x }
-            if x > 0, x + wide > width { x = 0; y += line }
+            if x > 0, x + wide > width {
+                x = 0
+                y += line
+            }
             if wide > width { tooWide = true }
             placed.append(Word(id: placed.count, text: text, step: step, isBlank: blank, x: x, y: y, width: wide))
             x += wide + space
         }
         for phrase in phrases {
-            if phrase.startsParagraph, !placed.isEmpty { x = 0; y += line * 1.45 }
-            if phrase.isBlank { add("", nil, blank: true); continue }
+            if phrase.startsParagraph, !placed.isEmpty {
+                x = 0
+                y += line * 1.45
+            }
+            if phrase.isBlank {
+                add("", nil, blank: true)
+                continue
+            }
             for word in phrase.text.split(separator: " ") { add(String(word), phrase.answers, blank: false) }
         }
         return (placed, placed.isEmpty ? 0 : y + line, tooWide)
@@ -99,7 +108,11 @@ struct SentenceView: View {
 
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(Motion.self) private var motion: Motion?
-    private struct Place: Equatable { let words: [SentenceLayout.Word]; let size: CGFloat; let origin: CGPoint }
+    private struct Place: Equatable {
+        let words: [SentenceLayout.Word]
+        let size: CGFloat
+        let origin: CGPoint
+    }
 
     var body: some View {
         GeometryReader { area in

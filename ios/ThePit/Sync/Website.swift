@@ -17,7 +17,10 @@ final class Website {
         var result: Int? { pnl.map { Int(max(-9_999_999, min(9_999_999, $0)).rounded()) } }
     }
 
-    struct Rule: Codable, Identifiable, Equatable { var id: UUID; var body: String }
+    struct Rule: Codable, Identifiable, Equatable {
+        var id: UUID
+        var body: String
+    }
 
     private struct Kept: Codable, Equatable {
         var trades: [Entry] = []
@@ -53,12 +56,22 @@ final class Website {
     // MARK: Fetching
 
     private struct TradeRow: Decodable {
-        var id: UUID; var symbol: String; var direction: String; var pnl: Double?; var reflection: String;
+        var id: UUID
+        var symbol: String
+        var direction: String
+        var pnl: Double?
+        var reflection: String
         var created_at: String
     }
     private struct VaultRow: Decodable {
-        var id: UUID; var firm_name: String; var account_type: String; var account_size: Double
-        var profit_target: Double; var max_drawdown: Double; var daily_drawdown: Double; var current_balance: Double
+        var id: UUID
+        var firm_name: String
+        var account_type: String
+        var account_size: Double
+        var profit_target: Double
+        var max_drawdown: Double
+        var daily_drawdown: Double
+        var current_balance: Double
     }
 
     /// Brings everything down again, at most once every five minutes unless `now`.

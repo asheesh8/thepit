@@ -84,7 +84,10 @@ enum Relation: String { case all, mutual, blocked }
 /// The real Floor. Everything goes through the trader's own sign-in, and the database decides what they may see.
 @MainActor final class LiveFloorService: FloorService {
     private let sync: Sync
-    init(sync: Sync) { self.sync = sync; Pictures.server = sync.server?.address }
+    init(sync: Sync) {
+        self.sync = sync
+        Pictures.server = sync.server?.address
+    }
 
     var isOpen: Bool { sync.isOn }
     var isPretend: Bool { false }

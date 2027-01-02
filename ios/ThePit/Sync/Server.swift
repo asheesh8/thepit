@@ -21,8 +21,15 @@ struct Server {
         case said(String)
     }
 
-    struct Change: Equatable { var key: SyncedItems.Key; var base: Int?; var body: String? }
-    struct Reply: Decodable { var rev: Int; var items: [SyncedItems.Row] }
+    struct Change: Equatable {
+        var key: SyncedItems.Key
+        var base: Int?
+        var body: String?
+    }
+    struct Reply: Decodable {
+        var rev: Int
+        var items: [SyncedItems.Row]
+    }
 
     var address: URL
     /// The publishable key, the same one the website carries.
@@ -87,7 +94,10 @@ struct Server {
 
     private static func session(from data: Data) -> Session? {
         struct Token: Decodable {
-            struct User: Decodable { var id: UUID; var email: String? }
+            struct User: Decodable {
+                var id: UUID
+                var email: String?
+            }
             var access_token: String, refresh_token: String, expires_in: Double, user: User
         }
         guard let token = try? JSONDecoder().decode(Token.self, from: data) else { return nil }
@@ -149,7 +159,10 @@ struct Server {
         if let session { request.setValue("Bearer \(session.access)", forHTTPHeaderField: "Authorization") }
         let data: Data, status: Int
         do { (data, status) = try await send(request) } catch { throw Failure.unreachable }
-        struct Problem: Decodable { var error_code: String?; var error: String? }
+        struct Problem: Decodable {
+            var error_code: String?
+            var error: String?
+        }
         let problem = (200..<300).contains(status) ? nil : try? JSONDecoder().decode(Problem.self, from: data)
         switch status {
         case 200..<300: return data

@@ -215,7 +215,8 @@ struct RulesView: View {
                         row("Firm’s daily limit", account.dailyLoss?.dollars ?? "none") { open(.daily) }
                         Hair()
                         row("Name", account.name) {
-                            name = account.name; show(.name)
+                            name = account.name
+                            show(.name)
                         }
                     }
                     if let checked = account.rulesChecked {
@@ -305,7 +306,10 @@ struct RulesView: View {
         editing = field
     }
 
-    private func open(_ field: Field) { digits = ""; show(field) }
+    private func open(_ field: Field) {
+        digits = ""
+        show(field)
+    }
 
     @ViewBuilder private func edit(_ field: Field, _ account: PropAccount) -> some View {
         switch field {
@@ -362,7 +366,8 @@ struct RulesView: View {
         return Asking(
             left: account.name,
             cancel: {
-                show(nil); draft = nil
+                show(nil)
+                draft = nil
             },
             phrases: [.app(words), typed.map { .mine($0.balance) } ?? .blank],
             largest: 72
@@ -422,7 +427,10 @@ struct RulesView: View {
         case .limit:
             new.type(limit: value)
             if new.rule == .fixed { new.start = value + new.maxLoss }
-            guard let left else { draft = new; return open(.balance) }
+            guard let left else {
+                draft = new
+                return open(.balance)
+            }
             new.type(room: left)
         default:
             new.type(balance: value, closed: false)

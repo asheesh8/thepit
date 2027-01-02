@@ -63,7 +63,10 @@ struct Pattern: Equatable, Identifiable {
         return nil
     }
 
-    struct Mistake: Hashable { var tag: Trade.Tag; var lost: Int, all: Int, otherLost: Int, otherAll: Int }
+    struct Mistake: Hashable {
+        var tag: Trade.Tag
+        var lost: Int, all: Int, otherLost: Int, otherAll: Int
+    }
 
     /// Trades with one reason against every other trade. Both sides need five different days.
     static func mistakes(_ trades: [Trade]) -> [Mistake] {
@@ -101,7 +104,10 @@ struct Pattern: Equatable, Identifiable {
     static func streak(_ checkIns: [CheckIn], _ closings: [Closing], today: TradingDay) -> Int {
         let done = Set(days(checkIns, closings).map(\.0.day))
         var day = done.contains(today) ? today : today.previous, count = 0
-        while done.contains(day) { count += 1; day = day.previous }
+        while done.contains(day) {
+            count += 1
+            day = day.previous
+        }
         return count
     }
 }

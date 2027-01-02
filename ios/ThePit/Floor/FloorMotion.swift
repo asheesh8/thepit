@@ -74,7 +74,8 @@ struct Arriving<Content: View>: View {
             .environment(\.leave, leave)
             // One turn later, so the page knows where its parts are before they move.
             .task {
-                try? await Task.sleep(for: .milliseconds(20)); withAnimation(.settle) { here = true }
+                try? await Task.sleep(for: .milliseconds(20))
+                withAnimation(.settle) { here = true }
             }
     }
 
@@ -85,7 +86,8 @@ struct Arriving<Content: View>: View {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         withAnimation(.settle) { here = false }
         Task {
-            try? await Task.sleep(for: .milliseconds(500)); pit.floor.path.removeAll { $0.id == stop.id }
+            try? await Task.sleep(for: .milliseconds(500))
+            pit.floor.path.removeAll { $0.id == stop.id }
         }
     }
 }

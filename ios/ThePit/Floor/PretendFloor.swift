@@ -241,7 +241,10 @@ import Foundation
     }
 
     func me() async throws -> FloorMe { mine }
-    func sign(version: Int) async throws { mine.signed = version; defaults.set(version, forKey: "pretend.signed") }
+    func sign(version: Int) async throws {
+        mine.signed = version
+        defaults.set(version, forKey: "pretend.signed")
+    }
     func save(_ me: FloorMe) async throws {
         try check(me.bio)
         if who.contains(where: { $0.name == me.name }) { throw FloorProblem.alreadyTaken }
@@ -264,11 +267,11 @@ import Foundation
                 [trade.inPlan ? "planned" : "unplanned"]
                 + (trade.tag.map { tag in
                     switch tag {
-                    case .chased: ["chased"];
-                    case .gettingBack: ["revenge"];
-                    case .tooBig: ["oversized"];
-                    case .movedStop: ["moved_stop"];
-                    case .bored: ["boredom"];
+                    case .chased: ["chased"]
+                    case .gettingBack: ["revenge"]
+                    case .tooBig: ["oversized"]
+                    case .movedStop: ["moved_stop"]
+                    case .bored: ["boredom"]
                     case .missingIt: ["fomo"]
                     }
                 } ?? [])
@@ -297,7 +300,12 @@ import Foundation
         if let i = items.firstIndex(where: { $0.ref == ref }) { change(&items[i]) }
     }
     func props(_ ref: FloorItem.Ref, on: Bool) async throws {
-        change(ref) { if $0.mine != on { $0.mine = on; $0.props += on ? 1 : -1 } }
+        change(ref) {
+            if $0.mine != on {
+                $0.mine = on
+                $0.props += on ? 1 : -1
+            }
+        }
     }
     func post(_ body: String, picture: Data?) async throws {
         try check(body)
@@ -353,7 +361,7 @@ import Foundation
     }
     func remove(_ reply: FloorReply) async throws {
         for id in said.keys {
-            said[id]!.removeAll { $0.id == reply.id || $0.under == reply.id };
+            said[id]!.removeAll { $0.id == reply.id || $0.under == reply.id }
             change(items.first { $0.id == id }?.ref ?? .init(kind: .post, id: id)) {
                 $0.replies = said[id]!.filter { $0.under == nil }.count
             }
@@ -387,11 +395,20 @@ import Foundation
         if let i = who.firstIndex(where: { $0.id == id }) { change(&who[i]) }
     }
     func follow(_ id: UUID, on: Bool) async throws {
-        change(id) { if $0.following != on { $0.following = on; $0.followers! += on ? 1 : -1 } }
+        change(id) {
+            if $0.following != on {
+                $0.following = on
+                $0.followers! += on ? 1 : -1
+            }
+        }
     }
     func block(_ id: UUID, on: Bool) async throws {
         change(id) {
-            $0.blocked = on; if on { $0.following = false; $0.followsMe = false }
+            $0.blocked = on
+            if on {
+                $0.following = false
+                $0.followsMe = false
+            }
         }
     }
     func report(_ what: Reported, _ reason: ReportReason) async throws {
@@ -416,7 +433,7 @@ import Foundation
                 (lines[chat]?.count ?? 0) % 3
             ]
             Task {
-                try? await Task.sleep(for: .seconds(2));
+                try? await Task.sleep(for: .seconds(2))
                 put(FloorMessage(id: UUID(), by: other.id, name: other.name, body: answer, at: Clock.now), in: chat)
             }
         }
@@ -424,7 +441,10 @@ import Foundation
     }
     private func put(_ message: FloorMessage, in chat: UUID) {
         lines[chat, default: []].append(message)
-        if let i = rooms.firstIndex(where: { $0.id == chat }) { rooms[i].last = message; rooms[i].at = message.at }
+        if let i = rooms.firstIndex(where: { $0.id == chat }) {
+            rooms[i].last = message
+            rooms[i].at = message.at
+        }
     }
     func chat(with person: UUID) async throws -> UUID {
         if let old = rooms.first(where: { !$0.group && $0.people.first?.id == person }) { return old.id }

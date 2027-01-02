@@ -13,7 +13,8 @@ import Testing
         let secrets = Secrets(
             read: { kept },
             save: {
-                kept = $0; return true
+                kept = $0
+                return true
             }
         )
         let server = Server(address: URL(string: "http://nowhere.invalid")!, key: "") { request in

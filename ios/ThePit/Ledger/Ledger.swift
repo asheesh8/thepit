@@ -34,7 +34,10 @@ final class Ledger {
         }
     }
 
-    struct Taken: Codable, Equatable { var day: TradingDay; var account: Account }
+    struct Taken: Codable, Equatable {
+        var day: TradingDay
+        var account: Account
+    }
 
     private(set) var book: Book
     /// The last change did not reach the phone's storage.
@@ -117,7 +120,8 @@ final class Ledger {
         guard let data, let image = UIImage(data: data), let url = chartFile(id) else { return false }
         let scale = min(1, 1600 / max(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
         let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
         }

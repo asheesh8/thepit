@@ -371,7 +371,7 @@ struct ChatView: View {
                     )
                     if open == line.id {
                         Button("Report") {
-                            open = nil;
+                            open = nil
                             pit.floor.open(.report(Reported(.message, message.id, by: message.by, name: message.name)))
                         }.font(.pitButton(17)).buttonStyle(Reach()).transition(.opacity)
                     }
@@ -411,7 +411,10 @@ struct ChatView: View {
             if let last = new.last { pit.floor.saw(last, in: id) }
         } catch is CancellationError {} catch {
             // Said once, not every three seconds.
-            if lines == nil { lines = []; pit.floor.problem = Floor.words(for: error) }
+            if lines == nil {
+                lines = []
+                pit.floor.problem = Floor.words(for: error)
+            }
         }
     }
 
@@ -421,7 +424,8 @@ struct ChatView: View {
             if let i = lines?.firstIndex(where: {
                 $0.state == .sending && $0.message.by == message.by && $0.message.body == message.body
             }) {
-                lines![i].message = message; lines![i].state = .sent
+                lines![i].message = message
+                lines![i].state = .sent
             } else {
                 lines?.append(Line(id: message.id, message: message))
             }
@@ -503,7 +507,8 @@ struct NewChatPage: View {
                     .frame(maxHeight: 290).fixedSize(horizontal: false, vertical: true)
                     if people?.isEmpty == true {
                         Main(label: "Find someone") {
-                            leave(); pit.floor.open(.people)
+                            leave()
+                            pit.floor.open(.people)
                         }.padding(.vertical, 12)
                     } else {
                         Main(

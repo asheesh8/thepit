@@ -22,7 +22,11 @@ import WebRTC
         guard track !== new else { return }
         track?.remove(frames)
         track = new
-        guard let new else { controller?.stopPictureInPicture(); controller = nil; return }
+        guard let new else {
+            controller?.stopPictureInPicture()
+            controller = nil
+            return
+        }
         new.add(frames)
         if controller == nil { open() }
     }
@@ -66,7 +70,9 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
     nonisolated(unsafe) var isWanted = false
 
     override init(frame: CGRect) {
-        super.init(frame: frame); isUserInteractionEnabled = false; screen.videoGravity = .resizeAspect
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        screen.videoGravity = .resizeAspect
     }
     required init?(coder: NSCoder) { fatalError("Not made from a file") }
 
@@ -106,7 +112,10 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
             }
             let turn = frame.rotation
             DispatchQueue.main.async {
-                if self.turn != turn { self.turn = turn; self.setNeedsLayout() }
+                if self.turn != turn {
+                    self.turn = turn
+                    self.setNeedsLayout()
+                }
                 if self.screen.status == .failed { self.screen.flush() }
                 self.screen.enqueue(sample)
             }
@@ -119,7 +128,7 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
         let angle = CGFloat(turn.rawValue) * .pi / 180, sideways = turn == ._90 || turn == ._270
         transform = CGAffineTransform(rotationAngle: angle)
         if let parent = superview?.bounds {
-            bounds.size = sideways ? CGSize(width: parent.height, height: parent.width) : parent.size;
+            bounds.size = sideways ? CGSize(width: parent.height, height: parent.width) : parent.size
             center = CGPoint(x: parent.midX, y: parent.midY)
         }
     }
@@ -128,7 +137,8 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
     private nonisolated func copy(_ from: any RTCI420BufferProtocol) -> CVPixelBuffer? {
         let width = Int(from.width), height = Int(from.height), size = CGSize(width: width, height: height)
         if pool == nil || poolSize != size {
-            poolSize = size; pool = nil
+            poolSize = size
+            pool = nil
             CVPixelBufferPoolCreate(
                 nil,
                 nil,
@@ -155,7 +165,10 @@ private final class FrameView: UIView, RTCVideoRenderer, @unchecked Sendable {
         for y in 0..<height / 2 {
             let row = colour + y * colourRow, u = from.dataU + y * Int(from.strideU),
                 v = from.dataV + y * Int(from.strideV)
-            for x in 0..<width / 2 { row[2 * x] = u[x]; row[2 * x + 1] = v[x] }
+            for x in 0..<width / 2 {
+                row[2 * x] = u[x]
+                row[2 * x + 1] = v[x]
+            }
         }
         return made
     }
@@ -167,9 +180,13 @@ struct PictureAnchor: UIViewRepresentable {
     let track: RTCVideoTrack?
     let away: Bool
     func makeUIView(context: Context) -> UIView {
-        let view = UIView(); view.isUserInteractionEnabled = false; return view
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
     }
     func updateUIView(_ view: UIView, context: Context) {
-        window.stand(on: view); window.follow(track); window.away(away)
+        window.stand(on: view)
+        window.follow(track)
+        window.away(away)
     }
 }

@@ -31,7 +31,10 @@ final class Floor {
         /// Where the panel began on the page before.
         var panel: CGFloat?
         init(_ page: FloorPage, lifted: AnyHashable? = nil, from: CGPoint? = nil, panel: CGFloat? = nil) {
-            self.page = page; self.lifted = lifted; self.from = from; self.panel = panel
+            self.page = page
+            self.lifted = lifted
+            self.from = from
+            self.panel = panel
         }
     }
 
@@ -108,7 +111,10 @@ final class Floor {
     /// Runs something that talks to the server. Says what went wrong and returns false when it didn't work.
     @discardableResult
     func attempt(_ work: () async throws -> Void) async -> Bool {
-        do { try await work(); return true } catch is CancellationError { return false } catch {
+        do {
+            try await work()
+            return true
+        } catch is CancellationError { return false } catch {
             problem = Self.words(for: error)
             return false
         }
@@ -143,7 +149,12 @@ final class Floor {
     }
 
     private func forget() {
-        me = nil; items = [:]; lists = [:]; finished = []; chats = nil; away = false
+        me = nil
+        items = [:]
+        lists = [:]
+        finished = []
+        chats = nil
+        away = false
         // My page is there without an account too.
         path.removeAll { $0.page != .me }
         communityNeeds.forget()
@@ -165,7 +176,8 @@ final class Floor {
     func save(photo: Data) async {
         guard let service else { return }
         await attempt {
-            try await service.save(photo: photo); me = try await service.me()
+            try await service.save(photo: photo)
+            me = try await service.me()
         }
     }
 
@@ -318,7 +330,8 @@ final class Floor {
             defaults.set(read, forKey: "floor.read")
         }
         if let i = chats?.firstIndex(where: { $0.id == chat }), chats![i].last.map({ $0.at < message.at }) ?? true {
-            chats![i].last = message; chats![i].at = message.at
+            chats![i].last = message
+            chats![i].at = message.at
         }
     }
 }

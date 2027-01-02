@@ -33,7 +33,8 @@ struct DeletePage: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Spacer(); Button("Cancel", action: cancel).font(.pitButton(17)).buttonStyle(Reach(.trailing))
+                Spacer()
+                Button("Cancel", action: cancel).font(.pitButton(17)).buttonStyle(Reach(.trailing))
             }
             .padding(.horizontal, 24).modifier(Arrives(part: .bar))
             ScrollUnderBar {

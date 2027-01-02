@@ -220,7 +220,8 @@ private struct WriteStrategy: View {
                         .disabled(typed.isEmpty)
                     if line != nil {
                         Plain(label: "Skip") {
-                            text = ""; next()
+                            text = ""
+                            next()
                         }
                     }
                 }
@@ -380,7 +381,10 @@ struct SetupTray: View {
         }
     }
 
-    private func turn(_ on: Bool) { motion?.move(); more = on }
+    private func turn(_ on: Bool) {
+        motion?.move()
+        more = on
+    }
 
     private func answer(_ option: Option) -> some View {
         switch option {

@@ -25,11 +25,13 @@ struct AddAccountView: View {
                 Tray(question: "Which firm?") {
                     ForEach(Plan.firms, id: \.self) { option in
                         Answer(label: option, size: 46, height: 76) {
-                            firm = option; go(.plan)
+                            firm = option
+                            go(.plan)
                         }
                     }
                     Answer(label: "another firm", size: 46, height: 76) {
-                        plan = nil; go(.name)
+                        plan = nil
+                        go(.name)
                     }
                 }
             }
@@ -42,7 +44,9 @@ struct AddAccountView: View {
                                 Answer(label: option.name, size: 31, height: 52) { choose(option) }
                             }
                             Answer(label: "a different one", size: 31, height: 52) {
-                                plan = nil; name = firm + " "; go(.name)
+                                plan = nil
+                                name = firm + " "
+                                go(.name)
                             }
                         }
                     }
@@ -58,15 +62,18 @@ struct AddAccountView: View {
             }
         case .start:
             number([.app("\(title) started at")], "The balance on its first day. Some funded accounts start at $0.") {
-                start = $0; go(.maxLoss)
+                start = $0
+                go(.maxLoss)
             }
         case .maxLoss:
             number([.app("The most it can lose is")], "The firm calls it maximum loss or drawdown.", above: 0) {
-                maxLoss = $0; go(.rule)
+                maxLoss = $0
+                go(.rule)
             }
         case .rule:
             RuleQuestion(name: title, maxLoss: maxLoss ?? 0, back: back, cancel: cancel) {
-                rule = $0; go(.balance)
+                rule = $0
+                go(.balance)
             }
         case .balance:
             number(
@@ -127,15 +134,31 @@ struct AddAccountView: View {
 
     private var taken: Bool { pit.ledger.account(named: name.trimmingCharacters(in: .whitespaces)) != nil }
     private var named: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && !taken }
-    private func nameDone() { if named { name = name.trimmingCharacters(in: .whitespaces); go(.start) } }
+    private func nameDone() {
+        if named {
+            name = name.trimmingCharacters(in: .whitespaces)
+            go(.start)
+        }
+    }
 
     private func choose(_ option: Plan) {
-        plan = option; start = option.start; maxLoss = option.maxLoss; rule = option.rule
+        plan = option
+        start = option.start
+        maxLoss = option.maxLoss
+        rule = option.rule
         go(.balance)
     }
 
-    private func go(_ next: Step) { pit.motion.move(); digits = ""; path.append(next) }
-    private func back() { pit.motion.move(); digits = ""; path.removeLast() }
+    private func go(_ next: Step) {
+        pit.motion.move()
+        digits = ""
+        path.append(next)
+    }
+    private func back() {
+        pit.motion.move()
+        digits = ""
+        path.removeLast()
+    }
     private func cancel() { pit.show(.accounts) }
 
     private func save(highest: Int?) {

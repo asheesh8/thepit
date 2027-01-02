@@ -129,8 +129,12 @@ final class LedgerTests: XCTestCase {
 
     private func signed(_ promise: CheckIn.Promise = .walkAway, loss: Int = 300, trades: Int = 4) -> CheckIn {
         var c = CheckIn(day: TradingDay(monday))
-        c.sleep = .sevenPlus; c.account = Account(name: "A", room: 700)
-        c.stop = .init(loss: loss, trades: trades); c.setup = .fourHourGap; c.promise = promise; c.signedAt = monday
+        c.sleep = .sevenPlus
+        c.account = Account(name: "A", room: 700)
+        c.stop = .init(loss: loss, trades: trades)
+        c.setup = .fourHourGap
+        c.promise = promise
+        c.signedAt = monday
         return c
     }
 
@@ -199,7 +203,12 @@ final class LedgerTests: XCTestCase {
 
     func testTradingAfterSigningNoTradeStops() {
         let l = ledger()
-        var c = signed(); c.setup = CheckIn.Setup.none; c.level = nil; c.promise = nil; c.stop = nil; c.account = nil
+        var c = signed()
+        c.setup = CheckIn.Setup.none
+        c.level = nil
+        c.promise = nil
+        c.stop = nil
+        c.account = nil
         XCTAssertEqual(state(c, l).page, .notTrading)
         l.add(trade(-10, on: l), promise: nil, now: monday)
         XCTAssertEqual(state(c, l).page, .stopped(.noTrade))
@@ -215,10 +224,14 @@ final class LedgerTests: XCTestCase {
     func testHowLongTheyStayedAway() {
         let l = ledger()
         func add(_ result: Int, _ minute: Double) {
-            var t = trade(result, on: l); t.at = monday.addingTimeInterval(minute * 60)
+            var t = trade(result, on: l)
+            t.at = monday.addingTimeInterval(minute * 60)
             l.add(t, promise: .walkAway, now: t.at)
         }
-        add(-10, 0); add(20, 1); add(-10, 2); add(-10, 5)
+        add(-10, 0)
+        add(20, 1)
+        add(-10, 2)
+        add(-10, 5)
         XCTAssertNil(l.minutesAway(on: TradingDay(monday)))
         add(-10, 11)
         XCTAssertEqual(l.minutesAway(on: TradingDay(monday)), 6)
@@ -228,7 +241,8 @@ final class LedgerTests: XCTestCase {
         let small = ledger(account(.fixed, balance: 48_120)), c = signed()
         XCTAssertEqual(state(c, small).left, 120)
         XCTAssertEqual(state(c, small).nearest, .account)
-        var firm = account(.fixed); firm.dailyLoss = 250
+        var firm = account(.fixed)
+        firm.dailyLoss = 250
         XCTAssertEqual(state(c, ledger(firm)).left, 250)
         XCTAssertEqual(state(c, ledger(firm)).nearest, .daily)
     }
@@ -281,7 +295,8 @@ final class LedgerTests: XCTestCase {
         l.update(l.book.accounts[0].id) { $0.type(balance: 48_600, closed: false, now: monday) }
         XCTAssertFalse(l.book.accounts[0].failed)
         var told = PropAccount(name: "B", told: 50, now: monday)
-        told.traded(-50); told.traded(200)
+        told.traded(-50)
+        told.traded(200)
         XCTAssertTrue(told.failed)
     }
 
@@ -309,7 +324,8 @@ final class LedgerTests: XCTestCase {
                 )
             )
         }
-        l.add(trade(-100, on: l), promise: c.promise, now: monday); close()
+        l.add(trade(-100, on: l), promise: c.promise, now: monday)
+        close()
         XCTAssertEqual(state(c, l).page, .closed)
         XCTAssertEqual(l.closing(today)?.keptLimits, true)
         let more = trade(-50, on: l)
@@ -342,11 +358,14 @@ final class LedgerTests: XCTestCase {
         var other = PropAccount(name: "B", start: 50_000, maxLoss: 2_000, rule: .fixed, balance: 48_150, now: monday)
         l.change { $0.accounts.append(other) }
         XCTAssertEqual(state(c, l).left, 300, "Not traded today, so it says nothing")
-        var t = trade(-100, on: l); t.account = other.id
+        var t = trade(-100, on: l)
+        t.account = other.id
         l.add(t, promise: c.promise, now: monday)
         XCTAssertEqual(state(c, l).left, 50)
         XCTAssertEqual(state(c, l).account?.name, "B")
-        other = l.book.accounts[1]; t = trade(-50, on: l); t.account = other.id
+        other = l.book.accounts[1]
+        t = trade(-50, on: l)
+        t.account = other.id
         l.add(t, promise: c.promise, now: monday)
         XCTAssertEqual(state(c, l).page, .stopped(.account))
     }
@@ -384,7 +403,9 @@ final class LedgerTests: XCTestCase {
         let l = ledger(), c = signed()
         for _ in 0..<2 { l.add(trade(-20, on: l), promise: c.promise, now: monday) }
         l.change {
-            $0.hold = nil; $0.doneDay = TradingDay(self.monday); $0.doneCount = 2
+            $0.hold = nil
+            $0.doneDay = TradingDay(self.monday)
+            $0.doneCount = 2
         }
         XCTAssertEqual(state(c, l).page, .stopped(.chose))
         l.add(trade(-20, on: l), promise: c.promise, now: monday)
@@ -422,7 +443,9 @@ final class LedgerTests: XCTestCase {
     private func history(_ count: Int, short: Set<Int>, broke: Set<Int>) -> ([CheckIn], [Closing], TradingDay) {
         var day = TradingDay(monday), checkIns: [CheckIn] = [], closings: [Closing] = []
         for i in 0..<count {
-            var c = CheckIn(day: day); c.sleep = short.contains(i) ? .under5 : .sevenPlus; c.signedAt = monday
+            var c = CheckIn(day: day)
+            c.sleep = short.contains(i) ? .under5 : .sevenPlus
+            c.signedAt = monday
             checkIns.insert(c, at: 0)
             closings.insert(Closing(day: day, traded: true, kept: broke.contains(i) ? .tooMany : .kept), at: 0)
             day = day.previous
@@ -458,7 +481,8 @@ final class LedgerTests: XCTestCase {
             file = folder.appending(path: "ledger.json")
         let first = Ledger(file: file)
         first.change {
-            $0.accounts = [self.account(.fixed)]; $0.trades = [Trade(result: -5, market: "MNQ")]
+            $0.accounts = [self.account(.fixed)]
+            $0.trades = [Trade(result: -5, market: "MNQ")]
         }
         XCTAssertFalse(first.saveFailed)
         XCTAssertEqual(Ledger(file: file).book, first.book)

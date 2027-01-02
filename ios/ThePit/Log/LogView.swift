@@ -50,7 +50,8 @@ struct LogView: View {
                 Tray(question: "How did it go?") {
                     ForEach(Kind.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 46, height: 76) {
-                            kind = option; go(option == .even ? .market : .amount)
+                            kind = option
+                            go(option == .even ? .market : .amount)
                         }
                     }
                 }
@@ -66,17 +67,22 @@ struct LogView: View {
             case .plan:
                 Tray(question: planQuestion) {
                     Answer(label: "in my plan", size: 46, height: 84) {
-                        inPlan = true; tag = nil; go(.handled)
+                        inPlan = true
+                        tag = nil
+                        go(.handled)
                     }
                     Answer(label: "not in my plan", size: 46, height: 84) {
-                        inPlan = false; handled = nil; go(.tag)
+                        inPlan = false
+                        handled = nil
+                        go(.tag)
                     }
                 }
             case .tag:
                 Tray(question: "What happened?") {
                     ForEach(Trade.Tag.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 33, height: 55) {
-                            tag = option; next()
+                            tag = option
+                            next()
                         }
                     }
                 }
@@ -84,7 +90,8 @@ struct LogView: View {
                 Tray(question: "Once you were in, what did you do?") {
                     ForEach(Trade.Handled.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 38, height: 66) {
-                            handled = option; next()
+                            handled = option
+                            next()
                         }
                     }
                 }
@@ -92,7 +99,8 @@ struct LogView: View {
                 Tray(question: "What do you want right now?") {
                     ForEach(Trade.Want.allCases, id: \.self) { option in
                         Answer(label: option.label, size: 46, height: 84) {
-                            want = option; save()
+                            want = option
+                            save()
                         }
                     }
                 }
@@ -207,7 +215,9 @@ struct LogView: View {
                         choosing = .account
                     } label: {
                         HStack {
-                            Text("On \(name)").lineLimit(1); Spacer(); Text("Change")
+                            Text("On \(name)").lineLimit(1)
+                            Spacer()
+                            Text("Change")
                         }
                         .modifier(Arrives())
                         .font(.pitBold(17)).frame(minHeight: 48).contentShape(Rectangle())
@@ -229,11 +239,13 @@ struct LogView: View {
                     VStack(spacing: 0) {
                         ForEach(pit.ledger.book.accounts) { option in
                             Answer(label: option.name, size: 30, height: 58) {
-                                account = option.id; choosing = .market
+                                account = option.id
+                                choosing = .market
                             }
                         }
                         Answer(label: "None of them", size: 30, height: 58) {
-                            account = nil; choosing = .market
+                            account = nil
+                            choosing = .market
                         }
                     }
                 }
@@ -293,7 +305,10 @@ struct LogView: View {
 
     // MARK: Moving
 
-    private func go(_ step: Step) { motion?.move(); path.append(step) }
+    private func go(_ step: Step) {
+        motion?.move()
+        path.append(step)
+    }
 
     private func back() {
         switch choosing {

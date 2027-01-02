@@ -78,7 +78,8 @@ private struct Ended: View {
                 HStack(spacing: 10) {
                     PanelButton(label: "Call again") { Task { await pit.calls.start(call.room) } }
                     PanelButton(label: "Message", filled: false) {
-                        pit.calls.dismiss(); pit.openRoom(call.room.id)
+                        pit.calls.dismiss()
+                        pit.openRoom(call.room.id)
                     }
                 }
                 .padding(.vertical, 8)
@@ -136,7 +137,8 @@ private struct Talking: View {
                 if let screen {
                     shared(screen)
                 } else if call.room.isGroup {
-                    heading.padding(.horizontal, 24); group
+                    heading.padding(.horizontal, 24)
+                    group
                 } else {
                     alone
                 }
@@ -233,7 +235,8 @@ private struct Talking: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).font(.pitBold(26)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.6)
                     HStack(spacing: 0) {
-                        Text("Showing a screen, "); Elapsed(stage: call.stage)
+                        Text("Showing a screen, ")
+                        Elapsed(stage: call.stage)
                     }.font(.pitLabel(16)).foregroundStyle(Color.soft)
                 }
             }
@@ -281,7 +284,8 @@ private struct Talking: View {
             Text(call.room.name).font(.pitBold(call.room.isGroup ? 30 : 40)).tracking(-1).lineLimit(1)
                 .minimumScaleFactor(0.5).accessibilityAddTraits(.isHeader)
             HStack(spacing: 0) {
-                Text(status); Elapsed(stage: call.stage)
+                Text(status)
+                Elapsed(stage: call.stage)
             }.font(.pitLabel(17)).foregroundStyle(Color.soft)
         }
     }

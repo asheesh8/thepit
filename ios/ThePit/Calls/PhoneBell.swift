@@ -56,8 +56,12 @@ import WebRTC
 
     func ring(_ call: Calls.Call) async -> Bool {
         known.insert(call.id)
-        do { try await provider.reportNewIncomingCall(with: call.id, update: update(call)); return true } catch {
-            known.remove(call.id); return false
+        do {
+            try await provider.reportNewIncomingCall(with: call.id, update: update(call))
+            return true
+        } catch {
+            known.remove(call.id)
+            return false
         }
     }
 
@@ -71,7 +75,8 @@ import WebRTC
                 if error == nil {
                     self.provider.reportCall(with: call.id, updated: self.update(call))
                 } else {
-                    self.known.remove(call.id); self.takeAudio()
+                    self.known.remove(call.id)
+                    self.takeAudio()
                 }
             }
         }
@@ -94,7 +99,13 @@ import WebRTC
         controller.request(CXTransaction(action: CXSetMutedCallAction(call: call.id, muted: call.muted))) { _ in }
     }
 
-    func use(_ sound: any Sound) { self.sound = sound; if audioIsOn { sound.audio(true); tone() } }
+    func use(_ sound: any Sound) {
+        self.sound = sound
+        if audioIsOn {
+            sound.audio(true)
+            tone()
+        }
+    }
 
     private func tone() { if toneFor != nil, toneFor == calls?.call?.id { sound?.ringing(true) } }
 
@@ -127,7 +138,8 @@ import WebRTC
 extension PhoneBell: CXProviderDelegate {
     nonisolated func providerDidReset(_ provider: CXProvider) {
         MainActor.assumeIsolated {
-            known = []; calls?.hangUp()
+            known = []
+            calls?.hangUp()
         }
     }
 
@@ -138,7 +150,10 @@ extension PhoneBell: CXProviderDelegate {
 
     nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         MainActor.assumeIsolated {
-            guard let calls, calls.call?.id == action.callUUID else { action.fail(); return }
+            guard let calls, calls.call?.id == action.callUUID else {
+                action.fail()
+                return
+            }
             if calls.call?.stage == .incoming {
                 answering.insert(action.callUUID)
                 Task { await calls.answer() }
@@ -164,13 +179,16 @@ extension PhoneBell: CXProviderDelegate {
 
     nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
         MainActor.assumeIsolated {
-            audioIsOn = true; sound?.audio(true); tone()
+            audioIsOn = true
+            sound?.audio(true)
+            tone()
         }
     }
 
     nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
         MainActor.assumeIsolated {
-            audioIsOn = false; sound?.audio(false)
+            audioIsOn = false
+            sound?.audio(false)
         }
     }
 }
@@ -182,13 +200,15 @@ extension PhoneBell: PKPushRegistryDelegate {
         for type: PKPushType
     ) {
         MainActor.assumeIsolated {
-            address = credentials.token; onAddress(credentials.token)
+            address = credentials.token
+            onAddress(credentials.token)
         }
     }
 
     nonisolated func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
         MainActor.assumeIsolated {
-            address = nil; onAddress(nil)
+            address = nil
+            onAddress(nil)
         }
     }
 
@@ -250,7 +270,10 @@ extension PhoneBell: PKPushRegistryDelegate {
         try? AVAudioSession.sharedInstance().setActive(true)
         sound.audio(true)
     }
-    func end(_ id: UUID, _ why: BellEnd) { sound?.audio(false); try? AVAudioSession.sharedInstance().setActive(false) }
+    func end(_ id: UUID, _ why: BellEnd) {
+        sound?.audio(false)
+        try? AVAudioSession.sharedInstance().setActive(false)
+    }
 }
 
 extension Calls {

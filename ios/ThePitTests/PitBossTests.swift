@@ -12,18 +12,29 @@ import XCTest
                 defaults: UserDefaults(suiteName: folder.lastPathComponent)!
             ), ledger = Ledger(file: folder.appending(path: "ledger.json"))
         var c = CheckIn(day: day)
-        c.sleep = .under5; c.mood = .angry; c.push = .money; c.argument = .notRight; c.keptGoing = true;
-        c.body = .drinking; c.keptGoingAfterBody = true
-        c.habit = .gym; c.habitAnswer = .done
+        c.sleep = .under5
+        c.mood = .angry
+        c.push = .money
+        c.argument = .notRight
+        c.keptGoing = true
+        c.body = .drinking
+        c.keptGoingAfterBody = true
+        c.habit = .gym
+        c.habitAnswer = .done
         c.account = Account(name: "Topstep 50K Combine", room: 700)
-        c.stop = .init(loss: 300, trades: 3); c.setup = .sweep; c.level = .asiaHigh; c.promise = .walkAway;
+        c.stop = .init(loss: 300, trades: 3)
+        c.setup = .sweep
+        c.level = .asiaHigh
+        c.promise = .walkAway
         c.signedAt = .now
         store.sign(c)
         let account = PropAccount(name: "Topstep 50K Combine", start: 50_000, maxLoss: 2_000, rule: .fixed)
         ledger.change { book in
             book.accounts = [account]
             book.trades = trades.map {
-                var trade = $0; trade.account = account.id; return trade
+                var trade = $0
+                trade.account = account.id
+                return trade
             }
             if close {
                 book.closings = [

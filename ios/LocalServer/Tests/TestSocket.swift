@@ -16,7 +16,8 @@ final class TestSocket: @unchecked Sendable {
     /// Pulls the plug on every line at once.
     static func cut() {
         lock.withLock {
-            all.forEach { $0.close() }; all = []
+            all.forEach { $0.close() }
+            all = []
         }
     }
 
@@ -33,7 +34,8 @@ final class TestSocket: @unchecked Sendable {
     private init(_ url: URL) throws {
         fd = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
         var to = sockaddr_in()
-        to.sin_family = sa_family_t(AF_INET); to.sin_port = UInt16(url.port ?? 80).bigEndian;
+        to.sin_family = sa_family_t(AF_INET)
+        to.sin_port = UInt16(url.port ?? 80).bigEndian
         to.sin_addr.s_addr = inet_addr("127.0.0.1")
         guard
             withUnsafePointer(
@@ -60,7 +62,12 @@ final class TestSocket: @unchecked Sendable {
         try await withCheckedThrowingContinuation { next in queue.async { next.resume(with: Result { try work() }) } }
     }
 
-    func close() { if !closed { closed = true; shutdown(fd, Int32(SHUT_RDWR)) } }
+    func close() {
+        if !closed {
+            closed = true
+            shutdown(fd, Int32(SHUT_RDWR))
+        }
+    }
 
     private func push(_ data: Data) throws {
         var rest = data
@@ -87,9 +94,11 @@ final class TestSocket: @unchecked Sendable {
         if body.count < 126 {
             frame.append(0x80 | UInt8(body.count))
         } else if body.count < 65536 {
-            frame.append(0x80 | 126); frame += [UInt8(body.count >> 8), UInt8(body.count & 255)]
+            frame.append(0x80 | 126)
+            frame += [UInt8(body.count >> 8), UInt8(body.count & 255)]
         } else {
-            frame.append(0x80 | 127); frame += (0..<8).reversed().map { UInt8(body.count >> ($0 * 8) & 255) }
+            frame.append(0x80 | 127)
+            frame += (0..<8).reversed().map { UInt8(body.count >> ($0 * 8) & 255) }
         }
         // A mask of zeros leaves the words as they are.
         try push(frame + [0, 0, 0, 0] + body)
@@ -110,7 +119,9 @@ final class TestSocket: @unchecked Sendable {
             case 8: throw URLError(.networkConnectionLost)
             case 9: writing.async { try? self.write(10, body) }
             case 10: break
-            default: text += body; if head[0] & 128 != 0 { return String(decoding: text, as: UTF8.self) }
+            default:
+                text += body
+                if head[0] & 128 != 0 { return String(decoding: text, as: UTF8.self) }
             }
         }
     }

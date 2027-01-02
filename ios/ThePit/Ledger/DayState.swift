@@ -45,7 +45,10 @@ struct DayState: Equatable {
         low = trades.low
         count = trades.count
         page = .open
-        if ledger.closing(day) != nil { page = .closed; return }
+        if ledger.closing(day) != nil {
+            page = .closed
+            return
+        }
         let reopened = ledger.book.reopened?.day == day, done = ledger.book.doneDay == day
         let stopped = Why.stopping(after: ledger.book.doneCount, count: count)
         guard checkIn.signedAt != nil else {
@@ -71,18 +74,27 @@ struct DayState: Equatable {
             tradesLeft = stop.trades - count
         }
         for account in used {
-            if let room = account.room(on: day), room < left { left = room; nearest = .account; self.account = account }
+            if let room = account.room(on: day), room < left {
+                left = room
+                nearest = .account
+                self.account = account
+            }
             if let daily = account.dailyLoss {
                 let own = trades.filter { $0.account == account.id }
                 let rest = own.low <= -daily ? 0 : daily + min(0, own.net + (account.unlogged ?? 0))
-                if rest < left { left = rest; nearest = .daily; self.account = account }
+                if rest < left {
+                    left = rest
+                    nearest = .daily
+                    self.account = account
+                }
             }
         }
         left = max(0, left)
         tradesLeft = max(0, tradesLeft)
 
         if let failed = used.first(where: \.failed) {
-            account = failed; page = .stopped(.account)
+            account = failed
+            page = .stopped(.account)
         } else if checkIn.notTrading {
             page = count == 0 ? .notTrading : .stopped(.noTrade)
         } else if left == 0 {

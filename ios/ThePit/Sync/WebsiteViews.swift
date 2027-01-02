@@ -53,7 +53,7 @@ struct WebsiteTradeView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         Words([.mine(entry.amount + (entry.result == nil ? "." : "")), .app(entry.what)], size: 50)
                         if !entry.reflection.isEmpty {
-                            Rule();
+                            Rule()
                             Text(entry.reflection).font(.custom(PitFont.regular, size: 24, relativeTo: .body))
                                 .textSelection(.enabled)
                         }

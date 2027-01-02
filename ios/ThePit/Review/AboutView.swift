@@ -47,7 +47,12 @@ struct AboutView: View {
         guard !working else { return }
         working = true
         Task {
-            if await pit.sync.erase() { pit.erase() } else { failed = true; erasing = false }
+            if await pit.sync.erase() {
+                pit.erase()
+            } else {
+                failed = true
+                erasing = false
+            }
             working = false
         }
     }

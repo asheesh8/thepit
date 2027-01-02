@@ -70,7 +70,9 @@ final class Calls {
         live: Live? = nil,
         patience: (ring: Double, answer: Double, lost: Double, said: Double) = (30, 40, 20, 3)
     ) {
-        self.sync = sync; self.tools = tools; self.patience = patience
+        self.sync = sync
+        self.tools = tools
+        self.patience = patience
         self.live =
             live
             ?? sync.server.map { server in
@@ -102,11 +104,15 @@ final class Calls {
         guard let live else { return }
         guard let me, canCall else {
             if let mine { live.leave(mine) }
-            mine = nil; mineOf = nil
+            mine = nil
+            mineOf = nil
             if call != nil { finish(nil) }
             return
         }
-        guard mineOf != me else { live.check(); return }
+        guard mineOf != me else {
+            live.check()
+            return
+        }
         if let mine { live.leave(mine) }
         mineOf = me
         mine = live.join("user-calls-\(me)")
@@ -150,7 +156,10 @@ final class Calls {
         let other = new.room.other
         watch(new.room) { [weak self] people in
             guard let self, call?.id == new.id, call?.stage == .incoming else { return }
-            if let me, people.contains(me) { finish("Answered somewhere else."); return }
+            if let me, people.contains(me) {
+                finish("Answered somewhere else.")
+                return
+            }
             if let other, people.contains(other) {
                 seen = true
             } else if seen {
@@ -166,7 +175,10 @@ final class Calls {
     // MARK: Calling
 
     func start(_ room: Room) async {
-        guard canCall, call == nil || isEnded else { isOpen = call != nil; return }
+        guard canCall, call == nil || isEnded else {
+            isOpen = call != nil
+            return
+        }
         clear()
         problem = nil
         let new = Call(room: room, stage: room.isGroup ? .joining : .ringing, mine: true)
@@ -174,7 +186,10 @@ final class Calls {
         isOpen = true
         if pretending {
             try? await Task.sleep(for: .seconds(4))
-            if call?.id == new.id, silent { finish(Self.unanswered); return }
+            if call?.id == new.id, silent {
+                finish(Self.unanswered)
+                return
+            }
             if call?.id == new.id { call?.stage = .talking(since: Clock.now) }
             return
         }
@@ -211,7 +226,10 @@ final class Calls {
         now.stage = .joining
         call = now
         isOpen = true
-        if pretending { call?.stage = .talking(since: Clock.now); return }
+        if pretending {
+            call?.stage = .talking(since: Clock.now)
+            return
+        }
         tools?.bell.answered(now)
         guard await enter(now) else { return }
         wait(patience.lost) { [weak self] in
@@ -230,7 +248,13 @@ final class Calls {
     func hangUp() { finish(nil) }
 
     /// Puts away the page that says how a call ended.
-    func dismiss() { if isEnded { limit?.cancel(); call = nil; isOpen = !unsent.isEmpty } }
+    func dismiss() {
+        if isEnded {
+            limit?.cancel()
+            call = nil
+            isOpen = !unsent.isEmpty
+        }
+    }
 
     /// Puts the notes in the chat, or keeps them here when that didn't work.
     func send(_ notes: Notes) async {
@@ -251,7 +275,10 @@ final class Calls {
     }
 
     private func enter(_ now: Call) async -> Bool {
-        guard let tools, let live, let me else { finish(nil); return false }
+        guard let tools, let live, let me else {
+            finish(nil)
+            return false
+        }
         guard await tools.microphone() else {
             finish("\(Bundle.main.appName) needs the microphone. Turn it on in the iPhone’s Settings.")
             return false
@@ -304,7 +331,9 @@ final class Calls {
             for id in left where line.peers[id]?.state != .connected { gone(id) }
         }
         if channel.joined {
-            line.enter(); live.appear(me, in: channel); line.see(channel.people)
+            line.enter()
+            live.appear(me, in: channel)
+            line.see(channel.people)
         } else {
             live.appear(me, in: channel)
         }
@@ -313,7 +342,8 @@ final class Calls {
             if entered {
                 live.tell(channel, "signal", Signal(from: me, .ready).payload)
             } else {
-                entered = true; line.enter()
+                entered = true
+                line.enter()
             }
         }
         people = channel.people.subtracting(shut)
@@ -325,7 +355,10 @@ final class Calls {
     func shut(out person: UUID) {
         shut.insert(person.key)
         guard let call else { return }
-        if call.room.other == person.key { finish(nil); return }
+        if call.room.other == person.key {
+            finish(nil)
+            return
+        }
         line?.shut(out: [person.key])
         people.remove(person.key)
     }
@@ -365,15 +398,22 @@ final class Calls {
         if let call { tools?.bell.muted(call) }
     }
 
-    func loud(_ on: Bool) { call?.loud = on; sound?.loud = on }
+    func loud(_ on: Bool) {
+        call?.loud = on
+        sound?.loud = on
+    }
 
     func camera(_ on: Bool) async {
         problem = nil
         if on, await tools?.camera() != true {
-            problem = "The camera is off for \(Bundle.main.appName) in the iPhone’s Settings."; return
+            problem = "The camera is off for \(Bundle.main.appName) in the iPhone’s Settings."
+            return
         }
         guard call != nil, let sound else { return }
-        guard sound.show(on) else { problem = "The camera isn’t working right now."; return }
+        guard sound.show(on) else {
+            problem = "The camera isn’t working right now."
+            return
+        }
         call?.camera = on
         // Nobody holds a phone to their ear on video.
         if on { loud(true) }
@@ -405,9 +445,14 @@ final class Calls {
             ? .unanswered : why == nil ? .me : why == "Answered somewhere else." ? .elsewhere : .them
         clear()
         tools?.bell.end(now.id, end)
-        guard let why else { call = nil; isOpen = !unsent.isEmpty; return }
+        guard let why else {
+            call = nil
+            isOpen = !unsent.isEmpty
+            return
+        }
         now.stage = .ended(why)
-        now.camera = false; now.sharing = false
+        now.camera = false
+        now.sharing = false
         call = now
         // Nobody answered: I may want to call again or write, so the page waits for me.
         if why == Self.unanswered { return }
@@ -417,31 +462,43 @@ final class Calls {
 
     private func clear() {
         limit?.cancel()
-        line?.leave(); line = nil
+        line?.leave()
+        line = nil
         if let channel { live?.leave(channel) }
         channel = nil
-        sound?.stop(); sound = nil
-        people = []; screens = []; shut = []; problem = nil; notes = ""
+        sound?.stop()
+        sound = nil
+        people = []
+        screens = []
+        shut = []
+        problem = nil
+        notes = ""
     }
 
     private func watch(_ room: Room, _ seen: @escaping (Set<String>) -> Void) {
         channel = live?.join("call:\(room.id.key)")
         channel?.onPeople = { [weak self] in
-            self?.people = $0; seen($0)
+            self?.people = $0
+            seen($0)
         }
     }
 
     private func wait(_ seconds: Double, _ then: @escaping @MainActor () -> Void) {
         limit?.cancel()
         limit = Task {
-            try? await Task.sleep(for: .seconds(seconds)); if !Task.isCancelled { then() }
+            try? await Task.sleep(for: .seconds(seconds))
+            if !Task.isCancelled { then() }
         }
     }
 
     #if DEBUG
     /// A call for pictures.
     func pretend(_ call: Call, sound: (any Sound)? = nil, people: Set<String> = []) {
-        self.call = call; self.people = people; self.sound = sound; pretending = true; isOpen = true
+        self.call = call
+        self.people = people
+        self.sound = sound
+        pretending = true
+        isOpen = true
     }
     #endif
 }

@@ -54,17 +54,26 @@ struct SharedNotesPage: View {
 
     private func load() async {
         guard saved == nil else { return }
-        if pit.calls.pretends { saved = Self.pretend; text = Self.pretend; return }
+        if pit.calls.pretends {
+            saved = Self.pretend
+            text = Self.pretend
+            return
+        }
         do {
             let found = try await pit.sync.asking { try await $0.sharedNotes(id, $1) }
-            saved = found; text = found
+            saved = found
+            text = found
         } catch { word = Floor.words(for: error) }
     }
 
     private func save() {
         guard let old = saved, !working else { return }
         let new = text
-        if pit.calls.pretends { saved = new; word = "Saved."; return }
+        if pit.calls.pretends {
+            saved = new
+            word = "Saved."
+            return
+        }
         working = true
         focused = false
         Task {
@@ -76,7 +85,8 @@ struct SharedNotesPage: View {
                     word =
                         "Someone else saved while I was writing. Theirs is first, mine is under it. Save again when it’s right."
                 } else {
-                    saved = new; word = "Saved."
+                    saved = new
+                    word = "Saved."
                 }
             } catch { word = Floor.words(for: error) }
             working = false

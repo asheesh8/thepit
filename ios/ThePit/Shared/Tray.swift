@@ -55,7 +55,8 @@ struct Answer: View {
 
     var body: some View {
         Button {
-            motion?.lift(id); action()
+            motion?.lift(id)
+            action()
         } label: {
             HStack(spacing: 10) {
                 if let market { MarketTile(market: market, size: 32).modifier(Arrives()) }
@@ -89,7 +90,8 @@ struct Main: View {
 
     var body: some View {
         Button {
-            if carries { motion?.lift(id) }; action()
+            if carries { motion?.lift(id) }
+            action()
         } label: {
             Text(label)
                 .font(.pitButton(21))

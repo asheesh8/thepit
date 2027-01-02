@@ -60,8 +60,14 @@ struct PropAccount: Codable, Identifiable, Equatable {
         highest: Int? = nil,
         now: Date = Clock.now
     ) {
-        self.name = name; self.start = start; self.maxLoss = maxLoss; self.rule = rule; self.lock = lock
-        self.target = target; self.dailyLoss = dailyLoss; self.lineAfterPayout = lineAfterPayout;
+        self.name = name
+        self.start = start
+        self.maxLoss = maxLoss
+        self.rule = rule
+        self.lock = lock
+        self.target = target
+        self.dailyLoss = dailyLoss
+        self.lineAfterPayout = lineAfterPayout
         self.rulesChecked = rulesChecked
         self.balance = balance ?? start
         mark = rule.follows ? max(start, highest ?? start) : start

@@ -31,7 +31,9 @@ struct WeekView: View {
                 Tray(question: "What did you do most?") {
                     if closings.allSatisfy(\.keptLimits) {
                         Answer(label: "kept my limits", size: 34, height: 58) {
-                            motion?.move(); broke = .kept; step = .change
+                            motion?.move()
+                            broke = .kept
+                            step = .change
                         }
                     }
                     ForEach(options, id: \.kept) { option in
@@ -40,7 +42,9 @@ struct WeekView: View {
                             size: 32,
                             height: 56
                         ) {
-                            motion?.move(); broke = option.kept; step = .change
+                            motion?.move()
+                            broke = option.kept
+                            step = .change
                         }
                     }
                 }
@@ -49,7 +53,8 @@ struct WeekView: View {
             Asking(
                 left: "",
                 back: {
-                    motion?.move(); step = .broke
+                    motion?.move()
+                    step = .broke
                 },
                 cancel: { pit.page = .thisWeek },
                 phrases: [.app("This week I mostly"), .mine((broke?.label ?? "") + ".")] + money + [

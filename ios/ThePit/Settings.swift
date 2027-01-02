@@ -74,7 +74,8 @@ struct SettingsView: View {
             guard !leaving else { return }
             leaving = true
             Task {
-                await pit.sync.signOut(); leaving = false
+                await pit.sync.signOut()
+                leaving = false
             }
         } label: {
             BlockRow(name: "Sign out", symbol: .signOut)

@@ -45,12 +45,14 @@ struct NoticeLine: Identifiable, Equatable {
         var lines: [NoticeLine] = [], places: [UUID: Int] = [:]
         for notice in notices {
             guard notice.kind == .props, let what = notice.entry ?? notice.post else {
-                lines.append(NoticeLine(notice: notice)); continue
+                lines.append(NoticeLine(notice: notice))
+                continue
             }
             if let place = places[what] {
                 lines[place].others += 1
             } else {
-                places[what] = lines.count; lines.append(NoticeLine(notice: notice))
+                places[what] = lines.count
+                lines.append(NoticeLine(notice: notice))
             }
         }
         return lines

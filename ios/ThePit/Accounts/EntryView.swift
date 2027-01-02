@@ -15,7 +15,8 @@ struct EntryView: View {
             Asking(
                 left: "",
                 back: {
-                    pit.motion.move(); choosing = false
+                    pit.motion.move()
+                    choosing = false
                 },
                 cancel: { pit.page = .money },
                 phrases: words + [.mine(amount.dollars), .app(kind == .fee ? "for" : "from"), .blank],
@@ -46,7 +47,12 @@ struct EntryView: View {
                 Tray {
                     Keypad(digits: $digits)
                     Main(label: amount > 0 ? "\(amount.dollars)" : "How much?") {
-                        if pit.ledger.book.accounts.isEmpty { save("") } else { pit.motion.move(); choosing = true }
+                        if pit.ledger.book.accounts.isEmpty {
+                            save("")
+                        } else {
+                            pit.motion.move()
+                            choosing = true
+                        }
                     }
                     .disabled(amount == 0).padding(.vertical, 8)
                 }

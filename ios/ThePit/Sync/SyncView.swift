@@ -56,7 +56,9 @@ struct SyncView: View {
                 cancel: { go(nil) }
             ) {
                 work("Couldn’t reach \(name). My account is still there.") {
-                    let gone = await sync.deleteAccount(); go(nil); return gone
+                    let gone = await sync.deleteAccount()
+                    go(nil)
+                    return gone
                 }
             }
             .disabled(working)
@@ -71,7 +73,8 @@ struct SyncView: View {
             } panel: {
                 PanelButton(label: "Send now") {
                     work(nil) {
-                        await sync.now(everything: true); return true
+                        await sync.now(everything: true)
+                        return true
                     }
                 }.padding(.bottom, 10)
                 Rule(faint: true)
@@ -86,7 +89,10 @@ struct SyncView: View {
             BlockRow(name: "Signed in as", value: sync.known?.email ?? "", style: .over)
             Hair()
             BlockRow(name: "Last sent", value: last(sync), style: .over)
-            if let trouble = trouble(sync) { Hair(); said(trouble) }
+            if let trouble = trouble(sync) {
+                Hair()
+                said(trouble)
+            }
         }
         Block {
             Toggle(

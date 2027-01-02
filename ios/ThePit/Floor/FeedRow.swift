@@ -29,7 +29,10 @@ struct FloorRow: View {
                     .isStaticText
                 )
             }
-            if !still { Hair(); ending }
+            if !still {
+                Hair()
+                ending
+            }
         }
         .onGeometryChange(for: CGPoint.self) {
             $0.frame(in: .global).origin

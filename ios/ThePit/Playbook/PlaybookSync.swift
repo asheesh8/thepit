@@ -139,7 +139,8 @@ extension Playbook {
             replace(&book.strategies) { old in
                 guard let cells else { return nil }
                 var new = old ?? Strategy(id: id, copiedFrom: from, at: at ?? Clock.now)
-                new.name = cells["name"]!.text; new.shared = cells["is_public"]!.yes
+                new.name = cells["name"]!.text
+                new.shared = cells["is_public"]!.yes
                 new.words = Dictionary(
                     uniqueKeysWithValues: Strategy.Line.allCases.compactMap { line in
                         let text = cells[line.rawValue]!.text
@@ -153,19 +154,26 @@ extension Playbook {
             replace(&book.tests) { old in
                 guard let cells else { return nil }
                 var new = old ?? TestTrade(id: id, at: at ?? Clock.now)
-                new.strategy = cells["strategy_id"]!.id; new.market = cells["symbol"]!.text
+                new.strategy = cells["strategy_id"]!.id
+                new.market = cells["symbol"]!.text
                 new.side = Trade.Side(rawValue: cells["direction"]!.text) ?? .long
-                new.result = cells["pnl"]!.number; new.risk = cells["risk_amount"]!.number
-                new.note = cells["reflection"]!.text; new.shared = cells["is_public"]!.yes
+                new.result = cells["pnl"]!.number
+                new.risk = cells["risk_amount"]!.number
+                new.note = cells["reflection"]!.text
+                new.shared = cells["is_public"]!.yes
                 return new
             }
         case .backtest_reflections:
             replace(&book.writeUps) { old in
                 guard let cells, let strategy = cells["strategy_id"]!.id else { return nil }
                 var new = old ?? WriteUp(id: id, strategy: strategy, at: at ?? Clock.now)
-                new.strategy = strategy; new.title = cells["title"]!.text; new.body = cells["body"]!.text
-                new.tests = cells["sample_size"]!.number.map { Int($0) }; new.lesson = cells["lesson"]!.text
-                new.next = cells["next_follow_through"]!.text; new.done = cells["completed_follow_through"]!.yes;
+                new.strategy = strategy
+                new.title = cells["title"]!.text
+                new.body = cells["body"]!.text
+                new.tests = cells["sample_size"]!.number.map { Int($0) }
+                new.lesson = cells["lesson"]!.text
+                new.next = cells["next_follow_through"]!.text
+                new.done = cells["completed_follow_through"]!.yes
                 new.shared = cells["is_public"]!.yes
                 return new
             }
@@ -328,7 +336,8 @@ extension Playbook: Companion {
         case .backtest_reflections:
             at = book.writeUps.first { $0.id == id }?.at
         }
-        row["id"] = .id(id); row["user_id"] = .id(user)
+        row["id"] = .id(id)
+        row["user_id"] = .id(user)
         row["created_at"] = .text((at ?? .now).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
         return row
     }
@@ -406,7 +415,9 @@ extension Playbook: Companion {
             "rest/v1/strategies?select=\(columns),profiles(username)&is_public=is.true\(which)"
         )
         struct Who: Decodable {
-            struct Profile: Decodable { var username: String? }; var user_id: UUID; var profiles: Profile?
+            struct Profile: Decodable { var username: String? }
+            var user_id: UUID
+            var profiles: Profile?
         }
         guard let who = try? JSONDecoder().decode([Who].self, from: data) else { throw Server.Failure.broken(200) }
         return zip(try read(.strategies, data), who).map { row, who in

@@ -17,7 +17,10 @@ struct TradingDay: Codable, Equatable {
         if calendar.component(.hour, from: now) >= 18 { date = calendar.date(byAdding: .day, value: 1, to: date)! }
         while calendar.isDateInWeekend(date) { date = calendar.date(byAdding: .day, value: 1, to: date)! }
         let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: date)
-        year = parts.year!; month = parts.month!; day = parts.day!; weekday = parts.weekday!
+        year = parts.year!
+        month = parts.month!
+        day = parts.day!
+        weekday = parts.weekday!
     }
 
     var name: String {

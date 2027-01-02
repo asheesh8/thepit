@@ -153,8 +153,11 @@ extension Ledger {
                 case .week: replace(&book.weeks) { $0.week.key }
                 case .state:
                     let today = text.flatMap { SyncedItems.read($0, as: SyncedItems.Today.self) } ?? SyncedItems.Today()
-                    book.hold = today.hold; book.doneDay = today.doneDay; book.doneCount = today.doneCount
-                    book.reopened = today.reopened; book.taken = today.taken
+                    book.hold = today.hold
+                    book.doneDay = today.doneDay
+                    book.doneCount = today.doneCount
+                    book.reopened = today.reopened
+                    book.taken = today.taken
                 case .checkin: break
                 }
             }

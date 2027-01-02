@@ -39,12 +39,18 @@ import Testing
     }
 
     private func says(_ problem: FloorProblem, _ work: () async throws -> Void) async {
-        do { try await work(); Issue.record("It was allowed") } catch {
+        do {
+            try await work()
+            Issue.record("It was allowed")
+        } catch {
             #expect(error as? FloorProblem == problem)
         }
     }
     private func refused(_ work: () async throws -> Void) async {
-        do { try await work(); Issue.record("It was allowed") } catch { #expect(error as? FloorProblem == .notAllowed) }
+        do {
+            try await work()
+            Issue.record("It was allowed")
+        } catch { #expect(error as? FloorProblem == .notAllowed) }
     }
 
     @Test func aTradeIsSharedAndTakenBack() async throws {
@@ -113,11 +119,13 @@ import Testing
     @Test func aTraderAndTheirPlan() async throws {
         let ann = try await Member("ann"), bo = try await Member("bo")
         for tag in [nil, nil, Trade.Tag.bored] {
-            let trade = await ann.log(-10, tag: tag); try await ann.floor.share(trade: trade.id, on: true)
+            let trade = await ann.log(-10, tag: tag)
+            try await ann.floor.share(trade: trade.id, on: true)
         }
         _ = await ann.log(-999, tag: .chased)
         var me = try await ann.floor.me()
-        me.bio = "NY open only"; me.markets = ["futures"]
+        me.bio = "NY open only"
+        me.markets = ["futures"]
         try await ann.floor.save(me)
         var taken = try await bo.floor.me()
         taken.name = me.name
@@ -168,10 +176,13 @@ import Testing
 
     @Test func aBlockHidesBothFromEachOther() async throws {
         let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
-        try await friends(ann, bo); try await friends(ann, cy); try await friends(bo, cy)
+        try await friends(ann, bo)
+        try await friends(ann, cy)
+        try await friends(bo, cy)
         let chat = try await ann.floor.chat(with: bo.id), group = try await cy.floor.group("All", [ann.id, bo.id])
         _ = try await bo.floor.send("in the group", to: group)
-        try await ann.floor.post("from ann", picture: nil); try await bo.floor.post("from bo", picture: nil);
+        try await ann.floor.post("from ann", picture: nil)
+        try await bo.floor.post("from bo", picture: nil)
         try await cy.floor.post("from cy", picture: nil)
         let byAnn = try #require(try await bo.floor.feed(of: ann.id, following: false, before: nil).first)
         let byCy = try #require(try await bo.floor.feed(of: cy.id, following: false, before: nil).first)
@@ -202,7 +213,9 @@ import Testing
 
     @Test(.enabled(if: newer)) func leavingAGroup() async throws {
         let ann = try await Member("ann"), bo = try await Member("bo"), cy = try await Member("cy")
-        try await friends(ann, bo); try await friends(ann, cy); try await friends(bo, cy)
+        try await friends(ann, bo)
+        try await friends(ann, cy)
+        try await friends(bo, cy)
         let group = try await ann.floor.group("All", [bo.id, cy.id])
         #expect(try await ann.floor.chats().first?.mine == true)
         #expect(try await bo.floor.chats().first?.mine == false)

@@ -138,9 +138,11 @@ import Testing
     @Test func anAnswerGoesWithItsTrade() async {
         let desk = Desk(), trade = desk.trade(), day = PitBoss.Subject.day(TradingDay())
         desk.boss.agree()
-        _ = await desk.boss.ask(about: trade, words: "x"); _ = await desk.boss.ask(about: day, words: "y")
+        _ = await desk.boss.ask(about: trade, words: "x")
+        _ = await desk.boss.ask(about: day, words: "y")
         #expect(desk.boss.critiques.count == 2 && desk.asked.last?["about"] == "day")
-        desk.book.change { $0.trades = [] }; desk.boss.forgetDeletedSubjects()
+        desk.book.change { $0.trades = [] }
+        desk.boss.forgetDeletedSubjects()
         #expect(desk.boss.critiques.isEmpty)
         // Removed while it was being read.
         let second = desk.trade()

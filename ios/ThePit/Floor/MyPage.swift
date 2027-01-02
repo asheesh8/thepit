@@ -36,7 +36,10 @@ struct MyPage: View {
                             }
                             .buttonStyle(Pressed())
                             .accessibilityHint("Opens what I can change")
-                            if let person { Hair(); MyPlanCount(person: person) }
+                            if let person {
+                                Hair()
+                                MyPlanCount(person: person)
+                            }
                         }
                         Block {
                             BlockRow(name: "My posts") { pit.floor.open(.myPosts) }

@@ -61,64 +61,96 @@ final class CallScreenTests: XCTestCase {
         launch()
         tap("tab Chats")
         let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'marcus'")).firstMatch
-        XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
-        XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8)); shot("01c-chat")
-        tap("Call marcus"); says("Calling"); shot("02c-calling")
-        says("On a call, "); tap("Mute"); XCTAssertEqual(app.buttons["Mute"].firstMatch.value as? String, "on");
+        XCTAssertTrue(chat.waitForExistence(timeout: 8))
+        chat.tap()
+        XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8))
+        shot("01c-chat")
+        tap("Call marcus")
+        says("Calling")
+        shot("02c-calling")
+        says("On a call, ")
+        tap("Mute")
+        XCTAssertEqual(app.buttons["Mute"].firstMatch.value as? String, "on")
         shot("03c-talking")
-        tap("Mute"); tap("More"); XCTAssertTrue(app.buttons["Show my screen"].waitForExistence(timeout: 8));
-        shot("13c-more"); tap("Notes")
+        tap("Mute")
+        tap("More")
+        XCTAssertTrue(app.buttons["Show my screen"].waitForExistence(timeout: 8))
+        shot("13c-more")
+        tap("Notes")
         write("Wait for the sweep. Two trades, then out.", in: "Call notes")
         shot("04c-notes")
-        tap("Back to Call"); tap("Keep using the app")
-        XCTAssertTrue(app.buttons["call strip"].waitForExistence(timeout: 8)); shot("05c-strip")
-        tap("call strip"); tap("Hang up")
-        says("Call over"); says("Wait for the sweep"); shot("06c-notes-after")
-        tap("Send it to the chat"); XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8))
+        tap("Back to Call")
+        tap("Keep using the app")
+        XCTAssertTrue(app.buttons["call strip"].waitForExistence(timeout: 8))
+        shot("05c-strip")
+        tap("call strip")
+        tap("Hang up")
+        says("Call over")
+        says("Wait for the sweep")
+        shot("06c-notes-after")
+        tap("Send it to the chat")
+        XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8))
     }
 
     func testNobodyAnswers() {
         launch("-silent")
         tap("tab Chats")
         let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'marcus'")).firstMatch
-        XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
-        tap("Call marcus"); says("answer.", within: 12); shot("11c-no-answer")
-        tap("Call again"); says("Calling"); says("answer.", within: 12)
+        XCTAssertTrue(chat.waitForExistence(timeout: 8))
+        chat.tap()
+        tap("Call marcus")
+        says("answer.", within: 12)
+        shot("11c-no-answer")
+        tap("Call again")
+        says("Calling")
+        says("answer.", within: 12)
         XCTAssertTrue(app.buttons["Back to marcus"].exists, "No way back to the chat")
-        tap("Message"); XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8))
+        tap("Message")
+        XCTAssertTrue(app.buttons["Call marcus"].waitForExistence(timeout: 8))
     }
 
     func testAGroupCall() {
         launch("-group", "-camera")
-        says("dee_trades"); says("They can see my whole screen."); shot("12c-group", after: 2)
+        says("dee_trades")
+        says("They can see my whole screen.")
+        shot("12c-group", after: 2)
         XCTAssertTrue(app.buttons["Stop showing my screen"].isHittable)
-        tap("Hang up"); XCTAssertTrue(app.buttons["tab Today"].waitForExistence(timeout: 8))
+        tap("Hang up")
+        XCTAssertTrue(app.buttons["tab Today"].waitForExistence(timeout: 8))
     }
 
     func testAGroup() {
         launch()
         tap("tab Chats")
         let chat = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'NY open crew'")).firstMatch
-        XCTAssertTrue(chat.waitForExistence(timeout: 8)); chat.tap()
+        XCTAssertTrue(chat.waitForExistence(timeout: 8))
+        chat.tap()
         tap("Notes we share")
         // What was typed in a field is its value, not its label.
         let notes = app.descendants(matching: .any).matching(
             NSPredicate(format: "value CONTAINS %@", "Nobody trades the first five minutes")
         ).firstMatch
-        XCTAssertTrue(notes.waitForExistence(timeout: 8)); shot("10c-shared-notes")
+        XCTAssertTrue(notes.waitForExistence(timeout: 8))
+        shot("10c-shared-notes")
     }
 
     func testRinging() {
         launch("-ringing")
-        says("calling."); shot("07c-ringing")
-        tap("Answer"); says("On a call, "); tap("Hang up")
+        says("calling.")
+        shot("07c-ringing")
+        tap("Answer")
+        says("On a call, ")
+        tap("Hang up")
         XCTAssertTrue(app.buttons["tab Today"].waitForExistence(timeout: 8))
     }
 
     func testAChartOnTheCall() {
         launch("-talking", "-chart", "-camera")
-        says("Their screen"); shot("08c-chart", after: 2)
-        tap("Keep using the app"); says("On a call with marcus"); shot("09c-picture", after: 1.5)
+        says("Their screen")
+        shot("08c-chart", after: 2)
+        tap("Keep using the app")
+        says("On a call with marcus")
+        shot("09c-picture", after: 1.5)
         let strip = app.buttons["call strip"]
         XCTAssertTrue(strip.isHittable, "The way back to the call")
         let picture = app.buttons["Their screen"]

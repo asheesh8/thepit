@@ -37,7 +37,11 @@ struct Words: View {
         _scaled = ScaledMetric(wrappedValue: size, relativeTo: .body)
     }
 
-    private struct Word: Identifiable { let id: Int; let text: String; let bold, warns: Bool }
+    private struct Word: Identifiable {
+        let id: Int
+        let text: String
+        let bold, warns: Bool
+    }
     private var words: [Word] {
         phrases.flatMap { phrase in
             (base > 44 ? phrase.text : phrase.text.glued).split(separator: " ").map {
@@ -92,7 +96,10 @@ private struct Lines: Layout {
         var x: CGFloat = 0, y: CGFloat = 0
         return subviews.map { view in
             let wide = min(view.sizeThatFits(.unspecified).width, width)
-            if x > 0, x + wide > width { x = 0; y += line }
+            if x > 0, x + wide > width {
+                x = 0
+                y += line
+            }
             defer { x += wide + space }
             return (x, y, wide)
         }

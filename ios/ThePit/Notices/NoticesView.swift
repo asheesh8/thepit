@@ -79,7 +79,8 @@ struct NoticesView: View {
                     if line != lines.first { Hair() }
                     if let target = line.notice.target, pit.floor.service != nil {
                         Button {
-                            pit.show(.floor); pit.floor.path = [.init(.item(target))]
+                            pit.show(.floor)
+                            pit.floor.path = [.init(.item(target))]
                         } label: {
                             NoticeRow(line: line)
                         }.buttonStyle(Pressed())
@@ -149,11 +150,13 @@ struct AlertsView: View {
                         if signedIn {
                             row("Calls", "Rings like a phone call.", choices.calls, needsPermission: false) {
                                 $0.calls.toggle()
-                            }; Hair()
+                            }
+                            Hair()
                             row("Direct messages", "From people who follow me back.", choices.messages) {
                                 $0.messages.toggle()
-                            }; Hair()
-                            row("Group chats", "Every message in my groups.", choices.groups) { $0.groups.toggle() };
+                            }
+                            Hair()
+                            row("Group chats", "Every message in my groups.", choices.groups) { $0.groups.toggle() }
                             Hair()
                         }
                         row("Close the day", "4:15 PM New York, if it’s still open.", choices.close) {

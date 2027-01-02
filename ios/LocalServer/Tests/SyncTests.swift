@@ -17,8 +17,12 @@ let localKey =
     var store: CheckInStore, ledger: Ledger, sync: Sync
     var wire = Wire()
     final class Wire {
-        var down = false; var kept: Server.Session?; var calls = 0; var paths: [String] = [];
-        var before: (() async -> Void)?; var after: (() async -> Void)?
+        var down = false
+        var kept: Server.Session?
+        var calls = 0
+        var paths: [String] = []
+        var before: (() async -> Void)?
+        var after: (() async -> Void)?
     }
 
     init(port: Int = 54321) {
@@ -34,11 +38,15 @@ let localKey =
             if wire.down { throw URLError(.notConnectedToInternet) }
             wire.calls += 1
             if request.url!.path.contains("sync_journal"), let before = wire.before {
-                wire.before = nil; await before()
+                wire.before = nil
+                await before()
             }
             let answer = try await Server.overTheNetwork(request)
-            wire.paths.append(request.url!.path);
-            if request.url!.path.contains("sync_journal"), let after = wire.after { wire.after = nil; await after() }
+            wire.paths.append(request.url!.path)
+            if request.url!.path.contains("sync_journal"), let after = wire.after {
+                wire.after = nil
+                await after()
+            }
             return answer
         }
         let store = CheckInStore(file: folder.appending(path: "check-ins.json"), defaults: defaults)
@@ -46,7 +54,8 @@ let localKey =
         let secrets = Secrets(
             read: { wire.kept },
             save: {
-                wire.kept = $0; return true
+                wire.kept = $0
+                return true
             }
         )
         return (
@@ -67,7 +76,8 @@ let localKey =
     func settle() async { await sync.now() }
 
     func signIn(_ trader: Person) async {
-        #expect(await sync.signIn(trader.email, password: "correct horse") == nil); await finish()
+        #expect(await sync.signIn(trader.email, password: "correct horse") == nil)
+        await finish()
     }
     /// The first copy starts by itself after signing in.
     func finish() async {
@@ -88,7 +98,11 @@ struct Person {
                 as [String: Any],
             nil
         )
-        struct Made: Decodable { struct User: Decodable { var id: UUID }; var access_token: String; var user: User }
+        struct Made: Decodable {
+            struct User: Decodable { var id: UUID }
+            var access_token: String
+            var user: User
+        }
         let made = try JSONDecoder().decode(Made.self, from: data)
         return Person(email: email, id: made.user.id, access: made.access_token)
     }
@@ -141,10 +155,16 @@ struct Person {
 
     private func checkIn(_ loss: Int = 300, at: Date = .now) -> CheckIn {
         var c = CheckIn(day: day)
-        c.sleep = .sevenPlus; c.mood = .calm; c.push = .nothing; c.argument = .no; c.body = .high;
+        c.sleep = .sevenPlus
+        c.mood = .calm
+        c.push = .nothing
+        c.argument = .no
+        c.body = .high
         c.keptGoingAfterBody = true
-        c.account = Account(name: "Topstep 50K Combine", room: 700); c.stop = .init(loss: loss, trades: 3);
-        c.setup = .openingRange; c.promise = .walkAway
+        c.account = Account(name: "Topstep 50K Combine", room: 700)
+        c.stop = .init(loss: loss, trades: 3)
+        c.setup = .openingRange
+        c.promise = .walkAway
         c.signedAt = at
         return c
     }
@@ -169,7 +189,8 @@ struct Person {
     @Test func aNewPhoneGetsTheWholeJournalBack() async throws {
         let trader = try await Person.make(), old = Phone(), new = Phone()
         _ = full(old)
-        await old.signIn(trader); await new.signIn(trader)
+        await old.signIn(trader)
+        await new.signIn(trader)
         #expect(old.sync.trouble == nil && new.sync.trouble == nil)
         #expect(new.ledger.book.trades.count == 1 && same(old, new))
         #expect(new.ledger.book.accounts.first?.room(on: day) == 600)
@@ -180,7 +201,8 @@ struct Person {
         let calls = old.wire.calls
         await old.settle()
         #expect(old.wire.calls == calls + 1, "\(old.wire.paths)")
-        new.reopen(); await new.settle()
+        new.reopen()
+        await new.settle()
         #expect(same(old, new))
     }
 
@@ -201,17 +223,20 @@ struct Person {
         #expect(row["is_public"] as? Bool == false)
         #expect(try await trader.rows("entries?select=id&id=eq.\(row["id"]!)", visitor: true).isEmpty)
         // Removed on the phone, gone from the website.
-        phone.ledger.remove(phone.ledger.book.trades[0]); await phone.settle()
+        phone.ledger.remove(phone.ledger.book.trades[0])
+        await phone.settle()
         #expect(try await trader.rows("entries?select=id&user_id=eq.\(trader.id)").isEmpty)
         // Shared on the website, kept there.
-        phone.ledger.add(trade(50, a), promise: nil); await phone.settle()
+        phone.ledger.add(trade(50, a), promise: nil)
+        await phone.settle()
         _ = try await Person.call(
             "rest/v1/entries?user_id=eq.\(trader.id)",
             ["is_public": true, "reflection": "mine"],
             trader.access,
             method: "PATCH"
         )
-        phone.ledger.remove(phone.ledger.book.trades[0]); await phone.settle()
+        phone.ledger.remove(phone.ledger.book.trades[0])
+        await phone.settle()
         #expect(
             try await trader.rows("entries?select=reflection&user_id=eq.\(trader.id)", visitor: true).first?[
                 "reflection"
@@ -221,7 +246,9 @@ struct Person {
 
     @Test func nobodyElseCanReadOrWriteIt() async throws {
         let trader = try await Person.make(), other = try await Person.make(), phone = Phone()
-        _ = full(phone); await phone.signIn(trader); #expect(await phone.sync.send(checkIns: true));
+        _ = full(phone)
+        await phone.signIn(trader)
+        #expect(await phone.sync.send(checkIns: true))
         await phone.finish()
         #expect(try await trader.rows("journal_items?select=key").count > 5)
         #expect(try await trader.rows("journal_items?kind=eq.checkin").count == 1)
@@ -268,11 +295,15 @@ struct Person {
 
     @Test func workWithoutAConnectionIsSentLater() async throws {
         let trader = try await Person.make(), phone = Phone(), other = Phone()
-        let a = full(phone); await phone.signIn(trader)
+        let a = full(phone)
+        await phone.signIn(trader)
         phone.wire.down = true
-        phone.ledger.add(trade(-50, a), promise: .walkAway); await phone.settle()
+        phone.ledger.add(trade(-50, a), promise: .walkAway)
+        await phone.settle()
         #expect(phone.sync.trouble == .offline && phone.sync.isOn)
-        phone.reopen(); phone.wire.down = false; await phone.settle()
+        phone.reopen()
+        phone.wire.down = false
+        await phone.settle()
         #expect(phone.sync.trouble == nil)
         await other.signIn(trader)
         #expect(
@@ -284,7 +315,8 @@ struct Person {
     /// The answer never arrived, so the phone sends the same thing twice.
     @Test func aLostAnswerDoesNotDoubleATrade() async throws {
         let trader = try await Person.make(), phone = Phone()
-        let a = full(phone); await phone.signIn(trader)
+        let a = full(phone)
+        await phone.signIn(trader)
         phone.ledger.add(trade(-50, a), promise: nil)
         let wire = phone.wire
         wire.after = {}
@@ -292,7 +324,8 @@ struct Person {
         await phone.settle()
         // Put the phone back to what it knew before the answer.
         try JSONEncoder().encode(before).write(to: phone.folder.appending(path: "account.json"))
-        phone.reopen(); await phone.settle()
+        phone.reopen()
+        await phone.settle()
         #expect(phone.ledger.book.trades.count == 2)
         #expect(try await trader.rows("entries?select=id&user_id=eq.\(trader.id)").count == 2)
         #expect(phone.sync.trouble == nil)
@@ -300,10 +333,14 @@ struct Person {
 
     @Test func twoPhonesAtOnceKeepBothTradesAndTheSmallerRoom() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone()
-        let a = full(one); await one.signIn(trader); await two.signIn(trader)
+        let a = full(one)
+        await one.signIn(trader)
+        await two.signIn(trader)
         one.ledger.add(trade(-100, a, at: .now.addingTimeInterval(2)), promise: nil)
         two.ledger.add(trade(200, a, at: .now.addingTimeInterval(1)), promise: nil)
-        await one.settle(); await two.settle(); await one.settle()
+        await one.settle()
+        await two.settle()
+        await one.settle()
         #expect(same(one, two))
         #expect(
             one.ledger.book.trades.map(\.result) == [-100, 200, -100]
@@ -315,55 +352,80 @@ struct Person {
     /// The other phone gets in between this phone reading and writing.
     @Test func aChangeThatLandsInBetweenIsNotOverwritten() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone()
-        let a = full(one); await one.signIn(trader); await two.signIn(trader)
+        let a = full(one)
+        await one.signIn(trader)
+        await two.signIn(trader)
         one.ledger.update(a.id) { $0.type(balance: 50_100, closed: false) }
         two.ledger.update(a.id) { $0.type(balance: 49_900, closed: false) }
         one.wire.before = { await two.settle() }
-        await one.settle(); await two.settle()
+        await one.settle()
+        await two.settle()
         #expect(one.ledger.book.accounts[0].balance == 49_900 && same(one, two))
     }
 
     /// Something is written while the phone is waiting for an answer.
     @Test func writingDuringASyncIsKept() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone()
-        let a = full(one); await one.signIn(trader)
+        let a = full(one)
+        await one.signIn(trader)
         one.ledger.add(trade(-10, a), promise: nil)
         one.wire.before = { await MainActor.run { one.ledger.add(self.trade(-20, a), promise: nil) } }
-        await one.settle(); await two.signIn(trader)
+        await one.settle()
+        await two.signIn(trader)
         #expect(one.ledger.book.trades.count == 3 && same(one, two))
     }
 
     @Test func deletingAndEditing() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone()
-        _ = full(one); await one.signIn(trader); await two.signIn(trader)
-        one.ledger.remove(one.ledger.book.trades[0]); await one.settle(); await two.settle()
+        _ = full(one)
+        await one.signIn(trader)
+        await two.signIn(trader)
+        one.ledger.remove(one.ledger.book.trades[0])
+        await one.settle()
+        await two.settle()
         #expect(two.ledger.book.trades.isEmpty && same(one, two))
         // A deleted week note that was rewritten on the other phone comes back.
         one.ledger.change { $0.weeks = [] }
         two.ledger.change { $0.weeks[0].change = "one trade" }
-        await one.settle(); await two.settle(); await one.settle()
+        await one.settle()
+        await two.settle()
+        await one.settle()
         #expect(one.ledger.book.weeks.first?.change == "one trade" && same(one, two))
     }
 
     @Test func theFirstSignedCheckInStands() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone()
-        await one.signIn(trader); await two.signIn(trader)
-        #expect(await one.sync.send(checkIns: true)); #expect(await two.sync.send(checkIns: true))
-        await one.finish(); await two.finish()
-        one.store.sign(checkIn(300, at: .now.addingTimeInterval(-600))); two.store.sign(checkIn(900))
-        await two.settle(); await one.settle(); await two.settle()
+        await one.signIn(trader)
+        await two.signIn(trader)
+        #expect(await one.sync.send(checkIns: true))
+        #expect(await two.sync.send(checkIns: true))
+        await one.finish()
+        await two.finish()
+        one.store.sign(checkIn(300, at: .now.addingTimeInterval(-600)))
+        two.store.sign(checkIn(900))
+        await two.settle()
+        await one.settle()
+        await two.settle()
         #expect(one.store.today(day).stop?.loss == 300 && two.store.today(day).stop?.loss == 300)
     }
 
     @Test func turningCheckInsOffTakesThemOutOfTheAccountOnly() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone()
-        _ = full(one); await one.signIn(trader); #expect(await one.sync.send(checkIns: true)); await one.finish()
-        await two.signIn(trader); #expect(await two.sync.send(checkIns: true)); await two.finish()
+        _ = full(one)
+        await one.signIn(trader)
+        #expect(await one.sync.send(checkIns: true))
+        await one.finish()
+        await two.signIn(trader)
+        #expect(await two.sync.send(checkIns: true))
+        await two.finish()
         #expect(same(one, two, checkIns: true) && two.store.signed.count == 1)
-        #expect(await one.sync.send(checkIns: false)); await one.finish(); await two.settle()
+        #expect(await one.sync.send(checkIns: false))
+        await one.finish()
+        await two.settle()
         #expect(one.store.signed.count == 1 && two.store.signed.count == 1)
         #expect(try await trader.rows("journal_items?kind=eq.checkin").isEmpty)
-        #expect(await one.sync.send(checkIns: true)); await one.finish()
+        #expect(await one.sync.send(checkIns: true))
+        await one.finish()
         #expect(try await trader.rows("journal_items?kind=eq.checkin").count == 1)
         one.wire.down = true
         #expect(await one.sync.send(checkIns: false) == false)
@@ -372,8 +434,10 @@ struct Person {
 
     @Test func aBookThatCannotBeReadDeletesNothing() async throws {
         let trader = try await Person.make(), phone = Phone()
-        _ = full(phone); await phone.signIn(trader)
-        #expect(await phone.sync.send(checkIns: true)); await phone.finish()
+        _ = full(phone)
+        await phone.signIn(trader)
+        #expect(await phone.sync.send(checkIns: true))
+        await phone.finish()
         try Data("not a book".utf8).write(to: phone.folder.appending(path: "ledger.json"))
         try FileManager.default.removeItem(at: phone.folder.appending(path: "check-ins.json"))
         phone.reopen()
@@ -412,19 +476,27 @@ struct Person {
 
     @Test func deletingEverythingEmptiesTheAccountAndTheOtherPhone() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone()
-        _ = full(one); await one.signIn(trader); await two.signIn(trader)
+        _ = full(one)
+        await one.signIn(trader)
+        await two.signIn(trader)
         one.wire.down = true
-        #expect(await one.sync.erase() == false); #expect(one.sync.isOn)
+        #expect(await one.sync.erase() == false)
+        #expect(one.sync.isOn)
         one.wire.down = false
-        one.ledger.add(Money(kind: .fee, amount: 1)); one.sync.soon(after: 0)
-        #expect(await one.sync.erase()); one.ledger.erase(); one.store.erase()
+        one.ledger.add(Money(kind: .fee, amount: 1))
+        one.sync.soon(after: 0)
+        #expect(await one.sync.erase())
+        one.ledger.erase()
+        one.store.erase()
         #expect(!one.sync.isOn && one.sync.known == nil && one.wire.kept == nil)
         #expect(try await trader.rows("journal_items?body=not.is.null").isEmpty)
         #expect(try await trader.rows("entries?select=id&user_id=eq.\(trader.id)").isEmpty)
         await two.settle()
         #expect(two.ledger.book.trades.isEmpty && two.ledger.book.accounts.isEmpty)
         // Starting over in the same account works.
-        _ = full(one); await one.signIn(trader); await two.settle()
+        _ = full(one)
+        await one.signIn(trader)
+        await two.settle()
         #expect(same(one, two) && two.ledger.book.trades.count == 1)
     }
 
@@ -434,7 +506,8 @@ struct Person {
         phone.wire.down = true
         #expect(await phone.sync.signIn(trader.email, password: "correct horse") == .offline)
         phone.wire.down = false
-        _ = full(phone); await phone.signIn(trader)
+        _ = full(phone)
+        await phone.signIn(trader)
         await phone.sync.signOut()
         #expect(!phone.sync.isOn && phone.wire.kept == nil && phone.ledger.book.trades.count == 1)
         // One trader's journal never goes into another's account.
@@ -447,14 +520,22 @@ struct Person {
 
     @Test func anOldSignInIsRenewedAndAnEndedOneSaysSo() async throws {
         let trader = try await Person.make(), phone = Phone()
-        _ = full(phone); await phone.signIn(trader)
+        _ = full(phone)
+        await phone.signIn(trader)
         let first = phone.wire.kept!
-        phone.wire.kept!.until = .now; phone.reopen(); await phone.settle()
+        phone.wire.kept!.until = .now
+        phone.reopen()
+        await phone.settle()
         #expect(phone.sync.trouble == nil && phone.wire.kept!.refresh != first.refresh)
         // The server says no to a sign-in that looked fine.
-        phone.wire.kept!.access = "not.a.token"; phone.reopen(); await phone.settle()
+        phone.wire.kept!.access = "not.a.token"
+        phone.reopen()
+        await phone.settle()
         #expect(phone.sync.trouble == nil && phone.wire.kept!.access != "not.a.token")
-        phone.wire.kept!.refresh = "gone"; phone.wire.kept!.until = .now; phone.reopen(); await phone.settle()
+        phone.wire.kept!.refresh = "gone"
+        phone.wire.kept!.until = .now
+        phone.reopen()
+        await phone.settle()
         #expect(phone.sync.trouble == .signedOut && !phone.sync.isOn && phone.ledger.book.trades.count == 1)
         await phone.signIn(trader)
         #expect(phone.sync.trouble == nil)
@@ -471,8 +552,11 @@ struct Person {
     /// The same account set up by hand on both phones before signing in.
     @Test func twoAccountsWithOneNameStayApart() async throws {
         let trader = try await Person.make(), one = Phone(), two = Phone()
-        _ = full(one); _ = full(two)
-        await one.signIn(trader); await two.signIn(trader); await one.settle()
+        _ = full(one)
+        _ = full(two)
+        await one.signIn(trader)
+        await two.signIn(trader)
+        await one.settle()
         #expect(
             Set(one.ledger.book.accounts.map(\.name)) == ["Topstep 50K Combine", "Topstep 50K Combine #2"]
                 && same(one, two)
@@ -490,7 +574,8 @@ struct Person {
                 trade($0 % 7 - 3, a, at: Date(timeIntervalSince1970: 1_790_000_000 + Double($0) * 300))
             }
         }
-        await one.signIn(trader); await two.signIn(trader)
+        await one.signIn(trader)
+        await two.signIn(trader)
         #expect(one.sync.trouble == nil && two.ledger.book.trades.count == 2300 && same(one, two))
         #expect(two.ledger.book.trades.map(\.id) == one.ledger.book.trades.map(\.id))
     }
@@ -516,7 +601,8 @@ struct Person {
             trader.access
         )
         #expect(phone.ledger.book.trades.isEmpty)
-        await phone.settle(); await phone.settle()
+        await phone.settle()
+        await phone.settle()
         #expect(phone.sync.trouble == nil && phone.ledger.book.trades.isEmpty)
         #expect(try await trader.rows("journal_items?kind=eq.trade&body=not.is.null").count == 1)
     }
@@ -562,7 +648,10 @@ struct Person {
 
     /// The link in the newest email to someone.
     private func mail(to email: String) async throws -> URL {
-        struct Found: Decodable { struct One: Decodable { var ID: String }; var messages: [One] }
+        struct Found: Decodable {
+            struct One: Decodable { var ID: String }
+            var messages: [One]
+        }
         struct Message: Decodable { var HTML: String }
         for _ in 0..<50 {
             let found = try JSONDecoder().decode(
@@ -634,8 +723,9 @@ struct Person {
         let trader = try await Person.make(), other = try await Person.make(), phone = Phone()
         func upload(_ path: String, _ person: Person) async throws {
             var request = URLRequest(url: URL(string: "http://localhost:54321/storage/v1/object/\(path)")!)
-            request.httpMethod = "POST"; request.httpBody = Data([1, 2, 3])
-            request.setValue("image/png", forHTTPHeaderField: "Content-Type");
+            request.httpMethod = "POST"
+            request.httpBody = Data([1, 2, 3])
+            request.setValue("image/png", forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(person.access)", forHTTPHeaderField: "Authorization")
             let (_, response) = try await URLSession.shared.data(for: request)
             #expect((response as? HTTPURLResponse)?.statusCode == 200)
@@ -647,11 +737,16 @@ struct Person {
         }
         let id = trader.id.uuidString.lowercased(), theirs = "charts/\(other.id.uuidString.lowercased())/c.png"
         let files = ["avatars/\(id)/a.png", "charts/\(id)/b.png", "charts/posts/\(id)/c.png"]
-        for file in files { try await upload(file, trader); #expect(try await exists(file)) }
+        for file in files {
+            try await upload(file, trader)
+            #expect(try await exists(file))
+        }
         try await upload(theirs, other)
-        _ = full(phone); await phone.signIn(trader)
+        _ = full(phone)
+        await phone.signIn(trader)
         phone.wire.down = true
-        #expect(await phone.sync.deleteAccount() == false); #expect(phone.sync.isOn)
+        #expect(await phone.sync.deleteAccount() == false)
+        #expect(phone.sync.isOn)
         phone.wire.down = false
         #expect(await phone.sync.deleteAccount())
         #expect(!phone.sync.isOn && phone.sync.known == nil && phone.ledger.book.trades.count == 1)
@@ -707,11 +802,15 @@ struct Person {
             method: "PATCH"
         )
         #expect(try await full(add(50_000, "", "b")))
-        let phone = Phone(); _ = self.full(phone); await phone.signIn(other)
+        let phone = Phone()
+        _ = self.full(phone)
+        await phone.signIn(other)
         #expect(phone.sync.trouble == nil)
         // The phone with the full journal keeps what it has, says it didn't work, and a full account can still be
         // deleted.
-        let mine = Phone(); _ = self.full(mine); await mine.signIn(trader)
+        let mine = Phone()
+        _ = self.full(mine)
+        await mine.signIn(trader)
         #expect(mine.ledger.book.trades.count == 1)
         #expect(await mine.sync.deleteAccount())
         #expect(try await other.rows("profiles?select=id&id=eq.\(id)").isEmpty)
@@ -736,14 +835,17 @@ struct Person {
             ],
             trader.access
         )
-        _ = full(phone); await phone.signIn(trader)
+        _ = full(phone)
+        await phone.signIn(trader)
         let web = phone.sync.website.trades(besides: phone.ledger.book.trades)
         #expect(phone.sync.trouble == nil && web.count == 1204 && web.filter { $0.result == nil }.count == 1)
         #expect(web.contains { $0.result == -251 || $0.result == -250 })
         #expect(phone.ledger.book.trades.count == 1)
         let before = phone.wire.calls
-        await phone.settle(); #expect(phone.wire.calls == before + 1)
-        phone.reopen(); #expect(phone.sync.website.trades(besides: phone.ledger.book.trades).count == 1204)
+        await phone.settle()
+        #expect(phone.wire.calls == before + 1)
+        phone.reopen()
+        #expect(phone.sync.website.trades(besides: phone.ledger.book.trades).count == 1204)
         // A trade taken off the phone but shared on the website is the website's now.
         let mine = phone.ledger.book.trades[0]
         _ = try await Person.call(
@@ -752,7 +854,8 @@ struct Person {
             trader.access,
             method: "PATCH"
         )
-        phone.ledger.remove(mine); await phone.sync.now(everything: true)
+        phone.ledger.remove(mine)
+        await phone.sync.now(everything: true)
         #expect(phone.sync.website.trades(besides: phone.ledger.book.trades).contains { $0.id == mine.id })
         #expect(await phone.sync.erase())
         #expect(phone.sync.website.trades(besides: []).isEmpty)
@@ -789,7 +892,8 @@ struct Person {
             ],
             trader.access
         )
-        _ = full(one); await one.signIn(trader)
+        _ = full(one)
+        await one.signIn(trader)
         #expect(one.sync.trouble == nil && one.sync.website.rules.map(\.body) == ["First", "Second"])
         #expect(one.ledger.book.accounts.map(\.name) == ["Topstep 50K Combine", "Apex 50K"])
         let apex = one.ledger.book.accounts[1]
@@ -800,34 +904,47 @@ struct Person {
         )
         // Told its rules on one phone, and the other phone hears about that instead of the Vault's version.
         one.ledger.update(apex.id) { $0.setRule(.highestBalance, maxLoss: 2_000, lock: nil, highest: 51_000) }
-        await one.settle(); await two.signIn(trader)
+        await one.settle()
+        await two.signIn(trader)
         #expect(two.ledger.account(apex.id)?.rule == .highestBalance && same(one, two))
         // Removed on the phone, it stays removed, also on a phone that is new.
         one.ledger.change { $0.accounts.removeAll { $0.id == apex.id } }
-        await one.sync.now(everything: true); one.reopen(); await one.sync.now(everything: true)
-        let three = Phone(); await three.signIn(trader)
+        await one.sync.now(everything: true)
+        one.reopen()
+        await one.sync.now(everything: true)
+        let three = Phone()
+        await three.signIn(trader)
         #expect(one.ledger.account(apex.id) == nil && three.ledger.account(apex.id) == nil)
     }
 
     final class Rider: Companion {
         var synced = 0, erased = 0, forgotten: [Bool] = [], failure: Error?, saw = ""
         func sync(_ trader: Trader) async throws {
-            synced += 1; if let failure { throw failure };
+            synced += 1
+            if let failure { throw failure }
             saw = String(decoding: try await trader.ask("rest/v1/profiles?select=id&id=eq.\(trader.id)"), as: UTF8.self)
         }
-        func erase(_ trader: Trader) async throws { if let failure { throw failure }; erased += 1 }
+        func erase(_ trader: Trader) async throws {
+            if let failure { throw failure }
+            erased += 1
+        }
         func forget(phoneToo: Bool) { forgotten.append(phoneToo) }
     }
 
     @Test func companionsTravelWithTheJournal() async throws {
         let trader = try await Person.make(), phone = Phone(), rider = Rider()
-        phone.sync.companions = [rider]; rider.failure = Server.Failure.broken(0)
-        _ = full(phone); await phone.signIn(trader)
+        phone.sync.companions = [rider]
+        rider.failure = Server.Failure.broken(0)
+        _ = full(phone)
+        await phone.signIn(trader)
         #expect(phone.sync.trouble == .broken)
         #expect(try await trader.rows("journal_items?select=key").count > 3)
-        #expect(await phone.sync.erase() == false); #expect(phone.sync.isOn)
-        rider.failure = nil; await phone.settle()
+        #expect(await phone.sync.erase() == false)
+        #expect(phone.sync.isOn)
+        rider.failure = nil
+        await phone.settle()
         #expect(phone.sync.trouble == nil && rider.saw.contains(trader.id.uuidString.lowercased()))
-        #expect(await phone.sync.erase()); #expect(rider.erased == 1 && rider.forgotten == [true])
+        #expect(await phone.sync.erase())
+        #expect(rider.erased == 1 && rider.forgotten == [true])
     }
 }

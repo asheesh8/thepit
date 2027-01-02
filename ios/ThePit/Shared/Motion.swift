@@ -34,10 +34,17 @@ final class Motion {
     }
 
     struct Word: Equatable {
-        var text: String; var bold: Bool; var x, y, width, size: CGFloat; var line = 0; var opacity = 1.0
+        var text: String
+        var bold: Bool
+        var x, y, width, size: CGFloat
+        var line = 0
+        var opacity = 1.0
     }
     struct Blank: Equatable { var x, y, width: CGFloat }
-    struct Scene: Equatable { var words: [Word] = []; var blank: Blank? }
+    struct Scene: Equatable {
+        var words: [Word] = []
+        var blank: Blank?
+    }
     struct Label {
         let text: String
         let frame: CGRect
@@ -87,7 +94,10 @@ final class Motion {
     // MARK: Told by the pages
 
     /// With `across`, the words also fly when the next page is a different one.
-    func lift(_ id: UUID, across: Bool = false) { lifted = labels[id]; liftsAcross = across }
+    func lift(_ id: UUID, across: Bool = false) {
+        lifted = labels[id]
+        liftsAcross = across
+    }
 
     /// Call just before a page with other contents takes this one's place.
     func cross() {
@@ -157,7 +167,10 @@ final class Motion {
         let mine = turn
         starter = Starter { [weak self] pictures in
             guard let self, self.turn == mine else { return true }
-            if pictures >= 2 { self.stage?.clear(); return true }
+            if pictures >= 2 {
+                self.stage?.clear()
+                return true
+            }
             return false
         }
     }
@@ -184,7 +197,14 @@ final class Motion {
     }
 
     /// The trader went somewhere else.
-    func stop() { moving = false; launched = false; after = Scene(); turn += 1; starter = nil; stage?.clear() }
+    func stop() {
+        moving = false
+        launched = false
+        after = Scene()
+        turn += 1
+        starter = nil
+        stage?.clear()
+    }
 
     // MARK: The panel's edge
 
@@ -196,7 +216,10 @@ final class Motion {
     }
 
     /// A page's paper is on the screen. Until everything starts, its panel stands where the last one did.
-    func add(_ paper: PaperView) { papers.add(paper); if moving { paper.stand(at: launched ? panel : edgeBefore) } }
+    func add(_ paper: PaperView) {
+        papers.add(paper)
+        if moving { paper.stand(at: launched ? panel : edgeBefore) }
+    }
 
     // MARK: Who goes where
 
@@ -206,7 +229,10 @@ final class Motion {
         var kept: [Int: Word] = [:]
         for (index, word) in after.words.enumerated() {
             let key = "\(word.bold)\(word.text)"
-            if let first = old[key]?.first { kept[index] = first; old[key]!.removeFirst() }
+            if let first = old[key]?.first {
+                kept[index] = first
+                old[key]!.removeFirst()
+            }
         }
 
         var button = flying.map { Self.spread($0) } ?? []
@@ -217,7 +243,8 @@ final class Motion {
         if !new.contains(where: { $0.bold && !onButton.isDisjoint(with: Self.plain($0.text)) }),
             !onButton.isSubset(of: isNew)
         {
-            flying = nil; button = []
+            flying = nil
+            button = []
         }
         // Words sliding to another line would run through each other. So from the first of them on, the old lines
         // fade into the new ones. What stands before it stays in sight.
@@ -405,7 +432,11 @@ final class Stage: UIView {
     var goal: CGFloat = .greatestFiniteMagnitude
     private var tall: CGFloat { max(bounds.height, 1) + 200 }
 
-    private struct Item { let word: Motion.Word; let layers: [CALayer]; let leaves: Bool }
+    private struct Item {
+        let word: Motion.Word
+        let layers: [CALayer]
+        let leaves: Bool
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -891,7 +922,8 @@ struct Tally: View {
             pit.shown = value
         }
         .onChange(of: value) { _, new in
-            from = nil; pit.shown = new
+            from = nil
+            pit.shown = new
         }
     }
 
@@ -915,7 +947,8 @@ struct Flying<Words: View>: View {
 
     var body: some View {
         Button {
-            motion?.lift(id, across: across); action()
+            motion?.lift(id, across: across)
+            action()
         } label: {
             words(Lifts(id: id, text: text, behind: behind))
         }.buttonStyle(Pressed())

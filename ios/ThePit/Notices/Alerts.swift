@@ -150,7 +150,8 @@ final class Alerts {
     /// A phone that signed out must stop ringing for that account.
     private func leave(_ server: Server, _ session: Server.Session) async {
         unsaid.write(Goodbye(session: session, addresses: Array(Set(addresses.values).union(given.keys))))
-        addresses = [:]; given = [:]
+        addresses = [:]
+        given = [:]
         UIApplication.shared.unregisterForRemoteNotifications()
         share()
         await sending?.value

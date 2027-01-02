@@ -13,7 +13,10 @@ final class NoticeBook {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var user: UUID?
 
-    init(sync: Sync, defaults: UserDefaults = .standard) { self.sync = sync; self.defaults = defaults }
+    init(sync: Sync, defaults: UserDefaults = .standard) {
+        self.sync = sync
+        self.defaults = defaults
+    }
 
     /// Everything after `since` is new. The page keeps the moment it opened, so nothing moves while reading.
     func new(since: Double? = nil) -> [Notice] {
@@ -24,7 +27,8 @@ final class NoticeBook {
     private func open() {
         guard user != sync.session?.user else { return }
         user = sync.session?.user
-        notices = nil; failed = false
+        notices = nil
+        failed = false
         seen = user.map { defaults.double(forKey: "notices.seen.\($0.key)") } ?? 0
     }
 
@@ -34,7 +38,8 @@ final class NoticeBook {
         do {
             let found = try await sync.asking { try await $0.notices($1) }
             guard asked == sync.session?.user else { return }
-            notices = found; failed = false
+            notices = found
+            failed = false
         } catch { if asked == sync.session?.user { failed = notices == nil } }
     }
 

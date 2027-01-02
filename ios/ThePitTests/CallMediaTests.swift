@@ -27,7 +27,10 @@ import XCTest
         _ done: () async -> Bool
     ) async {
         let end = Date.now.addingTimeInterval(seconds)
-        while Date.now < end { if await done() { return }; try? await Task.sleep(for: .milliseconds(200)) }
+        while Date.now < end {
+            if await done() { return }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
         XCTFail("Never happened: \(what)", file: file, line: line)
     }
 
@@ -35,13 +38,18 @@ import XCTest
         var one: End!, two: End!
         // Through the same JSON the server would carry.
         one = End("a") { signal in
-            let sent = Signal(signal.payload)!; Task { two.line.hear(sent) }
+            let sent = Signal(signal.payload)!
+            Task { two.line.hear(sent) }
         }
         two = End("b") { signal in
-            let sent = Signal(signal.payload)!; Task { one.line.hear(sent) }
+            let sent = Signal(signal.payload)!
+            Task { one.line.hear(sent) }
         }
-        one.line.enter(); one.line.see(["a"])
-        two.line.enter(); two.line.see(["a", "b"]); one.line.see(["a", "b"])
+        one.line.enter()
+        one.line.see(["a"])
+        two.line.enter()
+        two.line.see(["a", "b"])
+        one.line.see(["a", "b"])
         await wait(20, "pictures both ways") {
             let here = await one.frames(from: "b"), there = await two.frames(from: "a")
             return here > 3 && there > 3
@@ -52,7 +60,8 @@ import XCTest
         let picture = Samples.chart.jpegData(compressionQuality: 0.6)!,
             showing = Task {
                 while !Task.isCancelled {
-                    one.media.take(screen: picture); try? await Task.sleep(for: .milliseconds(100))
+                    one.media.take(screen: picture)
+                    try? await Task.sleep(for: .milliseconds(100))
                 }
             }
         await wait(15, "the shared screen, known as one") {
@@ -61,9 +70,11 @@ import XCTest
         showing.cancel()
         one.line.share(one.media.share(false), false)
         await wait(15, "only the camera again") { two.media.pictures.map(\.isScreen) == [false] }
-        two.line.leave(); two.media.stop()
+        two.line.leave()
+        two.media.stop()
         await wait(5, "the other side is gone") { one.media.pictures.isEmpty && one.line.peers.isEmpty }
-        one.line.leave(); one.media.stop()
+        one.line.leave()
+        one.media.stop()
     }
 
     /// Calls a browser running the website's own code. ios/BrowserCall/start.sh opens it; without it there's nothing to
@@ -77,7 +88,12 @@ import XCTest
 
     private func call(room: String, browser: String) async throws {
         let me = "88888888-0000-4000-8000-000000000001", home = "http://localhost:8797"
-        struct Report: Decodable { var joined: Bool; var states: [String]; var audio: Int; var video: Int }
+        struct Report: Decodable {
+            var joined: Bool
+            var states: [String]
+            var audio: Int
+            var video: Int
+        }
         func report() async -> Report? {
             guard let (data, _) = try? await URLSession.shared.data(from: URL(string: "\(home)/report?room=\(room)")!)
             else { return nil }
@@ -91,7 +107,8 @@ import XCTest
         let sending = Task {
             for await body in out {
                 var request = URLRequest(url: URL(string: "\(home)/say?room=\(room)&me=\(me)")!)
-                request.httpMethod = "POST"; request.httpBody = body
+                request.httpMethod = "POST"
+                request.httpBody = body
                 _ = try? await URLSession.shared.data(for: request)
             }
         }
@@ -107,9 +124,13 @@ import XCTest
                 }
             }
         }
-        defer { sending.cancel(); hearing.cancel() }
+        defer {
+            sending.cancel()
+            hearing.cancel()
+        }
         try await Task.sleep(for: .milliseconds(500))
-        phone.line.enter(); phone.line.see([me, browser])
+        phone.line.enter()
+        phone.line.see([me, browser])
 
         await wait(30, "the browser's camera on the phone") { await phone.frames(from: browser) > 5 }
         await wait(20, "the browser's shared screen, known as one") {
@@ -125,7 +146,8 @@ import XCTest
         phone.media.audio(true)
         try await Task.sleep(for: .seconds(4))
         print("BROWSER CALL \(room): with the phone's audio on, browser heard \((await report())?.audio ?? 0)")
-        phone.line.leave(); phone.media.stop()
+        phone.line.leave()
+        phone.media.stop()
         await wait(10, "the browser hangs up too") { await report()?.states.allSatisfy { $0 == "closed" } == true }
     }
 }

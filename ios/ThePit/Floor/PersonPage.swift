@@ -40,7 +40,10 @@ struct PersonPage: View {
                                 blocked(person)
                             } else {
                                 PlanLine(person: person)
-                                if !mine { Hair(); reaching(person) }
+                                if !mine {
+                                    Hair()
+                                    reaching(person)
+                                }
                             }
                         }
                         if !person.blocked {
@@ -73,8 +76,12 @@ struct PersonPage: View {
                     act {
                         try await $0.block(id, on: true)
                     } change: {
-                        $0.blocked = true; $0.following = false; $0.followsMe = false; floor.drop(person: id);
-                        pit.calls.shut(out: id); Task { await floor.loadChats() }
+                        $0.blocked = true
+                        $0.following = false
+                        $0.followsMe = false
+                        floor.drop(person: id)
+                        pit.calls.shut(out: id)
+                        Task { await floor.loadChats() }
                     }
                 }
             }
@@ -110,7 +117,8 @@ struct PersonPage: View {
                 act {
                     try await $0.follow(id, on: on)
                 } change: {
-                    $0.following = on; $0.followers = ($0.followers ?? 0) + (on ? 1 : -1)
+                    $0.following = on
+                    $0.followers = ($0.followers ?? 0) + (on ? 1 : -1)
                 }
             }
             Color.line.frame(width: 1, height: 48).accessibilityHidden(true)
@@ -196,7 +204,9 @@ struct PersonPage: View {
             pit.floor.keep(new)
             if let found { pit.floor.met(found) }
             withAnimation(.settle) {
-                person = found; gone = found == nil; refs = new.map(\.ref)
+                person = found
+                gone = found == nil
+                refs = new.map(\.ref)
             }
             if found?.blocked == true { await pit.floor.loadChats() }
         }
@@ -217,7 +227,8 @@ struct PersonPage: View {
         working = true
         Task {
             if await pit.floor.attempt({ try await work(service) }), var new = person {
-                change(&new); withAnimation(.settle) { person = new }
+                change(&new)
+                withAnimation(.settle) { person = new }
             }
             working = false
         }
@@ -227,7 +238,9 @@ struct PersonPage: View {
         guard let service = pit.floor.service else { return }
         Task {
             await pit.floor.attempt {
-                let chat = try await service.chat(with: id); await pit.floor.loadChats(); pit.floor.open(.chat(chat))
+                let chat = try await service.chat(with: id)
+                await pit.floor.loadChats()
+                pit.floor.open(.chat(chat))
             }
         }
     }
@@ -352,7 +365,10 @@ struct PeoplePage: View {
     @State private var search = ""
     @State private var people: [FloorPerson]?
     /// Who is under which title. Following someone doesn't move them until the page is opened again.
-    private struct Kin: Identifiable { let id: String; let people: Set<UUID> }
+    private struct Kin: Identifiable {
+        let id: String
+        let people: Set<UUID>
+    }
     @State private var groups: [Kin] = []
 
     var body: some View {
@@ -414,7 +430,8 @@ struct PeoplePage: View {
             await pit.floor.attempt {
                 let found = try await service.people(search.trimmed, .all)
                 withAnimation(.settle) {
-                    people = found; groups = sorted(found)
+                    people = found
+                    groups = sorted(found)
                 }
             }
         }

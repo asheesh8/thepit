@@ -273,7 +273,12 @@ private struct Feed: View {
     /// Folds after a real scroll down, unfolds after one back up. A finger that only wavers changes nothing.
     private func scrolled(to y: CGFloat) {
         // Pulled past the top, or back at it.
-        if y < 24 { place.turned = y; place.last = y; if folded { withAnimation(.settle) { folded = false } }; return }
+        if y < 24 {
+            place.turned = y
+            place.last = y
+            if folded { withAnimation(.settle) { folded = false } }
+            return
+        }
         if (y > place.last) != (place.last > place.turned), y != place.last { place.turned = place.last }
         place.last = y
         let way = y - place.turned
@@ -368,7 +373,8 @@ private struct NobodyYet: View {
         await pit.floor.load(.following)
         guard pit.floor.lists[.following]?.isEmpty == true else { return }
         withAnimation(.settle) {
-            some = true; people?.removeAll(where: \.following)
+            some = true
+            people?.removeAll(where: \.following)
         }
     }
 }

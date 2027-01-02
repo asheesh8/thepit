@@ -34,7 +34,10 @@ import FoundationNetworking
         var onRefused: () -> Void = {}
 
         fileprivate init(topic: String, isPrivate: Bool, table: String?, me: String?) {
-            self.topic = topic; self.isPrivate = isPrivate; self.table = table; self.me = me
+            self.topic = topic
+            self.isPrivate = isPrivate
+            self.table = table
+            self.me = me
         }
 
         fileprivate func presence(_ payload: [String: Any], whole: Bool) {
@@ -82,7 +85,11 @@ import FoundationNetworking
         dial: @escaping (URL) async throws -> Socket = Live.overTheNetwork,
         token: @escaping () async throws -> String
     ) {
-        self.address = address; self.key = key; self.beat = beat; self.dial = dial; self.token = token
+        self.address = address
+        self.key = key
+        self.beat = beat
+        self.dial = dial
+        self.token = token
     }
 
     static func overTheNetwork(_ url: URL) async throws -> Socket {
@@ -120,7 +127,10 @@ import FoundationNetworking
     func leave(_ channel: Channel) {
         guard let i = channels.firstIndex(where: { $0 === channel }) else { return }
         channels.remove(at: i)
-        channel.onEvent = { _, _ in }; channel.onPeople = { _ in }; channel.onRow = { _ in }; channel.onJoined = {};
+        channel.onEvent = { _, _ in }
+        channel.onPeople = { _ in }
+        channel.onRow = { _ in }
+        channel.onJoined = {}
         channel.onRefused = {}
         if connected, !channel.ref.isEmpty {
             if channel.me != nil { push(channel, "presence", ["type": "presence", "event": "untrack"]) }
@@ -130,26 +140,36 @@ import FoundationNetworking
         // The goodbye is given a moment to get out first.
         if channels.isEmpty {
             Task {
-                try? await Task.sleep(for: .seconds(1)); if channels.isEmpty { stop() }
+                try? await Task.sleep(for: .seconds(1))
+                if channels.isEmpty { stop() }
             }
         }
     }
 
     /// Tells everyone on the topic. Held until the topic is joined, in order.
     func tell(_ channel: Channel, _ event: String, _ payload: [String: Any]) {
-        guard channel.joined else { channel.waiting.append((event, payload)); return }
+        guard channel.joined else {
+            channel.waiting.append((event, payload))
+            return
+        }
         push(channel, "broadcast", ["type": "broadcast", "event": event, "payload": payload])
     }
 
     func stop() {
-        running?.cancel(); running = nil
+        running?.cancel()
+        running = nil
         hangUp()
     }
 
     /// The phone woke up, or the network changed. A dead line is noticed now instead of at the next heartbeat.
     func check() {
         guard !channels.isEmpty else { return }
-        if connected { Task { await beatOnce() } } else { stop(); start() }
+        if connected {
+            Task { await beatOnce() }
+        } else {
+            stop()
+            start()
+        }
     }
 
     // MARK: The line
@@ -180,7 +200,10 @@ import FoundationNetworking
             parts.scheme = address.scheme == "http" ? "ws" : "wss"
             parts.queryItems = [URLQueryItem(name: "apikey", value: key), URLQueryItem(name: "vsn", value: "1.0.0")]
             let socket = try await dial(parts.url!)
-            guard !Task.isCancelled else { socket.close(); return false }
+            guard !Task.isCancelled else {
+                socket.close()
+                return false
+            }
             self.socket = socket
         } catch { return false }
         connected = true
@@ -199,17 +222,25 @@ import FoundationNetworking
     }
 
     private func hangUp() {
-        heart?.cancel(); heart = nil
-        socket?.close(); socket = nil
+        heart?.cancel()
+        heart = nil
+        socket?.close()
+        socket = nil
         connected = false
         // People stay as they were, so a short drop doesn’t look like everyone hung up.
-        for channel in channels { channel.joined = false; channel.ref = "" }
+        for channel in channels {
+            channel.joined = false
+            channel.ref = ""
+        }
     }
 
     private func beatOnce() async {
         guard connected else { return }
         // The last one was never answered, so nobody is there.
-        if unanswered != nil { socket?.close(); return }
+        if unanswered != nil {
+            socket?.close()
+            return
+        }
         if let new = try? await token(), new != sent {
             sent = new
             for channel in channels where channel.joined { push(channel, "access_token", ["access_token": new]) }
@@ -252,7 +283,8 @@ import FoundationNetworking
         guard let socket, let data = try? JSONSerialization.data(withJSONObject: message) else { return }
         let before = outgoing, text = String(decoding: data, as: UTF8.self)
         outgoing = Task {
-            await before?.value; try? await socket.send(text)
+            await before?.value
+            try? await socket.send(text)
         }
     }
 
@@ -261,12 +293,19 @@ import FoundationNetworking
             let topic = message["topic"] as? String, let event = message["event"] as? String
         else { return }
         let payload = message["payload"] as? [String: Any] ?? [:]
-        if topic == "phoenix" { if message["ref"] as? String == unanswered { unanswered = nil }; return }
+        if topic == "phoenix" {
+            if message["ref"] as? String == unanswered { unanswered = nil }
+            return
+        }
         guard let channel = channels.first(where: { "realtime:" + $0.topic == topic }) else { return }
         switch event {
         case "phx_reply":
             guard message["ref"] as? String == channel.ref, !channel.joined else { return }
-            guard payload["status"] as? String == "ok" else { channel.refused = true; channel.onRefused(); return }
+            guard payload["status"] as? String == "ok" else {
+                channel.refused = true
+                channel.onRefused()
+                return
+            }
             channel.joined = true
             channel.refused = false
             let waiting = channel.waiting
@@ -290,7 +329,7 @@ import FoundationNetworking
             }
             channel.joined = false
             Task {
-                try? await Task.sleep(for: .seconds(1));
+                try? await Task.sleep(for: .seconds(1))
                 if connected, channels.contains(where: { $0 === channel }), !channel.joined { await knock(channel) }
             }
         default: break

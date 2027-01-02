@@ -18,9 +18,12 @@ extension Samples {
             )
             let media = Media(routes: [])
             var call = Calls.Call(room: crew, stage: .talking(since: Clock.now.addingTimeInterval(-760)), mine: true)
-            call.sharing = true; call.loud = true
+            call.sharing = true
+            call.loud = true
             if arguments.contains("-camera") {
-                media.pretend(desk, mine: true); media.pretend(desk, mine: false, by: "kofi"); call.camera = true
+                media.pretend(desk, mine: true)
+                media.pretend(desk, mine: false, by: "kofi")
+                call.camera = true
             }
             pit.calls.pretend(call, sound: media, people: ["kofi", "dee", "marcus", "me"])
         }
@@ -29,22 +32,28 @@ extension Samples {
             let media = Media(routes: [])
             var call = Calls.Call(room: marcus, stage: .talking(since: Clock.now.addingTimeInterval(-252)), mine: true)
             if arguments.contains("-chart") { media.pretend(chart, mine: false, screen: true) }
-            if arguments.contains("-camera") { media.pretend(desk, mine: true); call.camera = true }
+            if arguments.contains("-camera") {
+                media.pretend(desk, mine: true)
+                call.camera = true
+            }
             pit.calls.pretend(call, sound: media)
         }
     }
 
     private static func draw(_ size: CGSize, _ work: (CGContext) -> Void) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1; format.opaque = true
+        format.scale = 1
+        format.opaque = true
         return UIGraphicsImageRenderer(size: size, format: format).image { work($0.cgContext) }
     }
 
     /// A chart someone might share: a fall through the Asia low, then back up.
     static var chart: UIImage {
         draw(CGSize(width: 960, height: 1280)) { c in
-            UIColor(white: 0.09, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 960, height: 1280))
-            UIColor(white: 1, alpha: 0.5).setFill(); c.fill(CGRect(x: 0, y: 860, width: 960, height: 3))
+            UIColor(white: 0.09, alpha: 1).setFill()
+            c.fill(CGRect(x: 0, y: 0, width: 960, height: 1280))
+            UIColor(white: 1, alpha: 0.5).setFill()
+            c.fill(CGRect(x: 0, y: 860, width: 960, height: 3))
             ("Asia low" as NSString).draw(
                 at: CGPoint(x: 24, y: 872),
                 withAttributes: [.font: UIFont.systemFont(ofSize: 30), .foregroundColor: UIColor(white: 1, alpha: 0.7)]
@@ -66,8 +75,10 @@ extension Samples {
     /// What a camera on a desk might see, without being anyone.
     static var desk: UIImage {
         draw(CGSize(width: 480, height: 640)) { c in
-            UIColor(Color.line).setFill(); c.fill(CGRect(x: 0, y: 0, width: 480, height: 640))
-            UIColor(Color.soft).setFill(); c.fillEllipse(in: CGRect(x: 150, y: 170, width: 180, height: 220))
+            UIColor(Color.line).setFill()
+            c.fill(CGRect(x: 0, y: 0, width: 480, height: 640))
+            UIColor(Color.soft).setFill()
+            c.fillEllipse(in: CGRect(x: 150, y: 170, width: 180, height: 220))
             c.fillEllipse(in: CGRect(x: 60, y: 400, width: 360, height: 420))
         }
     }

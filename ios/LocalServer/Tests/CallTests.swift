@@ -14,17 +14,37 @@ import Testing
     var settled = true, state = PeerState.connecting, brought = false, open = false
     init(_ news: @escaping @MainActor (PeerNews) -> Void) { self.news = news }
     private var sdp: String { "v=0\r\na=fingerprint:sha-256 \(key)\r\n" }
-    func offer() async throws -> Signal.Session { settled = false; return .init(type: "offer", sdp: sdp) }
-    func answer() async throws -> Signal.Session { settled = true; connect(); return .init(type: "answer", sdp: sdp) }
+    func offer() async throws -> Signal.Session {
+        settled = false
+        return .init(type: "offer", sdp: sdp)
+    }
+    func answer() async throws -> Signal.Session {
+        settled = true
+        connect()
+        return .init(type: "answer", sdp: sdp)
+    }
     func take(_ session: Signal.Session) async throws {
-        if session.type == "answer" { settled = true; connect() } else { settled = false }
+        if session.type == "answer" {
+            settled = true
+            connect()
+        } else {
+            settled = false
+        }
     }
     func add(_ ice: Signal.Ice) async throws {}
-    func bring() { if !brought { brought = true; let news = news; if settled { Task { news(.wantsOffer) } } } }
+    func bring() {
+        if !brought {
+            brought = true
+            let news = news
+            if settled { Task { news(.wantsOffer) } }
+        }
+    }
     func restart() {}
     func close() { state = .closed }
     private func connect() {
-        guard state != .connected else { return }; state = .connected; let news = news;
+        guard state != .connected else { return }
+        state = .connected
+        let news = news
         Task { news(.state(.connected)) }
     }
 }
@@ -46,7 +66,10 @@ import Testing
     var rang: [Calls.Call] = [], ended: [BellEnd] = []
     var rings: Bool { true }
     func hand(to calls: Calls) {}
-    func ring(_ call: Calls.Call) async -> Bool { rang.append(call); return true }
+    func ring(_ call: Calls.Call) async -> Bool {
+        rang.append(call)
+        return true
+    }
     func started(_ call: Calls.Call) {}
     func answered(_ call: Calls.Call) {}
     func connected(_ call: Calls.Call) {}
@@ -79,7 +102,10 @@ import Testing
 }
 
 @MainActor private func until(_ seconds: Double = 8, _ done: () -> Bool) async -> Bool {
-    for _ in 0..<Int(seconds * 20) { if done() { return true }; try? await Task.sleep(for: .milliseconds(50)) }
+    for _ in 0..<Int(seconds * 20) {
+        if done() { return true }
+        try? await Task.sleep(for: .milliseconds(50))
+    }
     return done()
 }
 
@@ -139,7 +165,8 @@ private func talking(_ calls: Calls) async -> Bool {
         await one.calls.answer()
         #expect(await until { if case .talking = two.calls.call?.stage { true } else { false } })
         #expect(await until { if case .talking = one.calls.call?.stage { true } else { false } })
-        one.calls.hangUp(); two.calls.hangUp()
+        one.calls.hangUp()
+        two.calls.hangUp()
     }
 
     @Test func declineGiveUpAndNoAnswer() async throws {
@@ -206,7 +233,8 @@ private func talking(_ calls: Calls) async -> Bool {
         // The signals drop in the middle of a call, and the call goes on.
         TestSocket.cut()
         try await Task.sleep(for: .seconds(4))
-        #expect(await talking(one.calls)); #expect(await talking(two.calls))
+        #expect(await talking(one.calls))
+        #expect(await talking(two.calls))
         one.calls.hangUp()
         #expect(await until { if case .ended = two.calls.call?.stage { true } else { false } })
     }
@@ -245,7 +273,8 @@ private func talking(_ calls: Calls) async -> Bool {
         callers[0].calls.hangUp()
         #expect(await until { callers[1].calls.people.count == 2 })
         #expect(await talking(callers[1].calls))
-        callers[1].calls.hangUp(); callers[2].calls.hangUp()
+        callers[1].calls.hangUp()
+        callers[2].calls.hangUp()
 
         // One and two stay out of each other's way, and both still talk with the host.
         _ = try await Person.call(
@@ -253,7 +282,10 @@ private func talking(_ calls: Calls) async -> Bool {
             ["blocker_id": all[1].id.uuidString, "blocked_id": all[2].id.uuidString],
             all[1].access
         )
-        for caller in callers { caller.calls.dismiss(); await caller.calls.start(try await room(id, for: caller)) }
+        for caller in callers {
+            caller.calls.dismiss()
+            await caller.calls.start(try await room(id, for: caller))
+        }
         for caller in callers {
             #expect(await until { if case .talking = caller.calls.call?.stage { true } else { false } })
         }
@@ -272,7 +304,8 @@ private func talking(_ calls: Calls) async -> Bool {
             me: "b",
             send: { said.append($0) },
             make: { id, news in
-                made.append(id); return PretendPeer(news)
+                made.append(id)
+                return PretendPeer(news)
             }
         )
         line.shut(out: ["a", "c"])

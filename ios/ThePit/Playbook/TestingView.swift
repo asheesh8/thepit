@@ -51,11 +51,13 @@ struct TestingPage: View {
                         ) {
                             ForEach(Trade.markets, id: \.self) { name in
                                 Answer(label: name, size: 40, height: 62) {
-                                    market = name; go(.risk)
+                                    market = name
+                                    go(.risk)
                                 }
                             }
                             Answer(label: "Other", size: 40, height: 62) {
-                                market = ""; go(.otherMarket)
+                                market = ""
+                                go(.otherMarket)
                             }
                         }
                     }
@@ -76,7 +78,8 @@ struct TestingPage: View {
                     Keypad(digits: $digits)
                     Main(label: number.map { "Risk \($0.dollars)" } ?? "How much?") {
                         pit.playbook.set(desk: .init(market: market, side: desk?.side ?? .long, risk: number!), for: id)
-                        digits = ""; go(.board)
+                        digits = ""
+                        go(.board)
                     }
                     .disabled(number == nil).padding(.vertical, 8)
                 }
@@ -85,7 +88,8 @@ struct TestingPage: View {
             Asking(
                 left: name,
                 back: {
-                    digits = ""; go(.board)
+                    digits = ""
+                    go(.board)
                 },
                 cancel: leave,
                 phrases: [.app("It moved"), number.map { .mine($0.dollars) } ?? .blank],
@@ -111,14 +115,21 @@ struct TestingPage: View {
         step = next
     }
     private func leave() {
-        if desk == nil || step == nil || step == .board { pit.open(.strategy(id)) } else { digits = ""; go(.board) }
+        if desk == nil || step == nil || step == .board {
+            pit.open(.strategy(id))
+        } else {
+            digits = ""
+            go(.board)
+        }
     }
     private func useMarket() {
         market = market.trimmingCharacters(in: .whitespaces).uppercased()
         if !market.isEmpty { go(.risk) }
     }
     private func other(_ sign: Double) {
-        pit.playbook.log(dollars: sign * Double(number!), for: id); digits = ""; go(.board)
+        pit.playbook.log(dollars: sign * Double(number!), for: id)
+        digits = ""
+        go(.board)
     }
 
     private func change(to side: Trade.Side) {
@@ -241,7 +252,8 @@ struct TestPage: View {
                 BackBar(to: "Trades and tests", back: { leave(test) }) {
                     MoreMenu {
                         Button("Remove", role: .destructive) {
-                            leave(test); pit.playbook.remove(test: id)
+                            leave(test)
+                            pit.playbook.remove(test: id)
                         }
                     }
                 }
@@ -330,7 +342,8 @@ struct WriteUpPage: View {
             back: step == 0
                 ? nil
                 : {
-                    pit.motion.move(); step -= 1
+                    pit.motion.move()
+                    step -= 1
                 },
             cancel: { pit.open(.record(id)) },
             phrases: [.app("In"), .mine(count.of("test"))] + before + [.app(starts[step]), .blank],
@@ -340,11 +353,13 @@ struct WriteUpPage: View {
                 Typing(label: "In my words", text: $texts[step], ideas: ideas[step]).id(step)
                 HStack(spacing: 20) {
                     Main(label: step == 2 ? "That’s it" : "Next", carries: false) {
-                        texts[step] = typed; next(count)
+                        texts[step] = typed
+                        next(count)
                     }.disabled(typed.isEmpty)
                     if step > 0 {
                         Plain(label: "Skip") {
-                            texts[step] = ""; next(count)
+                            texts[step] = ""
+                            next(count)
                         }
                     }
                 }
@@ -355,7 +370,11 @@ struct WriteUpPage: View {
     }
 
     private func next(_ count: Int) {
-        if step < 2 { pit.motion.move(); step += 1; return }
+        if step < 2 {
+            pit.motion.move()
+            step += 1
+            return
+        }
         pit.playbook.put(
             WriteUp(
                 strategy: id,
@@ -411,7 +430,10 @@ struct WriteUpRow: View {
             .padding(.horizontal, 14)
             Hair()
             BlockRow(name: "I saw", value: writeUp.body, style: .over)
-            if !writeUp.lesson.isEmpty { Hair(); BlockRow(name: "It taught me", value: writeUp.lesson, style: .over) }
+            if !writeUp.lesson.isEmpty {
+                Hair()
+                BlockRow(name: "It taught me", value: writeUp.lesson, style: .over)
+            }
             if !writeUp.next.isEmpty {
                 Hair()
                 Button {

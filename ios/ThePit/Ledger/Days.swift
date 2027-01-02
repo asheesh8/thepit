@@ -13,7 +13,9 @@ extension TradingDay: Comparable, Hashable {
     static func < (a: TradingDay, b: TradingDay) -> Bool { (a.year, a.month, a.day) < (b.year, b.month, b.day) }
 
     func hash(into hasher: inout Hasher) {
-        hasher.combine(year); hasher.combine(month); hasher.combine(day)
+        hasher.combine(year)
+        hasher.combine(month)
+        hasher.combine(day)
     }
 
     /// Monday to Friday of this day's week.

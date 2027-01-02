@@ -17,7 +17,10 @@ import UserNotifications
 
     func attach(_ pit: Pit) {
         self.pit = pit
-        if let waiting { open(waiting); self.waiting = nil }
+        if let waiting {
+            open(waiting)
+            self.waiting = nil
+        }
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
@@ -44,7 +47,10 @@ import UserNotifications
     }
 
     private func open(_ info: [AnyHashable: Any]) {
-        guard let pit else { waiting = info; return }
+        guard let pit else {
+            waiting = info
+            return
+        }
         if info["page"] as? String == "close", let day = pit.unclosed { pit.page = .close(day) }
         if let room = (info["room"] as? String).flatMap(UUID.init) { pit.openRoom(room) }
     }

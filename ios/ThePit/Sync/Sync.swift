@@ -28,7 +28,10 @@ struct Trader {
 final class Sync {
     /// What this phone and the account last agreed on.
     struct Known: Codable, Equatable {
-        struct Seen: Codable, Equatable { var rev: Int; var body: String? }
+        struct Seen: Codable, Equatable {
+            var rev: Int
+            var body: String?
+        }
         var user: UUID
         var email: String
         var rev = 0
@@ -92,11 +95,18 @@ final class Sync {
         if known == nil { secrets.write(nil) } else { session = secrets.read() }
         if session == nil, known != nil { trouble = .signedOut }
         // A book that couldn’t be read is not a book the trader emptied. Fetch it again, delete nothing.
-        if ledger.hasNoReadableBook { known?.items = [:]; known?.rev = 0 }
-        if known?.checkIns == true, store.signed.isEmpty {
-            known!.items = known!.items.filter { $0.key.kind != .checkin }; known!.rev = 0
+        if ledger.hasNoReadableBook {
+            known?.items = [:]
+            known?.rev = 0
         }
-        if known?.build != Sync.build { known?.rev = 0; known?.build = Sync.build }
+        if known?.checkIns == true, store.signed.isEmpty {
+            known!.items = known!.items.filter { $0.key.kind != .checkin }
+            known!.rev = 0
+        }
+        if known?.build != Sync.build {
+            known?.rev = 0
+            known?.build = Sync.build
+        }
     }
 
     var isOn: Bool { session != nil && known != nil }
@@ -145,12 +155,21 @@ final class Sync {
 
     /// Says the same whether or not anyone has that email.
     func forgot(email: String) async -> SignInProblem? {
-        do { try await server?.forgot(email: email); return nil } catch { return Self.problem(error) }
+        do {
+            try await server?.forgot(email: email)
+            return nil
+        } catch { return Self.problem(error) }
     }
 
     private func begin(_ new: Server.Session) async -> SignInProblem? {
-        if let known, known.user != new.user { await server?.signOut(new); return .someoneElse(known.email) }
-        guard secrets.write(new) else { await server?.signOut(new); return .broken }
+        if let known, known.user != new.user {
+            await server?.signOut(new)
+            return .someoneElse(known.email)
+        }
+        guard secrets.write(new) else {
+            await server?.signOut(new)
+            return .broken
+        }
         accountSession += 1
         session = new
         var next = known ?? Known(user: new.user, email: new.email)

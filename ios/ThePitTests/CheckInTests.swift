@@ -9,11 +9,17 @@ final class CheckInTests: XCTestCase {
 
     private func full() -> CheckIn {
         var c = CheckIn(day: TradingDay(date("2027-01-01T13:53:00Z")))
-        c.sleep = .fiveToSix; c.mood = .tired; c.push = .loss; c.keptGoingAfterLoss = true
-        c.answer(argument: .madeRight); c.body = .fine
+        c.sleep = .fiveToSix
+        c.mood = .tired
+        c.push = .loss
+        c.keptGoingAfterLoss = true
+        c.answer(argument: .madeRight)
+        c.body = .fine
         c.answer(account: Account(name: "Topstep 50K", room: 700))
         c.stop = .init(loss: 300, trades: 2)
-        c.answer(setup: .sweep); c.level = .asiaHigh; c.promise = .walkAway
+        c.answer(setup: .sweep)
+        c.level = .asiaHigh
+        c.promise = .walkAway
         return c
     }
 
@@ -40,7 +46,9 @@ final class CheckInTests: XCTestCase {
 
     func testNotTradingSkipsTheMoney() {
         var c = full()
-        c.account = nil; c.stop = nil; c.promise = nil
+        c.account = nil
+        c.stop = nil
+        c.promise = nil
         c.answer(setup: .none)
         XCTAssertNil(c.nextStep)
         XCTAssertTrue(c.plainText.hasSuffix("I’m sober and well. I’m not trading today."))
@@ -177,8 +185,11 @@ final class CheckInTests: XCTestCase {
             XCTAssertNotNil(UIFont(name: name, size: 20), name)
         }
         var c = full()
-        c.push = .missingOut; c.body = .drinking; c.keptGoingAfterBody = true
-        c.answer(setup: .failedBreakout); c.level = .newYorkHigh
+        c.push = .missingOut
+        c.body = .drinking
+        c.keptGoingAfterBody = true
+        c.answer(setup: .failedBreakout)
+        c.level = .newYorkHigh
         let area = CGSize(width: 331, height: 500)
         let layout = SentenceLayout(c.sentence(paragraphs: true), in: area, largest: 42)
         XCTAssertLessThanOrEqual(layout.height, area.height)

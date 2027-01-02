@@ -40,7 +40,10 @@ struct OthersPage: View {
 
     private func load() async {
         failed = false
-        guard pit.sync.isOn, let items = try? await Playbook.shared(nil, pit.sync.trader) else { failed = true; return }
+        guard pit.sync.isOn, let items = try? await Playbook.shared(nil, pit.sync.trader) else {
+            failed = true
+            return
+        }
         found = items
     }
 }

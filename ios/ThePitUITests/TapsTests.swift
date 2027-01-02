@@ -11,7 +11,8 @@ final class TapsTests: XCTestCase {
         func tap(_ label: String, until next: String) {
             let button = app.buttons[label].firstMatch, after = app.buttons[next].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 10), "No button: \(label)")
-            button.tap(); taps += 1
+            button.tap()
+            taps += 1
             if after.waitForExistence(timeout: 4) { return }
             missed.append("\(taps) \(label)")
             if button.exists { button.tap() }

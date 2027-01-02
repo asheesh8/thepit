@@ -3,7 +3,9 @@ import SwiftUI
 /// Pictures seen once are kept until the app is closed, so a page that opens has them at once.
 @MainActor enum PictureBox {
     private static let box: NSCache<NSString, UIImage> = {
-        let box = NSCache<NSString, UIImage>(); box.totalCostLimit = 120_000_000; return box
+        let box = NSCache<NSString, UIImage>()
+        box.totalCostLimit = 120_000_000
+        return box
     }()
     private static func key(_ url: URL, _ side: CGFloat) -> NSString {
         "\(Int(side)) \(url.absoluteString)" as NSString

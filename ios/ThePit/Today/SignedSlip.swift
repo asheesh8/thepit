@@ -79,7 +79,8 @@ private struct SlipLine: View {
     var body: some View {
         if textSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 1) {
-                name; value
+                name
+                value
             }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 10) {

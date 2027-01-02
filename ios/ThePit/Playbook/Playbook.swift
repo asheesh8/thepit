@@ -134,7 +134,8 @@ final class Playbook {
         var mine = Strategy(name: other.name, words: other.words, copiedFrom: other.id)
         var number = 2
         while book.strategies.contains(where: { $0.name == mine.name }) {
-            mine.name = "\(other.name) \(number)"; number += 1
+            mine.name = "\(other.name) \(number)"
+            number += 1
         }
         put(mine)
         return mine

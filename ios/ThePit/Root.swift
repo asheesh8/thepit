@@ -121,7 +121,10 @@ final class Pit {
     /// The day may have changed while the app was asleep.
     func refresh() {
         let now = TradingDay()
-        if now != day { day = now; show(.today) }
+        if now != day {
+            day = now
+            show(.today)
+        }
         ledger.open(day)
         boss.openIfLocked()
     }
@@ -194,7 +197,10 @@ final class Pit {
         earlier = nil
         earlierMonth = nil
     }
-    func show(_ part: JournalPart) { journal = part; show(.journal) }
+    func show(_ part: JournalPart) {
+        journal = part
+        show(.journal)
+    }
 
     func showEveryTrade() {
         tradeFilter = TradeFilter()
@@ -332,7 +338,8 @@ struct RootView: View {
                 pit.remind()
                 pit.calls.listen()
                 Task {
-                    await pit.alerts.look(); await pit.notices.load()
+                    await pit.alerts.look()
+                    await pit.notices.load()
                 }
             }
             // On the way out too, in case something was just written.

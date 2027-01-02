@@ -65,7 +65,8 @@ struct BossFunctionTests {
 
     @Test func aSignInTheServerNoLongerTakesIsRenewed() async throws {
         let trader = try await Person.make(), (phone, _, trade) = await ready(trader)
-        phone.wire.kept!.access = "not.a.token"; phone.reopen()
+        phone.wire.kept!.access = "not.a.token"
+        phone.reopen()
         let boss = PitBoss(file: phone.folder.appending(path: "pit-boss.json"), sync: phone.sync, ledger: phone.ledger)
         #expect(await boss.ask(about: trade, words: "x") == nil)
     }

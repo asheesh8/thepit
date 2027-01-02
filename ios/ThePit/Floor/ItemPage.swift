@@ -107,14 +107,16 @@ struct ItemPage: View {
                     FloorTyping(label: under == nil ? "What do you want to say?" : "Answer \(under!.name)", text: $text)
                     HStack(spacing: 20) {
                         Plain(label: "Cancel") {
-                            writing = false; text = ""
+                            writing = false
+                            text = ""
                         }
                         Main(label: "Reply", action: send).disabled(working || text.trimmed.isEmpty)
                     }
                     .padding(.vertical, 10)
                 } else if item != nil, !gone {
                     BottomAction(label: "Reply") {
-                        under = nil; writing = true
+                        under = nil
+                        writing = true
                     }
                     Color.panelLine.frame(height: 1)
                 }
@@ -158,14 +160,17 @@ struct ItemPage: View {
                 HStack(spacing: 24) {
                     if reply.kind == .callout {
                         Button("Answer") {
-                            under = reply; writing = true; open = nil
+                            under = reply
+                            writing = true
+                            open = nil
                         }.buttonStyle(Reach())
                     }
                     if mine {
                         Button("Take it back") { takeBack(reply) }.buttonStyle(Reach())
                     } else {
                         Button("Report") {
-                            open = nil; pit.floor.open(.report(Reported(reply)))
+                            open = nil
+                            pit.floor.open(.report(Reported(reply)))
                         }.buttonStyle(Reach())
                     }
                 }
@@ -204,7 +209,11 @@ struct ItemPage: View {
                 }
             }
             working = false
-            if sent { text = ""; writing = false; await load() }
+            if sent {
+                text = ""
+                writing = false
+                await load()
+            }
         }
     }
 
@@ -215,7 +224,12 @@ struct ItemPage: View {
 
     private func remove() {
         guard let service = pit.floor.service else { return }
-        Task { if await pit.floor.attempt({ try await service.remove(ref) }) { pit.floor.drop(ref); leave() } }
+        Task {
+            if await pit.floor.attempt({ try await service.remove(ref) }) {
+                pit.floor.drop(ref)
+                leave()
+            }
+        }
     }
 }
 

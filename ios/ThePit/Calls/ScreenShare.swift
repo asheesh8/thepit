@@ -27,7 +27,11 @@ import SwiftUI
         // Pictures that were already on their way when I stopped.
         if let stopping, Date.now.timeIntervalSince(stopping) < 3 { return }
         stopping = nil
-        guard calls.share(true) else { ScreenPipe.say(.stop); stopping = .now; return }
+        guard calls.share(true) else {
+            ScreenPipe.say(.stop)
+            stopping = .now
+            return
+        }
         if let picture = pipe?.take() { (calls.sound as? Media)?.take(screen: picture) }
     }
 
@@ -67,5 +71,8 @@ struct BroadcastButton: UIViewRepresentable {
     }
 
     func makeCoordinator() -> Pressed { Pressed(press) }
-    final class Pressed { var pressed: Int; init(_ pressed: Int) { self.pressed = pressed } }
+    final class Pressed {
+        var pressed: Int
+        init(_ pressed: Int) { self.pressed = pressed }
+    }
 }

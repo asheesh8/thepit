@@ -23,7 +23,8 @@ final class UpgradeTests: XCTestCase {
 
     func testWrite() {
         signACheckIn()
-        tap("Lost"); for digit in "50" { tap(String(digit)) }
+        tap("Lost")
+        for digit in "50" { tap(String(digit)) }
         for answer in ["I lost $50", "MNQ", "in my plan", "left it alone", "my next setup"] { tap(answer) }
         says("$150")
         leaveTheApp()
@@ -36,15 +37,23 @@ final class UpgradeTests: XCTestCase {
             "Asia high",
         ] { tap(answer) }
         let name = app.textFields["Account name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 10)); name.tap(); name.typeText("Apex 50K")
-        let room = app.textFields["Dollars left"]; room.tap(); room.typeText("1250"); tap("$1,250 left")
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Apex 50K")
+        let room = app.textFields["Dollars left"]
+        room.tap()
+        room.typeText("1250")
+        tap("$1,250 left")
         for _ in 0..<3 { tap("plus most trades") }
-        tap("type most you can lose"); let loss = app.textFields["Most you can lose"]
-        XCTAssertTrue(loss.waitForExistence(timeout: 10)); loss.typeText("200")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stop at $200")).firstMatch.tap();
+        tap("type most you can lose")
+        let loss = app.textFields["Most you can lose"]
+        XCTAssertTrue(loss.waitForExistence(timeout: 10))
+        loss.typeText("200")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stop at $200")).firstMatch.tap()
         tap("I walk away for 15 minutes")
         app.descendants(matching: .any)["sign"].firstMatch.press(forDuration: 2)
-        tap("Start the day"); says("$200")
+        tap("Start the day")
+        says("$200")
     }
 
     /// As a person would, before the next version goes on.
@@ -62,11 +71,17 @@ final class UpgradeTests: XCTestCase {
     func testRead() {
         launchInTheMorning()
         says("$150")
-        tap("tab Journal"); tap("Trades"); says("I lost $50"); says("MNQ")
-        tap("tab Accounts"); says("Apex 50K")
+        tap("tab Journal")
+        tap("Trades")
+        says("I lost $50")
+        says("MNQ")
+        tap("tab Accounts")
+        says("Apex 50K")
         tap("tab Today")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "My plan")).firstMatch.tap()
-        tap("How I slept and felt"); says("I slept 7 hours or more"); says("I walk away for 15 minutes")
+        tap("How I slept and felt")
+        says("I slept 7 hours or more")
+        says("I walk away for 15 minutes")
         print("AUDIT upgrade: the old day opened in this version")
     }
 
@@ -80,8 +95,10 @@ final class UpgradeTests: XCTestCase {
     /// A whole day, closed: an account known only by the dollars typed in the check-in, and three trades.
     func testWriteAClosedDay() {
         signACheckIn()
-        log("Lost", "50", thenWants: "my next setup"); says("$150")
-        log("Made", "30"); says("$180")
+        log("Lost", "50", thenWants: "my next setup")
+        says("$150")
+        log("Made", "30")
+        says("$180")
         log("Lost", "20", thenWants: "my next setup")
         tap("Close the day")
         for answer in ["kept my limits", "not at all", "Nothing to add"] { tap(answer) }

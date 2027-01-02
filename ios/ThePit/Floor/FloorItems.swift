@@ -23,7 +23,10 @@ enum Pictures {
 /// What traders put on the Floor: a shared trade, or something they said.
 struct FloorItem: Codable, Identifiable, Equatable {
     enum Kind: String, Codable { case trade, post }
-    struct Ref: Hashable { var kind: Kind; var id: UUID }
+    struct Ref: Hashable {
+        var kind: Kind
+        var id: UUID
+    }
 
     var kind: Kind
     var id: UUID
@@ -210,7 +213,11 @@ struct FloorMessage: Codable, Identifiable, Equatable {
 }
 
 struct FloorChat: Codable, Identifiable, Equatable {
-    struct Who: Codable, Equatable, Identifiable { var id: UUID; var name: String; var photo: String? }
+    struct Who: Codable, Equatable, Identifiable {
+        var id: UUID
+        var name: String
+        var photo: String?
+    }
     var id: UUID
     var group: Bool
     /// This trader made the group, so they can take people out of it.
@@ -249,7 +256,10 @@ struct Reported: Hashable {
     var name: String
 
     init(_ kind: Kind, _ id: UUID, by: UUID, name: String) {
-        self.kind = kind; self.id = id; self.by = by; self.name = name
+        self.kind = kind
+        self.id = id
+        self.by = by
+        self.name = name
     }
     init(_ item: FloorItem) { self.init(item.kind == .trade ? .trade : .post, item.id, by: item.by, name: item.name) }
     init(_ reply: FloorReply) {

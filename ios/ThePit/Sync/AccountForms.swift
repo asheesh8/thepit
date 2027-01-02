@@ -132,7 +132,10 @@ struct SignInView: View {
         }
     }
 
-    private func go(_ next: Way) { pit.motion.cross(); way = next }
+    private func go(_ next: Way) {
+        pit.motion.cross()
+        way = next
+    }
 }
 
 private struct SignInForm: View {
@@ -209,7 +212,10 @@ private struct SignInForm: View {
             // Once it works, the account's own page takes this one's place.
             let failed = await pit.sync.signIn(name, password: password)
             problem = failed?.words
-            if failed == .wrong { password = ""; focus = .password }
+            if failed == .wrong {
+                password = ""
+                focus = .password
+            }
             working = false
         }
     }
@@ -261,7 +267,8 @@ private struct ForgotForm: View {
             } others: {
             }
             .task {
-                await keyboard(pit.motion); focused = true
+                await keyboard(pit.motion)
+                focused = true
             }
         }
     }
@@ -272,7 +279,10 @@ private struct ForgotForm: View {
         problem = nil
         Task {
             problem = await pit.sync.forgot(email: address)?.words
-            if problem == nil { pit.motion.cross(); sent = true }
+            if problem == nil {
+                pit.motion.cross()
+                sent = true
+            }
             working = false
         }
     }
@@ -347,7 +357,8 @@ private struct SignUpForm: View {
             } others: {
             }
             .task {
-                await keyboard(pit.motion); if focus == nil { focus = .name }
+                await keyboard(pit.motion)
+                if focus == nil { focus = .name }
             }
         }
     }
@@ -379,7 +390,9 @@ private struct SignUpForm: View {
             }
             switch await pit.sync.signUp(username: name, email: email, password: password) {
             case .signedIn: break
-            case .checkEmail: pit.motion.cross(); checkEmail = true
+            case .checkEmail:
+                pit.motion.cross()
+                checkEmail = true
             case .failed(let why): problem = why.words
             }
         }
