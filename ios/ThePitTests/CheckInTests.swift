@@ -3,7 +3,7 @@ import XCTest
 
 @testable import ThePit
 
-final class CheckInTests: XCTestCase {
+@MainActor final class CheckInTests: XCTestCase {
     private let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/check-ins.json")
 
     private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
@@ -204,7 +204,7 @@ final class CheckInTests: XCTestCase {
 
     /// The moving words are pictures. They have to stand exactly where the page's own words do, or they jump when they
     /// land.
-    @MainActor func testMovingWordsLookLikeThePage() throws {
+    func testMovingWordsLookLikeThePage() throws {
         func box(_ image: UIImage) -> [Int] {
             let picture = image.cgImage!
             let w = picture.width

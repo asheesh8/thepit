@@ -3,7 +3,7 @@ import XCTest
 @testable import ThePit
 
 /// Worked numbers from the firms' own help pages, read January 1, 2027, plus what the app adds around them.
-final class LedgerTests: XCTestCase {
+@MainActor final class LedgerTests: XCTestCase {
     private func date(_ text: String) -> Date { ISO8601DateFormatter().date(from: text)! }
     private var monday: Date { date("2027-01-04T15:00:00Z") }
     private var tuesday: Date { date("2027-01-05T15:00:00Z") }
@@ -26,7 +26,7 @@ final class LedgerTests: XCTestCase {
     // MARK: The limit
 
     /// Topstep's example: $500 up lifts the limit to $48,500, and $500 down leaves it there.
-    func testTopstepCombineFollowsTheClose() {
+    func testTopstepCombineFollowsTheClose() async {
         var a = account(.highestClose, lock: 50_000)
         XCTAssertEqual(a.limit, 48_000)
         a.type(balance: 50_500, closed: true, now: monday)
@@ -37,14 +37,14 @@ final class LedgerTests: XCTestCase {
     }
 
     /// The research example the old Vault gets wrong: closed at $51,500, now $50,200, so $700 is left.
-    func testSevenHundredLeft() {
+    func testSevenHundredLeft() async {
         XCTAssertEqual(
             account(.highestClose, lock: 50_000, balance: 50_200, highest: 51_500).room(on: TradingDay(monday)),
             700
         )
     }
 
-    func testTopstepLocksAtTheStart() {
+    func testTopstepLocksAtTheStart() async {
         var a = account(.highestClose, lock: 50_000)
         a.type(balance: 53_000, closed: true, now: monday)
         XCTAssertEqual(a.limit, 50_000)
@@ -53,7 +53,7 @@ final class LedgerTests: XCTestCase {
     }
 
     /// Topstep's funded example: starts at $0 with the limit at -$2,000, and locks at $0. A payout puts it at $0.
-    func testTopstepExpressFunded() {
+    func testTopstepExpressFunded() async {
         var a = plan("50K Express Funded").account(balance: 0, highest: nil)
         XCTAssertEqual(a.limit, -2_000)
         a.type(balance: 500, closed: true, now: monday)
@@ -66,7 +66,7 @@ final class LedgerTests: XCTestCase {
     }
 
     /// Apex's end-of-day example, step by step.
-    func testApexEndOfDay() {
+    func testApexEndOfDay() async {
         var a = plan("50K end of day").account(balance: 50_000, highest: nil)
         for (close, limit) in [(50_800, 48_800), (51_600, 49_600), (50_900, 49_600), (52_000, 50_000)] {
             a.type(balance: close, closed: true, now: monday)
@@ -75,7 +75,7 @@ final class LedgerTests: XCTestCase {
     }
 
     /// Apex's intraday example: open profit to $50,900 lifts the limit, and giving it back doesn't lower it.
-    func testApexIntraday() {
+    func testApexIntraday() async {
         var a = plan("50K intraday").account(balance: 50_000, highest: nil)
         a.type(highest: 50_900)
         XCTAssertEqual(a.limit, 48_900)
@@ -84,19 +84,19 @@ final class LedgerTests: XCTestCase {
     }
 
     /// Apex funded: the limit stops at the start plus $100.
-    func testApexFundedLock() {
+    func testApexFundedLock() async {
         XCTAssertEqual(account(.highestBalance, lock: 50_100, balance: 52_100).limit, 50_100)
         XCTAssertEqual(account(.highestBalance, lock: 50_100, balance: 54_000).limit, 50_100)
     }
 
-    func testStaticNeverMoves() {
+    func testStaticNeverMoves() async {
         var a = account(.fixed)
         a.type(balance: 52_000, closed: true, now: monday)
         XCTAssertEqual(a.limit, 48_000)
         XCTAssertEqual(a.room(on: TradingDay(monday)), 4_000)
     }
 
-    func testMiddayBalanceDoesNotMoveAClosingLimit() {
+    func testMiddayBalanceDoesNotMoveAClosingLimit() async {
         var a = account(.highestClose, lock: 50_000)
         a.type(balance: 51_000, closed: false, now: monday)
         XCTAssertEqual(a.limit, 48_000)
@@ -105,14 +105,14 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(a.limit, 49_000)
     }
 
-    func testUnknownRuleNeverShowsANumber() {
+    func testUnknownRuleNeverShowsANumber() async {
         let a = account(.unknown)
         XCTAssertNil(a.limit)
         XCTAssertNil(a.room(on: TradingDay(monday)))
         XCTAssertEqual(a.used(on: TradingDay(monday)), 1)
     }
 
-    func testATypedRoomLastsOneDay() {
+    func testATypedRoomLastsOneDay() async {
         var a = PropAccount(name: "B", told: 1_250, now: monday)
         XCTAssertEqual(a.room(on: TradingDay(monday)), 1_250)
         a.traded(-200)
@@ -121,7 +121,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertNil(a.room(on: TradingDay(tuesday)))
     }
 
-    func testTouchingTheLimitFails() {
+    func testTouchingTheLimitFails() async {
         XCTAssertTrue(account(.fixed, balance: 48_000).failed)
         XCTAssertFalse(account(.fixed, balance: 48_001).failed)
     }
@@ -162,7 +162,7 @@ final class LedgerTests: XCTestCase {
         DayState(checkIn: c, book: l.book, day: TradingDay(monday))
     }
 
-    func testOneLossThenThePromise() {
+    func testOneLossThenThePromise() async {
         let l = ledger()
         let c = signed()
         XCTAssertEqual(state(c, l).left, 300)
@@ -176,14 +176,14 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(l.book.accounts[0].balance, 50_000)
     }
 
-    func testWantingTheMoneyBackBringsThePromiseAfterOneLoss() {
+    func testWantingTheMoneyBackBringsThePromiseAfterOneLoss() async {
         let l = ledger()
         let c = signed()
         l.add(trade(-100, want: .moneyBack, on: l), promise: c.promise, now: monday)
         XCTAssertEqual(l.book.hold?.reason, .moneyBack)
     }
 
-    func testAWinBreaksTheRowAndNeverRaisesTheStop() {
+    func testAWinBreaksTheRowAndNeverRaisesTheStop() async {
         let l = ledger()
         let c = signed()
         l.add(trade(-50, on: l), promise: c.promise, now: monday)
@@ -193,7 +193,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).left, 300)
     }
 
-    func testStops() {
+    func testStops() async {
         let l = ledger()
         let c = signed(loss: 200)
         l.add(trade(-200, on: l), promise: c.promise, now: monday)
@@ -208,7 +208,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(e, n).page, .stopped(.promised))
     }
 
-    func testTradingAfterSigningNoTradeStops() {
+    func testTradingAfterSigningNoTradeStops() async {
         let l = ledger()
         var c = signed()
         c.setup = CheckIn.Setup.none
@@ -221,7 +221,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).page, .stopped(.noTrade))
     }
 
-    func testTheNumberIsNeverMoreThanTheAccountHasOrTheMorningAllowed() {
+    func testTheNumberIsNeverMoreThanTheAccountHasOrTheMorningAllowed() async {
         let l = ledger(account(.fixed, balance: 48_250))
         let c = signed()
         XCTAssertEqual(state(c, l).left, 250, "A $300 stop with $250 of room")
@@ -229,7 +229,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).left, 300, "The win made room in the account, and the signed stop still holds")
     }
 
-    func testHowLongTheyStayedAway() {
+    func testHowLongTheyStayedAway() async {
         let l = ledger()
         func add(_ result: Int, _ minute: Double) {
             var t = trade(result, on: l)
@@ -245,7 +245,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(l.minutesAway(on: TradingDay(monday)), 6)
     }
 
-    func testTheNearestLimitWins() {
+    func testTheNearestLimitWins() async {
         let small = ledger(account(.fixed, balance: 48_120))
         let c = signed()
         XCTAssertEqual(state(c, small).left, 120)
@@ -256,7 +256,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, ledger(firm)).nearest, .daily)
     }
 
-    func testRemovingATradePutsTheBalanceBackUnlessItWasTypedSince() {
+    func testRemovingATradePutsTheBalanceBackUnlessItWasTypedSince() async {
         let l = ledger()
         let t = trade(-100, on: l)
         l.add(t, promise: nil, now: monday)
@@ -268,7 +268,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(l.book.accounts[0].balance, 50_150)
     }
 
-    func testTheCheckInAndAccountsAgree() {
+    func testTheCheckInAndAccountsAgree() async {
         let l = ledger()
         l.useRoomFromCheckIn(Account(name: "A", room: 500), now: monday)
         XCTAssertEqual(l.book.accounts[0].room(on: TradingDay(monday)), 500)
@@ -279,7 +279,7 @@ final class LedgerTests: XCTestCase {
 
     // MARK: A bad day
 
-    func testReadingTheCheckInAgainDoesNotEraseLosses() {
+    func testReadingTheCheckInAgainDoesNotEraseLosses() async {
         let l = ledger()
         let c = signed()
         let today = TradingDay(monday)
@@ -291,7 +291,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(l.book.accounts[0].room(on: today), 400, "A new answer still counts")
     }
 
-    func testWinningItBackDoesNotReopenTheDay() {
+    func testWinningItBackDoesNotReopenTheDay() async {
         let l = ledger()
         let c = signed()
         l.add(trade(-300, on: l), promise: c.promise, now: monday)
@@ -300,7 +300,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).left, 0)
     }
 
-    func testAFailedAccountStaysFailedUntilTheFirmSaysOtherwise() {
+    func testAFailedAccountStaysFailedUntilTheFirmSaysOtherwise() async {
         let l = ledger(account(.fixed, balance: 48_100))
         let c = signed()
         let loss = trade(-100, on: l)
@@ -315,7 +315,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(told.failed)
     }
 
-    func testAMistypedLossDoesNotFailTheAccount() {
+    func testAMistypedLossDoesNotFailTheAccount() async {
         let l = ledger(account(.fixed, balance: 48_100))
         let slip = trade(-1_000, on: l)
         l.add(slip, promise: nil, now: monday)
@@ -325,7 +325,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(l.book.accounts[0].balance, 48_100)
     }
 
-    func testTradingAfterTheCloseOpensTheDayAgain() {
+    func testTradingAfterTheCloseOpensTheDayAgain() async {
         let l = ledger()
         let c = signed()
         let today = TradingDay(monday)
@@ -360,7 +360,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertNil(l.book.reopened)
     }
 
-    func testWhatTheLogSaysAboutTheLimits() {
+    func testWhatTheLogSaysAboutTheLimits() async {
         let l = ledger()
         let stop = CheckIn.Stop(loss: 300, trades: 2)
         func said(_ results: Int...) -> Closing.Kept? { Closing.broken(results.map { trade($0, on: l) }, stop: stop) }
@@ -372,7 +372,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(Closing.broken([trade(50, on: l)], stop: .init(loss: 0, trades: 0)), .tooMany)
     }
 
-    func testAnotherAccountTradedTodayCounts() {
+    func testAnotherAccountTradedTodayCounts() async {
         let l = ledger()
         let c = signed()
         var other = PropAccount(name: "B", start: 50_000, maxLoss: 2_000, rule: .fixed, balance: 48_150, now: monday)
@@ -390,7 +390,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).page, .stopped(.account))
     }
 
-    func testStoppingWithoutACheckIn() {
+    func testStoppingWithoutACheckIn() async {
         let l = ledger()
         let c = CheckIn(day: TradingDay(monday))
         l.add(trade(-100, on: l), promise: nil, now: monday)
@@ -398,7 +398,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).page, .stopped(.chose))
     }
 
-    func testOneLossNeverBringsTheTwoLossPromise() {
+    func testOneLossNeverBringsTheTwoLossPromise() async {
         let l = ledger()
         let c = signed(.stopForDay)
         l.add(trade(-50, want: .moneyBack, on: l), promise: c.promise, now: monday)
@@ -410,7 +410,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertNil(l.book.hold)
     }
 
-    func testAPromiseThatEndedTheDayIsNotSwappedForAWalk() {
+    func testAPromiseThatEndedTheDayIsNotSwappedForAWalk() async {
         let l = ledger()
         let c = signed(.stopForDay, trades: 9)
         let first = trade(10, on: l)
@@ -423,7 +423,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).page, .stopped(.promised), "Removing another trade changes nothing")
     }
 
-    func testTradingAfterChoosingToStopSaysSo() {
+    func testTradingAfterChoosingToStopSaysSo() async {
         let l = ledger()
         let c = signed()
         for _ in 0..<2 { l.add(trade(-20, on: l), promise: c.promise, now: monday) }
@@ -437,7 +437,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(state(c, l).page, .stopped(.again))
     }
 
-    func testRemovingAnotherTradeKeepsTheAccountFailed() {
+    func testRemovingAnotherTradeKeepsTheAccountFailed() async {
         let l = ledger(account(.fixed, balance: 48_100))
         let win = trade(10, on: l)
         for t in [win, trade(-120, on: l), trade(300, on: l)] { l.add(t, promise: nil, now: monday) }
@@ -445,7 +445,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(l.book.accounts[0].failed)
     }
 
-    func testALossThatWasOnlyTypedStillCounts() {
+    func testALossThatWasOnlyTypedStillCounts() async {
         let l = ledger()
         let c = signed()
         let id = l.book.accounts[0].id
@@ -483,7 +483,7 @@ final class LedgerTests: XCTestCase {
         return (checkIns, closings, TradingDay(monday))
     }
 
-    func testPatternsWaitForTenDaysAndCountBothSides() {
+    func testPatternsWaitForTenDaysAndCountBothSides() async {
         let few = history(9, short: [0, 1, 2, 3], broke: [0, 1, 2])
         XCTAssertTrue(Pattern.find(few.0, few.1).isEmpty)
         let enough = history(14, short: [0, 1, 2, 3, 4], broke: [0, 1, 2, 9])
@@ -492,13 +492,13 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual([found[0].broke, found[0].days, found[0].otherBroke, found[0].otherDays], [3, 5, 1, 9])
     }
 
-    func testFourShortNightsSayWhatIsMissing() {
+    func testFourShortNightsSayWhatIsMissing() async {
         let days = history(12, short: [0, 1, 2, 3], broke: [0, 1, 2, 3])
         XCTAssertTrue(Pattern.find(days.0, days.1).isEmpty)
         XCTAssertEqual(Pattern.missing(days.0, days.1), "1 more short night and I can compare sleep.")
     }
 
-    func testStreakSkipsWeekends() {
+    func testStreakSkipsWeekends() async {
         let days = history(7, short: [], broke: [0, 1, 2])
         XCTAssertEqual(Pattern.streak(days.0, days.1, today: days.2), 7)
         XCTAssertEqual(Pattern.streak(days.0, days.1, today: TradingDay(tuesday)), 7)
@@ -506,7 +506,7 @@ final class LedgerTests: XCTestCase {
 
     // MARK: Keeping it
 
-    func testSavesReadsBackAndNeverWritesOverWhatItCannotRead() throws {
+    func testSavesReadsBackAndNeverWritesOverWhatItCannotRead() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         let file = folder.appending(path: "ledger.json")
         let first = Ledger(file: file)
@@ -527,7 +527,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
     }
 
-    func testAFailedSaveSaysSo() {
+    func testAFailedSaveSaysSo() async {
         let ledger = Ledger(file: URL(filePath: "/dev/null/ledger.json"))
         ledger.change { $0.doneDay = TradingDay() }
         XCTAssertTrue(ledger.saveFailed)

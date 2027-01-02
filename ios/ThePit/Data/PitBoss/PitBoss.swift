@@ -3,7 +3,7 @@ import Observation
 
 /// A blunt read of one trade or one closed day, by an AI. It gets only the words the trader has seen and sent.
 /// What it answers is kept on this iPhone and is never synced.
-@Observable
+@MainActor @Observable
 final class PitBoss {
     /// Why no answer came back.
     enum Trouble: Error, Equatable {
@@ -23,7 +23,7 @@ final class PitBoss {
 
     /// The most the server reads at once, counted the way the server counts.
     static let characterLimit = 3000
-    static var defaultFile: URL { URL.applicationSupportDirectory.appending(path: "pit-boss.json") }
+    nonisolated static var defaultFile: URL { URL.applicationSupportDirectory.appending(path: "pit-boss.json") }
 
     private var saved = Saved()
     private(set) var subjectBeingRead: Subject?

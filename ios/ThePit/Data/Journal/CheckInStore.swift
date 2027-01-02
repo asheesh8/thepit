@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Keeps check-ins on this iPhone. They are only sent to ThePit if the trader turns that on.
-@Observable
+@MainActor @Observable
 final class CheckInStore {
     private struct Saved: Codable {
         var draft: CheckIn?
@@ -27,7 +27,7 @@ final class CheckInStore {
     /// The check-ins are there but couldn't be opened, so what this holds is not all there is.
     var isLocked: Bool { file.isLocked }
 
-    static var home: URL { URL.applicationSupportDirectory.appending(path: "check-ins.json") }
+    nonisolated static var home: URL { URL.applicationSupportDirectory.appending(path: "check-ins.json") }
 
     init(file: URL = CheckInStore.home, defaults: UserDefaults = .standard, build: String = Ledger.appBuild) {
         let file = SavedFile(file)

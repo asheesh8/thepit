@@ -4,20 +4,20 @@ import XCTest
 
 /// Opens a journal that an older version saved on a real day: an account known only by the dollars typed in the
 /// check-in, three trades, and the day closed.
-final class OldJournalTests: XCTestCase {
+@MainActor final class OldJournalTests: XCTestCase {
     private var folder = URL.temporaryDirectory
     private var file: URL { folder.appending(path: "ledger.json") }
     /// January 1, 2027, 3:10 PM in New York, an hour after the day was closed.
     private let sameAfternoon = Date(timeIntervalSince1970: 1_798_834_200)
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(Self.savedBy7acf063.utf8).write(to: file)
         Clock.shift = sameAfternoon.timeIntervalSinceNow
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         Clock.shift = 0
         try? FileManager.default.removeItem(at: folder)
     }
@@ -29,7 +29,7 @@ final class OldJournalTests: XCTestCase {
         return ledger
     }
 
-    func testOpeningItChangesNothing() throws {
+    func testOpeningItChangesNothing() async throws {
         let before = try Data(contentsOf: file)
         let ledger = openTheJournal()
         XCTAssertEqual(ledger.book.accounts.map(\.name), ["Apex 50K"])
@@ -40,7 +40,7 @@ final class OldJournalTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), before)
     }
 
-    func testTheAccountIsStillThereNextSessionAndAfterARestart() {
+    func testTheAccountIsStillThereNextSessionAndAfterARestart() async {
         _ = openTheJournal()
         Clock.shift += 4 * 3600
         _ = openTheJournal()

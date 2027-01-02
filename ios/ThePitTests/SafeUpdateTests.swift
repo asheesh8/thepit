@@ -3,16 +3,16 @@ import XCTest
 @testable import ThePit
 
 /// Two ways back: a copy of the journal from before an update, and an account removed by mistake.
-final class SafeUpdateTests: XCTestCase {
+@MainActor final class SafeUpdateTests: XCTestCase {
     private var folder = URL.temporaryDirectory
     private var file: URL { folder.appending(path: "ledger.json") }
     private func copy(before build: String) -> URL { folder.appending(path: "ledger.before-\(build).json") }
 
-    override func setUp() {
+    override func setUp() async throws {
         folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: folder)
     }
 
@@ -23,7 +23,7 @@ final class SafeUpdateTests: XCTestCase {
         return (ledger, account)
     }
 
-    func testAnUpdateKeepsTheJournalAsItFoundIt() throws {
+    func testAnUpdateKeepsTheJournalAsItFoundIt() async throws {
         _ = ledgerWithAnAccount()
         let old = try Data(contentsOf: file)
 
@@ -36,7 +36,7 @@ final class SafeUpdateTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: copy(before: "4")), old)
     }
 
-    func testDeletingEverythingDeletesTheCopiesToo() {
+    func testDeletingEverythingDeletesTheCopiesToo() async {
         _ = ledgerWithAnAccount()
         let updated = Ledger(file: file, build: "4")
         XCTAssertTrue(FileManager.default.fileExists(atPath: copy(before: "4").path))
@@ -44,7 +44,7 @@ final class SafeUpdateTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: copy(before: "4").path))
     }
 
-    func testARemovedAccountComesBackWithItsTradesAndDollars() {
+    func testARemovedAccountComesBackWithItsTradesAndDollars() async {
         let (ledger, account) = ledgerWithAnAccount()
         ledger.add(Trade(result: -50, account: account.id), promise: nil)
         ledger.remove(account: account.id)
@@ -60,14 +60,14 @@ final class SafeUpdateTests: XCTestCase {
         XCTAssertNil(reopened.returnableAccount)
     }
 
-    func testARemovedAccountIsForgottenNextSession() {
+    func testARemovedAccountIsForgottenNextSession() async {
         let (ledger, account) = ledgerWithAnAccount()
         ledger.remove(account: account.id)
         ledger.open(TradingDay(Date.now.addingTimeInterval(4 * 24 * 3600)))
         XCTAssertNil(ledger.book.removedAccount)
     }
 
-    func testAnAccountWithTheSameNameIsNotDoubled() {
+    func testAnAccountWithTheSameNameIsNotDoubled() async {
         let (ledger, account) = ledgerWithAnAccount()
         ledger.remove(account: account.id)
         ledger.change { $0.accounts = [PropAccount(name: "Apex 50K", told: 900)] }
@@ -92,7 +92,7 @@ final class SafeUpdateTests: XCTestCase {
         return Trade(at: at, day: TradingDay(at), result: result, account: account)
     }
 
-    func testMovingATradeMovesItsDollars() {
+    func testMovingATradeMovesItsDollars() async {
         let (ledger, old, new) = twoAccounts()
         let loss = trade(-100, minutes: 10, on: old.id)
         ledger.add(loss, promise: nil, now: loss.at)
@@ -106,7 +106,7 @@ final class SafeUpdateTests: XCTestCase {
         XCTAssertEqual(ledger.book.accounts.map(\.balance), [50_000, 50_000])
     }
 
-    func testABalanceTypedAfterTheTradeAlreadyHasIt() {
+    func testABalanceTypedAfterTheTradeAlreadyHasIt() async {
         let (ledger, old, _) = twoAccounts()
         let loss = trade(-100, minutes: 10, on: old.id)
         ledger.add(loss, promise: nil, now: loss.at)
@@ -121,14 +121,14 @@ final class SafeUpdateTests: XCTestCase {
         XCTAssertTrue(ledger.book.tradesWithoutTheirAccount.isEmpty)
     }
 
-    func testATradeOnNoAccountIsLeftAlone() {
+    func testATradeOnNoAccountIsLeftAlone() async {
         let (ledger, _, _) = twoAccounts()
         let loss = trade(-100, minutes: 10, on: nil)
         ledger.add(loss, promise: nil, now: loss.at)
         XCTAssertTrue(ledger.book.tradesWithoutTheirAccount.isEmpty)
     }
 
-    func testAnEarlierWinRaisesALimitThatFollowsTheClose() {
+    func testAnEarlierWinRaisesALimitThatFollowsTheClose() async {
         let (ledger, old, new) = twoAccounts()
         let win = trade(500, minutes: 10, on: old.id)
         ledger.add(win, promise: nil, now: win.at)

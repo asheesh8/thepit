@@ -2,7 +2,7 @@ import XCTest
 
 @testable import ThePit
 
-final class PlaybookTests: XCTestCase {
+@MainActor final class PlaybookTests: XCTestCase {
     private let sweep = Strategy(
         name: "London sweep",
         words: [.setup: "a sweep of London low", .entry: "the 5-minute closes back inside"]
@@ -170,7 +170,7 @@ final class PlaybookTests: XCTestCase {
         XCTAssertNil(strategy.onlyMarket(tradedOn: ["NQ"]))
     }
 
-    @MainActor func testThePictureIsMade() throws {
+    func testThePictureIsMade() throws {
         let url = try XCTUnwrap(StrategyPicture.file(sweep))
         let image = try XCTUnwrap(UIImage(contentsOfFile: url.path))
         XCTAssertEqual(image.size.width * image.scale, 1080)

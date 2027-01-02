@@ -4,7 +4,7 @@ import Testing
 @testable import ThePit
 
 /// Check-ins moved from `UserDefaults` to a file. Nobody may lose one on the way.
-struct CheckInFileTests {
+@MainActor struct CheckInFileTests {
     private let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/check-ins.json")
     private let defaults = UserDefaults(suiteName: UUID().uuidString)!
     private let december30 = TradingDay(ISO8601DateFormatter().date(from: "2026-12-30T14:00:00Z")!)

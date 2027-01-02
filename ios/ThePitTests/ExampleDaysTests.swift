@@ -3,7 +3,7 @@ import XCTest
 @testable import ThePit
 
 /// Plays the days in `shared/example-days.json`. Android plays the same file, so both apps stop at the same moment.
-final class ExampleDaysTests: XCTestCase {
+@MainActor final class ExampleDaysTests: XCTestCase {
     private struct File: Decodable { var days: [Day] }
 
     private struct Day: Decodable {
@@ -71,7 +71,7 @@ final class ExampleDaysTests: XCTestCase {
         return tests.appending(path: "../../shared/example-days.json").standardized
     }
 
-    func testEveryExampleDay() throws {
+    func testEveryExampleDay() async throws {
         let days = try JSONDecoder().decode(File.self, from: Data(contentsOf: Self.file)).days
         XCTAssertFalse(days.isEmpty)
         for day in days { play(day) }

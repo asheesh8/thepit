@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Strategies, tests and write-ups, kept in their own file on this iPhone.
-@Observable
+@MainActor @Observable
 final class Playbook {
     /// What the last run of tests was set to.
     struct Desk: Codable, Equatable {
@@ -42,7 +42,7 @@ final class Playbook {
         }
     }
 
-    static var home: URL { URL.applicationSupportDirectory.appending(path: "playbook.json") }
+    nonisolated static var home: URL { URL.applicationSupportDirectory.appending(path: "playbook.json") }
 
     func change(_ edit: (inout Book) -> Void) {
         let before = book

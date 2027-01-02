@@ -3,7 +3,7 @@ import Observation
 
 /// Accounts, trades and closed days, kept in one file on this iPhone. Only `Sync` sends any of it, once the trader
 /// signs in.
-@Observable
+@MainActor @Observable
 final class Ledger {
     typealias Book = LedgerBook
 
@@ -43,9 +43,11 @@ final class Ledger {
         }
     }
 
-    static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }
+    nonisolated static var appBuild: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+    }
 
-    static var home: URL { URL.applicationSupportDirectory.appending(path: "ledger.json") }
+    nonisolated static var home: URL { URL.applicationSupportDirectory.appending(path: "ledger.json") }
 
     func change(_ edit: (inout Book) -> Void) {
         var next = book

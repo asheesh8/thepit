@@ -124,8 +124,9 @@ Each one says what problem it solves, what else we looked at, why this one won, 
 - **Problem:** two threads changing one journal can lose an entry.
 - **Also considered:** an actor for each store.
 - **Why this:** screens read stores all the time, and the work is small. One thread is simple to reason about. Slow work such as network calls and pictures happens elsewhere and brings its result back.
-- **The price:** on iPhone it is only promised, not checked. `Sync`, `Floor` and `Website` are marked `@MainActor`. `CheckInStore`, `Ledger` and `Playbook` aren't.
-- **Next:** Apple now makes the main thread [the default for new app projects](https://developer.apple.com/videos/play/wwdc2025/268), and that fits us. We turn it on for the app, and leave it off for the rules, which belong to no thread.
+- **How it is checked:** on iPhone, every store, `Sync`, `Floor` and `Pit` is marked `@MainActor`, so the compiler refuses a change from another thread. The rules belong to no thread.
+- **Why not the newer setting:** Apple can make the main thread [the default for a whole app](https://developer.apple.com/videos/play/wwdc2025/268). It works on a whole module, and our rules are in the same one, so they would be tied to the main thread too.
+- **The price:** each new store has to be marked by hand.
 
 ### 9. Walls between parts come after the features are joined
 

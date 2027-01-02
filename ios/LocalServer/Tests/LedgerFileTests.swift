@@ -4,7 +4,7 @@ import Testing
 @testable import ThePit
 
 /// The journal when its file can't be opened, as on an iPhone that restarted and wasn't unlocked.
-struct LedgerFileTests {
+@MainActor struct LedgerFileTests {
     private let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
     private var file: URL { folder.appending(path: "ledger.json") }
 

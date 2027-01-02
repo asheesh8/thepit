@@ -3,7 +3,7 @@ import XCTest
 @testable import ThePit
 
 /// Screens change saved data only through a named action. Each one is checked here, without a screen.
-final class StoreActionsTests: XCTestCase {
+@MainActor final class StoreActionsTests: XCTestCase {
     private let today = TradingDay()
     private var ledger: Ledger!
 
@@ -17,7 +17,7 @@ final class StoreActionsTests: XCTestCase {
 
     // MARK: The walk and the week
 
-    func testEndingTheWalkTakesItAway() {
+    func testEndingTheWalkTakesItAway() async {
         ledger.change { book in
             book.hold = Hold(
                 day: self.today,
@@ -31,7 +31,7 @@ final class StoreActionsTests: XCTestCase {
         XCTAssertNil(ledger.book.hold)
     }
 
-    func testAWeekHasOneNote() {
+    func testAWeekHasOneNote() async {
         let lastWeek = WeekNote(
             week: TradingDay(Clock.now.addingTimeInterval(-7 * 24 * 60 * 60)),
             change: "Wait for the close"
@@ -44,7 +44,7 @@ final class StoreActionsTests: XCTestCase {
 
     // MARK: Trades and strategies
 
-    func testLinkingATradeLeavesTheOthersAlone() {
+    func testLinkingATradeLeavesTheOthersAlone() async {
         let first = Trade(day: today, result: 100, side: .long, market: "NQ")
         let second = Trade(day: today, result: -50, side: .short, market: "NQ")
         ledger.change { $0.trades = [first, second] }
@@ -59,7 +59,7 @@ final class StoreActionsTests: XCTestCase {
 
     // MARK: Accounts
 
-    func testASecondAccountWithTheSameNameGetsANumber() {
+    func testASecondAccountWithTheSameNameGetsANumber() async {
         XCTAssertEqual(ledger.freeName(like: "Apex 50K"), "Apex 50K")
         ledger.add(account("Apex 50K"))
         XCTAssertEqual(ledger.freeName(like: "Apex 50K"), "Apex 50K #2")
@@ -68,7 +68,7 @@ final class StoreActionsTests: XCTestCase {
     }
 
     /// The check-in said this account had $50,000 this morning, so $300 less now was lost today.
-    func testADropSinceTheCheckInWasLostToday() throws {
+    func testADropSinceTheCheckInWasLostToday() async throws {
         let apex = account("Apex 50K")
         ledger.add(apex)
         var checkIn = CheckIn(day: today)
@@ -82,7 +82,7 @@ final class StoreActionsTests: XCTestCase {
     }
 
     /// Nothing said what it had this morning, so the old balance may be from last week.
-    func testADropWithNothingToCompareToIsNotTodays() throws {
+    func testADropWithNothingToCompareToIsNotTodays() async throws {
         let apex = account("Apex 50K")
         ledger.add(apex)
         ledger.type(balance: 49_700, for: apex.id, closed: false, checkIn: CheckIn(day: today))
@@ -93,7 +93,7 @@ final class StoreActionsTests: XCTestCase {
 
     // MARK: Write-ups
 
-    func testAWriteUpKeepsItsWordsWhenItIsDoneOrShared() {
+    func testAWriteUpKeepsItsWordsWhenItIsDoneOrShared() async {
         let playbook = Playbook(file: nil)
         let writeUp = WriteUp(
             strategy: UUID(),
