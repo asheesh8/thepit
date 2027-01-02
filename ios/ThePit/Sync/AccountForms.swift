@@ -21,89 +21,6 @@ extension Sync.SignInProblem {
     }
 }
 
-/// The first keyboard takes a moment to load and holds everything up, so the page shows first.
-@MainActor private func keyboard(_ motion: Motion) async {
-    try? await Task.sleep(for: .seconds(motion.moving ? 0.4 * Motion.pace : 0.05))
-}
-
-/// Sign in, make an account and forgot password all look like this: what I get, the boxes to fill in, one button.
-private struct FormPage<Fields: View, Others: View>: View {
-    let to: String
-    let back: () -> Void
-    let title: String
-    let gives: String
-    var problem: String?
-    let button: String
-    var ready = true
-    /// The last box is being typed in, so the button under it comes into sight above the keyboard.
-    var nearEnd = false
-    let action: () -> Void
-    @ViewBuilder var fields: Fields
-    @ViewBuilder var others: Others
-    @Environment(Motion.self) private var motion: Motion?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            BackBar(to: to, back: back) { EmptyView() }.modifier(Arrives(part: .bar))
-            ScrollViewReader { page in
-                ScrollUnderBar {
-                    VStack(alignment: .leading, spacing: 10) {
-                        LargeTitle(text: title, size: 36)
-                        Text(gives).font(.custom(PitFont.regular, size: 18, relativeTo: .body)).fixedSize(
-                            horizontal: false,
-                            vertical: true
-                        ).padding(.bottom, 8)
-                        fields
-                        if let problem {
-                            Text(problem).font(.pitButton(17)).fixedSize(horizontal: false, vertical: true).padding(
-                                .vertical,
-                                2
-                            )
-                        }
-                        PanelButton(label: button, action: action).disabled(!ready).opacity(ready ? 1 : 0.45).padding(
-                            .bottom,
-                            8
-                        ).id("button")
-                        others
-                    }
-                    .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 24)
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .task(id: nearEnd) {
-                    guard nearEnd else { return }
-                    // Once the keyboard is up, or there is nothing to get clear of.
-                    try? await Task.sleep(for: .seconds(0.35))
-                    if !Task.isCancelled {
-                        withAnimation(.easeOut(duration: 0.2)) { page.scrollTo("button", anchor: .bottom) }
-                    }
-                }
-            }
-            .modifier(Arrives(part: .page))
-        }
-        .foregroundStyle(Color.ink)
-        .background {
-            Paper()
-            // There is no panel here, so the one on the page before slides out at the bottom.
-            Color.clear.ignoresSafeArea().onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .global).maxY
-            } action: {
-                motion?.panel = $0
-            }
-        }
-        .onChange(of: problem) { _, new in if let new { AccessibilityNotification.Announcement(new).post() } }
-    }
-}
-
-/// A second choice under the button.
-private struct Other: View {
-    let label: String
-    var edge = Alignment.leading
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) { Text(label).font(.pitButton(17)).underline() }.buttonStyle(Reach(edge))
-    }
-}
-
 /// Signing in, and the two things next to it.
 struct SignInView: View {
     /// The page this was opened from.
@@ -190,16 +107,16 @@ private struct SignInForm: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
                 layout {
                     if !signedOut {
-                        Other(label: "Make an account", action: signUp)
+                        OtherWay(label: "Make an account", action: signUp)
                         if !type.isAccessibilitySize { Spacer(minLength: 12) }
                     }
-                    Other(
+                    OtherWay(
                         label: "Forgot password",
                         edge: signedOut || type.isAccessibilitySize ? .leading : .trailing,
                         action: forgot
                     )
                 }
-                Other(label: "What gets sent", action: sent)
+                OtherWay(label: "What gets sent", action: sent)
             }
         }
     }
@@ -284,160 +201,6 @@ private struct ForgotForm: View {
                 sent = true
             }
             working = false
-        }
-    }
-}
-
-private struct SignUpForm: View {
-    let back: () -> Void
-    @Environment(Pit.self) private var pit
-    /// As typed. Changing it under someone's fingers loses letters, so a line below shows what it becomes.
-    @State private var wanted = ""
-    @State private var typed = ""
-    @State private var password = ""
-    @State private var problem: String?
-    @State private var working = false
-    @State private var checkEmail = false
-    /// Said at the name itself.
-    @State private var taken: String?
-    @FocusState private var focus: Place?
-    private enum Place { case name, email, password }
-
-    private var name: String { Sync.username(wanted) }
-    private var email: String { typed.trimmingCharacters(in: .whitespaces) }
-    private var ready: Bool { name.count >= 3 && email.contains("@") && !password.isEmpty && !working }
-    private var note: String {
-        if wanted.isEmpty { return "Other traders see this name." }
-        if name.count < 3 { return "At least 3 letters or numbers." }
-        return name == wanted ? "Other traders see this name." : "Other traders see \(name)."
-    }
-
-    var body: some View {
-        if checkEmail {
-            FormPage(
-                to: "Sign in",
-                back: back,
-                title: "Check my email",
-                gives: "I open the link sent to \(email). Then I sign in here.",
-                button: "Back to signing in",
-                action: back
-            ) {
-            } others: {
-            }
-        } else {
-            FormPage(
-                to: "Sign in",
-                back: back,
-                title: "Make an account",
-                gives: "It works here and on the website.",
-                problem: problem,
-                button: working ? "Making it" : "Make my account",
-                ready: ready,
-                nearEnd: focus == .password,
-                action: make
-            ) {
-                Field(label: "Username", active: focus == .name, note: note, problem: taken, focus: { focus = .name }) {
-                    TextField("", text: $wanted)
-                        .textContentType(.username).keyboardType(.asciiCapable).textInputAutocapitalization(.never)
-                        .autocorrectionDisabled().submitLabel(.next)
-                        .onChange(of: wanted) { taken = nil }
-                        .focused($focus, equals: .name).onSubmit { focus = .email }
-                }
-                Field(label: "Email", active: focus == .email, focus: { focus = .email }) {
-                    TextField("", text: $typed)
-                        .textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                        .autocorrectionDisabled().submitLabel(.next)
-                        .focused($focus, equals: .email).onSubmit { focus = .password }
-                }
-                Field(label: "New password", active: focus == .password, focus: { focus = .password }) {
-                    SecureField("", text: $password)
-                        .textContentType(Self.suggesting ? .newPassword : nil).submitLabel(.go)
-                        .focused($focus, equals: .password).onSubmit(make)
-                }
-            } others: {
-            }
-            .task {
-                await keyboard(pit.motion)
-                if focus == nil { focus = .name }
-            }
-        }
-    }
-
-    /// The simulator covers the field with its own password suggestion, which a test can't get past.
-    private static var suggesting: Bool {
-        #if DEBUG
-        !ProcessInfo.processInfo.arguments.contains("-server")
-        #else
-        true
-        #endif
-    }
-
-    private func make() {
-        guard ready else { return }
-        working = true
-        problem = nil
-        Task {
-            defer { working = false }
-            if let why = await pit.sync.isTaken(name) {
-                if why == .taken {
-                    taken = why.words
-                    focus = .name
-                    AccessibilityNotification.Announcement(why.words).post()
-                } else {
-                    problem = why.words
-                }
-                return
-            }
-            switch await pit.sync.signUp(username: name, email: email, password: password) {
-            case .signedIn: break
-            case .checkEmail:
-                pit.motion.cross()
-                checkEmail = true
-            case .failed(let why): problem = why.words
-            }
-        }
-    }
-}
-
-/// Read before signing in, and any time after.
-struct WhatIsSent: View {
-    let to: String
-    let back: () -> Void
-
-    private var parts: [(name: String, first: String, rest: String)] {
-        let app = Bundle.main.appName
-        return [
-            ("My trades", "Sent", "to my journal on the website, where only I see them until I share one."),
-            (
-                "My accounts, days and notes", "Sent,",
-                "so a new iPhone gets everything back. Nobody sees them on the website."
-            ),
-            (
-                "My check-ins", "Not sent unless I turn it on.",
-                "They say how I slept, how I felt, and whether I was drinking, high or sick."
-            ),
-            ("My chart pictures", "Not sent.", "If I lose this iPhone, only its own backup can bring them back."),
-            ("Who can see it", "Other traders can’t.", "The people who run \(app)’s server could."),
-        ]
-    }
-
-    var body: some View {
-        Screen {
-            OpenedTop(title: "What gets sent", to: to, back: back)
-        } content: {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Block {
-                        ForEach(Array(parts.enumerated()), id: \.element.name) { index, part in
-                            if index > 0 { Hair() }
-                            Explained(name: part.name, first: part.first, rest: part.rest)
-                        }
-                    }
-                }
-                .padding(.vertical, 12)
-            }
-            .background(Color.ground)
-        } panel: {
         }
     }
 }

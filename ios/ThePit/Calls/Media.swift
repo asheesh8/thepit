@@ -112,7 +112,7 @@ final class Media: Sound {
         return link
     }
 
-    fileprivate func bring(to connection: RTCPeerConnection) {
+    func bring(to connection: RTCPeerConnection) {
         let there = Set(connection.senders.compactMap { $0.track?.trackId })
         if !there.contains(voice.trackId) { connection.add(voice, streamIds: [stream]) }
         if let mine, !there.contains(mine.trackId) { connection.add(mine, streamIds: [stream]) }
@@ -273,7 +273,7 @@ final class Media: Sound {
 
     // MARK: Everyone else
 
-    fileprivate func arrived(_ person: String, _ track: RTCVideoTrack, in stream: String) {
+    func arrived(_ person: String, _ track: RTCVideoTrack, in stream: String) {
         let picture = Picture(
             person: person,
             stream: stream,
@@ -283,7 +283,7 @@ final class Media: Sound {
         pictures = pictures.filter { $0.id != picture.id } + [picture]
     }
 
-    fileprivate func went(_ person: String, track: String) {
+    func went(_ person: String, track: String) {
         pictures.removeAll { $0.person == person && $0.track.trackId == track }
     }
 
@@ -321,162 +321,4 @@ final class Media: Sound {
         UIDevice.current.isProximityMonitoringEnabled = false
         RTCAudioSession.sharedInstance().isAudioEnabled = false
     }
-}
-
-/// One person's connection. WebRTC speaks from its own threads, so everything hops to the main one.
-final class CallLink: NSObject, Peer, RTCPeerConnectionDelegate, @unchecked Sendable {
-    private let id: String
-    private weak var media: Media?
-    private let news: @MainActor (PeerNews) -> Void
-    @MainActor fileprivate(set) var connection: RTCPeerConnection!
-    @MainActor private(set) var state = PeerState.connecting
-
-    fileprivate init(id: String, media: Media, news: @escaping @MainActor (PeerNews) -> Void) {
-        self.id = id
-        self.media = media
-        self.news = news
-    }
-
-    private static let plain = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
-
-    @MainActor var settled: Bool { connection.signalingState == .stable }
-
-    @MainActor func offer() async throws -> Signal.Session {
-        let offer = try await connection.offer(for: Self.plain)
-        try await connection.setLocalDescription(offer)
-        return .init(type: "offer", sdp: offer.sdp)
-    }
-
-    @MainActor func answer() async throws -> Signal.Session {
-        let answer = try await connection.answer(for: Self.plain)
-        try await connection.setLocalDescription(answer)
-        return .init(type: "answer", sdp: answer.sdp)
-    }
-
-    @MainActor func take(_ session: Signal.Session) async throws {
-        if session.type == "offer", connection.signalingState == .haveLocalOffer {
-            try await connection.setLocalDescription(RTCSessionDescription(type: .rollback, sdp: ""))
-        }
-        try await connection.setRemoteDescription(
-            RTCSessionDescription(type: session.type == "offer" ? .offer : .answer, sdp: session.sdp)
-        )
-    }
-
-    @MainActor func add(_ ice: Signal.Ice) async throws {
-        try await connection.add(RTCIceCandidate(sdp: ice.candidate, sdpMLineIndex: ice.line, sdpMid: ice.mid))
-    }
-
-    @MainActor func bring() { media?.bring(to: connection) }
-    @MainActor func restart() { connection.restartIce() }
-    @MainActor func close() {
-        state = .closed
-        connection.delegate = nil
-        connection.close()
-    }
-
-    private func say(_ work: @escaping @MainActor (CallLink) -> Void) {
-        Task { @MainActor in if self.state != .closed { work(self) } }
-    }
-
-    func peerConnectionShouldNegotiate(_ peerConnection: RTCPeerConnection) { say { $0.news(.wantsOffer) } }
-
-    func peerConnection(_ peerConnection: RTCPeerConnection, didGenerate candidate: RTCIceCandidate) {
-        let ice = Signal.Ice(candidate: candidate.sdp, mid: candidate.sdpMid, line: candidate.sdpMLineIndex)
-        say { $0.news(.ice(ice)) }
-    }
-
-    func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCPeerConnectionState) {
-        say { link in
-            switch newState {
-            case .connected: link.state = .connected
-            case .failed: link.state = .lost
-            case .closed: return
-            default: link.state = .connecting
-            }
-            link.news(.state(link.state))
-        }
-    }
-
-    func peerConnection(
-        _ peerConnection: RTCPeerConnection,
-        didAdd rtpReceiver: RTCRtpReceiver,
-        streams mediaStreams: [RTCMediaStream]
-    ) {
-        guard let track = rtpReceiver.track as? RTCVideoTrack else { return }
-        let stream = mediaStreams.first?.streamId ?? ""
-        say { $0.media?.arrived($0.id, track, in: stream) }
-    }
-
-    func peerConnection(_ peerConnection: RTCPeerConnection, didRemove rtpReceiver: RTCRtpReceiver) {
-        guard let track = rtpReceiver.track?.trackId else { return }
-        say { $0.media?.went($0.id, track: track) }
-    }
-
-    func peerConnection(_ peerConnection: RTCPeerConnection, didChange stateChanged: RTCSignalingState) {}
-    func peerConnection(_ peerConnection: RTCPeerConnection, didAdd stream: RTCMediaStream) {}
-    func peerConnection(_ peerConnection: RTCPeerConnection, didRemove stream: RTCMediaStream) {}
-    func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {}
-    func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceGatheringState) {}
-    func peerConnection(_ peerConnection: RTCPeerConnection, didRemove candidates: [RTCIceCandidate]) {}
-    func peerConnection(_ peerConnection: RTCPeerConnection, didOpen dataChannel: RTCDataChannel) {}
-}
-
-/// A camera or a shared screen, drawn as it arrives.
-struct Video: UIViewRepresentable {
-    let track: RTCVideoTrack
-    /// A shared chart is shown whole. A face fills the space.
-    var whole = false
-    /// Told how wide the picture is for its height, now and when that changes.
-    var onShape: (Double) -> Void = { _ in }
-
-    func makeUIView(context: Context) -> RTCMTLVideoView {
-        let view = RTCMTLVideoView()
-        view.videoContentMode = whole ? .scaleAspectFit : .scaleAspectFill
-        view.clipsToBounds = true
-        view.delegate = context.coordinator
-        context.coordinator.onShape = onShape
-        context.coordinator.track = track
-        track.add(view)
-        return view
-    }
-
-    func updateUIView(_ view: RTCMTLVideoView, context: Context) {
-        view.videoContentMode = whole ? .scaleAspectFit : .scaleAspectFill
-        guard context.coordinator.track !== track else { return }
-        context.coordinator.track?.remove(view)
-        context.coordinator.track = track
-        track.add(view)
-    }
-
-    static func dismantleUIView(_ view: RTCMTLVideoView, coordinator: Held) { coordinator.track?.remove(view) }
-    func makeCoordinator() -> Held { Held() }
-    final class Held: NSObject, RTCVideoViewDelegate {
-        var track: RTCVideoTrack?
-        var onShape: (Double) -> Void = { _ in }
-        func videoView(_ videoView: any RTCVideoRenderer, didChangeVideoSize size: CGSize) {
-            guard size.width > 0, size.height > 0 else { return }
-            DispatchQueue.main.async { [onShape] in onShape(size.width / size.height) }
-        }
-    }
-}
-
-/// Two quiet notes, a second long, then three seconds of nothing.
-enum Tone {
-    static let ring: Data = {
-        let rate = 8000, seconds = 4
-        var samples = [Int16](repeating: 0, count: rate * seconds)
-        for i in 0..<rate {
-            let t = Double(i) / Double(rate), edge = min(1, min(t, 1 - t) * 20)
-            samples[i] = Int16((sin(2 * .pi * 440 * t) + sin(2 * .pi * 480 * t)) * 2600 * edge)
-        }
-        func bytes<T: FixedWidthInteger>(_ value: T) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
-        let size = samples.count * 2
-        var wav = Data("RIFF".utf8) + bytes(UInt32(36 + size)) + Data("WAVEfmt ".utf8)
-        wav +=
-            bytes(UInt32(16)) + bytes(UInt16(1)) + bytes(UInt16(1)) + bytes(UInt32(rate)) + bytes(UInt32(rate * 2))
-            + bytes(UInt16(2)) + bytes(UInt16(16))
-        wav += Data("data".utf8) + bytes(UInt32(size))
-        for sample in samples { wav += bytes(sample) }
-        return wav
-    }()
 }
