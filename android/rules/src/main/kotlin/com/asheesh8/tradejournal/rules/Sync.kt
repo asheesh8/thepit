@@ -25,7 +25,7 @@ class Sync(
     val server: Server?,
     private val file: File,
     private val secrets: Secrets,
-    private val store: Store,
+    private val store: CheckInStore,
     private val ledger: Ledger,
     private val scope: CoroutineScope,
     /** A newer app may read what an older one couldn't, so it asks for everything once more. */

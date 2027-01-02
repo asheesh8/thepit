@@ -55,7 +55,7 @@ class PhoneReachTest {
             val server = Server("http://server", "key", ::answer)
             val file = folder.resolve("account.json")
             val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
-            sync = Sync(server, file, signIn, Store(null), Ledger(null), scope)
+            sync = Sync(server, file, signIn, CheckInStore(null), Ledger(null), scope)
             reach = PhoneReach(sync, line, unsaid, "com.example.app", isTest = true)
         }
 

@@ -4,7 +4,7 @@ import java.io.File
 import kotlinx.serialization.Serializable
 
 /** Keeps check-ins on this phone. They are only sent to ThePit if the trader turns that on. */
-class Store(file: File?) {
+class CheckInStore(file: File?) {
     @Serializable
     internal data class Saved(
         val draft: CheckIn? = null,

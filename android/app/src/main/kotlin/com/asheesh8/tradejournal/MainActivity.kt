@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.lifecycleScope
 import com.asheesh8.tradejournal.rules.Calls
+import com.asheesh8.tradejournal.rules.CheckInStore
 import com.asheesh8.tradejournal.rules.FloorHome
 import com.asheesh8.tradejournal.rules.Interruptions
 import com.asheesh8.tradejournal.rules.Ledger
@@ -27,7 +28,6 @@ import com.asheesh8.tradejournal.rules.LiveLine
 import com.asheesh8.tradejournal.rules.PhoneReach
 import com.asheesh8.tradejournal.rules.PitBoss
 import com.asheesh8.tradejournal.rules.Playbook
-import com.asheesh8.tradejournal.rules.Store
 import com.asheesh8.tradejournal.rules.Sync
 import java.io.File
 import kotlinx.coroutines.MainScope
@@ -65,7 +65,7 @@ class PitApp : Application() {
     }
 
     fun kept(): Pit {
-        val store = Store(File(filesDir, "check-ins.json"))
+        val store = CheckInStore(File(filesDir, "check-ins.json"))
         val ledger = Ledger(File(filesDir, "ledger.json"))
         val sync =
             Sync(

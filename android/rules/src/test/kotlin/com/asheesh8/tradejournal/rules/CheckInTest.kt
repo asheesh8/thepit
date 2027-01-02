@@ -92,7 +92,7 @@ class CheckInTest {
 
     @Test
     fun aDayOffDoesNotReplaceTheLastPlan() {
-        val store = Store(file())
+        val store = CheckInStore(file())
         store.sign(full())
         store.sign(CheckIn(day("2027-01-04T15:00:00Z")).answer(Setup.none))
         assertEquals(full(), store.previousPlan(day("2027-01-05T15:00:00Z")))
@@ -135,18 +135,18 @@ class CheckInTest {
     fun storeDropsAnOldDraftAndKeepsTheLastSigned() {
         val file = file()
         var c = full()
-        Store(file).keep(c)
-        assertEquals(c, Store(file).today(c.day))
+        CheckInStore(file).keep(c)
+        assertEquals(c, CheckInStore(file).today(c.day))
         c = c.copy(signedAt = Instant.parse("2027-01-01T13:53:00Z"))
-        Store(file).sign(c)
+        CheckInStore(file).sign(c)
         val later = day("2027-01-04T15:00:00Z")
-        val store = Store(file)
+        val store = CheckInStore(file)
         assertNull(store.today(later).sleep)
         assertEquals(c, store.previous(later))
         assertEquals(700, store.accounts.first().room)
         val next = CheckIn(later, sleep = Sleep.under5, signedAt = Clock.now)
         store.sign(next)
-        assertEquals(listOf(c, next), Store(file).signed)
+        assertEquals(listOf(c, next), CheckInStore(file).signed)
     }
 
     @Test
@@ -162,7 +162,7 @@ class CheckInTest {
 
     @Test
     fun changingTheHabitKeepsTheRestOfTheDraft() {
-        val store = Store(file())
+        val store = CheckInStore(file())
         val c = full()
         store.keep(c)
         store.habit = Habit.walk
@@ -176,8 +176,8 @@ class CheckInTest {
     fun unreadableDataIsSetAside() {
         val file = file()
         file.writeText("not a check-in")
-        Store(file).keep(full())
+        CheckInStore(file).keep(full())
         assertEquals("not a check-in", file.parentFile.listFiles()!!.single { "unread" in it.name }.readText())
-        assertEquals(full(), Store(file).today(full().day))
+        assertEquals(full(), CheckInStore(file).today(full().day))
     }
 }

@@ -39,7 +39,7 @@ object Samples {
         Clock.shiftMillis =
             if (at >= 0) Duration.between(Instant.now(), Instant.parse(arguments[at + 1])).toMillis() else 0
         if ("-keep" !in arguments) folder.deleteRecursively()
-        val store = Store(File(folder, "check-ins.json"))
+        val store = CheckInStore(File(folder, "check-ins.json"))
         val ledger = Ledger(File(folder, "ledger.json"))
         val day = TradingDay.at()
         if ("-yesterday" in arguments) yesterday(store, ledger, day.previous)
@@ -190,7 +190,7 @@ object Samples {
             signedAt = at ?: day.middle.minusSeconds(3 * 3600),
         )
 
-    private fun yesterday(store: Store, ledger: Ledger, day: TradingDay) {
+    private fun yesterday(store: CheckInStore, ledger: Ledger, day: TradingDay) {
         store.sign(checkIn(day).copy(account = Account("Topstep 50K", 700), stop = Stop(300, 2)))
         val account =
             PropAccount.new(
@@ -220,7 +220,7 @@ object Samples {
     }
 
     /** Twenty-six closed days, three accounts, and some fees. */
-    private fun demo(store: Store, ledger: Ledger, today: TradingDay) {
+    private fun demo(store: CheckInStore, ledger: Ledger, today: TradingDay) {
         val days =
             generateSequence(today.previous) { it.previous }
                 .filter { it.year < 2027 || Session.newYork.hours(it) != null }

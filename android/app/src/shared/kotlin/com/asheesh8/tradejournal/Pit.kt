@@ -7,6 +7,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.asheesh8.tradejournal.rules.BossSubject
 import com.asheesh8.tradejournal.rules.Calls
 import com.asheesh8.tradejournal.rules.CheckIn
+import com.asheesh8.tradejournal.rules.CheckInStore
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.DayState
 import com.asheesh8.tradejournal.rules.InterruptionChoices
@@ -19,7 +20,6 @@ import com.asheesh8.tradejournal.rules.Playbook
 import com.asheesh8.tradejournal.rules.PlaybookSync
 import com.asheesh8.tradejournal.rules.Server
 import com.asheesh8.tradejournal.rules.Session
-import com.asheesh8.tradejournal.rules.Store
 import com.asheesh8.tradejournal.rules.StrategyLine
 import com.asheesh8.tradejournal.rules.Sync
 import com.asheesh8.tradejournal.rules.Trade
@@ -252,7 +252,7 @@ class GoogleProject(val id: String, val appId: String, val apiKey: String, val s
 
 /** Where the trader is, and what the app knows. One per app. */
 class Pit(
-    private val kept: Store,
+    private val kept: CheckInStore,
     private val books: Ledger,
     private val account: Sync,
     private val plays: Playbook,
@@ -266,7 +266,7 @@ class Pit(
 ) {
     /** Goes up with every change to what is kept, so the screens draw again. */
     private var changes by mutableStateOf(0)
-    val store: Store
+    val store: CheckInStore
         get() {
             changes
             return kept

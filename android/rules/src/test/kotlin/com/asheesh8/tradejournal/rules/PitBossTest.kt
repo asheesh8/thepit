@@ -47,7 +47,7 @@ class PitBossTest {
                 Server("https://pit.example", "public", ::reply),
                 account,
                 secrets,
-                Store(null),
+                CheckInStore(null),
                 ledger,
                 scope,
             )

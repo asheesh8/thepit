@@ -83,6 +83,6 @@ class SameNameTest {
             }
         val file = File(Files.createTempDirectory("same-name").toFile(), "account.json")
         file.writeText("""{"user":"ME","email":"a@example.com"}""")
-        Sync(server, file, secrets, Store(null), ledger, CoroutineScope(coroutineContext)).now()
+        Sync(server, file, secrets, CheckInStore(null), ledger, CoroutineScope(coroutineContext)).now()
     }
 }

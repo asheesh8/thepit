@@ -40,7 +40,7 @@ abstract class LocalServer {
         var kept: Server.Session? = null
         var calls = 0
         var before: (suspend () -> Unit)? = null
-        lateinit var store: Store
+        lateinit var store: CheckInStore
         lateinit var ledger: Ledger
         lateinit var sync: Sync
 
@@ -68,7 +68,7 @@ abstract class LocalServer {
 
                     override fun save(value: Server.Session?) = true.also { kept = value }
                 }
-            store = Store(File(folder, "check-ins.json"))
+            store = CheckInStore(File(folder, "check-ins.json"))
             ledger = Ledger(File(folder, "ledger.json"))
             sync = Sync(server, File(folder, "account.json"), secrets, store, ledger, scope)
         }

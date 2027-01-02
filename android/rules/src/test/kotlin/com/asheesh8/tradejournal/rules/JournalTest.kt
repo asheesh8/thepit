@@ -30,7 +30,7 @@ class JournalTest {
         for ((key, text) in pieces) assertEquals(text, row("${key.kind}", key.key, text).body)
         // And the long way: into the book, and out again.
         val ledger = Ledger(null)
-        val store = Store(null)
+        val store = CheckInStore(null)
         ledger.take(pieces)
         store.take(pieces)
         assertEquals(pieces, Journal(store.signed, ledger.book).items)

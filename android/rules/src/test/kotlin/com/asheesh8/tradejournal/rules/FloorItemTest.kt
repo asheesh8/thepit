@@ -25,7 +25,7 @@ class FloorItemTest {
                 Server("https://pit.example/", "key") { Server.Answer(200, answer) },
                 File(folder, "account.json"),
                 secrets,
-                Store(null),
+                CheckInStore(null),
                 Ledger(null),
                 CoroutineScope(coroutineContext),
             )
