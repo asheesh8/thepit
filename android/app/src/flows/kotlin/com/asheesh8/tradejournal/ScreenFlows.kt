@@ -1,6 +1,7 @@
 package com.asheesh8.tradejournal
 
 import androidx.compose.ui.graphics.vector.PathParser
+import com.asheesh8.tradejournal.shared.Symbol
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -7,12 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.Saver
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,35 +16,95 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.asheesh8.tradejournal.accounts.AccountView
+import com.asheesh8.tradejournal.accounts.AccountsView
+import com.asheesh8.tradejournal.accounts.AddAccountView
+import com.asheesh8.tradejournal.accounts.BalanceView
+import com.asheesh8.tradejournal.accounts.EntryView
+import com.asheesh8.tradejournal.accounts.LimitMovesView
+import com.asheesh8.tradejournal.accounts.MoneyView
+import com.asheesh8.tradejournal.accounts.RulesView
+import com.asheesh8.tradejournal.badges.BadgesView
+import com.asheesh8.tradejournal.calls.UnderCalls
+import com.asheesh8.tradejournal.calls.isInStrip
+import com.asheesh8.tradejournal.checkin.CheckInView
+import com.asheesh8.tradejournal.communityneeds.CommunityNeedsView
 import com.asheesh8.tradejournal.data.notices.Interruptions
 import com.asheesh8.tradejournal.data.strategies.SharedStrategy
+import com.asheesh8.tradejournal.floor.BlockedPage
+import com.asheesh8.tradejournal.floor.FloorView
+import com.asheesh8.tradejournal.floor.LocalBase
+import com.asheesh8.tradejournal.floor.MeView
+import com.asheesh8.tradejournal.floor.Over
+import com.asheesh8.tradejournal.floor.PersonStrategiesView
+import com.asheesh8.tradejournal.floor.Trouble
+import com.asheesh8.tradejournal.floor.tryQuietly
+import com.asheesh8.tradejournal.log.AccountOfTradeView
+import com.asheesh8.tradejournal.log.LogView
+import com.asheesh8.tradejournal.log.ShowOnlyView
+import com.asheesh8.tradejournal.log.TradeDetailsView
+import com.asheesh8.tradejournal.log.TradePricesView
+import com.asheesh8.tradejournal.log.TradeView
+import com.asheesh8.tradejournal.log.TradesWithoutAccountView
+import com.asheesh8.tradejournal.market.NewsDatesView
+import com.asheesh8.tradejournal.market.NewsView
+import com.asheesh8.tradejournal.navigation.LargeTab
+import com.asheesh8.tradejournal.navigation.Page
+import com.asheesh8.tradejournal.navigation.Tab
+import com.asheesh8.tradejournal.notices.InterruptionsView
+import com.asheesh8.tradejournal.notices.NoticesView
+import com.asheesh8.tradejournal.pitboss.BossDetailView
+import com.asheesh8.tradejournal.pitboss.BossSettingsView
+import com.asheesh8.tradejournal.pitboss.BossView
+import com.asheesh8.tradejournal.playbook.AddLineView
+import com.asheesh8.tradejournal.playbook.EditStrategyView
+import com.asheesh8.tradejournal.playbook.LinkTradeView
+import com.asheesh8.tradejournal.playbook.OneTestView
+import com.asheesh8.tradejournal.playbook.ReportStrategyView
+import com.asheesh8.tradejournal.playbook.RestOfStrategyView
+import com.asheesh8.tradejournal.playbook.SharedStrategiesView
+import com.asheesh8.tradejournal.playbook.SharedStrategyView
+import com.asheesh8.tradejournal.playbook.StrategyPictureView
+import com.asheesh8.tradejournal.playbook.StrategyRecordView
+import com.asheesh8.tradejournal.playbook.StrategyView
+import com.asheesh8.tradejournal.playbook.TaughtView
+import com.asheesh8.tradejournal.playbook.TestingView
+import com.asheesh8.tradejournal.playbook.WriteStrategyView
+import com.asheesh8.tradejournal.playbook.WriteUpTestsView
+import com.asheesh8.tradejournal.profile.WhyITradeView
+import com.asheesh8.tradejournal.review.CloseView
+import com.asheesh8.tradejournal.review.DayCloseView
+import com.asheesh8.tradejournal.review.DayTradesView
+import com.asheesh8.tradejournal.review.DayView
+import com.asheesh8.tradejournal.review.JournalView
+import com.asheesh8.tradejournal.review.MonthNumbersView
+import com.asheesh8.tradejournal.review.TheWeekView
+import com.asheesh8.tradejournal.review.WeekView
+import com.asheesh8.tradejournal.review.WhatTheySayView
 import com.asheesh8.tradejournal.rules.TradeDetails
-import com.asheesh8.tradejournal.rules.json
+import com.asheesh8.tradejournal.settings.AboutView
+import com.asheesh8.tradejournal.settings.AccountAndDataView
+import com.asheesh8.tradejournal.settings.HabitView
+import com.asheesh8.tradejournal.settings.LearnView
+import com.asheesh8.tradejournal.settings.PrivacyAndHelpView
+import com.asheesh8.tradejournal.settings.SettingsView
+import com.asheesh8.tradejournal.shared.LocalInk
+import com.asheesh8.tradejournal.shared.LocalLook
+import com.asheesh8.tradejournal.shared.LocalMargin
+import com.asheesh8.tradejournal.shared.LocalPlatform
+import com.asheesh8.tradejournal.shared.LocalScale
+import com.asheesh8.tradejournal.shared.LocalSurface
+import com.asheesh8.tradejournal.shared.LocalWidth
+import com.asheesh8.tradejournal.shared.Look
+import com.asheesh8.tradejournal.shared.Platform
+import com.asheesh8.tradejournal.shared.pause
+import com.asheesh8.tradejournal.sync.PinnedView
+import com.asheesh8.tradejournal.sync.SyncView
+import com.asheesh8.tradejournal.sync.WebsiteTradeView
+import com.asheesh8.tradejournal.today.FeelingsView
+import com.asheesh8.tradejournal.today.SignedView
+import com.asheesh8.tradejournal.today.TodayView
 import kotlin.math.floor
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.builtins.serializer
-
-/** Half-finished answers, kept if Android closes the app in the background. */
-@Composable
-fun <T> rememberDraft(serializer: KSerializer<T>, vararg keys: Any?, first: () -> T): MutableState<T> =
-    rememberSaveable(
-        inputs = keys,
-        saver =
-            Saver(
-                { json.encodeToString(serializer, it.value) },
-                { saved ->
-                    mutableStateOf(
-                        try {
-                            json.decodeFromString(serializer, saved)
-                        } catch (_: IllegalArgumentException) {
-                            first()
-                        }
-                    )
-                },
-            ),
-    ) {
-        mutableStateOf(first())
-    }
 
 @Composable
 fun Root(pit: Pit, platform: Platform) {
