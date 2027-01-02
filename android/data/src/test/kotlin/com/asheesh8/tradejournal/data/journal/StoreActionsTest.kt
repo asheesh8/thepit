@@ -102,6 +102,17 @@ class StoreActionsTest {
         assertEquals(-200, ledger.account(apex.id)?.unlogged)
     }
 
+    /** A trade can be logged before the check-in. Without a signature the day has no number to count a drop from. */
+    @Test
+    fun aDropBeforeSigningIsNotTodaysEvenAfterATrade() {
+        val apex = account("Apex 50K")
+        ledger.add(apex)
+        ledger.add(Trade(result = -100, account = apex.id), promise = Promise.WalkAway)
+        val before = ledger.account(apex.id)?.unlogged
+        ledger.typeBalance(apex.id, 49_700, closed = false, CheckIn(today))
+        assertEquals(before, ledger.account(apex.id)?.unlogged)
+    }
+
     /** Nothing said what it had this morning, so the old balance may be from last week. */
     @Test
     fun aDropWithNothingToCompareToIsNotTodays() {

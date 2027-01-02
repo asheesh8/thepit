@@ -19,22 +19,18 @@ import com.asheesh8.tradejournal.floor.Floor
 import com.asheesh8.tradejournal.floor.FloorPage
 import com.asheesh8.tradejournal.floor.tryQuietly
 import com.asheesh8.tradejournal.navigation.JournalPart
+import com.asheesh8.tradejournal.navigation.OpenPages
 import com.asheesh8.tradejournal.navigation.Page
+import com.asheesh8.tradejournal.navigation.Place
 import com.asheesh8.tradejournal.navigation.Tab
 import com.asheesh8.tradejournal.rules.CheckIn
 import com.asheesh8.tradejournal.rules.Clock
 import com.asheesh8.tradejournal.rules.DayState
 import com.asheesh8.tradejournal.rules.TradeFilter
 import com.asheesh8.tradejournal.rules.TradingDay
-import com.asheesh8.tradejournal.rules.json
-import com.asheesh8.tradejournal.rules.of
-import com.asheesh8.tradejournal.shared.page
 import java.time.Instant
-import kotlin.math.floor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.serializer
 
 /** Sets the phone to remind the trader to close the day at these times, in place of the ones it had. */
 fun interface Reminders {
@@ -111,63 +107,27 @@ class Pit(
     var tab by mutableStateOf(Tab.Today)
     /** Which part of Journal is open. */
     var part by mutableStateOf(JournalPart.Trades)
-    private var now by mutableStateOf<Page>(Page.Tabs)
+    private var pages by mutableStateOf(OpenPages())
     /** The tab under a finger that has stayed on it, which is then shown large. */
     var heldTab by mutableStateOf<Tab?>(null)
-    /** The pages under this one, oldest first. Back goes to the last of them. */
-    private var under by mutableStateOf(emptyList<Page>())
     var page: Page
-        get() = now
+        get() = pages.now
         set(value) {
-            now = value
-            if (value == Page.Tabs) under = emptyList()
+            pages = pages.goTo(value)
         }
+
+    /** The page Back goes to. */
+    val pageBehind: Page
+        get() = pages.behind
 
     /** Opens a page to read, on top of this one. */
     fun open(page: Page) {
-        under = under + now
-        now = page
+        pages = pages.open(page)
     }
 
     fun back() {
-        now = under.lastOrNull() ?: Page.Tabs
-        under = under.dropLast(1)
+        pages = pages.back()
     }
-
-    /** What the page behind this one is called. */
-    val behind: String
-        get() = (now as? Page.PersonStrategies)?.name ?: nameOf(under.lastOrNull() ?: Page.Tabs)
-
-    /** What the page that is open now is called, for a call that lies over it. */
-    val here: String
-        get() = floor.top?.takeIf { now == Page.Tabs }?.let(floor::name) ?: nameOf(now)
-
-    private fun nameOf(page: Page): String =
-        when (page) {
-            is Page.Day -> page.day.name
-            is Page.DayTrades -> "${ledger.trades(page.day).size.of("trade")}"
-            is Page.Signed -> "My plan"
-            is Page.MonthNumbers -> "Numbers"
-            is Page.LimitMoves -> "Its limit"
-            Page.News -> "News"
-            Page.FeesAndPayouts -> "Fees"
-            is Page.OneTrade -> "Trade"
-            is Page.OneAccount -> ledger.account(page.id)?.name ?: "Account"
-            is Page.TheWeek -> "The week"
-            Page.Me -> "My page"
-            Page.Settings -> "Settings"
-            Page.Notices -> "Notices"
-            Page.AccountAndData -> "My account and data"
-            is Page.OneStrategy -> playbook.findStrategy(page.id)?.name ?: "Strategy"
-            is Page.RestOfStrategy -> "The rest of it"
-            is Page.StrategyRecord -> "Trades and tests"
-            is Page.Boss -> "Pit Boss"
-            Page.SharedStrategies -> "Shared by others"
-            is Page.PersonStrategies -> "Strategies"
-            is Page.TradeDetails -> "More"
-            Page.Tabs -> if (tab == Tab.Journal && part == JournalPart.Strategies) part.title else tab.title
-            else -> tab.title
-        }
 
     /** Which trades Journal shows. */
     var tradeFilter by mutableStateOf(TradeFilter())
@@ -314,33 +274,16 @@ class Pit(
 
     // Android may close an app in the background. This brings the trader back to the page they were on.
 
-    @Serializable
-    private data class Place(
-        val tab: Tab,
-        val page: Page,
-        val day: TradingDay,
-        val earlier: TradingDay?,
-        val part: JournalPart = JournalPart.Trades,
-        val under: List<Page> = emptyList(),
-        val tradeFilter: TradeFilter = TradeFilter(),
-    )
-
     val place: String
-        get() = json.encodeToString(Place.serializer(), Place(tab, page, day, earlier, part, under, tradeFilter))
+        get() = Place(tab, pages.now, day, earlier, part, pages.under, tradeFilter).write()
 
     fun restore(place: String) {
-        val was =
-            try {
-                json.decodeFromString(Place.serializer(), place)
-            } catch (_: IllegalArgumentException) {
-                return
-            }
+        val was = Place.read(place) ?: return
         if (was.day == day) {
             tab = was.tab
-            page = was.page
+            pages = OpenPages(was.page, was.under)
             earlier = was.earlier
             part = was.part
-            under = was.under
             tradeFilter = was.tradeFilter
         }
     }

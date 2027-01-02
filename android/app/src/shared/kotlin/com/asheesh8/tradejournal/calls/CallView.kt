@@ -26,6 +26,7 @@ import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.data.calls.Call
 import com.asheesh8.tradejournal.floor.Hair
 import com.asheesh8.tradejournal.floor.Photo
+import com.asheesh8.tradejournal.navigation.nameHere
 import com.asheesh8.tradejournal.rules.Phrase
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
@@ -137,7 +138,7 @@ private fun NoAnswerView(call: Call) {
             Gap(10)
         }
     ) {
-        BackBar(pit.here, calls::dismiss)
+        BackBar(pit.nameHere, calls::dismiss)
         Caller(call, listOf(mine(call.room.name), app("didn’t answer.")))
     }
 }

@@ -49,6 +49,7 @@ dependencies {
         // Messaging brings a very old one, whose bug breaks choosing a picture and asking for permissions.
         implementation("androidx.fragment:fragment:1.8.9")
     }
+    testImplementation(kotlin("test-junit"))
     androidTestImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }

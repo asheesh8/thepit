@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.LocalPit
 import com.asheesh8.tradejournal.floor.Photo
 import com.asheesh8.tradejournal.navigation.Page
+import com.asheesh8.tradejournal.navigation.nameBehind
 import com.asheesh8.tradejournal.notices.NoticesBell
 import kotlin.math.floor
 
@@ -90,7 +91,7 @@ fun BackBar(to: String, back: () -> Unit, more: (() -> Unit)? = null, end: @Comp
 fun Behind(more: (() -> Unit)? = null, end: @Composable RowScope.() -> Unit = {}) {
     val pit = LocalPit.current
     LocalPlatform.current.Back(true, pit::back)
-    BackBar(pit.behind, pit::back, more, end)
+    BackBar(pit.nameBehind, pit::back, more, end)
 }
 
 /** The parts of a tab, by name. */

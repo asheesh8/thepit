@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Everything in the journal, and the rules for what each change does to the rest of it. A change gives a new book back
- * and leaves the old one as it was. [Ledger] keeps the newest in a file.
+ * and leaves the old one as it was. The app keeps the newest in a file.
  */
 @Serializable
 data class LedgerBook(
