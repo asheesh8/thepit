@@ -21,3 +21,6 @@ dependencies {
 sourceSets { test { kotlin.srcDir("src/pretend/kotlin") } }
 
 tasks.test { testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL } }
+
+// The days both apps play are read from outside this folder, so a changed answer has to run the tests again.
+tasks.test { inputs.file(rootProject.file("../shared/example-days.json")) }
