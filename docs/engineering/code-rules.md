@@ -43,7 +43,7 @@ var journalPart by mutableStateOf(JournalPart.Trades)
 
 - Functions start with a verb: `waitUntilIdle()`, not `free()`.
 - Yes or no values read as a question: `isLocked`, `hasChart`, `needsReply`.
-- One word, one meaning. `Ledger` has two different functions called `take` today. `Journal` is both a tab and the format sync sends.
+- One word, one meaning. `Journal` is the tab, so what sync sends is `SyncedItems`.
 - Short names are fine when they live for two or three lines: `i`, `a`, `b`.
 - Keep the app's own words: Ledger, Playbook, Floor, check-in, room, stop. Explain each once, where its type is declared.
 - Kotlin enum cases are written `LikeThis`. If the saved name has to differ, say so with `@SerialName`.
@@ -54,6 +54,7 @@ var journalPart by mutableStateOf(JournalPart.Trades)
 
 - One statement on a line. No `;` to save space.
 - Lines stop at 120 characters.
+- On iPhone, run `ios/layout.sh` before you commit. GitHub checks it.
 - A function does one thing and fits on a screen, about 40 lines.
 - A file has one subject. At about 300 lines, ask what the second subject is.
 - Files are ordered: what it holds, how it starts, what it does, private helpers.

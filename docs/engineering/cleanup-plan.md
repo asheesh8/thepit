@@ -101,6 +101,8 @@ The iPhone cleanup started on January 1, 2027, from `a134b60`, the first version
 - **A and B:** done. Nobody has tried a restarted iPhone that gets a call yet.
 - **1. Safety net:** done on the iPhone. The days are in [shared/example-days.json](../../shared/example-days.json), worked out by hand, and `ExampleDaysTests` plays them. Entries from the older versions are in `OldJournalTests`. The same file has a Kotlin test that isn't on the Android branch yet.
 - **2. Named actions:** done on the iPhone, with `StoreActionsTests`. That clears 3, 4, 16 and 17 there. Android still has 3 and 14.
+- **3. Names:** done on the iPhone. `take` is two functions now, and each says what it does.
+- **4. Layout:** done on the iPhone. [ios/layout.sh](../../ios/layout.sh) lays out the code with Apple's formatter, and GitHub checks every push on Linux. The same check stops a screen from changing saved data by hand.
 
 Order matters. The safety net comes first because everything after it moves code. Layout comes before splitting, so a split shows only what moved. Packages come late, because names and wrong arrows are cheaper to fix inside one module.
 
