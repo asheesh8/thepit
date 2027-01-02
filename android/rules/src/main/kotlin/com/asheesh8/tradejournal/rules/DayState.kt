@@ -61,11 +61,10 @@ data class DayState(
             else null
 
     companion object {
-        fun of(checkIn: CheckIn, ledger: Ledger, day: TradingDay): DayState {
-            val book = ledger.book
-            val trades = ledger.trades(day)
+        fun of(checkIn: CheckIn, book: LedgerBook, day: TradingDay): DayState {
+            val trades = book.trades(day)
             val base = DayState(Page.Open, net = trades.net, low = trades.low, count = trades.size)
-            if (ledger.closing(day) != null) return base.copy(page = Page.Closed)
+            if (book.closing(day) != null) return base.copy(page = Page.Closed)
             val reopened = book.reopened?.day == day
             val done = book.doneDay == day
             val stopped = Page.Stopped(if (book.doneCount?.let { base.count > it } == true) Why.Again else Why.Chose)
@@ -76,7 +75,7 @@ data class DayState(
                         else if (done) stopped
                         else book.hold?.let { Page.Holding(it) } ?: Page.NotCheckedIn(checkIn.sleep != null)
                 )
-            val main = checkIn.account?.let { ledger.accountNamed(it.name) }
+            val main = checkIn.account?.let { book.accountNamed(it.name) }
             var account = main
             // The account from the morning, and any other one traded today.
             val used =

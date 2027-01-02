@@ -127,7 +127,7 @@ class ExampleDaysTest {
 
     private fun check(answer: Answer, ledger: Ledger, checkIn: CheckIn, now: Instant, moment: String) {
         val today = TradingDay.at(now)
-        val state = DayState.of(checkIn, ledger, today)
+        val state = DayState.of(checkIn, ledger.book, today)
         val account = ledger.accountNamed("A")
         answer.page?.let { assertEquals(it, nameOf(state.page), moment) }
         answer.left?.let { assertEquals(it, state.left, "left: $moment") }

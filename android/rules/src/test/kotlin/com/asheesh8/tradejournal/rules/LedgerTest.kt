@@ -152,7 +152,7 @@ class LedgerTest {
     private fun ledger(account: PropAccount = account(LimitRule.HighestClose, 50_000, 50_200, 51_500)) =
         Ledger(null).apply { change { it.copy(accounts = listOf(account)) } }
 
-    private fun state(c: CheckIn, l: Ledger) = DayState.of(c, l, today)
+    private fun state(c: CheckIn, l: Ledger) = DayState.of(c, l.book, today)
 
     private fun stopped(why: Why) = DayState.Page.Stopped(why)
 

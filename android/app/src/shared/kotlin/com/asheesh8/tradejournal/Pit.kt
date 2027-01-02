@@ -396,7 +396,7 @@ class Pit(
         get() = store.today(day)
 
     val state: DayState
-        get() = DayState.of(checkIn, ledger, day)
+        get() = DayState.of(checkIn, ledger.book, day)
 
     fun checkIn(on: TradingDay): CheckIn? = store.signed.lastOrNull { it.day == on }
 
