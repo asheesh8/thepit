@@ -36,7 +36,7 @@ struct SyncView: View {
     private var name: String { Bundle.main.appName }
     /// An empty journal and Pit Boss lead here too.
     private var to: String {
-        switch pit.beforeAccount {
+        switch pit.waysBack.fromAccount {
         case .accountAndData: "My account and data"
         case .boss: "Pit Boss"
         default: pit.under
@@ -146,7 +146,7 @@ struct SyncView: View {
         }
     }
 
-    private func leave() { pit.page = pit.beforeAccount }
+    private func leave() { pit.page = pit.waysBack.fromAccount }
 
     /// Another page takes this one's place.
     private func go(_ next: Way?) {

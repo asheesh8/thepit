@@ -14,7 +14,8 @@ private func settle(_ p: Double) -> Double { 1 - pow(1 - p, 4) }
 struct Tally: View {
     let value: Int
     var largest: CGFloat
-    @Environment(Pit.self) private var pit
+    /// Says whether a page change is moving things, and remembers the last number.
+    let motion: Motion
     @Environment(\.pitWidth) private var width
     @State private var from: Int?
     @State private var start = Date.now
@@ -34,16 +35,16 @@ struct Tally: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(value.dollars)
         .onAppear {
-            if pit.motion.moving, let last = pit.shown, last != value {
+            if motion.moving, let last = motion.lastNumber, last != value {
                 start = .now
                 from = last
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6 * Motion.pace) { from = nil }
             }
-            pit.shown = value
+            motion.lastNumber = value
         }
         .onChange(of: value) { _, new in
             from = nil
-            pit.shown = new
+            motion.lastNumber = new
         }
     }
 

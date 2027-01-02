@@ -15,30 +15,17 @@ final class Pit {
     let playbook: Playbook
     let floor: Floor
     @ObservationIgnored let motion = Motion()
-    /// What Today last said they can still lose, so the next number can count from it.
-    @ObservationIgnored var shown: Int?
     var tab = Tab.today { didSet { floor.tabName = tabName } }
     /// What Journal is open at. It stays there while other tabs are looked at.
     var journal = JournalPart.trades { didSet { floor.tabName = tabName } }
     var page = Page.tabs {
         willSet {
             guard newValue != page else { return }
-            if newValue == .sync { beforeAccount = page }
-            if newValue == .market, page != .newsList { beforeNews = page }
-            rememberWay(to: newValue)
+            waysBack.leave(page, for: newValue)
             motion.cross()
         }
     }
-    /// The account page opens from My account and data and from an empty journal, and goes back to either.
-    private(set) var beforeAccount = Page.accountAndData
-    /// News and sessions opens from Today, My plan and Settings, and goes back to where it was.
-    private(set) var beforeNews = Page.tabs
-    /// The list a day was opened from: the month, or the week.
-    private(set) var beforeDay = Page.tabs
-    /// The list a trade was opened from: a tab's own, or one day's.
-    private(set) var beforeTrade = Page.tabs
-    /// Learn to journal opens from Settings and from an empty Days.
-    private(set) var beforeLearn = Page.settings
+    private(set) var waysBack = WaysBack()
     var day = TradingDay()
     /// Which trades the Journal shows.
     var tradeFilter = TradeFilter()
@@ -119,9 +106,9 @@ final class Pit {
     }
 
     /// The tabs to offer. Floor and Chats need a server, so without one they aren't there.
-    @MainActor var tabs: [Tab] { Tab.allCases.filter { ($0 != .floor && $0 != .chats) || floor.service != nil } }
+    var tabs: [Tab] { Tab.allCases.filter { ($0 != .floor && $0 != .chats) || floor.service != nil } }
     /// What the page under an opened one is called, for its way back.
-    @MainActor var under: String {
+    var under: String {
         // Settings can open from my page, and goes back to it.
         floor.path.isEmpty ? tabName : floor.under(nil)
     }
@@ -137,22 +124,12 @@ final class Pit {
     }
 
     /// What a page is called on the way back to it.
-    @MainActor func name(of page: Page) -> String {
+    func name(of page: Page) -> String {
         switch page {
         case .thisWeek: "Week"
         case .dayTrades(let day): ledger.trades(on: day).count.of("trade")
         case .playbook: "Trades and tests"
         default: under
-        }
-    }
-
-    /// Some pages open from more than one place. Coming back to them from a page of their own changes nothing.
-    private func rememberWay(to newPage: Page) {
-        switch (newPage, page) {
-        case (.day, .tabs), (.day, .thisWeek): beforeDay = page
-        case (.trade, .tabs), (.trade, .dayTrades), (.trade, .playbook): beforeTrade = page
-        case (.learn, _): beforeLearn = page
-        default: break
         }
     }
 

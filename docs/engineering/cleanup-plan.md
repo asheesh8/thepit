@@ -106,6 +106,9 @@ The iPhone cleanup started on January 1, 2027, from `a134b60`, the first version
 - **5. Large files:** done on the iPhone. `Motion` is now when, what (`MotionPlan`, with tests) and how it is drawn (`MotionStage`). `AccountAccess` holds the sign-in, apart from `Sync`. The columns of a strategy's rows have names the compiler checks, which clears 7 and 8. Motion still has to be looked at on a real phone.
 - **6. Rules, and 7. Sync:** done on the iPhone, as folders instead of packages. [architecture.md](architecture.md), choice 9, says why. What a change does to the journal is in `LedgerBook`, and `Ledger` only saves it. `DayState` takes values, and chart pictures have their own file. That clears 12. The script that cut files apart for Linux tests is gone, and 95 rule tests now run there.
 - **8. Main thread:** done on the iPhone. The stores are marked, and the compiler refuses a wrong thread. [architecture.md](architecture.md), choice 8, says why it isn't the default for the whole app. That clears 9.
+- **9. Smaller `Pit`:** done on the iPhone. `WaysBack` decides where Back goes, with its own tests. The counting number no longer reaches into `Pit`. That clears 10.
+- **Also cleared:** 15, because a failed request now says what went wrong by name, and 18, because the firms' rules and the date they were checked are alone in `Rules/Plan.swift`.
+- **Left:** Android, and a look at the motion on a real iPhone.
 
 Order matters. The safety net comes first because everything after it moves code. Layout comes before splitting, so a split shows only what moved. Packages come late, because names and wrong arrows are cheaper to fix inside one module.
 

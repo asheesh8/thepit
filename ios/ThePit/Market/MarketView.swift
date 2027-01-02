@@ -24,7 +24,7 @@ struct MarketView: View {
     }
 
     private var cameFrom: String {
-        switch pit.beforeNews {
+        switch pit.waysBack.fromNews {
         case .settings: "Settings"
         case .plan: "My plan"
         default: pit.under
@@ -32,7 +32,7 @@ struct MarketView: View {
     }
 
     private func goBack() {
-        pit.page = pit.beforeNews
+        pit.page = pit.waysBack.fromNews
     }
 
     private func page(_ market: Market) -> some View {

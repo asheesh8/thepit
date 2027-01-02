@@ -43,7 +43,7 @@ struct OpenDayView: View {
         return VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 8).frame(maxHeight: hasCallPicture ? 8 : 84)
             // A smaller number leaves room for the whole plan. It is still the biggest thing on the page.
-            Tally(value: state.left, largest: isShort && textSize.isAccessibilitySize ? 108 : 158)
+            Tally(value: state.left, largest: isShort && textSize.isAccessibilitySize ? 108 : 158, motion: pit.motion)
             Words(meaning, size: 25).padding(.top, 20)
             let hasRoomForRuler = !isShort || !isFull
             if let stop = pit.checkIn.stop, hasMoved, hasRoomForRuler, !textSize.isAccessibilitySize, !hasCallPicture {

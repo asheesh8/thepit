@@ -28,8 +28,8 @@ struct DayView: View {
 
     var body: some View {
         Screen {
-            BackBar(to: pit.name(of: pit.beforeDay)) {
-                pit.page = pit.beforeDay
+            BackBar(to: pit.name(of: pit.waysBack.fromDay)) {
+                pit.page = pit.waysBack.fromDay
             } trailing: {
             }
             PageTitle(text: day.name, note: note)

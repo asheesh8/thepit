@@ -253,7 +253,7 @@ struct LearnView: View {
     var body: some View {
         Screen {
             TopBar(left: "Learn to journal") {
-                Button("Done") { pit.page = pit.beforeLearn }.buttonStyle(Reach(.trailing))
+                Button("Done") { pit.page = pit.waysBack.fromLearn }.buttonStyle(Reach(.trailing))
             }
         } content: {
             ScrollView {

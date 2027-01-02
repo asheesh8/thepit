@@ -57,7 +57,6 @@ The picture above is the target. On January 2, 2027, these don't fit it:
 
 - On iPhone, `Rules` is proven to stand alone, and `Rules` with `Data` to need no screen. Nothing yet stops one feature's screens from using another's.
 - Android has a separate `rules` module, which is good. It also holds the stores, sync and server code.
-- On iPhone, `Tally`, the counting number, reads `Pit`.
 
 ## The big choices, and the thinking behind them
 

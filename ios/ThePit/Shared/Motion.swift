@@ -60,6 +60,8 @@ final class Motion {
     private(set) var moving = false { didSet { busy = moving } }
     /// The same, for views that only ask once and shouldn't be drawn again when it changes.
     @ObservationIgnored private(set) var busy = false
+    /// What a counting number last said, so the next one can count from it.
+    @ObservationIgnored var lastNumber: Int?
     /// The whole page is changing.
     @ObservationIgnored private(set) var crossing = false
     private var lead: Double { crossing ? Time.lead : 0 }
