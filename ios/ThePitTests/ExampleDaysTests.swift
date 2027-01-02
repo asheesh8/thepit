@@ -117,7 +117,7 @@ final class ExampleDaysTests: XCTestCase {
 
     private func check(_ answer: Answer, _ ledger: Ledger, _ checkIn: CheckIn, _ now: Date, _ moment: String) {
         let today = TradingDay(now)
-        let state = DayState(checkIn: checkIn, ledger: ledger, day: today)
+        let state = DayState(checkIn: checkIn, book: ledger.book, day: today)
         let account = ledger.account(named: "A")
         if let page = answer.page { XCTAssertEqual(Self.name(of: state.page), page, moment) }
         if let left = answer.left { XCTAssertEqual(state.left, left, "left: \(moment)") }

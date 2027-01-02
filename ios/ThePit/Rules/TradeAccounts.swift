@@ -1,7 +1,7 @@
 import Foundation
 
 /// Moving trades from one account to another, such as after an account was removed and a new one took its place.
-extension Ledger.Book {
+extension LedgerBook {
     /// Trades logged on an account that is gone. A trade I logged on no account isn't one of them.
     var tradesWithoutTheirAccount: [Trade] {
         let known = Set(accounts.map(\.id))
@@ -20,13 +20,5 @@ extension Ledger.Book {
             return
         }
         accounts[new].traded(trade.result, on: trade.day)
-    }
-}
-
-extension Ledger {
-    func move(_ trades: [Trade], to account: UUID?) {
-        change { book in
-            for trade in trades { book.move(trade.id, to: account) }
-        }
     }
 }

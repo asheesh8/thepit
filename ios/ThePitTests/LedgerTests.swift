@@ -159,7 +159,7 @@ final class LedgerTests: XCTestCase {
     }
 
     private func state(_ c: CheckIn, _ l: Ledger) -> DayState {
-        DayState(checkIn: c, ledger: l, day: TradingDay(monday))
+        DayState(checkIn: c, book: l.book, day: TradingDay(monday))
     }
 
     func testOneLossThenThePromise() {

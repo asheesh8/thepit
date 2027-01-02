@@ -3,7 +3,6 @@ import XCTest
 @testable import ThePit
 
 /// Screens change saved data only through a named action. Each one is checked here, without a screen.
-@MainActor
 final class StoreActionsTests: XCTestCase {
     private let today = TradingDay()
     private var ledger: Ledger!

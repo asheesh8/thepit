@@ -108,7 +108,7 @@ extension [Badge] {
 
 extension Badge {
     /// All eleven, earned or not.
-    static func all(in book: Ledger.Book) -> [Badge] {
+    static func all(in book: LedgerBook) -> [Badge] {
         let history = History(book)
         return Kind.allCases.map { kind in
             count(history.steps(for: kind), toward: kind)
@@ -142,7 +142,7 @@ extension Badge {
         private let closings: [Closing]
         private let tradesByDay: [TradingDay: [Trade]]
 
-        init(_ book: Ledger.Book) {
+        init(_ book: LedgerBook) {
             closings = book.closings.sorted { $0.day < $1.day }
             tradesByDay = Dictionary(grouping: book.trades.sorted { $0.at < $1.at }, by: \.day)
         }

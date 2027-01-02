@@ -20,25 +20,25 @@ struct BadgeTests {
         Closing(day: day, traded: true, kept: kept, signedAt: day.middle)
     }
 
-    private func badge(_ kind: Badge.Kind, in book: Ledger.Book) throws -> Badge {
+    private func badge(_ kind: Badge.Kind, in book: LedgerBook) throws -> Badge {
         try #require(Badge.all(in: book).first { $0.kind == kind })
     }
 
     @Test func aNewTraderHasNoneYet() {
-        let all = Badge.all(in: Ledger.Book())
+        let all = Badge.all(in: LedgerBook())
         #expect(all.count == 11)
         #expect(all.allSatisfy { !$0.isEarned && $0.count == 0 && $0.progress == 0 })
     }
 
     @Test func theNextOneIsTheClosest() {
-        var book = Ledger.Book()
+        var book = LedgerBook()
         #expect(Badge.all(in: book).next?.kind == .closed1, "Before any has begun, the easiest one")
         book.closings = tradingDays(4).map { closing($0) }
         #expect(Badge.all(in: book).next?.kind == .keptLimits5InARow)
     }
 
     @Test func onlyTheHighestOfEachIsShown() {
-        var book = Ledger.Book()
+        var book = LedgerBook()
         book.closings = tradingDays(20).map { closing($0) }
         let shown = Set(Badge.all(in: book).highestEarned.map(\.kind))
         #expect(shown == [.closed20, .keptLimits20InARow], "Not 1 day closed, and not 5 in a row")
@@ -46,7 +46,7 @@ struct BadgeTests {
 
     @Test func aBadDayStartsTheRunAgain() throws {
         let days = tradingDays(9)
-        var book = Ledger.Book()
+        var book = LedgerBook()
         book.closings = days.enumerated().map { closing($1, $0 == 3 ? .pastLoss : .kept) }
         #expect(try badge(.keptLimits5InARow, in: book).earnedOn == days[8])
         #expect(try badge(.keptLimits20InARow, in: book).count == 5)
@@ -56,14 +56,14 @@ struct BadgeTests {
 
     @Test func aBadDayLaterDoesNotTakeABadgeAway() throws {
         let days = tradingDays(9)
-        var book = Ledger.Book()
+        var book = LedgerBook()
         book.closings = days.enumerated().map { closing($1, $0 == 6 ? .sizedUp : .kept) }
         #expect(try badge(.keptLimits5InARow, in: book).earnedOn == days[4])
     }
 
     /// The log decides, not the answer.
     @Test func sayingTheLimitsWereKeptIsNotEnough() throws {
-        var book = Ledger.Book()
+        var book = LedgerBook()
         book.closings = tradingDays(5).map { day in
             var closing = self.closing(day)
             closing.logged = .pastLoss
@@ -74,7 +74,7 @@ struct BadgeTests {
 
     @Test func walkingAwayTakesFifteenMinutes() throws {
         let days = tradingDays(4)
-        var book = Ledger.Book()
+        var book = LedgerBook()
         func addTrade(on day: TradingDay, minute: Double, result: Int) {
             let time = day.middle.addingTimeInterval(minute * 60)
             book.trades.append(Trade(at: time, day: day, result: result, market: "MNQ"))
@@ -95,7 +95,7 @@ struct BadgeTests {
 
     @Test func theOthersCountWhatTheyNameOnly() throws {
         let days = tradingDays(20)
-        var book = Ledger.Book()
+        var book = LedgerBook()
         for (index, day) in days.enumerated() {
             var closing = self.closing(day)
             closing.goal = index < 10 ? .did : .mostly

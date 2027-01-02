@@ -18,8 +18,6 @@ extension Phrase {
         phrase.warns = !kept
         return phrase
     }
-    /// Bold words that aren't a check-in answer, so they can't be tapped to change one.
-    static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) }
 }
 
 /// Body copy in the app's two weights: thin words are the app's, bold words are the trader's.

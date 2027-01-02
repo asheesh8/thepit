@@ -39,34 +39,34 @@ struct DayState: Equatable {
     var count = 0
     var account: PropAccount?
 
-    init(checkIn: CheckIn, ledger: Ledger, day: TradingDay) {
-        let trades = ledger.trades(on: day)
+    init(checkIn: CheckIn, book: LedgerBook, day: TradingDay) {
+        let trades = book.trades(on: day)
         net = trades.net
         low = trades.low
         count = trades.count
         page = .open
-        if ledger.closing(day) != nil {
+        if book.closing(day) != nil {
             page = .closed
             return
         }
-        let reopened = ledger.book.reopened?.day == day
-        let done = ledger.book.doneDay == day
-        let stopped = Why.stopping(after: ledger.book.doneCount, count: count)
+        let reopened = book.reopened?.day == day
+        let done = book.doneDay == day
+        let stopped = Why.stopping(after: book.doneCount, count: count)
         guard checkIn.signedAt != nil else {
             page =
                 reopened
                 ? .stopped(.reopened)
                 : done
                     ? .stopped(stopped)
-                    : ledger.book.hold.map { .hold($0) } ?? .notCheckedIn(started: checkIn.sleep != nil)
+                    : book.hold.map { .hold($0) } ?? .notCheckedIn(started: checkIn.sleep != nil)
             return
         }
-        let main = checkIn.account.flatMap { ledger.account(named: $0.name) }
+        let main = checkIn.account.flatMap { book.account(named: $0.name) }
         account = main
         // The account from the morning, and any other one traded today.
         let used =
             [main].compactMap { $0 }
-            + ledger.book.accounts.filter { other in other.id != main?.id && trades.contains { $0.account == other.id }
+            + book.accounts.filter { other in other.id != main?.id && trades.contains { $0.account == other.id }
             }
         unlogged = used.reduce(0) { $0 + ($1.unlogged ?? 0) }
         if let stop = checkIn.stop {
@@ -106,7 +106,7 @@ struct DayState: Equatable {
             page = .stopped(.reopened)
         } else if done {
             page = .stopped(stopped)
-        } else if let hold = ledger.book.hold {
+        } else if let hold = book.hold {
             page = hold.promise == .stopForDay && hold.signed ? .stopped(.promised) : .hold(hold)
         }
     }

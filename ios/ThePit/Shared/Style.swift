@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension Bundle {
-    /// The app's public name. It lives only in the project's display name setting, so it can change in one place.
-    var appName: String { object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "the app" }
-}
-
 enum PitFont {
     static let regular = "FamiljenGrotesk-Regular"
     static let medium = "FamiljenGrotesk-Medium"

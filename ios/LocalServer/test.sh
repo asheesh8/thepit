@@ -12,21 +12,14 @@ token() {
 export ANON; ANON=$(token anon); export SERVICE; SERVICE=$(token service_role)
 # KEEP=1 leaves the server up, for looking around. Take it down with: docker compose --profile pit-boss down -v
 [ -n "${KEEP:-}" ] || trap 'docker compose --profile pit-boss down -v >/dev/null 2>&1' EXIT
-# The app's files, minus the one thing Linux has no word for: pictures and file protection.
-rm -rf Sources && mkdir Sources
-app=../ThePit
-cp $app/Ledger/{Ledger,Entries,TradeDetails,PropAccount,Plan,Days,DayState}.swift $app/CheckIn/{CheckIn,Habit,CheckInStore,Sentence}.swift $app/Shared/{Clock,SavedFile,TradingDay}.swift $app/Sync/{AccountAccess,SignInProblem,SyncedItems,Server,Sync,Trader,Website}.swift $app/Calls/{Live,CallLine,CallServer,CallParts,Calls}.swift $app/Notices/{NoticeServer,NoticeBook}.swift $app/Playbook/{Strategy,Playbook,PlaybookRows,PlaybookSync,SharedStrategies}.swift $app/PitBoss/{PitBoss,Critique,PitBossServer}.swift $app/Floor/{FloorItems,FloorService}.swift Sources/
-cp $app/CommunityNeeds/{FeatureRequest,CommunityNeedsService}.swift $app/Profile/{ProfileDetails,ProfileDetailsService}.swift $app/Badges/Badge.swift Sources/
-sed -i -e '/^import UIKit/d' -e '/MARK: Charts/,/MARK: Days/{/private func chartFile/,/^    }/!d}' Sources/Ledger.swift
-sed -i 's/\[\.atomic, \.completeFileProtectionUntilFirstUserAuthentication\]/.atomic/' Sources/*.swift
-for file in Server PitBossServer; do sed -i "1i #if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif" Sources/$file.swift; done
-{ echo 'import Foundation'; sed -n '/^struct Secrets/,/^    @discardableResult/p' $app/Sync/Secrets.swift; echo '}'; echo 'extension Phrase { static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) } }'
-  echo 'extension URL { static var applicationSupportDirectory: URL { temporaryDirectory } }'
-  echo 'extension Bundle { var appName: String { "ThePit" } }'; } > Sources/Shim.swift
 # A newer schema also has rules for pictures and for how fast anyone can post.
 schema="${SCHEMA:-../../docs/supabase/schema.sql}"
 newer=$(grep -q take_quota "$schema" && echo yes || true)
-swift() { docker run --rm --network host -e PIT_BOSS -e NEWER="$newer" -v "$PWD":/work -w /work swift:6.2-noble swift "$@"; }
+# ../Package.swift says which of the app's files these tests need: everything but the screens.
+swift() {
+  docker run --rm --network host -e PIT_BOSS -e NEWER="$newer" -v "$(cd ../.. && pwd)":/repo -w /repo/ios \
+    swift:6.2-noble swift "$@"
+}
 swift build --build-tests > build.log 2>&1 & building=$!
 
 docker compose up -d --wait db >/dev/null 2>&1
@@ -73,4 +66,6 @@ sql -U supabase_admin -d postgres -c "create policy up on storage.objects for in
 fi
 
 wait $building || { cat build.log; exit 1; }
-swift test "$@"
+# Without a filter of my own, only the tests that need this server.
+[ $# -gt 0 ] || set -- --filter LocalServerTests
+swift test --skip-build "$@"

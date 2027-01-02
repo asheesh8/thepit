@@ -16,12 +16,12 @@ struct SyncedItems: Equatable {
         var doneDay: TradingDay?
         var doneCount: Int?
         var reopened: Closing?
-        var taken: Ledger.Taken?
+        var taken: LedgerBook.Taken?
     }
 
     private(set) var items: [Key: String] = [:]
 
-    init(checkIns: [CheckIn]?, book: Ledger.Book) {
+    init(checkIns: [CheckIn]?, book: LedgerBook) {
         for checkIn in checkIns ?? [] { put(checkIn, .checkin, checkIn.day.key) }
         for account in book.accounts { put(account, .account, account.id.key) }
         for trade in book.trades { put(trade, .trade, trade.id.key) }

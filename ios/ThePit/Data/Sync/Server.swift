@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
 /// The few things the app asks of ThePit’s server.
 struct Server {
     struct Session: Codable, Equatable {

@@ -9,7 +9,7 @@ struct AboutView: View {
 
     private struct Copy: Encodable {
         var checkIns: [CheckIn]
-        var book: Ledger.Book
+        var book: LedgerBook
         var strategies: [Strategy]
         var tests: [TestTrade]
         var writeUps: [WriteUp]

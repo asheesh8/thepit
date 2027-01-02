@@ -76,7 +76,7 @@ final class Pit {
     }
 
     var checkIn: CheckIn { store.today(day) }
-    var state: DayState { DayState(checkIn: checkIn, ledger: ledger, day: day) }
+    var state: DayState { DayState(checkIn: checkIn, book: ledger.book, day: day) }
 
     func checkIn(on day: TradingDay) -> CheckIn? { store.signed.last { $0.day == day } }
 

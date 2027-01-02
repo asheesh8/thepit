@@ -33,11 +33,18 @@ final class SavedFile {
         }
     }
 
+    /// All of it or nothing, and locked until the iPhone was unlocked once. Linux runs the tests and has no such lock.
+    #if os(Linux)
+    private static let safely: Data.WritingOptions = .atomic
+    #else
+    private static let safely: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+    #endif
+
     func write(_ data: Data) throws {
         guard !isLocked else { throw Problem.locked }
         let folder = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try data.write(to: url, options: Self.safely)
     }
 
     /// Keeps a copy of a file this version can open but not understand, before something new is saved in its place.

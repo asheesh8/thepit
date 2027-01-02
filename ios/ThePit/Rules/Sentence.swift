@@ -11,6 +11,8 @@ struct Phrase: Equatable {
 
     static func app(_ text: String) -> Phrase { Phrase(text: text) }
     static func answer(_ text: String, _ step: CheckIn.Step) -> Phrase { Phrase(text: text, answers: step) }
+    /// Bold words that aren't a check-in answer, so they can't be tapped to change one.
+    static func mine(_ text: String) -> Phrase { Phrase(text: text, answers: .setup) }
     /// My own doing, past a limit I set.
     static func past(_ text: String) -> Phrase { Phrase(text: text, answers: .setup, warns: true) }
     static let blank = Phrase(text: "", isBlank: true)

@@ -40,24 +40,24 @@ Rules        TradingDay, DayState, PropAccount, Trade, ...    plain calculations
 | Features | show stores, and call their actions | reach into another feature, or edit a store's data by hand |
 | App | connect the parts and move between pages | hold trading rules |
 
+On iPhone, the folder says which part a file is in: `ThePit/Rules`, then `ThePit/Data` for stores, sync and server, then a folder for each feature. `ios/test-rules.sh` builds the rules by themselves, so a rule that leans on a store or a screen fails on GitHub.
+
 **One feature needs another?** It asks the app to open a page (`pit.page = .trade(id)`), or it uses a store or rule both may use. It doesn't use the other feature's views.
 
 **What happens when a trade is logged**
 
 1. `LogView` collects the answers and calls `ledger.add(trade, ...)`.
-2. `Ledger` changes its book and saves it to the phone.
+2. `LedgerBook` works out what the trade does to everything else, and `Ledger` saves the result to the phone.
 3. Every screen that reads the book redraws. `DayState` works out what is left today.
 4. `Sync` notices the change, waits two seconds for more, and sends it. Offline, it tries again later.
 
 ## Where the code isn't there yet
 
-The picture above is the target. On January 1, 2027, these don't fit it:
+The picture above is the target. On January 2, 2027, these don't fit it:
 
-- All of the iPhone app is one module, so the compiler can't stop a wrong arrow.
+- On iPhone, `Rules` is proven to stand alone, and `Rules` with `Data` to need no screen. Nothing yet stops one feature's screens from using another's.
 - Android has a separate `rules` module, which is good. It also holds the stores, sync and server code.
-- `DayState` takes the whole `Ledger`, not the values it needs, so a rule depends on a store.
-- Several screens edit the ledger's data by hand.
-- `Ledger.swift` also shrinks chart pictures. `Motion.swift` reads `Pit`.
+- On iPhone, `Tally`, the counting number, reads `Pit`.
 
 ## The big choices, and the thinking behind them
 
@@ -132,4 +132,5 @@ Each one says what problem it solves, what else we looked at, why this one won, 
 - **Problem:** only habit keeps the parts apart on iPhone.
 - **Also considered:** splitting into packages today.
 - **Why wait:** several branches are changing the same files. Moving them now would turn every join into a conflict, and could break the next phone version.
-- **Then:** rules first, sync second. Features become packages only if they still tangle after that, because every package adds setup.
+- **What we did:** rules first, then stores and sync, as folders that are also built by themselves on Linux. We planned real packages. In a package, every type, property and function another part uses has to be marked `public`, which adds hundreds of words that say nothing about trading. The separate build catches the same wrong arrows.
+- **Change our mind if:** a second app or a widget needs the rules. Then they become a real package.

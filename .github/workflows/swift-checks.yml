@@ -1,0 +1,28 @@
+name: Swift checks
+
+# The layout docs/engineering/code-rules.md asks for, and the trading rules by themselves. Runs on Linux, so it uses
+# no Mac.
+on:
+  push:
+    paths: ["ios/**.swift", "ios/.swift-format", "ios/*.sh", "shared/**", ".github/workflows/swift-checks.yml"]
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: ios/layout.sh check
+
+  rules:
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: ios/test-rules.sh

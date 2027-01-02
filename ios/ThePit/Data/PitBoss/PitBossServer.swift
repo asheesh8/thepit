@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
 extension Server {
     /// Asks ThePit's server, which holds the AI key. The app never has it.
     func askPitBoss(about kind: String, words: String, session: Session) async throws -> PitBoss.Answer {
