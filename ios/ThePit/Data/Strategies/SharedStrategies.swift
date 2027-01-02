@@ -30,7 +30,7 @@ extension Playbook {
             var user_id: UUID
             var profiles: Profile?
         }
-        guard let who = try? JSONDecoder().decode([Who].self, from: data) else { throw Server.Failure.broken(200) }
+        guard let who = try? JSONDecoder().decode([Who].self, from: data) else { throw Server.Failure.unreadable }
         return zip(try read(.strategies, data), who).map { row, who in
             var book = Book()
             put(row.cells, row.id, .strategies, at: row.at, from: nil, in: &book)

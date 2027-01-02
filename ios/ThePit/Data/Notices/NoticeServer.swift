@@ -102,11 +102,11 @@ extension Server {
             let precise = ISO8601DateFormatter()
             precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             guard let date = precise.date(from: text) ?? ISO8601DateFormatter().date(from: text) else {
-                throw Failure.broken(200)
+                throw Failure.unreadable
             }
             return date
         }
-        guard let notices = try? decoder.decode([Notice].self, from: data) else { throw Failure.broken(200) }
+        guard let notices = try? decoder.decode([Notice].self, from: data) else { throw Failure.unreadable }
         return notices
     }
 

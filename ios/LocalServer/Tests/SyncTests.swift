@@ -987,7 +987,7 @@ struct Person {
         let phone = Phone()
         let rider = Rider()
         phone.sync.companions = [rider]
-        rider.failure = Server.Failure.broken(0)
+        rider.failure = Server.Failure.notSaved
         _ = full(phone)
         await phone.signIn(trader)
         #expect(phone.sync.trouble == .broken)

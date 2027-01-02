@@ -115,7 +115,7 @@ final class Website {
             else { continue }
             ledger.add(account)
         }
-        if ledger.saveFailed { throw Server.Failure.broken(0) }
+        if ledger.saveFailed { throw Server.Failure.notSaved }
         fetched = .now
         guard next != kept else { return }
         kept = next
@@ -151,7 +151,7 @@ final class Website {
         var rows: [T] = []
         while true {
             let data = try await trader.ask("rest/v1/\(query)&limit=1000&offset=\(rows.count)")
-            guard let page = try? JSONDecoder().decode([T].self, from: data) else { throw Server.Failure.broken(200) }
+            guard let page = try? JSONDecoder().decode([T].self, from: data) else { throw Server.Failure.unreadable }
             rows += page
             if page.count < 1000 { return rows }
         }

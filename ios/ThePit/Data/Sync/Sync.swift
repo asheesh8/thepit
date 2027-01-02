@@ -321,7 +321,7 @@ final class Sync {
             ledger.apply(taken)
             store.apply(taken)
             // Not written down yet, so it is not agreed yet either.
-            if ledger.saveFailed || store.saveFailed { throw Server.Failure.broken(0) }
+            if ledger.saveFailed || store.saveFailed { throw Server.Failure.notSaved }
         }
         next.rev = max(next.rev, reply.rev)
         next.at = Clock.now

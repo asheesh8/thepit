@@ -49,7 +49,7 @@ extension Server {
         let query =
             "rest/v1/live_rooms?id=eq.\(id.key)&select=title,room_type,host_id,dm_peer_id,host:profiles!live_rooms_host_id_fkey(username,avatar_url),peer:profiles!live_rooms_dm_peer_id_fkey(username,avatar_url)"
         let data = try await ask(query, method: "GET", body: nil, session)
-        guard let rows = try? JSONDecoder().decode([Row].self, from: data) else { throw Failure.broken(200) }
+        guard let rows = try? JSONDecoder().decode([Row].self, from: data) else { throw Failure.unreadable }
         guard let row = rows.first else { return nil }
         guard row.room_type == "dm" else { return Room(id: id, name: row.title, isGroup: true) }
         let mine = row.host_id == session.user
@@ -86,7 +86,7 @@ extension Server {
             body: nil,
             session
         )
-        guard let rows = try? JSONDecoder().decode([Row].self, from: data) else { throw Failure.broken(200) }
+        guard let rows = try? JSONDecoder().decode([Row].self, from: data) else { throw Failure.unreadable }
         return Set(rows.map(\.blocked_id.key))
     }
 
@@ -120,7 +120,7 @@ extension Server {
     func sharedNotes(_ room: UUID, _ session: Session) async throws -> String {
         struct Row: Decodable { var notes: String }
         let data = try await ask("rest/v1/live_rooms?id=eq.\(room.key)&select=notes", method: "GET", body: nil, session)
-        guard let row = (try? JSONDecoder().decode([Row].self, from: data))?.first else { throw Failure.broken(404) }
+        guard let row = (try? JSONDecoder().decode([Row].self, from: data))?.first else { throw Failure.notThere }
         return row.notes
     }
 

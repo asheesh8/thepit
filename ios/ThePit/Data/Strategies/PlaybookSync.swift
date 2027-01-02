@@ -10,7 +10,7 @@ extension Playbook: Companion {
     }
 
     static func read(_ table: Table, _ data: Data) throws -> [Row] {
-        guard let rows = try? JSONDecoder().decode([Cells].self, from: data) else { throw Server.Failure.broken(200) }
+        guard let rows = try? JSONDecoder().decode([Cells].self, from: data) else { throw Server.Failure.unreadable }
         return rows.compactMap { row in
             guard let id = row[.id].id else { return nil }
             return Row(
@@ -221,7 +221,7 @@ extension Playbook: Companion {
                 prefer: "return=minimal"
             )
         }
-        do { try await send(rows) } catch Server.Failure.broken(409, _) where table == .strategies {
+        do { try await send(rows) } catch Server.Failure.turnedDown(status: 409, _) where table == .strategies {
             // The strategy one was copied from has been deleted since.
             try await send(rows.map { $0.merging(Cells([.copiedFrom: .none])) { $1 } })
         }

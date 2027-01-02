@@ -19,8 +19,14 @@ struct Server {
         case unreachable
         /// The sign-in has ended, or the password was wrong.
         case refused
-        /// The server answered, and it won’t work by trying again.
-        case broken(Int, String = "")
+        /// The server said no, and it won’t work by trying again. The status and the code say why.
+        case turnedDown(status: Int, code: String = "")
+        /// What was asked for isn’t there, or isn’t for this trader to see.
+        case notThere
+        /// The server answered with something this version can’t read.
+        case unreadable
+        /// What came back couldn’t be saved on the phone.
+        case notSaved
         /// The server said why, in words for the trader.
         case said(String)
     }
@@ -56,7 +62,7 @@ struct Server {
         struct Tokens: Decodable { var access_token: String, refresh_token: String }
         let body = try JSONEncoder().encode(["username": username, "password": password])
         let data = try await ask("functions/v1/sign-in", body: body, nil)
-        guard let tokens = try? JSONDecoder().decode(Tokens.self, from: data) else { throw Failure.broken(200) }
+        guard let tokens = try? JSONDecoder().decode(Tokens.self, from: data) else { throw Failure.unreadable }
         // The reply has no name or end time in it. Renewing once gives both.
         return try await token("refresh_token", ["refresh_token": tokens.refresh_token])
     }
@@ -116,7 +122,7 @@ struct Server {
 
     private func token(_ grant: String, _ body: [String: String]) async throws -> Session {
         let data = try await ask("auth/v1/token?grant_type=\(grant)", body: JSONEncoder().encode(body), nil)
-        guard let session = Self.session(from: data) else { throw Failure.broken(200) }
+        guard let session = Self.session(from: data) else { throw Failure.unreadable }
         return session
     }
 
@@ -129,7 +135,7 @@ struct Server {
         let body =
             "{\"since\":\(since),\"changes\":[\(rows.joined(separator: ","))],\"kinds\":[\(kinds.map { "\"\($0.rawValue)\"" }.joined(separator: ","))]}"
         let data = try await ask("rest/v1/rpc/sync_journal", body: Data(body.utf8), session)
-        guard let reply = try? SyncedItems.decoder.decode(Reply.self, from: data) else { throw Failure.broken(200) }
+        guard let reply = try? SyncedItems.decoder.decode(Reply.self, from: data) else { throw Failure.unreadable }
         return reply
     }
 
@@ -173,14 +179,15 @@ struct Server {
         case 200..<300: return data
         case 400..<500 where path.hasPrefix("functions/v1/sign-in") && problem?.error != nil:
             throw Failure.said(problem!.error!)
-        case 400 where problem?.error_code == "email_not_confirmed": throw Failure.broken(400, "email_not_confirmed")
+        case 400 where problem?.error_code == "email_not_confirmed":
+            throw Failure.turnedDown(status: 400, code: "email_not_confirmed")
         // Supabase answers a wrong password and an ended sign-in with 400.
         case 400 where path.hasPrefix("auth/v1/token"), 401, 403: throw Failure.refused
-        case 429 where problem?.error_code != nil: throw Failure.broken(429, problem!.error_code!)
+        case 429 where problem?.error_code != nil: throw Failure.turnedDown(status: 429, code: problem!.error_code!)
         // The website's limits on how fast anyone can post.
-        case 400 where String(decoding: data, as: UTF8.self).contains("too fast"): throw Failure.broken(429)
+        case 400 where String(decoding: data, as: UTF8.self).contains("too fast"): throw Failure.turnedDown(status: 429)
         case 408, 429, 500...: throw Failure.unreachable
-        default: throw Failure.broken(status, problem?.error_code ?? "")
+        default: throw Failure.turnedDown(status: status, code: problem?.error_code ?? "")
         }
     }
 }

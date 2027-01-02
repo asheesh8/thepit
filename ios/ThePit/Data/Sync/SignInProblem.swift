@@ -39,7 +39,7 @@ extension Sync {
         case Server.Failure.refused: .wrong
         case Server.Failure.unreachable: .offline
         case Server.Failure.said(let words): .said(words)
-        case Server.Failure.broken(_, let code):
+        case Server.Failure.turnedDown(_, let code):
             switch code {
             case "email_not_confirmed": .unconfirmed
             case "weak_password": .easyPassword

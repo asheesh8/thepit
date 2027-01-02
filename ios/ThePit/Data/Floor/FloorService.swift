@@ -59,7 +59,8 @@ enum FloorProblem: Error, Equatable {
         case let problem as FloorProblem: self = problem
         case Server.Failure.unreachable: self = .noConnection
         case Server.Failure.refused: self = .notAllowed
-        case Server.Failure.broken(let status, _): self.init(status: status)
+        case Server.Failure.notThere: self = .notThere
+        case Server.Failure.turnedDown(let status, _): self.init(status: status)
         default: self = .unexpected
         }
     }
