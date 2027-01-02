@@ -154,7 +154,7 @@ class Sync(
             if (was != null) {
                 if (session == null) trouble = Trouble.SignedOut
                 // A book that couldn't be read is not a book the trader emptied. Fetch it again, delete nothing.
-                if (ledger.unread) was = was.copy(items = emptyMap(), rev = 0)
+                if (ledger.hasNoReadableBook) was = was.copy(items = emptyMap(), rev = 0)
                 if (was.checkIns && store.signed.isEmpty()) was = was.withoutCheckIns.copy(rev = 0)
                 if (was.build != build) was = was.copy(rev = 0, build = build)
             }

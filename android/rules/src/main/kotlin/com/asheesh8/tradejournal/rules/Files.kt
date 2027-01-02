@@ -80,7 +80,7 @@ internal class SavedFile<T>(
      * There was nothing to open, or this version couldn't read it. Being empty then says nothing about what was
      * deleted.
      */
-    var unread = true
+    var hasNothingReadable = true
         private set
 
     var value: T = read()
@@ -95,7 +95,7 @@ internal class SavedFile<T>(
                 null
             }
         try {
-            if (text != null) return json.decodeFromString(serializer, text).also { unread = false }
+            if (text != null) return json.decodeFromString(serializer, text).also { hasNothingReadable = false }
         } catch (_: IllegalArgumentException) {}
         // Never write over something this version cannot read.
         try {

@@ -20,8 +20,8 @@ class Ledger(private val file: File?) {
      * There was no book to open, or this version couldn't read it. An empty book then says nothing about what was
      * deleted.
      */
-    val unread
-        get() = kept.unread
+    val hasNoReadableBook
+        get() = kept.hasNothingReadable
 
     /** Called after every change, so the screens can follow. */
     var changed: () -> Unit = {}

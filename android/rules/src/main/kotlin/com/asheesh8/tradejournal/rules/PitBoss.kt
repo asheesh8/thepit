@@ -104,7 +104,7 @@ class PitBoss(file: File?, private val sync: Sync, private val ledger: Ledger) {
     /** Deletes the answers about trades and days the trader has deleted. */
     fun forgetDeletedSubjects() {
         // A journal that couldn't be read says nothing about what was deleted.
-        if (ledger.unread) return
+        if (ledger.hasNoReadableBook) return
         val remaining = critiques.filterKeys(::stillExists)
         if (remaining.size != critiques.size) keep { it.copy(critiques = remaining) }
     }
