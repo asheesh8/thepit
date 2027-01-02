@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Pit" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Look.paper, which Android needs before the app has started. -->
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorAccent">@color/mark</item>
+    </style>
+</resources>

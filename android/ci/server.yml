@@ -1,0 +1,4 @@
+# Added to the iPhone app's own file. The rules for pictures read the server's address from the sign-in.
+services:
+  auth: { environment: { GOTRUE_JWT_ISSUER: "http://localhost:54321/auth/v1" } }
+  auth-strict: { environment: { GOTRUE_JWT_ISSUER: "http://localhost:54321/auth/v1" } }

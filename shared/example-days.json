@@ -1,0 +1,204 @@
+{
+  "about": [
+    "Days with the right answers, worked out by hand. The iPhone and Android tests both read this file,",
+    "so the two apps can't come to different answers about when to stop.",
+    "'morning' is the signed check-in: the most I can lose, how many trades, and what I do after two losses.",
+    "Accounts start at 50,000 and can lose 2,000, unless a day says otherwise. The first one is called A.",
+    "'then' is what the app must say after that step. Anything left out of 'then' isn't checked."
+  ],
+  "days": [
+    {
+      "name": "Two losses bring the walk, and after it the day goes on",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "then": { "page": "open", "left": 300, "tradesLeft": 4, "nearest": "stop", "limit": 49500, "room": 700 },
+      "steps": [
+        { "trade": -100, "then": { "page": "open", "left": 200, "tradesLeft": 3, "room": 600 } },
+        { "trade": -100, "then": { "page": "hold", "left": 100, "tradesLeft": 2, "room": 500 } },
+        { "do": "finish the walk", "then": { "page": "open", "left": 100, "tradesLeft": 2 } }
+      ]
+    },
+    {
+      "name": "A win never makes the stop bigger",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "steps": [
+        { "trade": -50, "then": { "left": 250 } },
+        { "trade": 400, "then": { "left": 300 } },
+        { "trade": -50, "then": { "page": "open", "left": 300, "tradesLeft": 1 } }
+      ]
+    },
+    {
+      "name": "Winning it back doesn't open the day again",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "steps": [
+        { "trade": -300, "then": { "page": "stopped: loss", "left": 0 } },
+        { "trade": 250, "then": { "page": "stopped: loss", "left": 0 } }
+      ]
+    },
+    {
+      "name": "The number of trades I signed is the end, also after a win",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 1 },
+      "steps": [
+        { "trade": 50, "then": { "page": "stopped: trades", "left": 300, "tradesLeft": 0 } }
+      ]
+    },
+    {
+      "name": "Two losses end the day when I signed that they do",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "stopForDay" },
+      "steps": [
+        { "trade": -10, "then": { "page": "open" } },
+        { "trade": -10, "then": { "page": "stopped: promised", "left": 280 } },
+        { "do": "undo the last trade", "then": { "page": "open", "left": 290 } }
+      ]
+    },
+    {
+      "name": "Wanting my money back brings the walk after one loss, never the end of the day",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "stopForDay" },
+      "steps": [
+        { "trade": -50, "want": "moneyBack", "then": { "page": "hold", "left": 250 } }
+      ]
+    },
+    {
+      "name": "Trading on a day I signed I wouldn't",
+      "accounts": [{ "rule": "fixed", "balance": 50000 }],
+      "morning": { "noTrade": true },
+      "then": { "page": "not trading" },
+      "steps": [
+        { "trade": -10, "then": { "page": "stopped: noTrade" } }
+      ]
+    },
+    {
+      "name": "An account with less room than my stop is the nearer limit",
+      "accounts": [{ "rule": "fixed", "balance": 48250 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "then": { "left": 250, "nearest": "account", "limit": 48000, "room": 250 },
+      "steps": [
+        { "trade": 200, "then": { "left": 300, "nearest": "stop", "room": 450 } }
+      ]
+    },
+    {
+      "name": "The firm's own daily loss counts too",
+      "accounts": [{ "rule": "fixed", "balance": 50000, "dailyLoss": 250 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "then": { "left": 250, "nearest": "daily" },
+      "steps": [
+        { "trade": -100, "then": { "page": "open", "left": 150, "nearest": "daily" } },
+        { "trade": -150, "then": { "page": "stopped: loss", "left": 0, "nearest": "daily" } }
+      ]
+    },
+    {
+      "name": "Touching the limit fails the account until the firm shows another balance",
+      "accounts": [{ "rule": "fixed", "balance": 48100 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "then": { "page": "open", "left": 100, "nearest": "account" },
+      "steps": [
+        { "trade": -100, "then": { "page": "stopped: account", "left": 0, "room": 0 } },
+        { "trade": 500, "then": { "page": "stopped: account" } },
+        { "balance": 48600, "then": { "page": "open", "left": 300, "tradesLeft": 2, "room": 600 } }
+      ]
+    },
+    {
+      "name": "A loss typed by mistake comes off the account again",
+      "accounts": [{ "rule": "fixed", "balance": 48100 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "steps": [
+        { "trade": -1000, "then": { "page": "stopped: account" } },
+        { "do": "undo the last trade", "then": { "page": "open", "left": 100, "tradesLeft": 4, "room": 100 } }
+      ]
+    },
+    {
+      "name": "A second account counts once I trade it",
+      "accounts": [
+        { "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 },
+        { "name": "B", "rule": "fixed", "balance": 48150 }
+      ],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "then": { "left": 300, "nearest": "stop" },
+      "steps": [
+        { "trade": -100, "on": "B", "then": { "page": "open", "left": 50, "nearest": "account", "room": 700 } },
+        { "trade": -50, "on": "B", "then": { "page": "stopped: account" } }
+      ]
+    },
+    {
+      "name": "A loss I only typed as a balance counts",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "steps": [
+        { "trade": -100, "then": { "left": 200, "room": 600 } },
+        { "balance": 50000, "then": { "left": 100, "room": 500 } },
+        { "balance": 50100, "then": { "left": 200, "room": 600 } },
+        { "balance": 49850, "then": { "page": "stopped: loss", "left": 0, "room": 350 } }
+      ]
+    },
+    {
+      "name": "Stopping because I chose to, and then trading again",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "steps": [
+        { "trade": -20 },
+        { "do": "stop for today", "then": { "page": "stopped: chose", "left": 280 } },
+        { "trade": -20, "then": { "page": "stopped: again", "left": 260 } }
+      ]
+    },
+    {
+      "name": "Closing the day, and then trading again",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50200, "highest": 51500 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "steps": [
+        { "trade": -100 },
+        { "do": "close the day", "then": { "page": "closed" } },
+        { "trade": -50, "then": { "page": "stopped: reopened" } },
+        { "do": "undo the last trade", "then": { "page": "closed" } }
+      ]
+    },
+    {
+      "name": "Without a check-in I can still stop",
+      "accounts": [{ "rule": "fixed", "balance": 50000 }],
+      "then": { "page": "not checked in" },
+      "steps": [
+        { "trade": -100, "then": { "page": "not checked in", "room": 1900 } },
+        { "do": "stop for today", "then": { "page": "stopped: chose" } }
+      ]
+    },
+    {
+      "name": "An account I only know by the dollars I typed",
+      "accounts": [{ "rule": "unknown", "typedRoom": 250 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "then": { "left": 250, "nearest": "account", "room": 250 },
+      "steps": [
+        { "trade": -200, "then": { "page": "open", "left": 50, "room": 50 } }
+      ]
+    },
+    {
+      "name": "A limit that follows the close only rises after it",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 50000 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "then": { "limit": 48000, "room": 2000 },
+      "steps": [
+        { "trade": 1000, "then": { "limit": 48000, "room": 3000 } },
+        { "do": "start the next day", "then": { "page": "not checked in", "limit": 49000, "room": 2000 } }
+      ]
+    },
+    {
+      "name": "A limit that follows the balance rises right away and never falls",
+      "accounts": [{ "rule": "highestBalance", "balance": 50000 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "steps": [
+        { "trade": 900, "then": { "limit": 48900, "room": 2000 } },
+        { "trade": -700, "then": { "page": "open", "left": 300, "limit": 48900, "room": 1300 } }
+      ]
+    },
+    {
+      "name": "A limit that stops rising at the start leaves everything above it as room",
+      "accounts": [{ "rule": "highestClose", "lock": 50000, "balance": 53000, "highest": 53000 }],
+      "morning": { "loss": 300, "trades": 4, "promise": "walkAway" },
+      "then": { "limit": 50000, "room": 3000, "left": 300 },
+      "steps": []
+    }
+  ]
+}

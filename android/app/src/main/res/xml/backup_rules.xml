@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older. Chart pictures would use up the 25 MB Google allows, and then nothing would be backed up. -->
+<full-backup-content>
+    <exclude domain="file" path="ledger-charts/" />
+    <!-- The app promises that these answers stay on the phone. -->
+    <exclude domain="file" path="pit-boss.json" />
+    <!-- What this phone was asked, and the alarms set on it. -->
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>

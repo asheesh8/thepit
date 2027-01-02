@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same as in Look.night. -->
+    <color name="paper">#17181A</color>
+    <color name="mark">#EE6068</color>
+</resources>
