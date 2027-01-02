@@ -144,8 +144,8 @@ private fun DayRow(pit: Pit, day: TradingDay) {
 private fun habit(pit: Pit, week: List<TradingDay>): List<Phrase>? {
     val answers = week.mapNotNull { pit.checkIn(it) }.filter { it.habitAnswer != null }
     val name = answers.lastOrNull()?.habit?.title?.lowercase() ?: return null
-    val went = answers.count { it.habitAnswer == HabitAnswer.done }
-    val later = answers.count { it.habitAnswer == HabitAnswer.later }
+    val went = answers.count { it.habitAnswer == HabitAnswer.Done }
+    val later = answers.count { it.habitAnswer == HabitAnswer.Later }
     return when {
         went + later == 0 -> null
         went == 0 -> listOf(app("I planned $name for after trading on"), mine("${later.of("day")}."))

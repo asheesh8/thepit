@@ -16,7 +16,7 @@ class SameNameTest {
     @Test
     fun aPayoutStaysWithItsAccount() {
         ledger.change { it.copy(accounts = listOf(accountHere)) }
-        ledger.add(Money(kind = MoneyKind.payout, amount = 500, account = "Apex"))
+        ledger.add(Money(kind = MoneyKind.Payout, amount = 500, account = "Apex"))
         assertEquals(49_500, ledger.account(accountHere.id)?.balance)
 
         receiveTheOtherAccount()
@@ -50,7 +50,7 @@ class SameNameTest {
             name = "Apex",
             start = balance,
             maxLoss = maxLoss,
-            rule = LimitRule.fixed,
+            rule = LimitRule.Fixed,
             balance = balance,
             mark = balance,
             day = TradingDay.at(),

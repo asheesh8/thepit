@@ -46,9 +46,9 @@ data class FloorItem(
     val replies: Int = 0,
 ) {
     @Serializable
-    enum class Kind {
-        trade,
-        post,
+    enum class Kind(val key: String) {
+        @SerialName("trade") Trade("trade"),
+        @SerialName("post") Post("post"),
     }
 
     data class Ref(val kind: Kind, val id: String)
@@ -60,7 +60,7 @@ data class FloorItem(
     val inPlan: Boolean?
         get() =
             when {
-                kind != Kind.trade || tags == null -> null
+                kind != Kind.Trade || tags == null -> null
                 tags.any { it in off } -> false
                 "planned" in tags || "followed_rules" in tags -> true
                 else -> null
@@ -69,7 +69,7 @@ data class FloorItem(
     /** The trade as its trader would say it, or their own words. */
     val sentence: List<Phrase>
         get() =
-            if (kind == Kind.post) {
+            if (kind == Kind.Post) {
                 if (body.isEmpty()) emptyList() else listOf(mine(body))
             } else
                 buildList {
@@ -130,7 +130,7 @@ data class FloorItem(
     /** What else the trader marked on it: "Went too big and moved my stop." */
     val more: String?
         get() {
-            if (kind == Kind.post) return null
+            if (kind == Kind.Post) return null
             val words =
                 did.filter { tags?.contains(it.first) == true && it.first != told?.first }
                     .take(2)
@@ -174,15 +174,15 @@ data class FloorReply(
 ) {
     @Serializable
     enum class Kind {
-        comment,
-        @SerialName("post_comment") postComment,
-        callout,
-        @SerialName("callout_reply") calloutReply,
+        @SerialName("comment") Comment,
+        @SerialName("post_comment") PostComment,
+        @SerialName("callout") Callout,
+        @SerialName("callout_reply") CalloutReply,
     }
 
     val sentence: List<Phrase>
         get() =
-            if (kind != Kind.callout) listOf(app(body))
+            if (kind != Kind.Callout) listOf(app(body))
             else
                 buildList {
                     add(app("I call this"))
@@ -278,26 +278,27 @@ data class FloorChat(
         get() = if (group) null else people.firstOrNull()?.photo
 }
 
-enum class ReportReason(val label: String) {
-    hateful("threatening or hateful"),
-    harassing("harassing someone"),
-    sexual("sexual"),
-    selling("selling something"),
-    other("wrong some other way"),
+/** [key] is the word the database knows. */
+enum class ReportReason(val key: String, val label: String) {
+    Hateful("hateful", "threatening or hateful"),
+    Harassing("harassing", "harassing someone"),
+    Sexual("sexual", "sexual"),
+    Selling("selling", "selling something"),
+    Other("other", "wrong some other way"),
 }
 
 /** Something that can be reported. The names are the database's. */
 data class Reported(val kind: String, val id: String, val by: String, val name: String) {
-    constructor(item: FloorItem) : this(item.kind.name, item.id, item.by, item.name)
+    constructor(item: FloorItem) : this(item.kind.key, item.id, item.by, item.name)
 
     constructor(
         reply: FloorReply
     ) : this(
         when (reply.kind) {
-            FloorReply.Kind.comment -> "comment"
-            FloorReply.Kind.postComment -> "post_comment"
-            FloorReply.Kind.callout -> "callout"
-            FloorReply.Kind.calloutReply -> "callout_reply"
+            FloorReply.Kind.Comment -> "comment"
+            FloorReply.Kind.PostComment -> "post_comment"
+            FloorReply.Kind.Callout -> "callout"
+            FloorReply.Kind.CalloutReply -> "callout_reply"
         },
         reply.id,
         reply.by,

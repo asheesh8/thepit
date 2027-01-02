@@ -64,5 +64,5 @@ private fun ShareFromMyLog(open: () -> Unit) =
 
 private fun Pit.openMyTrades() {
     part = JournalPart.Trades
-    show(Tab.journal)
+    show(Tab.Journal)
 }

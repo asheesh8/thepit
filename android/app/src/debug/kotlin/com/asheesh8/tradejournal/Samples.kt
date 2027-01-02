@@ -43,7 +43,7 @@ object Samples {
         val ledger = Ledger(File(folder, "ledger.json"))
         val day = TradingDay.at()
         if ("-yesterday" in arguments) yesterday(store, ledger, day.previous)
-        if ("-gym" in arguments) store.habit = Habit.gym
+        if ("-gym" in arguments) store.habit = Habit.Gym
         if ("-demo" in arguments) demo(store, ledger, day)
         if ("-signed" in arguments) store.sign(checkIn(day, Clock.now.minusSeconds(3600)))
         if ("-why" in arguments) store.why = "to be home when my daughter gets out of school"
@@ -168,25 +168,25 @@ object Samples {
     private fun checkIn(
         day: TradingDay,
         at: Instant? = null,
-        sleep: Sleep = Sleep.sixToSeven,
-        push: Push = Push.nothing,
+        sleep: Sleep = Sleep.SixToSeven,
+        push: Push = Push.Nothing,
         habit: HabitAnswer? = null,
     ) =
         CheckIn(
             day,
-            habit = if (habit == null) null else Habit.gym,
+            habit = if (habit == null) null else Habit.Gym,
             habitAnswer = habit,
             sleep = sleep,
-            mood = Mood.calm,
+            mood = Mood.Calm,
             push = push,
-            argument = Argument.no,
+            argument = Argument.No,
             keptGoing = true,
-            body = Body.fine,
+            body = Body.Fine,
             account = Account("Topstep 50K Combine", 700),
             stop = Stop(300, 3),
-            setup = Setup.sweep,
-            level = Level.asiaHigh,
-            promise = Promise.walkAway,
+            setup = Setup.Sweep,
+            level = Level.AsiaHigh,
+            promise = Promise.WalkAway,
             signedAt = at ?: day.middle.minusSeconds(3 * 3600),
         )
 
@@ -197,7 +197,7 @@ object Samples {
                 "Topstep 50K",
                 50_000,
                 2_000,
-                LimitRule.highestClose,
+                LimitRule.HighestClose,
                 lock = 50_000,
                 balance = 50_200,
                 highest = 51_500,
@@ -223,19 +223,19 @@ object Samples {
     private fun demo(store: CheckInStore, ledger: Ledger, today: TradingDay) {
         val days =
             generateSequence(today.previous) { it.previous }
-                .filter { it.year < 2027 || Session.newYork.hours(it) != null }
+                .filter { it.year < 2027 || Session.NewYork.hours(it) != null }
                 .take(26)
                 .toList()
                 .reversed()
         val short = setOf(1, 4, 7, 11, 15, 18, 24)
         val broke =
             mapOf(
-                1 to Limits.pastLoss,
-                4 to Limits.tooMany,
-                6 to Limits.movedStop,
-                11 to Limits.tooMany,
-                18 to Limits.pastLoss,
-                24 to Limits.tooMany,
+                1 to Limits.PastLoss,
+                4 to Limits.TooMany,
+                6 to Limits.MovedStop,
+                11 to Limits.TooMany,
+                18 to Limits.PastLoss,
+                24 to Limits.TooMany,
             )
         val topstep = Plan.all.first { it.name == "50K Combine" }.account(50_200, 51_500)
         val trades = mutableListOf<Trade>()
@@ -244,9 +244,9 @@ object Samples {
             store.sign(
                 checkIn(
                     day,
-                    sleep = if (i in short) Sleep.fiveToSix else Sleep.sevenPlus,
-                    push = if (i % 4 == 1) Push.loss else Push.nothing,
-                    habit = listOf(HabitAnswer.later, HabitAnswer.done, HabitAnswer.notToday)[i % 3],
+                    sleep = if (i in short) Sleep.FiveToSix else Sleep.SevenPlus,
+                    push = if (i % 4 == 1) Push.Loss else Push.Nothing,
+                    habit = listOf(HabitAnswer.Later, HabitAnswer.Done, HabitAnswer.NotToday)[i % 3],
                 )
             )
             val rest = i == 2 || i == 10 || i == 23
@@ -258,20 +258,20 @@ object Samples {
                             at = day.middle.plusSeconds(n * 360L - 7200),
                             day = day,
                             result = if (off) -listOf(80, 120, 95, 140)[n % 4] else if (i % 3 == 0) 220 else -75,
-                            side = if (n % 2 == 0) Side.short else Side.long,
+                            side = if (n % 2 == 0) Side.Short else Side.Long,
                             market = if (i % 5 == 0) "MES" else "MNQ",
                             account = topstep.id,
                             inPlan = !off,
-                            tag = if (off) (if (i == 4) Tag.bored else Tag.chased) else null,
-                            handled = if (off) null else Handled.leftAlone,
+                            tag = if (off) (if (i == 4) Tag.Bored else Tag.Chased) else null,
+                            handled = if (off) null else Handled.LeftAlone,
                         )
                 }
             closings +=
                 Closing(
                     day,
                     traded = !rest,
-                    kept = if (rest) null else broke[i] ?: Limits.kept,
-                    hit = if (rest) null else Hit.little,
+                    kept = if (rest) null else broke[i] ?: Limits.Kept,
+                    hit = if (rest) null else Hit.Little,
                     note = if (i == 25) "wait for the sweep, don’t guess it" else "",
                     signedAt = day.middle,
                 )
@@ -287,18 +287,18 @@ object Samples {
                             "Apex 50K intraday",
                             50_000,
                             2_000,
-                            LimitRule.highestBalance,
+                            LimitRule.HighestBalance,
                             target = 3_000,
                             rulesChecked = Plan.checked,
                             balance = 51_000,
                             highest = 51_350,
                         ),
-                        PropAccount.new("Lucid 25K", 25_000, 0, LimitRule.unknown),
+                        PropAccount.new("Lucid 25K", 25_000, 0, LimitRule.Unknown),
                     ),
                 money =
                     listOf(
-                        Money(kind = MoneyKind.fee, amount = 165, account = "Apex 50K intraday", day = today),
-                        Money(kind = MoneyKind.fee, amount = 95, account = "Topstep 50K Combine", day = today),
+                        Money(kind = MoneyKind.Fee, amount = 165, account = "Apex 50K intraday", day = today),
+                        Money(kind = MoneyKind.Fee, amount = 95, account = "Topstep 50K Combine", day = today),
                     ),
             )
         }
@@ -314,7 +314,7 @@ object Samples {
             TestTrade(
                 strategy = sweep.id,
                 at = before.plusSeconds(i * 60L),
-                side = if (i % 3 == 0) Side.short else Side.long,
+                side = if (i % 3 == 0) Side.Short else Side.Long,
                 market = "MNQ",
                 result = result * 100.0,
                 risk = 100.0,

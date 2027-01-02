@@ -20,7 +20,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
 @Serializable
-private data class Weekly(val answered: Boolean = false, val broke: Limits = Limits.kept, val change: String = "")
+private data class Weekly(val answered: Boolean = false, val broke: Limits = Limits.Kept, val change: String = "")
 
 /** Once a week: the limit broken most, and one thing to change. */
 @Composable
@@ -32,13 +32,13 @@ fun WeekView(week: TradingDay) {
         val closings = week.week.mapNotNull(pit.ledger::closing)
         val options =
             Limits.entries
-                .filter { it != Limits.kept }
+                .filter { it != Limits.Kept }
                 .map { kept -> kept to closings.count { it.traded && it.outcome == kept } }
                 .sortedByDescending { it.second }
         Asking("Week of ${week.short}", listOf(app("This week I mostly"), blank), 76, cancel) {
             Tray("What did you do most?") {
                 if (closings.all { it.keptLimits })
-                    Answer("kept my limits", 34, 58) { at = at.copy(answered = true, broke = Limits.kept) }
+                    Answer("kept my limits", 34, 58) { at = at.copy(answered = true, broke = Limits.Kept) }
                 for ((kept, days) in options) Answer(kept.label + if (days > 0) ", ${days.of("day")}" else "", 32, 56) {
                     at = at.copy(answered = true, broke = kept)
                 }
@@ -49,13 +49,13 @@ fun WeekView(week: TradingDay) {
     fun save() {
         val text = at.change.trim()
         if (text.isEmpty()) return
-        pit.ledger.keep(WeekNote(week, at.broke.takeIf { it != Limits.kept }, text))
+        pit.ledger.keep(WeekNote(week, at.broke.takeIf { it != Limits.Kept }, text))
         cancel()
     }
     // Fees against payouts this month, if any were written down.
     val items = pit.ledger.book.money.filter { it.day.year == pit.day.year && it.day.month == pit.day.month }
     fun total(kind: MoneyKind) = items.filter { it.kind == kind }.sumOf { it.amount }
-    val fees = total(MoneyKind.fee)
+    val fees = total(MoneyKind.Fee)
     val money =
         if (fees == 0) emptyList()
         else
@@ -63,7 +63,7 @@ fun WeekView(week: TradingDay) {
                 app("This month I paid"),
                 mine(fees.dollars),
                 app("in fees and was paid"),
-                mine("${total(MoneyKind.payout).dollars}."),
+                mine("${total(MoneyKind.Payout).dollars}."),
             )
     Asking(
         "",

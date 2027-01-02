@@ -10,7 +10,7 @@ class Playbook(file: File?) {
     @Serializable
     data class Desk(
         val market: String,
-        val side: Side = Side.long,
+        val side: Side = Side.Long,
         /** Dollars in 1R. */
         val risk: Int,
     )

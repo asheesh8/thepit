@@ -91,7 +91,7 @@ private fun testCells(test: TestTrade): Cells =
     mapOf(
         "strategy_id" to idCell(test.strategy),
         "symbol" to JsonPrimitive(test.market),
-        "direction" to JsonPrimitive(test.side.name),
+        "direction" to JsonPrimitive(if (test.side == Side.Short) "short" else "long"),
         "pnl" to numberCell(test.result),
         "risk_amount" to numberCell(test.risk),
         "reflection" to JsonPrimitive(test.note),
@@ -187,7 +187,7 @@ private fun TestTrade.reading(cells: Cells) =
     copy(
         strategy = readId(cells["strategy_id"]),
         market = cells.text("symbol"),
-        side = if (cells.text("direction") == "short") Side.short else Side.long,
+        side = if (cells.text("direction") == "short") Side.Short else Side.Long,
         result = cells["pnl"]?.doubleOrNull,
         risk = cells["risk_amount"]?.doubleOrNull,
         note = cells.text("reflection"),

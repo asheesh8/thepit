@@ -19,16 +19,19 @@ import kotlinx.serialization.json.jsonPrimitive
  * form, so two phones holding the same thing hold the same text. The iPhone app reads and writes the same pieces.
  */
 class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
-    /** Accounts go first, because the website names a trade after its account. */
-    @Suppress("EnumEntryName")
-    enum class Kind {
-        account,
-        state,
-        trade,
-        closing,
-        money,
-        week,
-        checkin,
+    /** Accounts go first, because the website names a trade after its account. [key] is the word the server knows. */
+    enum class Kind(val key: String) {
+        Account("account"),
+        State("state"),
+        Trade("trade"),
+        Closing("closing"),
+        Money("money"),
+        Week("week"),
+        CheckIn("checkin");
+
+        companion object {
+            fun of(key: String) = requireNotNull(entries.find { it.key == key }) { "No kind called $key" }
+        }
     }
 
     @Serializable(KeyText::class) data class Key(val kind: Kind, val key: String)
@@ -36,10 +39,10 @@ class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
     private object KeyText : KSerializer<Key> {
         override val descriptor = PrimitiveSerialDescriptor("Key", PrimitiveKind.STRING)
 
-        override fun serialize(encoder: Encoder, value: Key) = encoder.encodeString("${value.kind}/${value.key}")
+        override fun serialize(encoder: Encoder, value: Key) = encoder.encodeString("${value.kind.key}/${value.key}")
 
         override fun deserialize(decoder: Decoder) =
-            decoder.decodeString().split("/", limit = 2).let { Key(Kind.valueOf(it[0]), it[1]) }
+            decoder.decodeString().split("/", limit = 2).let { Key(Kind.of(it[0]), it[1]) }
     }
 
     /** What only matters today: the walk, a day stopped early, a day opened again. */
@@ -56,20 +59,19 @@ class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
         fun <T> put(all: List<T>, kind: Kind, serializer: KSerializer<T>, key: (T) -> String) = all.forEach {
             put(Key(kind, key(it)), text(serializer, it))
         }
-        put(checkIns.orEmpty(), Kind.checkin, CheckIn.serializer()) { it.day.key }
-        put(book.accounts, Kind.account, PropAccount.serializer()) { it.id.lowercase() }
-        put(book.trades, Kind.trade, Trade.serializer()) { it.id.lowercase() }
-        put(book.closings, Kind.closing, Closing.serializer()) { it.day.key }
-        put(book.money, Kind.money, Money.serializer()) { it.id.lowercase() }
-        put(book.weeks, Kind.week, WeekNote.serializer()) { it.week.key }
+        put(checkIns.orEmpty(), Kind.CheckIn, CheckIn.serializer()) { it.day.key }
+        put(book.accounts, Kind.Account, PropAccount.serializer()) { it.id.lowercase() }
+        put(book.trades, Kind.Trade, Trade.serializer()) { it.id.lowercase() }
+        put(book.closings, Kind.Closing, Closing.serializer()) { it.day.key }
+        put(book.money, Kind.Money, Money.serializer()) { it.id.lowercase() }
+        put(book.weeks, Kind.Week, WeekNote.serializer()) { it.week.key }
         val now = Today(book.hold, book.doneDay, book.doneCount, book.reopened, book.taken)
         if (now != Today()) put(today, text(Today.serializer(), now))
     }
 
     /** One row from the server. */
     class Row(row: JsonObject) {
-        val key =
-            Key(Kind.valueOf(row.getValue("kind").jsonPrimitive.content), row.getValue("key").jsonPrimitive.content)
+        val key = Key(Kind.of(row.getValue("kind").jsonPrimitive.content), row.getValue("key").jsonPrimitive.content)
         val rev = row.getValue("rev").jsonPrimitive.int
         private val sent = row["body"]?.takeIf { it != JsonNull }
         /** In this phone's own form. Null when it was deleted, or when this version of the app can't read it. */
@@ -78,7 +80,7 @@ class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
     }
 
     companion object {
-        internal val today = Key(Kind.state, "today")
+        internal val today = Key(Kind.State, "today")
 
         private fun sorted(value: JsonElement): JsonElement =
             when (value) {
@@ -105,13 +107,13 @@ class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
                     null
                 }
             return when (kind) {
-                Kind.checkin -> own(CheckIn.serializer())
-                Kind.trade -> own(Trade.serializer())
-                Kind.closing -> own(Closing.serializer())
-                Kind.account -> own(PropAccount.serializer())
-                Kind.money -> own(Money.serializer())
-                Kind.week -> own(WeekNote.serializer())
-                Kind.state -> own(Today.serializer())
+                Kind.CheckIn -> own(CheckIn.serializer())
+                Kind.Trade -> own(Trade.serializer())
+                Kind.Closing -> own(Closing.serializer())
+                Kind.Account -> own(PropAccount.serializer())
+                Kind.Money -> own(Money.serializer())
+                Kind.Week -> own(WeekNote.serializer())
+                Kind.State -> own(Today.serializer())
             }
         }
 
@@ -127,12 +129,12 @@ class SyncedItems(checkIns: List<CheckIn>?, book: LedgerBook) {
             }
             return when (kind) {
                 // The morning's promise was made once. Signing again on another phone doesn't loosen it.
-                Kind.checkin ->
+                Kind.CheckIn ->
                     both(CheckIn.serializer()) { a, b -> (a.signedAt ?: Instant.MAX) <= (b.signedAt ?: Instant.MAX) }
-                Kind.closing ->
+                Kind.Closing ->
                     both(Closing.serializer()) { a, b -> (a.signedAt ?: Instant.MIN) >= (b.signedAt ?: Instant.MIN) }
                 // The smaller room, so the app never shows more dollars left than either phone did.
-                Kind.account ->
+                Kind.Account ->
                     both(PropAccount.serializer()) { a, b ->
                         val roomA = a.room(day)
                         val roomB = b.room(day)

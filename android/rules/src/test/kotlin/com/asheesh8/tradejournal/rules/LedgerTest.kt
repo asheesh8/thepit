@@ -25,7 +25,7 @@ class LedgerTest {
     /** Topstep's example: $500 up lifts the limit to $48,500, and $500 down leaves it there. */
     @Test
     fun topstepCombineFollowsTheClose() {
-        var a = account(LimitRule.highestClose, 50_000)
+        var a = account(LimitRule.HighestClose, 50_000)
         assertEquals(48_000, a.limit)
         a = a.typeBalance(50_500, true, now = monday)
         assertEquals(48_500, a.limit)
@@ -36,11 +36,11 @@ class LedgerTest {
 
     /** The research example the old Vault gets wrong: closed at $51,500, now $50,200, so $700 is left. */
     @Test
-    fun sevenHundredLeft() = assertEquals(700, account(LimitRule.highestClose, 50_000, 50_200, 51_500).room(today))
+    fun sevenHundredLeft() = assertEquals(700, account(LimitRule.HighestClose, 50_000, 50_200, 51_500).room(today))
 
     @Test
     fun topstepLocksAtTheStart() {
-        val a = account(LimitRule.highestClose, 50_000).typeBalance(53_000, true, now = monday)
+        val a = account(LimitRule.HighestClose, 50_000).typeBalance(53_000, true, now = monday)
         assertEquals(50_000, a.limit)
         assertTrue(a.isLocked)
         assertEquals(3_000, a.room(today))
@@ -81,20 +81,20 @@ class LedgerTest {
     /** Apex funded: the limit stops at the start plus $100. */
     @Test
     fun apexFundedLock() {
-        assertEquals(50_100, account(LimitRule.highestBalance, 50_100, 52_100).limit)
-        assertEquals(50_100, account(LimitRule.highestBalance, 50_100, 54_000).limit)
+        assertEquals(50_100, account(LimitRule.HighestBalance, 50_100, 52_100).limit)
+        assertEquals(50_100, account(LimitRule.HighestBalance, 50_100, 54_000).limit)
     }
 
     @Test
     fun staticNeverMoves() {
-        val a = account(LimitRule.fixed).typeBalance(52_000, true, now = monday)
+        val a = account(LimitRule.Fixed).typeBalance(52_000, true, now = monday)
         assertEquals(48_000, a.limit)
         assertEquals(4_000, a.room(today))
     }
 
     @Test
     fun middayBalanceDoesNotMoveAClosingLimit() {
-        val a = account(LimitRule.highestClose, 50_000).typeBalance(51_000, false, now = monday)
+        val a = account(LimitRule.HighestClose, 50_000).typeBalance(51_000, false, now = monday)
         assertEquals(48_000, a.limit)
         // Nobody closed the day, so the last balance counts as the close.
         assertEquals(49_000, a.roll(tomorrow).limit)
@@ -102,7 +102,7 @@ class LedgerTest {
 
     @Test
     fun unknownRuleNeverShowsANumber() {
-        val a = account(LimitRule.unknown)
+        val a = account(LimitRule.Unknown)
         assertNull(a.limit)
         assertNull(a.room(today))
         assertEquals(1.0, a.used(today))
@@ -119,19 +119,19 @@ class LedgerTest {
 
     @Test
     fun touchingTheLimitFails() {
-        assertTrue(account(LimitRule.fixed, balance = 48_000).failed)
-        assertFalse(account(LimitRule.fixed, balance = 48_001).failed)
+        assertTrue(account(LimitRule.Fixed, balance = 48_000).failed)
+        assertFalse(account(LimitRule.Fixed, balance = 48_001).failed)
     }
 
     // The day
 
-    private fun signed(promise: Promise = Promise.walkAway, loss: Int = 300, trades: Int = 4) =
+    private fun signed(promise: Promise = Promise.WalkAway, loss: Int = 300, trades: Int = 4) =
         CheckIn(
             today,
-            sleep = Sleep.sevenPlus,
+            sleep = Sleep.SevenPlus,
             account = Account("A", 700),
             stop = Stop(loss, trades),
-            setup = Setup.fourHourGap,
+            setup = Setup.FourHourGap,
             promise = promise,
             signedAt = monday,
         )
@@ -149,7 +149,7 @@ class LedgerTest {
     private fun Ledger.trade(result: Int, c: CheckIn?, want: Want? = null) =
         trade(result, want).also { add(it, c?.promise, monday) }
 
-    private fun ledger(account: PropAccount = account(LimitRule.highestClose, 50_000, 50_200, 51_500)) =
+    private fun ledger(account: PropAccount = account(LimitRule.HighestClose, 50_000, 50_200, 51_500)) =
         Ledger(null).apply { change { it.copy(accounts = listOf(account)) } }
 
     private fun state(c: CheckIn, l: Ledger) = DayState.of(c, l, today)
@@ -161,11 +161,11 @@ class LedgerTest {
         val l = ledger()
         val c = signed()
         assertEquals(300, state(c, l).left)
-        l.trade(-100, c, Want.nextSetup)
+        l.trade(-100, c, Want.NextSetup)
         assertEquals(200, state(c, l).left)
         assertEquals(3, state(c, l).tradesLeft)
         assertEquals(DayState.Page.Open, state(c, l).page)
-        l.trade(-100, c, Want.nextSetup)
+        l.trade(-100, c, Want.NextSetup)
         assertEquals(monday.plusSeconds(900), assertIs<DayState.Page.Holding>(state(c, l).page).hold.until)
         assertEquals(50_000, l.book.accounts[0].balance)
     }
@@ -173,8 +173,8 @@ class LedgerTest {
     @Test
     fun wantingTheMoneyBackBringsThePromiseAfterOneLoss() {
         val l = ledger()
-        l.trade(-100, signed(), Want.moneyBack)
-        assertEquals(HoldReason.moneyBack, l.book.hold?.reason)
+        l.trade(-100, signed(), Want.MoneyBack)
+        assertEquals(HoldReason.MoneyBack, l.book.hold?.reason)
     }
 
     @Test
@@ -191,29 +191,29 @@ class LedgerTest {
         val l = ledger()
         val c = signed(loss = 200)
         l.trade(-200, c)
-        assertEquals(stopped(Why.loss), state(c, l).page)
+        assertEquals(stopped(Why.Loss), state(c, l).page)
         val m = ledger()
         val d = signed(trades = 1)
         m.trade(50, d)
-        assertEquals(stopped(Why.trades), state(d, m).page)
+        assertEquals(stopped(Why.Trades), state(d, m).page)
         val n = ledger()
-        val e = signed(Promise.stopForDay)
+        val e = signed(Promise.StopForDay)
         repeat(2) { n.trade(-10, e) }
-        assertEquals(stopped(Why.promised), state(e, n).page)
+        assertEquals(stopped(Why.Promised), state(e, n).page)
     }
 
     @Test
     fun tradingAfterSigningNoTradeStops() {
         val l = ledger()
-        val c = signed().copy(setup = Setup.none, promise = null, stop = null, account = null)
+        val c = signed().copy(setup = Setup.None, promise = null, stop = null, account = null)
         assertEquals(DayState.Page.NotTrading, state(c, l).page)
         l.trade(-10, null as CheckIn?)
-        assertEquals(stopped(Why.noTrade), state(c, l).page)
+        assertEquals(stopped(Why.NoTrade), state(c, l).page)
     }
 
     @Test
     fun theNumberIsNeverMoreThanTheAccountHasOrTheMorningAllowed() {
-        val l = ledger(account(LimitRule.fixed, balance = 48_250))
+        val l = ledger(account(LimitRule.Fixed, balance = 48_250))
         val c = signed()
         assertEquals(250, state(c, l).left, "A $300 stop with $250 of room")
         l.trade(200, c)
@@ -225,7 +225,7 @@ class LedgerTest {
         val l = ledger()
         fun add(result: Int, minute: Long) {
             val at = monday.plusSeconds(minute * 60)
-            l.add(l.trade(result).copy(at = at), Promise.walkAway, at)
+            l.add(l.trade(result).copy(at = at), Promise.WalkAway, at)
         }
         add(-10, 0)
         add(20, 1)
@@ -238,13 +238,13 @@ class LedgerTest {
 
     @Test
     fun theNearestLimitWins() {
-        val small = ledger(account(LimitRule.fixed, balance = 48_120))
+        val small = ledger(account(LimitRule.Fixed, balance = 48_120))
         val c = signed()
         assertEquals(120, state(c, small).left)
-        assertEquals(DayState.Nearest.account, state(c, small).nearest)
-        val firm = ledger(account(LimitRule.fixed).copy(dailyLoss = 250))
+        assertEquals(DayState.Nearest.Account, state(c, small).nearest)
+        val firm = ledger(account(LimitRule.Fixed).copy(dailyLoss = 250))
         assertEquals(250, state(c, firm).left)
-        assertEquals(DayState.Nearest.daily, state(c, firm).nearest)
+        assertEquals(DayState.Nearest.Daily, state(c, firm).nearest)
     }
 
     @Test
@@ -290,17 +290,17 @@ class LedgerTest {
         val c = signed()
         l.trade(-300, c)
         l.trade(250, c)
-        assertEquals(stopped(Why.loss), state(c, l).page)
+        assertEquals(stopped(Why.Loss), state(c, l).page)
         assertEquals(0, state(c, l).left)
     }
 
     @Test
     fun aFailedAccountStaysFailedUntilTheFirmSaysOtherwise() {
-        val l = ledger(account(LimitRule.fixed, balance = 48_100))
+        val l = ledger(account(LimitRule.Fixed, balance = 48_100))
         val c = signed()
         l.trade(-100, c)
         l.trade(500, c)
-        assertEquals(stopped(Why.account), state(c, l).page)
+        assertEquals(stopped(Why.Account), state(c, l).page)
         l.update(l.book.accounts[0].id) { it.typeBalance(48_600, false, now = monday) }
         assertFalse(l.book.accounts[0].failed)
         assertTrue(PropAccount.told("B", 50, monday).traded(-50).traded(200).failed)
@@ -308,7 +308,7 @@ class LedgerTest {
 
     @Test
     fun aMistypedLossDoesNotFailTheAccount() {
-        val l = ledger(account(LimitRule.fixed, balance = 48_100))
+        val l = ledger(account(LimitRule.Fixed, balance = 48_100))
         val slip = l.trade(-1_000, null as CheckIn?)
         assertTrue(l.book.accounts[0].failed)
         l.remove(slip)
@@ -326,7 +326,7 @@ class LedgerTest {
                     Closing(
                         today,
                         true,
-                        kept = Limits.kept,
+                        kept = Limits.Kept,
                         note = "stop sooner",
                         stop = c.stop,
                         count = it.size,
@@ -339,12 +339,12 @@ class LedgerTest {
         assertEquals(DayState.Page.Closed, state(c, l).page)
         assertEquals(true, l.closing(today)?.keptLimits)
         val more = l.trade(-50, c)
-        assertEquals(stopped(Why.reopened), state(c, l).page)
+        assertEquals(stopped(Why.Reopened), state(c, l).page)
         assertEquals("stop sooner", l.noteForToday(tomorrow)?.second)
         l.remove(more)
         assertEquals(DayState.Page.Closed, state(c, l).page, "It was a mistake, so the close stands")
         l.trade(-400, c)
-        assertEquals(stopped(Why.loss), state(c, l).page)
+        assertEquals(stopped(Why.Loss), state(c, l).page)
         close()
         assertEquals(false, l.closing(today)?.keptLimits)
         assertEquals("said I kept my limits, but went past my loss.", l.closing(today)?.result?.spoken)
@@ -358,24 +358,24 @@ class LedgerTest {
         fun said(vararg results: Int) = Closing.broken(results.map { l.trade(it) }, stop)
         assertNull(said(-100, -200))
         assertNull(said(-305), "Slippage on the last trade")
-        assertEquals(Limits.pastLoss, said(-400))
-        assertEquals(Limits.pastLoss, said(-300, 250))
-        assertEquals(Limits.tooMany, said(10, 10, 10))
-        assertEquals(Limits.tooMany, Closing.broken(listOf(l.trade(50)), Stop(0, 0)))
+        assertEquals(Limits.PastLoss, said(-400))
+        assertEquals(Limits.PastLoss, said(-300, 250))
+        assertEquals(Limits.TooMany, said(10, 10, 10))
+        assertEquals(Limits.TooMany, Closing.broken(listOf(l.trade(50)), Stop(0, 0)))
     }
 
     @Test
     fun anotherAccountTradedTodayCounts() {
         val l = ledger()
         val c = signed()
-        val other = PropAccount.new("B", 50_000, 2_000, LimitRule.fixed, balance = 48_150, now = monday)
+        val other = PropAccount.new("B", 50_000, 2_000, LimitRule.Fixed, balance = 48_150, now = monday)
         l.change { it.copy(accounts = it.accounts + other) }
         assertEquals(300, state(c, l).left, "Not traded today, so it says nothing")
         l.add(l.trade(-100).copy(account = other.id), c.promise, monday)
         assertEquals(50, state(c, l).left)
         assertEquals("B", state(c, l).account?.name)
         l.add(l.trade(-50).copy(account = other.id), c.promise, monday)
-        assertEquals(stopped(Why.account), state(c, l).page)
+        assertEquals(stopped(Why.Account), state(c, l).page)
     }
 
     @Test
@@ -383,17 +383,17 @@ class LedgerTest {
         val l = ledger()
         l.trade(-100, null as CheckIn?)
         l.change { it.copy(doneDay = today) }
-        assertEquals(stopped(Why.chose), state(CheckIn(today), l).page)
+        assertEquals(stopped(Why.Chose), state(CheckIn(today), l).page)
     }
 
     @Test
     fun oneLossNeverBringsTheTwoLossPromise() {
         val l = ledger()
-        val c = signed(Promise.stopForDay)
-        l.trade(-50, c, Want.moneyBack)
-        assertEquals(Promise.walkAway, l.book.hold?.promise)
-        val slip = l.trade(-50, c, Want.nextSetup)
-        assertEquals(stopped(Why.promised), state(c, l).page)
+        val c = signed(Promise.StopForDay)
+        l.trade(-50, c, Want.MoneyBack)
+        assertEquals(Promise.WalkAway, l.book.hold?.promise)
+        val slip = l.trade(-50, c, Want.NextSetup)
+        assertEquals(stopped(Why.Promised), state(c, l).page)
         l.remove(slip)
         assertNull(l.book.hold)
     }
@@ -401,14 +401,14 @@ class LedgerTest {
     @Test
     fun aPromiseThatEndedTheDayIsNotSwappedForAWalk() {
         val l = ledger()
-        val c = signed(Promise.stopForDay, trades = 9)
+        val c = signed(Promise.StopForDay, trades = 9)
         val first = l.trade(10, c)
         repeat(2) { l.trade(-20, c) }
         l.trade(5, c)
-        l.trade(-20, c, Want.moneyBack)
-        assertEquals(stopped(Why.promised), state(c, l).page)
+        l.trade(-20, c, Want.MoneyBack)
+        assertEquals(stopped(Why.Promised), state(c, l).page)
         l.remove(first)
-        assertEquals(stopped(Why.promised), state(c, l).page, "Removing another trade changes nothing")
+        assertEquals(stopped(Why.Promised), state(c, l).page, "Removing another trade changes nothing")
     }
 
     @Test
@@ -417,14 +417,14 @@ class LedgerTest {
         val c = signed()
         repeat(2) { l.trade(-20, c) }
         l.stopForToday(today)
-        assertEquals(stopped(Why.chose), state(c, l).page)
+        assertEquals(stopped(Why.Chose), state(c, l).page)
         l.trade(-20, c)
-        assertEquals(stopped(Why.again), state(c, l).page)
+        assertEquals(stopped(Why.Again), state(c, l).page)
     }
 
     @Test
     fun removingAnotherTradeKeepsTheAccountFailed() {
-        val l = ledger(account(LimitRule.fixed, balance = 48_100))
+        val l = ledger(account(LimitRule.Fixed, balance = 48_100))
         val win = l.trade(10, null as CheckIn?)
         l.trade(-120, null as CheckIn?)
         l.trade(300, null as CheckIn?)
@@ -447,7 +447,7 @@ class LedgerTest {
         type(50_050)
         assertEquals(200, state(c, l).left, "Typed back up, so only the log counts")
         type(49_800)
-        assertEquals(stopped(Why.loss), state(c, l).page)
+        assertEquals(stopped(Why.Loss), state(c, l).page)
         l.open(tomorrow)
         assertNull(l.book.accounts[0].unlogged)
     }
@@ -458,11 +458,11 @@ class LedgerTest {
         val days = generateSequence(today) { it.previous }.take(count).toList()
         return days
             .mapIndexed { i, day ->
-                CheckIn(day, sleep = if (i in short) Sleep.under5 else Sleep.sevenPlus, signedAt = monday)
+                CheckIn(day, sleep = if (i in short) Sleep.Under5 else Sleep.SevenPlus, signedAt = monday)
             }
             .reversed() to
             days
-                .mapIndexed { i, day -> Closing(day, true, kept = if (i in broke) Limits.tooMany else Limits.kept) }
+                .mapIndexed { i, day -> Closing(day, true, kept = if (i in broke) Limits.TooMany else Limits.Kept) }
                 .reversed()
     }
 
@@ -497,7 +497,7 @@ class LedgerTest {
         val file = File(createTempDirectory().toFile(), "ledger.json")
         val first = Ledger(file)
         first.change {
-            it.copy(accounts = listOf(account(LimitRule.fixed)), trades = listOf(Trade(result = -5, market = "MNQ")))
+            it.copy(accounts = listOf(account(LimitRule.Fixed)), trades = listOf(Trade(result = -5, market = "MNQ")))
         }
         assertFalse(first.saveFailed)
         assertEquals(first.book, Ledger(file).book)
@@ -519,7 +519,7 @@ class LedgerTest {
         val ledger = Ledger(file)
         repeat(20) {
             ledger.change { book ->
-                book.copy(trades = book.trades + Trade(), money = book.money + Money(kind = MoneyKind.fee, amount = 1))
+                book.copy(trades = book.trades + Trade(), money = book.money + Money(kind = MoneyKind.Fee, amount = 1))
             }
         }
         val before = Clock.shiftMillis

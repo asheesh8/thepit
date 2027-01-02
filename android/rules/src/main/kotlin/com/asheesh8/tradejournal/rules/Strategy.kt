@@ -77,7 +77,7 @@ data class TestTrade(
     /** Null only for one made on the website and never linked. */
     val strategy: String? = null,
     @Serializable(Time::class) val at: Instant = Clock.now,
-    val side: Side = Side.long,
+    val side: Side = Side.Long,
     val market: String = "",
     /** Dollars, as the website keeps it. */
     val result: Double? = null,

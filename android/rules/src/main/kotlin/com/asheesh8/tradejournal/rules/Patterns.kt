@@ -50,15 +50,15 @@ data class Pattern(
             return listOfNotNull(
                     compare("sleep", "On under six hours of sleep,", "On six or more,") { it.sleep?.isShort == true },
                     compare("argument", "After an argument I hadn’t fixed,", "On other days,") {
-                        it.argument == Argument.notRight
+                        it.argument == Argument.NotRight
                     },
-                    compare("loss", "When I wanted to make back a loss,", "On other days,") { it.push == Push.loss },
-                    compare("money", "When I needed the money,", "On other days,") { it.push == Push.money },
+                    compare("loss", "When I wanted to make back a loss,", "On other days,") { it.push == Push.Loss },
+                    compare("money", "When I needed the money,", "On other days,") { it.push == Push.Money },
                     compare("heat", "When I was angry or anxious,", "On other days,") {
-                        it.mood == Mood.angry || it.mood == Mood.anxious
+                        it.mood == Mood.Angry || it.mood == Mood.Anxious
                     },
                     compare("body", "Drinking, smoking or sick,", "On other days,") {
-                        it.body != null && it.body != Body.fine
+                        it.body != null && it.body != Body.Fine
                     },
                 )
                 .filter { it.gap >= 0.2 }

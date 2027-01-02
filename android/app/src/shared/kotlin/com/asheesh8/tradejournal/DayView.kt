@@ -65,7 +65,7 @@ private fun heldToLoss(stop: Stop, trades: List<Trade>): Held {
             trades.net == trades.low -> "Lost ${worst.dollars}"
             else -> "Was down ${worst.dollars}"
         }
-    return Held("Lose ${stop.loss.dollars} at most", did, broke = Closing.broken(trades, stop) == Limits.pastLoss)
+    return Held("Lose ${stop.loss.dollars} at most", did, broke = Closing.broken(trades, stop) == Limits.PastLoss)
 }
 
 private fun heldToWaiting(waitingFor: String, trades: List<Trade>, closing: Closing?): Held {
@@ -87,11 +87,11 @@ private fun Pit.heldToPromise(promise: Promise, day: TradingDay, trades: List<Tr
         when {
             !lostTwice -> "Never lost two in a row"
             minutesAway == null -> "Didn’t trade again"
-            promise == Promise.stopForDay -> "Kept trading"
+            promise == Promise.StopForDay -> "Kept trading"
             else -> "Back in ${maxOf(1, minutesAway).of("minute")}"
         }
-    val cameBackEarly = promise == Promise.stopForDay || promise == Promise.walkAway && (minutesAway ?: 0) < 15
-    val said = if (promise == Promise.walkAway) "Walk away" else promise.words.replaceFirstChar(Char::uppercase)
+    val cameBackEarly = promise == Promise.StopForDay || promise == Promise.WalkAway && (minutesAway ?: 0) < 15
+    val said = if (promise == Promise.WalkAway) "Walk away" else promise.words.replaceFirstChar(Char::uppercase)
     return Held("$said after two losses", did, broke = lostTwice && minutesAway != null && cameBackEarly)
 }
 

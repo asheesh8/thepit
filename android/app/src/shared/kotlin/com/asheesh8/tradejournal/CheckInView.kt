@@ -85,9 +85,9 @@ fun CheckInView(note: String?) {
         val open =
             pit.checkIn.let { kept ->
                 when (step) {
-                    Step.argument -> kept.copy(argument = null)
-                    Step.push -> kept.copy(push = null)
-                    Step.body -> kept.copy(body = null)
+                    Step.Argument -> kept.copy(argument = null)
+                    Step.Push -> kept.copy(push = null)
+                    Step.Body -> kept.copy(body = null)
                     else -> kept
                 }
             }
@@ -165,13 +165,13 @@ fun CheckInView(note: String?) {
         val reply = checkIn.needsReply(step)
         val largest =
             when (step) {
-                Step.sleep -> 124
-                Step.mood -> 90
-                Step.push -> if (reply) 56 else 76
-                Step.argument -> if (reply) 45 else 62
-                Step.body -> 50
-                Step.habit,
-                Step.setup -> 46
+                Step.Sleep -> 124
+                Step.Mood -> 90
+                Step.Push -> if (reply) 56 else 76
+                Step.Argument -> if (reply) 45 else 62
+                Step.Body -> 50
+                Step.Habit,
+                Step.Setup -> 46
                 else -> 42
             } * ((LocalWidth.current.value + 48) / 402).coerceIn(1f, 1.12f)
         SentenceView(
@@ -184,7 +184,7 @@ fun CheckInView(note: String?) {
             scrolls = true,
             change = { change(it) },
         )
-        if (step == Step.sleep && !note.isNullOrEmpty())
+        if (step == Step.Sleep && !note.isNullOrEmpty())
             Label("You left yourself a note: $note", 18, Modifier.page().padding(bottom = 20.dp), lines = 4)
 
         /** "Yesterday's is filled in." */
@@ -200,7 +200,7 @@ fun CheckInView(note: String?) {
                         at = at.copy(checkIn = next, choosingEntry = false)
                     }
                 }
-            reply && step == Step.push ->
+            reply && step == Step.Push ->
                 Reply(
                     "The loss is already over. The next trade owes you nothing.",
                     "I’ll come back later",
@@ -208,7 +208,7 @@ fun CheckInView(note: String?) {
                 ) {
                     answer { it.copy(keptGoingAfterLoss = true) }
                 }
-            reply && step == Step.argument ->
+            reply && step == Step.Argument ->
                 Reply(
                     "Make it right before you trade. The market will still be here.",
                     "I’ll do that first",
@@ -226,44 +226,44 @@ fun CheckInView(note: String?) {
                 }
             else ->
                 when (step) {
-                    Step.sleep ->
+                    Step.Sleep ->
                         Tray("How much did you sleep?") {
                             for (option in Sleep.entries) Answer(option.label, 44, 62) {
                                 answer { it.copy(sleep = option) }
                             }
                         }
-                    Step.mood ->
+                    Step.Mood ->
                         Tray("What state are you in right now?") {
                             Pairs(Mood.entries) { option, modifier ->
-                                Answer(option.name, 48, 78, modifier) { answer { it.copy(mood = option) } }
+                                Answer(option.label, 48, 78, modifier) { answer { it.copy(mood = option) } }
                             }
                         }
-                    Step.push ->
+                    Step.Push ->
                         Tray("Is anything pushing you to trade today?") {
                             for (option in Push.entries) Answer(option.label, 31, 58) {
                                 answer(step) { it.answer(option) }
                             }
                         }
-                    Step.argument ->
+                    Step.Argument ->
                         Tray("Have you argued with anyone?") {
                             for (option in Argument.entries) Answer(option.label, 33, 66) {
                                 answer(step) { it.answer(option) }
                             }
                         }
-                    Step.body ->
+                    Step.Body ->
                         Tray("Drinking, smoking or sick?") {
                             for (option in Body.entries) Answer(option.label, 38, 62) {
                                 answer(step) { it.answer(option) }
                             }
                         }
-                    Step.habit ->
+                    Step.Habit ->
                         Tray(checkIn.habit!!.question) {
                             for (option in HabitAnswer.entries) Answer(option.label, 38, 66) {
                                 answer { it.copy(habitAnswer = option) }
                             }
                         }
-                    Step.room -> RoomTray(pit.store.accounts) { account -> answer { it.answer(account) } }
-                    Step.stop ->
+                    Step.Room -> RoomTray(pit.store.accounts) { account -> answer { it.answer(account) } }
+                    Step.Stop ->
                         StopTray(
                             checkIn.account?.room ?: 0,
                             checkIn.stop ?: previous?.stop,
@@ -271,7 +271,7 @@ fun CheckInView(note: String?) {
                         ) { stop ->
                             answer { it.copy(stop = stop) }
                         }
-                    Step.setup ->
+                    Step.Setup ->
                         SetupTray(
                             strategies = pit.playbook.listByLastUse(pit.store.signed).map { Own(it.id, it.name) },
                             previous = previous,
@@ -279,7 +279,7 @@ fun CheckInView(note: String?) {
                             chooseOwn = { own -> answer { it.answer(own) } },
                             chooseSetup = { setup -> answer { it.answer(setup) } },
                         )
-                    Step.level ->
+                    Step.Level ->
                         Tray("Which level?") {
                             Level.entries.chunked(2).forEach { pair ->
                                 Row(Modifier.fillMaxWidth()) {
@@ -295,7 +295,7 @@ fun CheckInView(note: String?) {
                                 at = at.copy(choosingEntry = true)
                             }
                         }
-                    Step.promise ->
+                    Step.Promise ->
                         Tray("What will you do?" + last(previous?.promise != null, "first")) {
                             for (option in Promise.entries.startingWith(previous?.promise)) Answer(
                                 option.label,
@@ -372,9 +372,9 @@ private fun Signed(checkIn: CheckIn, done: () -> Unit) {
 // The money
 
 private enum class Room {
-    confirm,
-    edit,
-    pick,
+    Confirm,
+    Edit,
+    Pick,
 }
 
 @Serializable
@@ -386,19 +386,19 @@ private fun RoomTray(accounts: List<Account>, done: (Account) -> Unit) {
     val first = accounts.firstOrNull()
     var at by
         rememberDraft(RoomDraft.serializer()) {
-            RoomDraft(if (first == null) Room.edit else Room.confirm, first?.name ?: "", first?.room?.toString() ?: "")
+            RoomDraft(if (first == null) Room.Edit else Room.Confirm, first?.name ?: "", first?.room?.toString() ?: "")
         }
-    val startNew = { at = RoomDraft(Room.edit, "", "") }
-    if (at.mode == Room.confirm && first != null)
+    val startNew = { at = RoomDraft(Room.Edit, "", "") }
+    if (at.mode == Room.Confirm && first != null)
         Tray("Is this the room you have left on ${first.name}?") {
             Huge(first.room.dollars, (124 * LocalScale.current).toInt(), Modifier.padding(bottom = 16.dp))
             Main("Yes, ${first.room.dollars} left") { done(first) }
             Choices(
-                "Fix the balance" to { at = at.copy(mode = Room.edit, amount = "", focusAmount = true) },
-                "Other account" to { if (accounts.size > 1) at = at.copy(mode = Room.pick) else startNew() },
+                "Fix the balance" to { at = at.copy(mode = Room.Edit, amount = "", focusAmount = true) },
+                "Other account" to { if (accounts.size > 1) at = at.copy(mode = Room.Pick) else startNew() },
             )
         }
-    else if (at.mode == Room.pick)
+    else if (at.mode == Room.Pick)
         Tray("Which account?") {
             for (account in accounts.drop(1).take(4)) Answer("${account.name}, ${account.room.dollars}", 30, 58) {
                 done(account)

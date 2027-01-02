@@ -104,7 +104,7 @@ private fun <T> Tiled(items: List<T>, modifier: Modifier, item: @Composable (T, 
 private fun TestBox(test: TestTrade, modifier: Modifier, open: () -> Unit) {
     val surface = LocalSurface.current
     val hasNote = test.note.isNotEmpty()
-    val says = "Test, ${test.short}, ${test.side.name} ${test.market}" + if (hasNote) ", with a note" else ""
+    val says = "Test, ${test.short}, ${test.side.label} ${test.market}" + if (hasNote) ", with a note" else ""
     val noteLine = Modifier.drawBehind {
         val thick = 3.dp.toPx()
         if (hasNote) drawRect(surface.ink, Offset(0f, size.height - thick), Size(size.width, thick))

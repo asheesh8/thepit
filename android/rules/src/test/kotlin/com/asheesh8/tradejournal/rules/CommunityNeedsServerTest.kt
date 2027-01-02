@@ -103,10 +103,10 @@ class CommunityNeedsServerTest : LocalFloor() {
         val bo = trader("bo")
         val cy = trader("cy")
         val id = ask("Buy my signals", ann)
-        bo.floor.report(Reported("need", id, ann.id, ""), ReportReason.selling)
+        bo.floor.report(Reported("need", id, ann.id, ""), ReportReason.Selling)
         assertNull(request(id, bo))
         assertNotNull(request(id, cy))
         val gone = Reported("need", UUID.randomUUID().toString(), ann.id, "")
-        says(404) { bo.floor.report(gone, ReportReason.other) }
+        says(404) { bo.floor.report(gone, ReportReason.Other) }
     }
 }

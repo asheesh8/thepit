@@ -42,7 +42,6 @@ import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.answer
 import com.asheesh8.tradejournal.rules.dollars
 import com.asheesh8.tradejournal.rules.low
-import com.asheesh8.tradejournal.rules.newYork
 import com.asheesh8.tradejournal.rules.opens
 import com.asheesh8.tradejournal.rules.said
 import com.asheesh8.tradejournal.rules.session
@@ -281,7 +280,7 @@ fun SessionDial(day: TradingDay, now: Instant, releases: List<Instant>, modifier
                 for (session in Session.entries) session.hours(day)?.let { open ->
                     arc(
                         c,
-                        (if (session == Session.newYork) 103f else 117f) * k,
+                        (if (session == Session.NewYork) 103f else 117f) * k,
                         turn(open.opens) * 360 - 90,
                         (turn(open.closes) - turn(open.opens)) * 360,
                         if (now >= open.closes) look.panelLine else look.ink,

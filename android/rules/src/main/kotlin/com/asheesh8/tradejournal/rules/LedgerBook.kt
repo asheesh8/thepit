@@ -125,16 +125,16 @@ data class LedgerBook(
         if (!trade.lost) return this
         val reason =
             when {
-                lossesInARow(trade.day) >= 2 -> HoldReason.twoLosses
-                trade.want == Want.moneyBack -> HoldReason.moneyBack
+                lossesInARow(trade.day) >= 2 -> HoldReason.TwoLosses
+                trade.want == Want.MoneyBack -> HoldReason.MoneyBack
                 else -> return this
             }
         // A day their own promise already ended stays ended.
-        val hasEnded = hold != null && hold.day == trade.day && hold.signed && hold.promise == Promise.stopForDay
+        val hasEnded = hold != null && hold.day == trade.day && hold.signed && hold.promise == Promise.StopForDay
         if (hasEnded) return this
         // They signed that two losses end the day. Wanting the money back after one only brings the walk.
-        val isTooSoonToStop = reason == HoldReason.moneyBack && promise == Promise.stopForDay
-        val kept = if (promise == null || isTooSoonToStop) Promise.walkAway else promise
+        val isTooSoonToStop = reason == HoldReason.MoneyBack && promise == Promise.StopForDay
+        val kept = if (promise == null || isTooSoonToStop) Promise.WalkAway else promise
         val until = now.plusSeconds(CheckIn.walkMinutes * 60)
         return copy(hold = Hold(trade.day, kept, reason, signed = promise != null, until))
     }
@@ -166,8 +166,8 @@ data class LedgerBook(
         val left = trades(day)
         val stillHolds =
             when (hold.reason) {
-                HoldReason.twoLosses -> left.zipWithNext().any { (first, second) -> first.lost && second.lost }
-                HoldReason.moneyBack -> left.any { it.want == Want.moneyBack }
+                HoldReason.TwoLosses -> left.zipWithNext().any { (first, second) -> first.lost && second.lost }
+                HoldReason.MoneyBack -> left.any { it.want == Want.MoneyBack }
             }
         return if (stillHolds) this else endHold()
     }
@@ -247,12 +247,12 @@ data class LedgerBook(
 
     fun add(entry: Money): LedgerBook {
         val next = copy(money = money + entry)
-        return if (entry.kind == MoneyKind.payout) next.updateAccountOf(entry) { it.paidOut(entry.amount) } else next
+        return if (entry.kind == MoneyKind.Payout) next.updateAccountOf(entry) { it.paidOut(entry.amount) } else next
     }
 
     fun remove(entry: Money): LedgerBook {
         val next = copy(money = money.filter { it.id != entry.id })
-        return if (entry.kind == MoneyKind.payout) next.updateAccountOf(entry) { it.traded(entry.amount) } else next
+        return if (entry.kind == MoneyKind.Payout) next.updateAccountOf(entry) { it.traded(entry.amount) } else next
     }
 
     private fun updateAccountOf(entry: Money, edit: (PropAccount) -> PropAccount): LedgerBook {

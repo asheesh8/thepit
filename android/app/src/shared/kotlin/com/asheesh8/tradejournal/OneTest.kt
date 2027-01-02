@@ -46,7 +46,7 @@ fun OneTestView(id: String) {
     ) {
         Ground {
             Block {
-                val side = test.side.name.replaceFirstChar(Char::uppercase)
+                val side = test.side.label.replaceFirstChar(Char::uppercase)
                 Detail("Result", test.short, first = true, open = null)
                 Detail("Trade", "$side ${test.market}", open = null)
                 Detail(

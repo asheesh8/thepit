@@ -32,7 +32,7 @@ class AccountSizeTest {
             name = name,
             start = start,
             maxLoss = 2_000,
-            rule = LimitRule.fixed,
+            rule = LimitRule.Fixed,
             balance = start,
             mark = start,
             day = TradingDay.at(),

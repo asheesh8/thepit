@@ -38,14 +38,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
 private enum class Turn {
-    goal,
-    traded,
-    waited,
-    kept,
-    hit,
-    balance,
-    note,
-    sign,
+    Goal,
+    Traded,
+    Waited,
+    Kept,
+    Hit,
+    Balance,
+    Note,
+    Sign,
 }
 
 @Serializable
@@ -63,7 +63,7 @@ private data class Ending(
         copy(
             path = path + next,
             fixing = false,
-            closing = if (next == Turn.sign) closing.copy(note = closing.note.trim()) else closing,
+            closing = if (next == Turn.Sign) closing.copy(note = closing.note.trim()) else closing,
         )
 
     fun back() = if (fixing) copy(fixing = false) else copy(path = path.dropLast(1))
@@ -79,7 +79,7 @@ fun CloseView(day: TradingDay) {
         rememberDraft(Ending.serializer()) {
             val goal = pit.ledger.noteForToday(day)?.second
             Ending(
-                listOf(if (goal != null) Turn.goal else if (count > 0) Turn.kept else Turn.traded),
+                listOf(if (goal != null) Turn.Goal else if (count > 0) Turn.Kept else Turn.Traded),
                 Closing(
                     day,
                     traded = count > 0,
@@ -94,7 +94,7 @@ fun CloseView(day: TradingDay) {
     val waitingFor = morning?.waitingFor
     val account =
         pit.ledger.book.accounts.firstOrNull {
-            it.name == morning?.account?.name && it.rule != LimitRule.unknown && !it.failed
+            it.name == morning?.account?.name && it.rule != LimitRule.Unknown && !it.failed
         }
     /** What they signed that morning. Signing no trade means none. */
     val limits = if (morning?.notTrading == true) Stop(0, 0) else morning?.stop
@@ -103,29 +103,29 @@ fun CloseView(day: TradingDay) {
 
     fun sentence(): List<Phrase> {
         // The keyboard takes half the page, so the note is asked for on its own.
-        if (at.turn == Turn.note)
+        if (at.turn == Turn.Note)
             return listOf(app("Next time,"), if (closing.note.isEmpty()) blank else mine(closing.note))
         var words = listOf<Phrase>()
         closing.goalNote?.let { note ->
             val goal = closing.goal
-            if (at.turn == Turn.goal || goal == null)
+            if (at.turn == Turn.Goal || goal == null)
                 return listOf(app("I told myself:"), mine(note.ended), app("I"), blank)
             words = listOf(app("I told myself"), mine("${note.unended},"), app("and"), mine("${goal.label}."))
         }
-        if (at.turn == Turn.traded) return words + app("I") + blank
+        if (at.turn == Turn.Traded) return words + app("I") + blank
         if (closing.traded) {
             words =
                 words +
                     if (count > 0) listOf(app("I traded"), mine(count.times), app("and"))
                     else listOf(app("I traded and"))
-            if (at.turn == Turn.kept || closing.kept == null) return words + blank
+            if (at.turn == Turn.Kept || closing.kept == null) return words + blank
             words = words + closing.result + app("It hit me")
             val hit = closing.hit
-            if (at.turn == Turn.hit || hit == null) return words + blank
+            if (at.turn == Turn.Hit || hit == null) return words + blank
             words = words + mine("${hit.label}.")
             if (account != null) {
                 val typed = at.digits.toIntOrNull()
-                if (at.turn == Turn.balance)
+                if (at.turn == Turn.Balance)
                     return words +
                         app("${account.name} closed at") +
                         if (at.fixing && typed != null) mine(typed.balance) else blank
@@ -135,7 +135,7 @@ fun CloseView(day: TradingDay) {
             words = words + listOf(app("I"), mine("didn’t trade,"), app("and that counts."))
             if (waitingFor != null) {
                 val setup = app(waitingFor.replaceFirstChar { it.uppercase() })
-                if (at.turn == Turn.waited) return words + setup + blank
+                if (at.turn == Turn.Waited) return words + setup + blank
                 closing.waited?.let { words = words + setup + mine("${it.label}.") }
             }
         }
@@ -151,7 +151,7 @@ fun CloseView(day: TradingDay) {
             when {
                 limits.trades == 0 -> " You said you wouldn’t trade, and logged ${count.of("trade")}."
                 lost > limits.loss -> " You logged ${lost.dollars} lost against a ${limits.loss.dollars} stop."
-                Closing.broken(trades, limits) == Limits.pastLoss ->
+                Closing.broken(trades, limits) == Limits.PastLoss ->
                     " You reached your ${limits.loss.dollars} stop, then traded again."
                 count > limits.trades -> " You logged ${count.of("trade")} against a limit of ${limits.trades}."
                 else -> ""
@@ -172,55 +172,55 @@ fun CloseView(day: TradingDay) {
     }
 
     when (at.turn) {
-        Turn.goal ->
+        Turn.Goal ->
             ask(60) {
                 Tray("How did last session’s note go?") {
                     for (option in Goal.entries) Answer(option.label, 44, 74) {
-                        answer(if (count > 0) Turn.kept else Turn.traded) { it.copy(goal = option) }
+                        answer(if (count > 0) Turn.Kept else Turn.Traded) { it.copy(goal = option) }
                     }
                 }
             }
-        Turn.traded ->
+        Turn.Traded ->
             ask(100) {
                 Tray("Did you trade ${if (day == pit.day) "today" else "on ${day.name}"}?") {
                     Answer("didn’t trade", 46, 84) {
-                        answer(if (waitingFor == null) Turn.note else Turn.waited) {
+                        answer(if (waitingFor == null) Turn.Note else Turn.Waited) {
                             it.copy(traded = false, kept = null, logged = null, hit = null)
                         }
                     }
                     Answer("traded, and didn’t log it", 33, 72) {
-                        answer(Turn.kept) { it.copy(traded = true, waited = null) }
+                        answer(Turn.Kept) { it.copy(traded = true, waited = null) }
                     }
                 }
             }
-        Turn.waited ->
+        Turn.Waited ->
             ask(66) {
                 Tray("What happened to your setup?") {
                     for (option in Waited.entries) Answer(option.label, 38, 70) {
-                        answer(Turn.note) { it.copy(waited = option) }
+                        answer(Turn.Note) { it.copy(waited = option) }
                     }
                 }
             }
-        Turn.kept ->
+        Turn.Kept ->
             ask(84) {
                 Tray(keptQuestion()) {
                     for (option in Limits.entries) Answer(option.label, 36, 60) {
-                        answer(Turn.hit) {
+                        answer(Turn.Hit) {
                             it.copy(kept = option, stop = limits, logged = Closing.broken(trades, limits))
                         }
                     }
                 }
             }
-        Turn.hit ->
+        Turn.Hit ->
             ask(66) {
                 Tray("How hard did ${if (day == pit.day) "today" else day.name} hit you?") {
                     for (option in Hit.entries) Answer(option.label, 44, 70) {
-                        answer(if (account == null) Turn.note else Turn.balance) { it.copy(hit = option) }
+                        answer(if (account == null) Turn.Note else Turn.Balance) { it.copy(hit = option) }
                     }
                 }
             }
-        Turn.balance ->
-            if (account == null) LaunchedEffect(Unit) { at = at.go(Turn.note) }
+        Turn.Balance ->
+            if (account == null) LaunchedEffect(Unit) { at = at.go(Turn.Note) }
             else
                 ask(56) {
                     if (at.fixing)
@@ -232,36 +232,36 @@ fun CloseView(day: TradingDay) {
                                 Modifier.padding(vertical = 8.dp),
                                 typed != null,
                             ) {
-                                at = at.copy(balance = typed).go(Turn.note)
+                                at = at.copy(balance = typed).go(Turn.Note)
                             }
                         }
                     else
                         Tray("Is this where ${account.name} closed?") {
                             Huge(account.balance.balance, 110, Modifier.padding(top = 10.dp, bottom = 20.dp))
                             Main("Yes, ${account.balance.balance}") {
-                                at = at.copy(balance = account.balance).go(Turn.note)
+                                at = at.copy(balance = account.balance).go(Turn.Note)
                             }
                             Plain("No, fix it") { at = at.copy(digits = "", fixing = true) }
                         }
                 }
-        Turn.note ->
+        Turn.Note ->
             ask(50) {
                 Tray("One line to yourself for next session. You’ll see it before you check in.") {
-                    Line("Next time", closing.note, done = { at = at.go(Turn.sign) }) {
+                    Line("Next time", closing.note, done = { at = at.go(Turn.Sign) }) {
                         at = at.copy(closing = closing.copy(note = it))
                     }
                     Main(if (closing.note.isBlank()) "Nothing to add" else "That’s it", Modifier.padding(top = 12.dp)) {
-                        at = at.go(Turn.sign)
+                        at = at.go(Turn.Sign)
                     }
                     val goal = closing.goalNote
                     if (goal != null && closing.note.isEmpty())
                         Plain("Same as last time", Modifier.fillMaxWidth(), align = Alignment.Center) {
-                            answer(Turn.sign) { it.copy(note = goal) }
+                            answer(Turn.Sign) { it.copy(note = goal) }
                         }
                     else Gap(12)
                 }
             }
-        Turn.sign -> {
+        Turn.Sign -> {
             LocalPlatform.current.Back(true) { at = at.back() }
             HoldPage(
                 sentence(),

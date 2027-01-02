@@ -119,7 +119,7 @@ class ExampleDaysTest {
             Action.UndoTrade -> ledger.remove(ledger.book.trades.last())
             Action.Stop -> ledger.stopForToday(today)
             Action.Close ->
-                ledger.close(Closing(day = today, traded = true, kept = Limits.kept, count = ledger.trades(today).size))
+                ledger.close(Closing(day = today, traded = true, kept = Limits.Kept, count = ledger.trades(today).size))
             Action.NextDay -> ledger.open(today)
             null -> Unit
         }
@@ -132,10 +132,14 @@ class ExampleDaysTest {
         answer.page?.let { assertEquals(it, nameOf(state.page), moment) }
         answer.left?.let { assertEquals(it, state.left, "left: $moment") }
         answer.tradesLeft?.let { assertEquals(it, state.tradesLeft, "trades left: $moment") }
-        answer.nearest?.let { assertEquals(it, state.nearest.name, moment) }
+        answer.nearest?.let { assertEquals(it, state.nearest.nameInExample, moment) }
         answer.limit?.let { assertEquals(it, account?.limit, "limit: $moment") }
         answer.room?.let { assertEquals(it, account?.room(today), "room: $moment") }
     }
+
+    /** The example days write names the way Swift does, starting small. */
+    private val Enum<*>.nameInExample
+        get() = name.replaceFirstChar(Char::lowercase)
 
     private fun nameOf(page: DayState.Page) =
         when (page) {
@@ -143,7 +147,7 @@ class ExampleDaysTest {
             DayState.Page.NotTrading -> "not trading"
             is DayState.Page.Holding -> "hold"
             DayState.Page.Open -> "open"
-            is DayState.Page.Stopped -> "stopped: ${page.why.name}"
+            is DayState.Page.Stopped -> "stopped: ${page.why.nameInExample}"
             DayState.Page.Closed -> "closed"
         }
 
@@ -169,9 +173,9 @@ class ExampleDaysTest {
         val empty = CheckIn(day = TradingDay.at(now))
         if (morning == null) return empty
         val signed = empty.copy(signedAt = now, promise = morning.promise)
-        if (morning.noTrade) return signed.copy(setup = Setup.none)
+        if (morning.noTrade) return signed.copy(setup = Setup.None)
         return signed.copy(
-            setup = Setup.fourHourGap,
+            setup = Setup.FourHourGap,
             account = Account("A", 700),
             stop = if (morning.loss != null && morning.trades != null) Stop(morning.loss, morning.trades) else null,
         )

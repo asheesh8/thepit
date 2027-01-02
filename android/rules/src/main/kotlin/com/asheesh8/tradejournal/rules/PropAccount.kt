@@ -1,18 +1,19 @@
 package com.asheesh8.tradejournal.rules
 
 import java.time.Instant
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** How a firm's limit moves as the balance grows. */
 @Serializable
 enum class LimitRule(val label: String) {
-    highestClose("follows my highest close"),
-    highestBalance("follows my highest balance"),
-    fixed("never moves"),
-    unknown("I don’t know");
+    @SerialName("highestClose") HighestClose("follows my highest close"),
+    @SerialName("highestBalance") HighestBalance("follows my highest balance"),
+    @SerialName("fixed") Fixed("never moves"),
+    @SerialName("unknown") Unknown("I don’t know");
 
     val follows
-        get() = this == highestClose || this == highestBalance
+        get() = this == HighestClose || this == HighestBalance
 }
 
 /**
@@ -66,7 +67,7 @@ data class PropAccount(
 
     /** The balance that fails the account. */
     val limit: Int?
-        get() = if (rule == LimitRule.unknown) null else minOf(mark - maxLoss, lock ?: Int.MAX_VALUE)
+        get() = if (rule == LimitRule.Unknown) null else minOf(mark - maxLoss, lock ?: Int.MAX_VALUE)
 
     val isLocked
         get() = lock != null && rule.follows && mark - maxLoss >= lock
@@ -98,11 +99,11 @@ data class PropAccount(
         if (day >= today) this
         else
             copy(
-                mark = if (rule == LimitRule.highestClose) maxOf(mark, balance) else mark,
+                mark = if (rule == LimitRule.HighestClose) maxOf(mark, balance) else mark,
                 day = today,
                 told = null,
                 unlogged = null,
-                reached = if (rule == LimitRule.unknown) null else reached,
+                reached = if (rule == LimitRule.Unknown) null else reached,
             )
 
     fun traded(result: Int): PropAccount {
@@ -111,7 +112,7 @@ data class PropAccount(
             copy(
                 balance = balance,
                 told = told?.plus(result),
-                mark = if (rule == LimitRule.highestBalance) maxOf(mark, balance) else mark,
+                mark = if (rule == LimitRule.HighestBalance) maxOf(mark, balance) else mark,
             )
         return if (next.atLimit) next.copy(reached = true) else next
     }
@@ -121,7 +122,7 @@ data class PropAccount(
      */
     fun traded(result: Int, tradingDay: TradingDay): PropAccount {
         val next = traded(result)
-        val wasInAnEarlierClose = tradingDay < day && rule == LimitRule.highestClose
+        val wasInAnEarlierClose = tradingDay < day && rule == LimitRule.HighestClose
         return if (wasInAnEarlierClose) next.copy(mark = maxOf(next.mark, next.balance)) else next
     }
 
@@ -141,13 +142,13 @@ data class PropAccount(
      */
     fun typeBalance(new: Int, closed: Boolean, counts: Boolean = false, now: Instant = Clock.now) =
         copy(
-            unlogged = if (counts && rule != LimitRule.unknown) minOf(0, (unlogged ?: 0) + new - balance) else unlogged,
+            unlogged = if (counts && rule != LimitRule.Unknown) minOf(0, (unlogged ?: 0) + new - balance) else unlogged,
             balance = new,
             reached = null,
             typedAt = now,
             day = TradingDay.at(now),
             mark =
-                if (rule == LimitRule.highestBalance || closed && rule == LimitRule.highestClose) maxOf(mark, new)
+                if (rule == LimitRule.HighestBalance || closed && rule == LimitRule.HighestClose) maxOf(mark, new)
                 else mark,
         )
 
@@ -178,7 +179,7 @@ data class PropAccount(
             lock = if (new.follows) lock else null,
             // Without a known start, the line stays where it is.
             mark = if (new.follows) maxOf(start, highest ?: start) else if (start == 0 && mark > 0) mark else start,
-            told = if (new != LimitRule.unknown) null else told,
+            told = if (new != LimitRule.Unknown) null else told,
         )
 
     companion object {
@@ -209,7 +210,7 @@ data class PropAccount(
                 lineAfterPayout = lineAfterPayout,
                 rulesChecked = rulesChecked,
                 balance = at,
-                mark = if (rule == LimitRule.highestBalance) maxOf(mark, at) else mark,
+                mark = if (rule == LimitRule.HighestBalance) maxOf(mark, at) else mark,
                 day = TradingDay.at(now),
                 typedAt = now,
             )
@@ -217,7 +218,7 @@ data class PropAccount(
 
         /** An account known only by the room the trader typed in the check-in. */
         fun told(name: String, told: Int, now: Instant = Clock.now) =
-            new(name, 0, 0, LimitRule.unknown, now = now).copy(told = told)
+            new(name, 0, 0, LimitRule.Unknown, now = now).copy(told = told)
     }
 }
 
@@ -265,7 +266,7 @@ data class Plan(
                     "${size}K Combine",
                     size * 1000,
                     loss,
-                    LimitRule.highestClose,
+                    LimitRule.HighestClose,
                     lock = size * 1000,
                     target = size * 60,
                 )
@@ -276,7 +277,7 @@ data class Plan(
                     "${size}K Express Funded",
                     0,
                     loss,
-                    LimitRule.highestClose,
+                    LimitRule.HighestClose,
                     lock = 0,
                     lineAfterPayout = 0,
                 )
@@ -293,7 +294,7 @@ data class Plan(
                     "${size}K end of day",
                     size * 1000,
                     loss,
-                    LimitRule.highestClose,
+                    LimitRule.HighestClose,
                     target = target,
                     dailyLoss = daily,
                     note = tradovate,
@@ -311,7 +312,7 @@ data class Plan(
                     "${size}K intraday",
                     size * 1000,
                     loss,
-                    LimitRule.highestBalance,
+                    LimitRule.HighestBalance,
                     target = target,
                     note = tradovate,
                 )

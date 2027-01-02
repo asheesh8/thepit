@@ -132,20 +132,20 @@ class PlaybookTest {
     // In the check-in
 
     private fun answerTheMorning() =
-        CheckIn(TradingDay.at(), Sleep.sevenPlus, Mood.calm, Push.nothing, Argument.no, body = Body.fine)
+        CheckIn(TradingDay.at(), Sleep.SevenPlus, Mood.Calm, Push.Nothing, Argument.No, body = Body.Fine)
 
     @Test
     fun waitingForAStrategy() {
         val checkIn = answerTheMorning().answer(Own(sweep.id, "London sweep"))
-        assertEquals(Step.room, checkIn.nextStep)
+        assertEquals(Step.Room, checkIn.nextStep)
         assertTrue(checkIn.plainText.endsWith("I’m waiting for London sweep."), checkIn.plainText)
         assertEquals("London sweep", checkIn.waitingFor)
         assertEquals("I’m waiting for London sweep.", checkIn.plan.spoken)
         // The strategy says for itself when to get in.
         assertEquals(listOf("Wait for" to "London sweep"), checkIn.promised)
-        val changed = checkIn.answer(Setup.sweep)
+        val changed = checkIn.answer(Setup.Sweep)
         assertNull(changed.own)
-        assertEquals(Step.level, changed.nextStep)
+        assertEquals(Step.Level, changed.nextStep)
     }
 
     @Test
@@ -202,7 +202,7 @@ class PlaybookTest {
         val text = SyncedItems.text(Trade.serializer(), trade)
         assertFalse("strategy" in text || "details" in text)
         assertEquals(trade, SyncedItems.read(Trade.serializer(), text))
-        val checkIn = answerTheMorning().answer(Setup.fourHourGap)
+        val checkIn = answerTheMorning().answer(Setup.FourHourGap)
         assertFalse("own" in SyncedItems.text(CheckIn.serializer(), checkIn))
     }
 }

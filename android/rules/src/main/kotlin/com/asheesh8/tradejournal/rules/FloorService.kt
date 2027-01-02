@@ -58,7 +58,7 @@ interface FloorService {
     /** How many people this trader follows. */
     suspend fun following(): Int
 
-    suspend fun people(search: String = "", relation: Relation = Relation.all): List<FloorPerson>
+    suspend fun people(search: String = "", relation: Relation = Relation.All): List<FloorPerson>
 
     suspend fun follow(id: String, on: Boolean)
 
@@ -87,10 +87,11 @@ interface FloorService {
     suspend fun picture(address: String): ByteArray?
 }
 
-enum class Relation {
-    all,
-    mutual,
-    blocked,
+/** Which people to list. [key] is the word the database knows. */
+enum class Relation(val key: String) {
+    All("all"),
+    Mutual("mutual"),
+    Blocked("blocked"),
 }
 
 /** The real Floor. Everything goes through the trader's own sign-in, and the database decides what they may see. */
@@ -127,7 +128,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
             .map(::safe)
 
     override suspend fun thread(ref: FloorItem.Ref): FloorThread? {
-        val answer = call("floor_item", "kind" to ref.kind.name, "id" to key(ref.id))
+        val answer = call("floor_item", "kind" to ref.kind.key, "id" to key(ref.id))
         return answer.read { all ->
             if (all is JsonNull) null
             else
@@ -142,7 +143,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
 
     override suspend fun props(ref: FloorItem.Ref, on: Boolean) {
         val (table, column) =
-            if (ref.kind == FloorItem.Kind.trade) "reactions" to "entry_id" else "post_reactions" to "post_id"
+            if (ref.kind == FloorItem.Kind.Trade) "reactions" to "entry_id" else "post_reactions" to "post_id"
         if (on)
             write(
                 "$table?on_conflict=$column,user_id",
@@ -158,7 +159,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
     }
 
     override suspend fun remove(ref: FloorItem.Ref) {
-        if (ref.kind == FloorItem.Kind.trade) share(ref.id, false)
+        if (ref.kind == FloorItem.Kind.Trade) share(ref.id, false)
         else write("posts?id=eq.${key(ref.id)}", method = "DELETE")
     }
 
@@ -166,7 +167,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
         write("entries?id=eq.${key(trade)}&user_id=eq.$mine", row("is_public" to on), "PATCH")
 
     override suspend fun reply(to: FloorItem.Ref, body: String) =
-        if (to.kind == FloorItem.Kind.trade)
+        if (to.kind == FloorItem.Kind.Trade)
             write("comments", row("entry_id" to key(to.id), "user_id" to mine, "body" to body))
         else write("post_comments", row("post_id" to key(to.id), "user_id" to mine, "body" to body))
 
@@ -179,10 +180,10 @@ class LiveFloorService(private val sync: Sync) : FloorService {
     override suspend fun remove(reply: FloorReply) {
         val table =
             when (reply.kind) {
-                FloorReply.Kind.comment -> "comments"
-                FloorReply.Kind.postComment -> "post_comments"
-                FloorReply.Kind.callout -> "callout_threads"
-                FloorReply.Kind.calloutReply -> "callout_replies"
+                FloorReply.Kind.Comment -> "comments"
+                FloorReply.Kind.PostComment -> "post_comments"
+                FloorReply.Kind.Callout -> "callout_threads"
+                FloorReply.Kind.CalloutReply -> "callout_replies"
             }
         write("$table?id=eq.${key(reply.id)}", method = "DELETE")
     }
@@ -198,7 +199,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
             .read { it.jsonArray.size }
 
     override suspend fun people(search: String, relation: Relation) =
-        list("floor_people", FloorPerson.serializer(), "search" to search, "relation" to relation.name).map {
+        list("floor_people", FloorPerson.serializer(), "search" to search, "relation" to relation.key).map {
             it.copy(photo = ours(it.photo))
         }
 
@@ -223,7 +224,7 @@ class LiveFloorService(private val sync: Sync) : FloorService {
     override suspend fun report(what: Reported, reason: ReportReason) {
         // Reporting the same thing twice is fine.
         try {
-            write("reports", row("kind" to what.kind, "target_id" to key(what.id), "reason" to reason.name))
+            write("reports", row("kind" to what.kind, "target_id" to key(what.id), "reason" to reason.key))
         } catch (twice: Server.Failure.TurnedDown) {
             if (twice.status != 409) throw twice
         }

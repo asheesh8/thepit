@@ -135,7 +135,7 @@ private fun spokenLine(line: NoticeLine) =
     listOfNotNull("${line.notice.name} ${line.deed}", line.notice.words, onTheFloor(line.notice.at)).joinToString(", ")
 
 private fun Pit.openOnFloor(subject: FloorItem.Ref) {
-    show(Tab.floor)
+    show(Tab.Floor)
     floor.open(FloorPage.Item(subject))
 }
 

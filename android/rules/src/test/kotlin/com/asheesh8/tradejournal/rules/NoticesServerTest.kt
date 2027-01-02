@@ -26,7 +26,7 @@ class NoticesServerTest : LocalFloor() {
         assertEquals(emptyList(), linesOf(ann))
 
         bo.floor.follow(ann.id, true)
-        val shared = FloorItem.Ref(FloorItem.Kind.trade, trade.id)
+        val shared = FloorItem.Ref(FloorItem.Kind.Trade, trade.id)
         bo.floor.reply(shared, "Good stop.")
         val expected = setOf("bo started following me", "bo wrote on my MNQ trade")
         assertEquals(expected, linesOf(ann).toSet())

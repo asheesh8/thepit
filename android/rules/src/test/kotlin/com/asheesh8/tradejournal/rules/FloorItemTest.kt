@@ -76,7 +76,7 @@ class FloorItemTest {
             practice: Boolean? = false,
         ) =
             FloorItem(
-                    FloorItem.Kind.trade,
+                    FloorItem.Kind.Trade,
                     "1",
                     Clock.now,
                     "2",
@@ -102,7 +102,7 @@ class FloorItemTest {
     fun whatItsBlockSays() {
         fun trade(tags: List<String>?, side: String? = "short", market: String? = "MNQ") =
             FloorItem(
-                FloorItem.Kind.trade,
+                FloorItem.Kind.Trade,
                 "1",
                 Clock.now,
                 "2",
@@ -129,7 +129,7 @@ class FloorItemTest {
 
     @Test
     fun onlyALongPostIsCutShort() {
-        fun post(body: String) = FloorItem(FloorItem.Kind.post, "1", Clock.now, "2", "bo", body = body).beginning
+        fun post(body: String) = FloorItem(FloorItem.Kind.Post, "1", Clock.now, "2", "bo", body = body).beginning
         assertEquals(null, post("No trade is a trade."))
         val cut = post("one two three ".repeat(40))!!
         assertTrue(cut.length <= 241 && cut.endsWith("…") && !cut.endsWith(" …"), cut)

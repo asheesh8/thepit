@@ -42,8 +42,8 @@ data class Notice(
     val subject: FloorItem.Ref?
         get() =
             when {
-                tradeId != null -> FloorItem.Ref(FloorItem.Kind.trade, tradeId)
-                postId != null -> FloorItem.Ref(FloorItem.Kind.post, postId)
+                tradeId != null -> FloorItem.Ref(FloorItem.Kind.Trade, tradeId)
+                postId != null -> FloorItem.Ref(FloorItem.Kind.Post, postId)
                 else -> null
             }
 

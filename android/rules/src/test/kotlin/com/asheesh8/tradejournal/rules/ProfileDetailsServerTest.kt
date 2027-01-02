@@ -102,7 +102,7 @@ class ProfileDetailsServerTest : LocalFloor() {
         val cy = trader("cy")
         addBook(ann)
         val link = links(ann, seenBy = bo).single()
-        bo.floor.report(Reported("resource", link.id, ann.id, ""), ReportReason.selling)
+        bo.floor.report(Reported("resource", link.id, ann.id, ""), ReportReason.Selling)
         assertTrue(links(ann, seenBy = bo).isEmpty())
         assertEquals(1, links(ann, seenBy = cy).size)
     }

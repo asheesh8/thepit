@@ -54,20 +54,20 @@ class Ledger(private val file: File?) {
             return mapNotNull { if (key(it) in new) new[key(it)] else it } +
                 new.filterKeys { it !in here }.values.filterNotNull()
         }
-        val trades = book.trades.with(SyncedItems.Kind.trade, Trade.serializer()) { it.id.lowercase() }
+        val trades = book.trades.with(SyncedItems.Kind.Trade, Trade.serializer()) { it.id.lowercase() }
         change { book ->
             val next =
                 book.copy(
                     accounts =
-                        book.accounts.with(SyncedItems.Kind.account, PropAccount.serializer()) { it.id.lowercase() },
+                        book.accounts.with(SyncedItems.Kind.Account, PropAccount.serializer()) { it.id.lowercase() },
                     // Losses in a row and the day's lowest point go by the order of the trades.
                     trades = if (trades === book.trades) trades else trades.sortedBy { it.at },
                     closings =
                         book.closings
-                            .with(SyncedItems.Kind.closing, Closing.serializer()) { it.day.key }
+                            .with(SyncedItems.Kind.Closing, Closing.serializer()) { it.day.key }
                             .let { if (it === book.closings) it else it.sortedBy { closing -> closing.day } },
-                    money = book.money.with(SyncedItems.Kind.money, Money.serializer()) { it.id.lowercase() },
-                    weeks = book.weeks.with(SyncedItems.Kind.week, WeekNote.serializer()) { it.week.key },
+                    money = book.money.with(SyncedItems.Kind.Money, Money.serializer()) { it.id.lowercase() },
+                    weeks = book.weeks.with(SyncedItems.Kind.Week, WeekNote.serializer()) { it.week.key },
                 )
             if (SyncedItems.today !in pieces) return@change next
             val today =

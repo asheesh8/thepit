@@ -166,7 +166,7 @@ class Website(file: File?) {
                     .take(30),
                 row.account_size.whole,
                 chosen(row.max_drawdown, 0.1) ?: 0,
-                LimitRule.unknown,
+                LimitRule.Unknown,
                 target = chosen(row.profit_target, 0.1),
                 dailyLoss = chosen(row.daily_drawdown, 0.05),
                 balance = row.current_balance.whole,

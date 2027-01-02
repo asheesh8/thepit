@@ -41,11 +41,11 @@ enum class Tab(
     /** Needs ThePit's server. */
     val shared: Boolean = false,
 ) {
-    today("Today", Symbol.Home),
-    journal("Journal", Symbol.Book),
-    accounts("Accounts", Symbol.Wallet),
-    floor("Floor", Symbol.People, shared = true),
-    chats("Chats", Symbol.Chats, shared = true),
+    Today("Today", Symbol.Home),
+    Journal("Journal", Symbol.Book),
+    Accounts("Accounts", Symbol.Wallet),
+    Floor("Floor", Symbol.People, shared = true),
+    Chats("Chats", Symbol.Chats, shared = true),
 }
 
 /** The parts of Journal, in order. */
@@ -56,9 +56,9 @@ enum class JournalPart(val title: String) {
 }
 
 enum class Kind(val label: String) {
-    lost("lost money"),
-    made("made money"),
-    even("broke even"),
+    Lost("lost money"),
+    Made("made money"),
+    Even("broke even"),
 }
 
 @Serializable
@@ -285,7 +285,7 @@ class Pit(
         scope.launch { job() }
     }
 
-    var tab by mutableStateOf(Tab.today)
+    var tab by mutableStateOf(Tab.Today)
     /** Which part of Journal is open. */
     var part by mutableStateOf(JournalPart.Trades)
     private var now by mutableStateOf<Page>(Page.Tabs)
@@ -342,7 +342,7 @@ class Pit(
             Page.SharedStrategies -> "Shared by others"
             is Page.PersonStrategies -> "Strategies"
             is Page.TradeDetails -> "More"
-            Page.Tabs -> if (tab == Tab.journal && part == JournalPart.Strategies) part.title else tab.title
+            Page.Tabs -> if (tab == Tab.Journal && part == JournalPart.Strategies) part.title else tab.title
             else -> tab.title
         }
 
@@ -405,7 +405,7 @@ class Pit(
         val now = TradingDay.at()
         if (now != day) {
             day = now
-            show(Tab.today)
+            show(Tab.Today)
         }
         ledger.open(day)
         planReminders()
@@ -434,7 +434,7 @@ class Pit(
     }
 
     fun openChat(room: String) {
-        show(Tab.chats)
+        show(Tab.Chats)
         floor.open(FloorPage.Chat(room))
     }
 
@@ -456,7 +456,7 @@ class Pit(
 
     fun leaveCheckIn() {
         checkIn.account?.let { ledger.useRoomFromCheckIn(it) }
-        show(Tab.today)
+        show(Tab.Today)
     }
 
     fun show(tab: Tab) {
@@ -486,7 +486,7 @@ class Pit(
         boss.erase()
         floor.erase()
         interruptionsKept.erase()
-        show(Tab.today)
+        show(Tab.Today)
     }
 
     // Android may close an app in the background. This brings the trader back to the page they were on.

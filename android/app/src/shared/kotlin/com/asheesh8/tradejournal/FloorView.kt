@@ -68,7 +68,7 @@ fun FloorView(chats: Boolean) {
     val headline =
         if (chats) listOf(app("Write to traders"), mine("I follow who follow me back."))
         else listOf(app("The Floor is where traders"), mine("say what really happened."))
-    FloorGate({ TitleBar(title) }, headline, leave = { pit.show(Tab.today) }) { if (chats) ChatsPage() else FeedPage() }
+    FloorGate({ TitleBar(title) }, headline, leave = { pit.show(Tab.Today) }) { if (chats) ChatsPage() else FeedPage() }
 }
 
 /**

@@ -25,9 +25,9 @@ import java.time.Instant
 fun OpenDayView(state: DayState) {
     val pit = LocalPit.current
     val now = rememberNow()
-    val newYorkCloses = Session.newYork.hours(pit.day)?.closes
+    val newYorkCloses = Session.NewYork.hours(pit.day)?.closes
     val isOver = newYorkCloses != null && now >= newYorkCloses
-    val isLimitUnknown = state.account?.rule == LimitRule.unknown
+    val isLimitUnknown = state.account?.rule == LimitRule.Unknown
     val news = if (isLimitUnknown || state.missing != null) null else Release.soon(pit.day, now)
     // With the largest text only the bottom line is sure to be seen, so the news and the plan change places.
     val newsGoesLast = stacked && news != null && !isOver
@@ -78,9 +78,9 @@ private fun CloseAndMyPlanLines() {
 private fun meaning(state: DayState): List<Phrase> {
     val trades = mine("${state.tradesLeft} more ${if (state.tradesLeft == 1) "trade" else "trades"}.")
     return when (state.nearest) {
-        DayState.Nearest.stop -> listOf(app("left to lose today, in"), trades)
-        DayState.Nearest.account -> listOf(app("is all ${state.account?.name ?: "the account"} has left, in"), trades)
-        DayState.Nearest.daily -> listOf(app("left of the firm’s daily limit, in"), trades)
+        DayState.Nearest.Stop -> listOf(app("left to lose today, in"), trades)
+        DayState.Nearest.Account -> listOf(app("is all ${state.account?.name ?: "the account"} has left, in"), trades)
+        DayState.Nearest.Daily -> listOf(app("left of the firm’s daily limit, in"), trades)
     }
 }
 
@@ -91,7 +91,7 @@ private fun WorthKnowing(state: DayState, news: Release?, now: Instant, isOver: 
     val account = state.account
     val missing = state.missing
     when {
-        account != null && account.rule == LimitRule.unknown ->
+        account != null && account.rule == LimitRule.Unknown ->
             Aside("I can’t warn you before ${account.name} fails", "Add its rules") { pit.open(Page.Rules(account.id)) }
         missing != null -> Aside("Why it’s this low", missing)
         news != null -> NewsSoon(news, now)
@@ -106,9 +106,9 @@ private fun HowDidItGo() {
     val pit = LocalPit.current
     Short(if (stacked) "How did it go?" else "Just traded? How did it go?", 16, Modifier.padding(bottom = 12.dp))
     Cells(
-        "Lost" to { pit.page = Page.Logging(Kind.lost) },
-        "Made" to { pit.page = Page.Logging(Kind.made) },
-        "Even" to { pit.page = Page.Logging(Kind.even) },
+        "Lost" to { pit.page = Page.Logging(Kind.Lost) },
+        "Made" to { pit.page = Page.Logging(Kind.Made) },
+        "Even" to { pit.page = Page.Logging(Kind.Even) },
     )
     Gap(4)
 }

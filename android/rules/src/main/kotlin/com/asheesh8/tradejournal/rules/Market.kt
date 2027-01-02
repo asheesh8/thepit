@@ -19,19 +19,19 @@ enum class Session(
     /** Weekdays it is shut in 2027, from the exchange's own calendar. Days after 2027 count as open. */
     private val shut: String,
 ) {
-    asia(
+    Asia(
         "Asia",
         ZoneId.of("Asia/Tokyo"),
         LocalTime.of(9, 0) to LocalTime.of(15, 30),
         "1/1 1/11 2/11 2/23 3/22 4/29 5/3 5/4 5/5 7/19 8/11 9/20 9/23 10/11 11/3 11/23 12/31",
     ),
-    london(
+    London(
         "London",
         ZoneId.of("Europe/London"),
         LocalTime.of(8, 0) to LocalTime.of(16, 30),
         "1/1 3/26 3/29 5/3 5/31 8/30 12/27 12/28",
     ),
-    newYork(
+    NewYork(
         "New York",
         com.asheesh8.tradejournal.rules.newYork,
         LocalTime.of(9, 30) to LocalTime.of(16, 0),
@@ -42,8 +42,8 @@ enum class Session(
 
     private fun early(day: String) =
         when {
-            this == london && (day == "12/24" || day == "12/31") -> LocalTime.of(12, 30)
-            this == newYork && day == "11/26" -> LocalTime.of(13, 0)
+            this == London && (day == "12/24" || day == "12/31") -> LocalTime.of(12, 30)
+            this == NewYork && day == "11/26" -> LocalTime.of(13, 0)
             else -> null
         }
 
@@ -87,14 +87,14 @@ data class Release(val kind: Kind, val at: Instant) {
         internal val time: LocalTime,
         internal val dates: String,
     ) {
-        jobs(
+        Jobs(
             "The jobs report",
             "How many people found work last month.",
             true,
             half,
             "1/8 2/5 3/5 4/2 5/7 6/4 7/2 8/6 9/3 10/8 11/5 12/3",
         ),
-        cpi(
+        Cpi(
             "CPI",
             "How fast prices are rising for shoppers.",
             true,
@@ -102,56 +102,56 @@ data class Release(val kind: Kind, val at: Instant) {
             "1/13 2/11 3/10 4/13 5/12 6/10 7/14 8/11 9/14 10/14 11/10 12/10",
         ),
         // The October 26-27 meeting is about strategy, with no rate decision.
-        fed(
+        Fed(
             "The Fed decision",
             "Where the Fed sets interest rates.",
             true,
             LocalTime.of(14, 0),
             "1/27 3/17 4/28 6/9 7/28 9/15 11/17",
         ),
-        fedTalk(
+        FedTalk(
             "The Fed’s news conference",
             "The Fed’s chair takes questions.",
             true,
             LocalTime.of(14, 30),
             "1/27 3/17 4/28 6/9 7/28 9/15 11/17",
         ),
-        pce(
+        Pce(
             "PCE inflation",
             "The inflation number the Fed watches.",
             true,
             half,
             "1/28 2/25 3/31 4/29 5/27 6/25 7/29 8/25 9/30 10/28 11/24 12/22",
         ),
-        gdp(
+        Gdp(
             "GDP",
             "How fast the economy is growing.",
             false,
             half,
             "1/28 2/25 3/31 4/29 5/27 6/25 7/29 8/25 9/30 10/28 11/24 12/22",
         ),
-        ppi(
+        Ppi(
             "PPI",
             "How fast prices are rising for businesses.",
             false,
             half,
             "1/14 2/12 3/12 4/14 5/13 6/11 7/15 8/10 9/10 10/15 11/12 12/15",
         ),
-        retail(
+        Retail(
             "Retail sales",
             "How much shoppers spent.",
             false,
             half,
             "1/15 2/17 3/16 4/16 5/14 6/16 7/16 8/16 9/16 10/15 11/16 12/15",
         ),
-        openings(
+        Openings(
             "Job openings",
             "How many jobs are waiting to be filled.",
             false,
             LocalTime.of(10, 0),
             "1/5 2/2 3/9 3/30 5/4 6/2 6/29 8/3 8/31 10/5 11/2 12/1",
         ),
-        durable(
+        Durable(
             "Durable goods",
             "Orders for things built to last.",
             false,

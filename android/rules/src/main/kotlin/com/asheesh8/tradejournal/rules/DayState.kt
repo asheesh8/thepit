@@ -3,18 +3,18 @@ package com.asheesh8.tradejournal.rules
 import kotlin.math.abs
 
 enum class Why {
-    loss,
-    trades,
-    account,
-    chose,
+    Loss,
+    Trades,
+    Account,
+    Chose,
     /** They signed that two losses in a row end the day. */
-    promised,
+    Promised,
     /** They chose to stop, and then traded. */
-    again,
+    Again,
     /** They signed that they wouldn't trade, and did. */
-    noTrade,
+    NoTrade,
     /** They closed the day, and then traded. */
-    reopened,
+    Reopened,
 }
 
 /** What today allows, worked out from the signed check-in, the trades and the account. */
@@ -24,7 +24,7 @@ data class DayState(
     val left: Int = 0,
     val tradesLeft: Int = 0,
     /** Which limit is the nearest one. */
-    val nearest: Nearest = Nearest.stop,
+    val nearest: Nearest = Nearest.Stop,
     val net: Int = 0,
     /** What the accounts lost today that isn't in the log, as zero or less. */
     val unlogged: Int = 0,
@@ -48,9 +48,9 @@ data class DayState(
     }
 
     enum class Nearest {
-        stop,
-        account,
-        daily,
+        Stop,
+        Account,
+        Daily,
     }
 
     /** Why the number is lower than the log explains. */
@@ -68,11 +68,11 @@ data class DayState(
             if (ledger.closing(day) != null) return base.copy(page = Page.Closed)
             val reopened = book.reopened?.day == day
             val done = book.doneDay == day
-            val stopped = Page.Stopped(if (book.doneCount?.let { base.count > it } == true) Why.again else Why.chose)
+            val stopped = Page.Stopped(if (book.doneCount?.let { base.count > it } == true) Why.Again else Why.Chose)
             if (checkIn.signedAt == null)
                 return base.copy(
                     page =
-                        if (reopened) Page.Stopped(Why.reopened)
+                        if (reopened) Page.Stopped(Why.Reopened)
                         else if (done) stopped
                         else book.hold?.let { Page.Holding(it) } ?: Page.NotCheckedIn(checkIn.sleep != null)
                 )
@@ -85,7 +85,7 @@ data class DayState(
             val unlogged = used.sumOf { it.unlogged ?: 0 }
             var left = 0
             var tradesLeft = 0
-            var nearest = Nearest.stop
+            var nearest = Nearest.Stop
             checkIn.stop?.let { stop ->
                 // A win never buys a bigger loss, and never reopens a day that reached its stop.
                 left = if (base.low <= -stop.loss) 0 else minOf(stop.loss, stop.loss + base.net + unlogged)
@@ -95,7 +95,7 @@ data class DayState(
                 one.room(day)?.let {
                     if (it < left) {
                         left = it
-                        nearest = Nearest.account
+                        nearest = Nearest.Account
                         account = one
                     }
                 }
@@ -104,7 +104,7 @@ data class DayState(
                     val rest = if (own.low <= -daily) 0 else daily + minOf(0, own.net + (one.unlogged ?: 0))
                     if (rest < left) {
                         left = rest
-                        nearest = Nearest.daily
+                        nearest = Nearest.Daily
                         account = one
                     }
                 }
@@ -117,15 +117,15 @@ data class DayState(
                 when {
                     failed != null -> {
                         account = failed
-                        Page.Stopped(Why.account)
+                        Page.Stopped(Why.Account)
                     }
-                    checkIn.notTrading -> if (base.count == 0) Page.NotTrading else Page.Stopped(Why.noTrade)
-                    left == 0 -> Page.Stopped(if (nearest == Nearest.account) Why.account else Why.loss)
-                    tradesLeft == 0 -> Page.Stopped(Why.trades)
-                    reopened -> Page.Stopped(Why.reopened)
+                    checkIn.notTrading -> if (base.count == 0) Page.NotTrading else Page.Stopped(Why.NoTrade)
+                    left == 0 -> Page.Stopped(if (nearest == Nearest.Account) Why.Account else Why.Loss)
+                    tradesLeft == 0 -> Page.Stopped(Why.Trades)
+                    reopened -> Page.Stopped(Why.Reopened)
                     done -> stopped
                     hold != null ->
-                        if (hold.promise == Promise.stopForDay && hold.signed) Page.Stopped(Why.promised)
+                        if (hold.promise == Promise.StopForDay && hold.signed) Page.Stopped(Why.Promised)
                         else Page.Holding(hold)
                     else -> Page.Open
                 }

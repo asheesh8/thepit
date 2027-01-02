@@ -91,13 +91,13 @@ class CheckInStore(file: File?) {
 
     /** Signed check-ins from the trader's other phone. Null takes one out. */
     fun apply(pieces: Map<SyncedItems.Key, String?>) {
-        val checkIns = pieces.filterKeys { it.kind == SyncedItems.Kind.checkin }
+        val checkIns = pieces.filterKeys { it.kind == SyncedItems.Kind.CheckIn }
         if (checkIns.isEmpty()) return
         val new = checkIns.values.mapNotNull { text -> text?.let { SyncedItems.read(CheckIn.serializer(), it) } }
         saved =
             saved.copy(
                 signed =
-                    (saved.signed.filter { SyncedItems.Key(SyncedItems.Kind.checkin, it.day.key) !in checkIns } + new)
+                    (saved.signed.filter { SyncedItems.Key(SyncedItems.Kind.CheckIn, it.day.key) !in checkIns } + new)
                         .sortedBy { it.day },
                 draft = saved.draft?.takeIf { draft -> new.none { it.day == draft.day } },
             )

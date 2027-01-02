@@ -56,5 +56,15 @@ class SavedNamesTest {
     fun whatTheFloorSends() {
         check("trade post", FloorItem.Kind.serializer())
         check("comment post_comment callout callout_reply", FloorReply.Kind.serializer())
+        assertEquals(listOf("trade", "post"), FloorItem.Kind.entries.map { it.key })
+        assertEquals(listOf("all", "mutual", "blocked"), Relation.entries.map { it.key })
+        assertEquals("hateful harassing sexual selling other", ReportReason.entries.joinToString(" ") { it.key })
+    }
+
+    @Test
+    fun whatTravelsToTheAccount() {
+        val kinds = SyncedItems.Kind.entries
+        assertEquals("account state trade closing money week checkin", kinds.joinToString(" ") { it.key })
+        for (kind in kinds) assertEquals(kind, SyncedItems.Kind.of(kind.key))
     }
 }

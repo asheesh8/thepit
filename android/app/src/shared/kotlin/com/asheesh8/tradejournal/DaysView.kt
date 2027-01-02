@@ -203,7 +203,7 @@ private fun howItWent(day: TradingDay, closing: Closing?, hasSomething: Boolean,
     when {
         closing != null -> if (!closing.traded) "No trade" else if (closing.keptLimits) "Kept" else "Broke"
         day == today -> "Open"
-        Session.newYork.hours(day) == null -> "Closed"
+        Session.NewYork.hours(day) == null -> "Closed"
         hasSomething -> "Not done"
         else -> ""
     }

@@ -25,7 +25,7 @@ class PretendNotices(
     override suspend fun loadNotices(): List<Notice> {
         loads++
         if (failsOnce && loads <= 2) throw Server.Failure.Unreachable()
-        val trades = findMine().filter { it.kind == FloorItem.Kind.trade }
+        val trades = findMine().filter { it.kind == FloorItem.Kind.Trade }
         if (isEmpty || trades.size < 2) return emptyList()
         val (newest, older) = trades
         return listOf(

@@ -98,7 +98,7 @@ class PretendFloor(
             picture: String? = null,
         ) =
             FloorItem(
-                FloorItem.Kind.trade,
+                FloorItem.Kind.Trade,
                 new(),
                 ago(minutes),
                 by.id,
@@ -114,7 +114,7 @@ class PretendFloor(
             )
         fun post(by: FloorPerson, minutes: Long, words: String, props: Int = 0, on: Boolean = false) =
             FloorItem(
-                FloorItem.Kind.post,
+                FloorItem.Kind.Post,
                 new(),
                 ago(minutes),
                 by.id,
@@ -128,7 +128,7 @@ class PretendFloor(
             by: FloorPerson,
             minutes: Long,
             words: String,
-            kind: FloorReply.Kind = FloorReply.Kind.comment,
+            kind: FloorReply.Kind = FloorReply.Kind.Comment,
             reason: Callout? = null,
             under: String? = null,
         ) = FloorReply(kind, new(), by.id, by.name, by.photo, words, reason?.key, under, ago(minutes))
@@ -215,15 +215,15 @@ class PretendFloor(
                 )
         }
         val callout =
-            reply(dee, 23, "The level was right there. Wait for it.", FloorReply.Kind.callout, Callout.Emotional)
+            reply(dee, 23, "The level was right there. Wait for it.", FloorReply.Kind.Callout, Callout.Emotional)
         said[items[0].id] =
             listOf(
                 callout,
-                reply(marcus, 21, "Yeah. I know.", FloorReply.Kind.calloutReply, under = callout.id),
+                reply(marcus, 21, "Yeah. I know.", FloorReply.Kind.CalloutReply, under = callout.id),
                 reply(kofi, 16, "Did the same thing Tuesday. Walk away for a bit."),
             )
-        said[items[1].id] = listOf(reply(marcus, 30, "Needed this one today.", FloorReply.Kind.postComment))
-        said[items[3].id] = listOf(reply(dee, 90, "", FloorReply.Kind.callout, Callout.GoodLoss))
+        said[items[1].id] = listOf(reply(marcus, 30, "Needed this one today.", FloorReply.Kind.PostComment))
+        said[items[3].id] = listOf(reply(dee, 90, "", FloorReply.Kind.Callout, Callout.GoodLoss))
         for (i in items.indices) count(items[i].id)
         fun line(by: String, name: String, minutes: Long, words: String) =
             FloorMessage(new(), by, name, words, ago(minutes))
@@ -335,30 +335,30 @@ class PretendFloor(
 
     override suspend fun thread(ref: FloorItem.Ref): FloorThread? {
         val trade =
-            if (ref.kind == FloorItem.Kind.trade && items.none { it.ref == ref })
+            if (ref.kind == FloorItem.Kind.Trade && items.none { it.ref == ref })
                 ledger.book.trades.firstOrNull { it.id == ref.id }
             else null
         if (trade != null) {
             val why =
                 when (trade.tag) {
                     null -> null
-                    Tag.chased -> "chased"
-                    Tag.gettingBack -> "revenge"
-                    Tag.tooBig -> "oversized"
-                    Tag.movedStop -> "moved_stop"
-                    Tag.bored -> "boredom"
-                    Tag.missingIt -> "fomo"
+                    Tag.Chased -> "chased"
+                    Tag.GettingBack -> "revenge"
+                    Tag.TooBig -> "oversized"
+                    Tag.MovedStop -> "moved_stop"
+                    Tag.Bored -> "boredom"
+                    Tag.MissingIt -> "fomo"
                 }
             items +=
                 FloorItem(
-                    FloorItem.Kind.trade,
+                    FloorItem.Kind.Trade,
                     trade.id,
                     trade.at,
                     mine.id,
                     mine.name,
                     mine.photo,
                     trade.market,
-                    trade.side.name,
+                    trade.side.label,
                     trade.result.toLong(),
                     listOfNotNull(if (trade.inPlan) "planned" else "unplanned", why),
                     trade.note,
@@ -385,7 +385,7 @@ class PretendFloor(
         check(body)
         items +=
             FloorItem(
-                FloorItem.Kind.post,
+                FloorItem.Kind.Post,
                 new(),
                 Clock.now,
                 mine.id,
@@ -397,7 +397,7 @@ class PretendFloor(
     }
 
     override suspend fun remove(ref: FloorItem.Ref) {
-        if (ref.kind == FloorItem.Kind.trade) share(ref.id, false) else items.removeAll { it.ref == ref }
+        if (ref.kind == FloorItem.Kind.Trade) share(ref.id, false) else items.removeAll { it.ref == ref }
     }
 
     override suspend fun share(trade: String, on: Boolean) = change(trade) { it.copy(shared = on) }
@@ -411,15 +411,15 @@ class PretendFloor(
     }
 
     override suspend fun reply(to: FloorItem.Ref, body: String) =
-        say(to.id, if (to.kind == FloorItem.Kind.trade) FloorReply.Kind.comment else FloorReply.Kind.postComment, body)
+        say(to.id, if (to.kind == FloorItem.Kind.Trade) FloorReply.Kind.Comment else FloorReply.Kind.PostComment, body)
 
     override suspend fun callOut(trade: String, what: Callout, body: String) =
-        say(trade, FloorReply.Kind.callout, body, what)
+        say(trade, FloorReply.Kind.Callout, body, what)
 
     override suspend fun answer(callout: String, body: String) {
         said.entries
             .firstOrNull { (_, all) -> all.any { it.id == callout } }
-            ?.let { say(it.key, FloorReply.Kind.calloutReply, body, under = callout) }
+            ?.let { say(it.key, FloorReply.Kind.CalloutReply, body, under = callout) }
     }
 
     override suspend fun remove(reply: FloorReply) {
@@ -448,8 +448,8 @@ class PretendFloor(
 
     override suspend fun people(search: String, relation: Relation) = who.filter {
         (search.isEmpty() || search.lowercase() in it.name) &&
-            it.blocked == (relation == Relation.blocked) &&
-            (relation != Relation.mutual || it.canWrite)
+            it.blocked == (relation == Relation.Blocked) &&
+            (relation != Relation.Mutual || it.canWrite)
     }
 
     private fun person(id: String, change: (FloorPerson) -> FloorPerson) {

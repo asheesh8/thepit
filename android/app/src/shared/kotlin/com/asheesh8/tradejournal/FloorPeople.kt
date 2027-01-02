@@ -414,7 +414,7 @@ fun BlockedPage() {
     val floor = pit.floor
     var people by remember { mutableStateOf<List<FloorPerson>?>(null) }
     val here = floor.top == null
-    LaunchedEffect(here) { if (here) floor.attempt { people = floor.service?.people(relation = Relation.blocked) } }
+    LaunchedEffect(here) { if (here) floor.attempt { people = floor.service?.people(relation = Relation.Blocked) } }
     Opened(
         {
             Column {

@@ -3,50 +3,51 @@ package com.asheesh8.tradejournal.rules
 import java.time.Instant
 import java.util.UUID
 import kotlin.math.abs
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 fun newId() = UUID.randomUUID().toString().uppercase()
 
 @Serializable
-enum class Side {
-    short,
-    long,
+enum class Side(val label: String) {
+    @SerialName("short") Short("short"),
+    @SerialName("long") Long("long"),
 }
 
 @Serializable
 enum class Tag(val label: String) {
-    chased("chased it"),
-    gettingBack("was getting it back"),
-    tooBig("went too big"),
-    movedStop("moved my stop"),
-    bored("was bored"),
-    missingIt("was scared of missing it");
+    @SerialName("chased") Chased("chased it"),
+    @SerialName("gettingBack") GettingBack("was getting it back"),
+    @SerialName("tooBig") TooBig("went too big"),
+    @SerialName("movedStop") MovedStop("moved my stop"),
+    @SerialName("bored") Bored("was bored"),
+    @SerialName("missingIt") MissingIt("was scared of missing it");
 
     /** Short enough for a list: "No, chased it". */
     val reason
         get() =
             when (this) {
-                gettingBack -> "getting it back"
-                tooBig -> "too big"
-                movedStop -> "moved stop"
-                missingIt -> "fear of missing it"
+                GettingBack -> "getting it back"
+                TooBig -> "too big"
+                MovedStop -> "moved stop"
+                MissingIt -> "fear of missing it"
                 else -> label
             }
 }
 
 @Serializable
 enum class Want(val label: String) {
-    nextSetup("my next setup"),
-    moneyBack("my money back"),
+    @SerialName("nextSetup") NextSetup("my next setup"),
+    @SerialName("moneyBack") MoneyBack("my money back"),
 }
 
 /** How a planned trade was handled once it was on. */
 @Serializable
 enum class Handled(val label: String) {
-    leftAlone("left it alone"),
-    tookEarly("took profit early"),
-    movedStop("moved my stop"),
-    closedScared("closed it scared"),
+    @SerialName("leftAlone") LeftAlone("left it alone"),
+    @SerialName("tookEarly") TookEarly("took profit early"),
+    @SerialName("movedStop") MovedStop("moved my stop"),
+    @SerialName("closedScared") ClosedScared("closed it scared"),
 }
 
 @Serializable
@@ -55,7 +56,7 @@ data class Trade(
     @Serializable(Time::class) val at: Instant = Clock.now,
     val day: TradingDay = TradingDay.at(),
     val result: Int = 0,
-    val side: Side = Side.long,
+    val side: Side = Side.Long,
     val market: String = "",
     val account: String? = null,
     val inPlan: Boolean = true,
@@ -75,17 +76,17 @@ data class Trade(
 
     val short: List<Phrase>
         get() = buildList {
-            add(app("${if (side == Side.long) "Long" else "Short"} $market."))
+            add(app("${if (side == Side.Long) "Long" else "Short"} $market."))
             add(plan(inPlan, starts = true))
             tag?.let { add(app("I ${it.label}.")) }
-            handled?.let { if (it != Handled.leftAlone) add(app("I ${it.label}.")) }
+            handled?.let { if (it != Handled.LeftAlone) add(app("I ${it.label}.")) }
         }
 
     val sentence: List<Phrase>
         get() = buildList {
             if (result == 0) addAll(listOf(app("I"), mine("broke even")))
             else addAll(listOf(app(if (lost) "I lost" else "I made"), mine(abs(result).dollars)))
-            addAll(listOf(mine("${side.name} $market."), app("It was"), plan(inPlan)))
+            addAll(listOf(mine("${side.label} $market."), app("It was"), plan(inPlan)))
             tag?.let {
                 add(app("I"))
                 add(mine("${it.label}."))
@@ -130,35 +131,35 @@ val List<Trade>.outsidePlan: List<Phrase>
 
 @Serializable
 enum class Limits(val label: String) {
-    kept("kept my limits"),
-    pastLoss("went past my loss"),
-    tooMany("took too many trades"),
-    sizedUp("sized up"),
-    movedStop("moved my stop"),
+    @SerialName("kept") Kept("kept my limits"),
+    @SerialName("pastLoss") PastLoss("went past my loss"),
+    @SerialName("tooMany") TooMany("took too many trades"),
+    @SerialName("sizedUp") SizedUp("sized up"),
+    @SerialName("movedStop") MovedStop("moved my stop"),
 }
 
 @Serializable
 enum class Hit(val label: String) {
-    no("not at all"),
-    little("a little"),
-    hard("hard"),
-    veryHard("very hard"),
+    @SerialName("no") No("not at all"),
+    @SerialName("little") Little("a little"),
+    @SerialName("hard") Hard("hard"),
+    @SerialName("veryHard") VeryHard("very hard"),
 }
 
 /** How last session's note to yourself went. */
 @Serializable
 enum class Goal(val label: String) {
-    did("did it"),
-    mostly("mostly did it"),
-    didNot("didn’t do it"),
+    @SerialName("did") Did("did it"),
+    @SerialName("mostly") Mostly("mostly did it"),
+    @SerialName("didNot") DidNot("didn’t do it"),
 }
 
 /** What the setup did on a day with no trade. */
 @Serializable
 enum class Waited(val label: String) {
-    came("came, and I sat out"),
-    never("never came"),
-    without("went without me"),
+    @SerialName("came") Came("came, and I sat out"),
+    @SerialName("never") Never("never came"),
+    @SerialName("without") Without("went without me"),
 }
 
 /** The questions at the end of the day. */
@@ -180,11 +181,11 @@ data class Closing(
     val logged: Limits? = null,
 ) {
     val outcome: Limits?
-        get() = if (kept == Limits.kept) logged ?: Limits.kept else kept
+        get() = if (kept == Limits.Kept) logged ?: Limits.Kept else kept
 
     /** A day with no trade is a day the limits were kept. */
     val keptLimits
-        get() = !traded || outcome == Limits.kept
+        get() = !traded || outcome == Limits.Kept
 
     /** Follows "I traded twice and". */
     val result: List<Phrase>
@@ -201,22 +202,22 @@ data class Closing(
          */
         fun broken(trades: List<Trade>, stop: Stop?): Limits? {
             if (stop == null || trades.isEmpty()) return null
-            if (stop.trades == 0) return Limits.tooMany
+            if (stop.trades == 0) return Limits.TooMany
             var net = 0
             trades.forEachIndexed { i, trade ->
                 net += trade.result
-                if (-net * 10 > stop.loss * 11) return Limits.pastLoss
-                if (net <= -stop.loss && i != trades.lastIndex) return Limits.pastLoss
+                if (-net * 10 > stop.loss * 11) return Limits.PastLoss
+                if (net <= -stop.loss && i != trades.lastIndex) return Limits.PastLoss
             }
-            return if (trades.size > stop.trades) Limits.tooMany else null
+            return if (trades.size > stop.trades) Limits.TooMany else null
         }
     }
 }
 
 @Serializable
 enum class MoneyKind {
-    fee,
-    payout,
+    @SerialName("fee") Fee,
+    @SerialName("payout") Payout,
 }
 
 @Serializable
@@ -238,8 +239,8 @@ data class WeekNote(
 
 @Serializable
 enum class HoldReason {
-    twoLosses,
-    moneyBack,
+    @SerialName("twoLosses") TwoLosses,
+    @SerialName("moneyBack") MoneyBack,
 }
 
 /** The trader's own promise, being kept. */

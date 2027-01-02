@@ -13,7 +13,7 @@ class BadgeTest {
         return generateSequence(last) { it.previous }.take(count).toList().reversed()
     }
 
-    private fun closing(day: TradingDay, kept: Limits = Limits.kept) =
+    private fun closing(day: TradingDay, kept: Limits = Limits.Kept) =
         Closing(day, traded = true, kept = kept, signedAt = day.middle)
 
     private fun book(closings: List<Closing>, trades: List<Trade> = emptyList()) =
@@ -53,7 +53,7 @@ class BadgeTest {
         val book =
             book(
                 days.mapIndexed { i, day ->
-                    closing(day, if (i == 3) Limits.pastLoss else Limits.kept)
+                    closing(day, if (i == 3) Limits.PastLoss else Limits.Kept)
                 }
             )
         assertEquals(days[8], book.badge(BadgeKind.KeptLimits5InARow).earnedOn)
@@ -72,7 +72,7 @@ class BadgeTest {
         val book =
             book(
                 days.mapIndexed { i, day ->
-                    closing(day, if (i == 6) Limits.sizedUp else Limits.kept)
+                    closing(day, if (i == 6) Limits.SizedUp else Limits.Kept)
                 }
             )
         assertEquals(days[4], book.badge(BadgeKind.KeptLimits5InARow).earnedOn)
@@ -81,7 +81,7 @@ class BadgeTest {
     /** The log decides, not the answer. */
     @Test
     fun sayingTheLimitsWereKeptIsNotEnough() {
-        val book = book(tradingDays(5).map { closing(it).copy(logged = Limits.pastLoss) })
+        val book = book(tradingDays(5).map { closing(it).copy(logged = Limits.PastLoss) })
         assertEquals(0, book.badge(BadgeKind.KeptLimits5InARow).count)
     }
 
@@ -109,9 +109,9 @@ class BadgeTest {
     fun theOthersCountWhatTheyNameOnly() {
         val days = tradingDays(20)
         val closings = days.mapIndexed { i, day ->
-            val closing = closing(day).copy(goal = if (i < 10) Goal.did else Goal.mostly, note = "wait")
+            val closing = closing(day).copy(goal = if (i < 10) Goal.Did else Goal.Mostly, note = "wait")
             // Every fifth day without a trade. On the first of them the setup did come.
-            val waited = if (i == 0) Waited.came else Waited.never
+            val waited = if (i == 0) Waited.Came else Waited.Never
             if (i % 5 == 0) closing.copy(traded = false, kept = null, waited = waited) else closing
         }
         val trades = days.mapIndexed { i, day ->

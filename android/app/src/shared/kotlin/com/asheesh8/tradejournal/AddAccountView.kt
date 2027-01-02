@@ -21,19 +21,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 
 private enum class Part {
-    firm,
-    plan,
-    called,
-    start,
-    maxLoss,
-    rule,
-    balance,
-    highest,
+    Firm,
+    Plan,
+    Called,
+    Start,
+    MaxLoss,
+    Rule,
+    Balance,
+    Highest,
 }
 
 @Serializable
 private data class Adding(
-    val path: List<Part> = listOf(Part.firm),
+    val path: List<Part> = listOf(Part.Firm),
     val firm: String = "",
     val plan: Plan? = null,
     val name: String = "",
@@ -58,7 +58,7 @@ fun AddAccountView() {
     val pit = LocalPit.current
     var at by rememberDraft(Adding.serializer()) { Adding() }
     val back = if (at.path.size > 1) ({ at = at.copy(path = at.path.dropLast(1), digits = "") }) else null
-    val cancel = { pit.show(Tab.accounts) }
+    val cancel = { pit.show(Tab.Accounts) }
 
     @Composable
     fun ask(phrases: List<Phrase>, largest: Int, tray: @Composable () -> Unit) =
@@ -77,7 +77,7 @@ fun AddAccountView() {
         val ready = typed != null && (above == null || typed > above)
         ask(listOf(app(words), typed?.let { mine(it.balance) } ?: blank), 72) {
             Tray(if (typed != null && !ready) "It has to be at least ${(above!! + 1).balance}." else question) {
-                Keypad(at.digits, minus = at.start == 0 && (at.part == Part.balance || at.part == Part.highest)) {
+                Keypad(at.digits, minus = at.start == 0 && (at.part == Part.Balance || at.part == Part.Highest)) {
                     at = at.copy(digits = it)
                 }
                 Main(
@@ -101,14 +101,14 @@ fun AddAccountView() {
     }
 
     when (at.part) {
-        Part.firm ->
+        Part.Firm ->
             ask(listOf(app("It’s with"), blank), 100) {
                 Tray("Which firm?") {
-                    for (firm in Plan.firms) Answer(firm, 46, 76) { at = at.copy(firm = firm).go(Part.plan) }
-                    Answer("another firm", 46, 76) { at = at.copy(plan = null, name = "").go(Part.called) }
+                    for (firm in Plan.firms) Answer(firm, 46, 76) { at = at.copy(firm = firm).go(Part.Plan) }
+                    Answer("another firm", 46, 76) { at = at.copy(plan = null, name = "").go(Part.Called) }
                 }
             }
-        Part.plan ->
+        Part.Plan ->
             ask(listOf(app("It’s a"), mine(at.firm), blank), 64) {
                 Tray("Which one? Rules were read on ${at.firm}’s site on ${Plan.checked}.") {
                     Many(380) {
@@ -116,18 +116,18 @@ fun AddAccountView() {
                             Answer(plan.name, 31, 52) {
                                 at =
                                     at.copy(plan = plan, start = plan.start, maxLoss = plan.maxLoss, rule = plan.rule)
-                                        .go(Part.balance)
+                                        .go(Part.Balance)
                             }
                         Answer("a different one", 31, 52) {
-                            at = at.copy(plan = null, name = "${at.firm} ").go(Part.called)
+                            at = at.copy(plan = null, name = "${at.firm} ").go(Part.Called)
                         }
                     }
                 }
             }
-        Part.called -> {
+        Part.Called -> {
             val taken = pit.ledger.accountNamed(at.name.trim()) != null
             val named = at.name.isNotBlank() && !taken
-            val done = { if (named) at = at.copy(name = at.name.trim()).go(Part.start) }
+            val done = { if (named) at = at.copy(name = at.name.trim()).go(Part.Start) }
             ask(listOf(app("I call it"), if (at.name.isBlank()) blank else mine(at.name.trim())), 76) {
                 Tray(if (taken) "You already have one called that." else "What do you call it?") {
                     Line("Firm and size", at.name, 30, capitals = KeyboardCapitalization.Words, done = done) {
@@ -137,16 +137,16 @@ fun AddAccountView() {
                 }
             }
         }
-        Part.start ->
+        Part.Start ->
             number("${at.title} started at", "The balance on its first day. Some funded accounts start at $0.") {
-                at = at.copy(start = it).go(Part.maxLoss)
+                at = at.copy(start = it).go(Part.MaxLoss)
             }
-        Part.maxLoss ->
+        Part.MaxLoss ->
             number("The most it can lose is", "The firm calls it maximum loss or drawdown.", above = 0) {
-                at = at.copy(maxLoss = it).go(Part.rule)
+                at = at.copy(maxLoss = it).go(Part.Rule)
             }
-        Part.rule -> RuleQuestion(at.title, at.maxLoss ?: 0, cancel, back) { at = at.copy(rule = it).go(Part.balance) }
-        Part.balance ->
+        Part.Rule -> RuleQuestion(at.title, at.maxLoss ?: 0, cancel, back) { at = at.copy(rule = it).go(Part.Balance) }
+        Part.Balance ->
             number(
                 "${at.title} is at",
                 at.plan?.note ?: "The balance the firm shows now.",
@@ -155,11 +155,11 @@ fun AddAccountView() {
             ) { value ->
                 at = at.copy(balance = value)
                 // A limit that follows has to know how high it has been.
-                if (at.rule?.follows == true && value != at.start) at = at.go(Part.highest) else save(null)
+                if (at.rule?.follows == true && value != at.start) at = at.go(Part.Highest) else save(null)
             }
-        Part.highest -> {
+        Part.Highest -> {
             val top = maxOf(at.start ?: 0, at.balance ?: 0)
-            val closes = at.rule == LimitRule.highestClose
+            val closes = at.rule == LimitRule.HighestClose
             number(
                 if (closes) "Its highest close was" else "The highest it’s been is",
                 if (closes) "End-of-day balances only." else "Count open profit, even if you gave it back.",

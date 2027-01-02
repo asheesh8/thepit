@@ -12,17 +12,17 @@ class CheckInTest {
     private fun full() =
         CheckIn(
                 day("2027-01-01T13:53:00Z"),
-                sleep = Sleep.fiveToSix,
-                mood = Mood.tired,
-                push = Push.loss,
+                sleep = Sleep.FiveToSix,
+                mood = Mood.Tired,
+                push = Push.Loss,
                 keptGoingAfterLoss = true,
             )
-            .answer(Argument.madeRight)
-            .copy(body = Body.fine)
+            .answer(Argument.MadeRight)
+            .copy(body = Body.Fine)
             .answer(Account("Topstep 50K", 700))
             .copy(stop = Stop(300, 2))
-            .answer(Setup.sweep)
-            .copy(level = Level.asiaHigh, promise = Promise.walkAway)
+            .answer(Setup.Sweep)
+            .copy(level = Level.AsiaHigh, promise = Promise.WalkAway)
 
     private fun file() = File(createTempDirectory().toFile(), "check-ins.json")
 
@@ -57,27 +57,27 @@ class CheckInTest {
 
     @Test
     fun notTradingSkipsTheMoney() {
-        val c = full().copy(account = null, stop = null, promise = null).answer(Setup.none)
+        val c = full().copy(account = null, stop = null, promise = null).answer(Setup.None)
         assertNull(c.nextStep)
         assertTrue(c.plainText.endsWith("I’m sober and well. I’m not trading today."))
     }
 
     @Test
     fun notSoberOrWellIsAnsweredBack() {
-        for (body in listOf(Body.drinking, Body.high, Body.sick)) {
+        for (body in listOf(Body.Drinking, Body.High, Body.Sick)) {
             val c = full().answer(body)
-            assertEquals(Step.body, c.nextStep)
+            assertEquals(Step.Body, c.nextStep)
             assertNull(c.copy(keptGoingAfterBody = true).nextStep)
         }
         val c =
             CheckIn(
                     TradingDay.at(),
-                    sleep = Sleep.under5,
-                    mood = Mood.tired,
-                    push = Push.nothing,
-                    argument = Argument.no,
+                    sleep = Sleep.Under5,
+                    mood = Mood.Tired,
+                    push = Push.Nothing,
+                    argument = Argument.No,
                 )
-                .answer(Body.sick)
+                .answer(Body.Sick)
                 .sitOut()
         assertNull(c.nextStep)
         assertTrue(c.plainText.endsWith("I’m sick. I’m not trading today."))
@@ -86,7 +86,7 @@ class CheckInTest {
     @Test
     fun oneTradeADaySkipsThePromise() {
         val c = full().copy(promise = null)
-        assertEquals(Step.promise, c.nextStep)
+        assertEquals(Step.Promise, c.nextStep)
         assertNull(c.copy(stop = Stop(300, 1)).nextStep)
     }
 
@@ -94,32 +94,32 @@ class CheckInTest {
     fun aDayOffDoesNotReplaceTheLastPlan() {
         val store = CheckInStore(file())
         store.sign(full())
-        store.sign(CheckIn(day("2027-01-04T15:00:00Z")).answer(Setup.none))
+        store.sign(CheckIn(day("2027-01-04T15:00:00Z")).answer(Setup.None))
         assertEquals(full(), store.previousPlan(day("2027-01-05T15:00:00Z")))
     }
 
     @Test
     fun setupWithoutALevel() {
-        val c = full().answer(Setup.fourHourGap)
+        val c = full().answer(Setup.FourHourGap)
         assertNull(c.nextStep)
         assertTrue("I’m waiting for a 4-hour gap, then a 5-minute entry." in c.plainText)
-        assertEquals(Step.level, c.answer(Setup.failedBreakout).nextStep)
+        assertEquals(Step.Level, c.answer(Setup.FailedBreakout).nextStep)
     }
 
     @Test
     fun unsettledArgumentIsAskedUntilTheyKeepGoing() {
-        val c = full().answer(Argument.notRight)
-        assertEquals(Step.argument, c.nextStep)
+        val c = full().answer(Argument.NotRight)
+        assertEquals(Step.Argument, c.nextStep)
         assertNull(c.copy(keptGoing = true).nextStep)
     }
 
     @Test
     fun wantingToMakeBackALossIsAnsweredBack() {
-        val c = full().answer(Push.loss)
-        assertEquals(Step.push, c.nextStep)
+        val c = full().answer(Push.Loss)
+        assertEquals(Step.Push, c.nextStep)
         assertTrue("I want to make back a loss." in c.plainText)
         assertNull(c.copy(keptGoingAfterLoss = true).nextStep)
-        assertNull(c.answer(Push.bored).nextStep)
+        assertNull(c.answer(Push.Bored).nextStep)
     }
 
     @Test
@@ -129,7 +129,7 @@ class CheckInTest {
         assertEquals(listOf("I’m waiting for", "Topstep 50K has"), three.filter { it.startsParagraph }.map { it.text })
     }
 
-    @Test fun lessRoomAsksForTheStopAgain() = assertEquals(Step.stop, full().answer(Account("Apex", 200)).nextStep)
+    @Test fun lessRoomAsksForTheStopAgain() = assertEquals(Step.Stop, full().answer(Account("Apex", 200)).nextStep)
 
     @Test
     fun storeDropsAnOldDraftAndKeepsTheLastSigned() {
@@ -144,7 +144,7 @@ class CheckInTest {
         assertNull(store.today(later).sleep)
         assertEquals(c, store.previous(later))
         assertEquals(700, store.accounts.first().room)
-        val next = CheckIn(later, sleep = Sleep.under5, signedAt = Clock.now)
+        val next = CheckIn(later, sleep = Sleep.Under5, signedAt = Clock.now)
         store.sign(next)
         assertEquals(listOf(c, next), CheckInStore(file).signed)
     }
@@ -152,10 +152,10 @@ class CheckInTest {
     @Test
     fun habitIsAskedOnlyWhenChosen() {
         var c = full()
-        assertFalse(Step.habit in c.steps)
-        c = c.copy(habit = Habit.gym)
-        assertEquals(Step.habit, c.nextStep)
-        c = c.copy(habitAnswer = HabitAnswer.later)
+        assertFalse(Step.Habit in c.steps)
+        c = c.copy(habit = Habit.Gym)
+        assertEquals(Step.Habit, c.nextStep)
+        c = c.copy(habitAnswer = HabitAnswer.Later)
         assertNull(c.nextStep)
         assertTrue("I’m going to the gym after I trade." in c.plainText)
     }
@@ -165,8 +165,8 @@ class CheckInTest {
         val store = CheckInStore(file())
         val c = full()
         store.keep(c)
-        store.habit = Habit.walk
-        assertEquals(Step.habit, store.today(c.day).nextStep)
+        store.habit = Habit.Walk
+        assertEquals(Step.Habit, store.today(c.day).nextStep)
         assertEquals(c.promise, store.today(c.day).promise)
         store.habit = null
         assertEquals(c, store.today(c.day))

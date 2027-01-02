@@ -170,7 +170,7 @@ fun TradeRow(trade: Trade, showsDay: Boolean = false) {
 
 /** "Short MNQ" */
 val Trade.what
-    get() = "${side.name.replaceFirstChar(Char::uppercase)} $market"
+    get() = "${side.label.replaceFirstChar(Char::uppercase)} $market"
 
 @Composable
 private fun WebsiteRow(entry: Website.Entry) {

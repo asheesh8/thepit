@@ -10,13 +10,13 @@ class StoreActionsTest {
     private val today = TradingDay.at()
     private val ledger = Ledger(null)
 
-    private fun account(name: String) = PropAccount.new(name, 50_000, 2_000, LimitRule.fixed, balance = 50_000)
+    private fun account(name: String) = PropAccount.new(name, 50_000, 2_000, LimitRule.Fixed, balance = 50_000)
 
     // The walk and the week
 
     @Test
     fun endingTheWalkTakesItAway() {
-        val walk = Hold(today, Promise.walkAway, HoldReason.twoLosses, signed = true, until = Instant.MAX)
+        val walk = Hold(today, Promise.WalkAway, HoldReason.TwoLosses, signed = true, until = Instant.MAX)
         ledger.change { it.copy(hold = walk) }
         ledger.endHold()
         assertNull(ledger.book.hold)
@@ -82,7 +82,7 @@ class StoreActionsTest {
     fun aDropOnAnAccountTradedTodayWasLostToday() {
         val apex = account("Apex 50K")
         ledger.add(apex)
-        ledger.add(Trade(result = -100, account = apex.id), promise = Promise.walkAway)
+        ledger.add(Trade(result = -100, account = apex.id), promise = Promise.WalkAway)
         val checkIn = CheckIn(today, account = Account("Topstep 50K", 2_000), signedAt = Clock.now)
 
         ledger.typeBalance(apex.id, 49_700, closed = false, checkIn)

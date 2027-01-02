@@ -105,7 +105,7 @@ fun TestingView(id: String) {
                 back = { goTo(TestingStep.Market) },
                 type = { draft = draft.copy(digits = it) },
             ) { risk ->
-                pit.playbook.setDesk(id, Playbook.Desk(draft.market, desk?.side ?: Side.long, risk))
+                pit.playbook.setDesk(id, Playbook.Desk(draft.market, desk?.side ?: Side.Long, risk))
                 goTo(TestingStep.Board)
             }
         TestingStep.Amount ->
@@ -127,7 +127,7 @@ private fun AskSide(
 ) =
     Asking(name, listOf(app("I’m testing it"), blank), 84, leave) {
         Tray("Which way?") {
-            for (side in listOf(Side.long, Side.short)) Answer(side.name, 40, 62) { choose(side) }
+            for (side in listOf(Side.Long, Side.Short)) Answer(side.label, 40, 62) { choose(side) }
             Answer("on another chart, or with another 1R", 24, 52, onClick = changeMarket)
         }
     }
@@ -271,7 +271,7 @@ private fun SumOfTests(tests: List<TestTrade>, modifier: Modifier) {
 /** "Long MNQ, 1R is $100", and a way to change it. */
 @Composable
 private fun DeskLine(desk: Playbook.Desk, change: () -> Unit) {
-    val side = desk.side.name.replaceFirstChar(Char::uppercase)
+    val side = desk.side.label.replaceFirstChar(Char::uppercase)
     val label = "$side ${desk.market}, 1R is ${desk.risk.dollars}"
     Tap(change, Modifier.fillMaxWidth().heightIn(min = 54.dp), says = "$label. Change") {
         Row(

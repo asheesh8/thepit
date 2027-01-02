@@ -111,9 +111,9 @@ private class BadgeHistory(book: LedgerBook) {
             Counted.Limits -> days { it.keptLimits }
             Counted.ClosedDays -> days { true }
             Counted.Walks -> days { walkedAway(it.day) }
-            Counted.Waits -> days { !it.traded && it.waited == Waited.never }
+            Counted.Waits -> days { !it.traded && it.waited == Waited.Never }
             Counted.PlanInARow -> trades { it.inPlan }
-            Counted.Promises -> days { it.goal == Goal.did }
+            Counted.Promises -> days { it.goal == Goal.Did }
             Counted.Notes -> days { it.note.isNotEmpty() }
         }
 

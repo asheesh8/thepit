@@ -130,8 +130,8 @@ private fun Here(pit: Pit) {
     LaunchedEffect(pit, pit.sync.isOn, pit.visits) { pit.openReach() }
     // Only while the app is open, and not on the Chats tab, which looks more often itself.
     val isSignedIn = pit.floor.me != null
-    LaunchedEffect(pit, isSignedIn, pit.tab == Tab.chats) {
-        while (isSignedIn && pit.tab != Tab.chats) {
+    LaunchedEffect(pit, isSignedIn, pit.tab == Tab.Chats) {
+        while (isSignedIn && pit.tab != Tab.Chats) {
             pit.floor.checkForMessages()
             pause(seconds = 60)
         }
@@ -139,19 +139,19 @@ private fun Here(pit: Pit) {
     LaunchedEffect(pit, me, pit.sync.isOn, pit.visits) { pit.calls?.listen() }
     val page = pit.page
     if (page == Page.Tabs)
-        LocalPlatform.current.Back(pit.tab != Tab.today) {
-            if (pit.earlier != null) pit.earlier = null else pit.show(Tab.today)
+        LocalPlatform.current.Back(pit.tab != Tab.Today) {
+            if (pit.earlier != null) pit.earlier = null else pit.show(Tab.Today)
         }
     when (page) {
         Page.Tabs ->
             when (pit.tab) {
-                Tab.today -> TodayView()
-                Tab.journal -> JournalView()
-                Tab.accounts -> AccountsView()
+                Tab.Today -> TodayView()
+                Tab.Journal -> JournalView()
+                Tab.Accounts -> AccountsView()
                 // Both are the same page with another list at the bottom, so what is open on one is never lost to the
                 // other.
-                Tab.floor -> FloorView(chats = false)
-                Tab.chats -> FloorView(chats = true)
+                Tab.Floor -> FloorView(chats = false)
+                Tab.Chats -> FloorView(chats = true)
             }
         Page.CheckingIn -> key(pit.day) { CheckInView(pit.ledger.noteForToday(pit.day)?.second) }
         is Page.Logging -> LogView(page.kind)
@@ -268,7 +268,7 @@ fun TabBar() {
     Row(Modifier.fillMaxWidth()) {
         for (tab in tabs) {
             val isOpen = pit.tab == tab
-            val hasNews = tab == Tab.chats && !isOpen && floor.waiting
+            val hasNews = tab == Tab.Chats && !isOpen && floor.waiting
             TabButton(tab, isOpen, hasNews, Modifier.weight(1f)) { pit.show(tab) }
         }
     }

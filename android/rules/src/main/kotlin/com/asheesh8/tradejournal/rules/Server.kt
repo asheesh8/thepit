@@ -147,12 +147,12 @@ class Server(
     suspend fun sync(since: Int, changes: List<Change>, kinds: List<SyncedItems.Kind>, session: Session): Reply {
         val rows =
             changes.joinToString(",") {
-                """{"kind":"${it.key.kind}","key":${quoted(it.key.key)},"base":${it.base},"body":${it.body}}"""
+                """{"kind":"${it.key.kind.key}","key":${quoted(it.key.key)},"base":${it.base},"body":${it.body}}"""
             }
         val text =
             ask(
                 "rest/v1/rpc/sync_journal",
-                """{"since":$since,"changes":[$rows],"kinds":[${kinds.joinToString(",") { "\"$it\"" }}]}""",
+                """{"since":$since,"changes":[$rows],"kinds":[${kinds.joinToString(",") { "\"${it.key}\"" }}]}""",
                 session,
             )
         return withContext(Dispatchers.Default) {
@@ -172,7 +172,7 @@ class Server(
 
     /** Takes one kind of thing out of the account, and leaves it on every phone. */
     suspend fun forget(kind: SyncedItems.Kind, session: Session) {
-        ask("rest/v1/journal_items?kind=eq.$kind", null, session, "DELETE")
+        ask("rest/v1/journal_items?kind=eq.${kind.key}", null, session, "DELETE")
     }
 
     /** Where every picture on the server starts. */

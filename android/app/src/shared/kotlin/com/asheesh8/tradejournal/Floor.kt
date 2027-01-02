@@ -155,7 +155,7 @@ class Floor(val service: FloorService?, private val kept: File) {
     /** What a page is called on the way back to it. */
     fun name(page: FloorPage) =
         when (page) {
-            is FloorPage.Item -> if (page.ref.kind == FloorItem.Kind.trade) "Trade" else "Post"
+            is FloorPage.Item -> if (page.ref.kind == FloorItem.Kind.Trade) "Trade" else "Post"
             is FloorPage.Person -> people[page.id] ?: "Back"
             is FloorPage.Chat -> chats?.firstOrNull { it.id == page.id }?.name ?: "Chat"
             FloorPage.People -> "Find someone"

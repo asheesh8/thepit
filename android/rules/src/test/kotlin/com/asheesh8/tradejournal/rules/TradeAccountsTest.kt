@@ -11,8 +11,8 @@ import kotlin.test.assertTrue
 /** Trades outlive their account, and can be given to another. */
 class TradeAccountsTest {
     private val morning = Instant.ofEpochSecond(1_798_815_600)
-    private val old = PropAccount.new("Old", 50_000, 2_000, LimitRule.fixed, now = morning)
-    private val new = PropAccount.new("New", 50_000, 2_000, LimitRule.highestClose, now = morning)
+    private val old = PropAccount.new("Old", 50_000, 2_000, LimitRule.Fixed, now = morning)
+    private val new = PropAccount.new("New", 50_000, 2_000, LimitRule.HighestClose, now = morning)
     private val ledger = Ledger(null).apply { change { it.copy(accounts = listOf(old, new)) } }
 
     private fun log(result: Int, account: String?): Trade {
@@ -49,7 +49,7 @@ class TradeAccountsTest {
                 "Later",
                 150_000,
                 4_500,
-                LimitRule.fixed,
+                LimitRule.Fixed,
                 now = morning.plusSeconds(3_600),
             )
         ledger.change { it.copy(accounts = it.accounts + later) }

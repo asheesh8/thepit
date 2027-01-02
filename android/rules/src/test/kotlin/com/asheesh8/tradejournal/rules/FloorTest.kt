@@ -24,13 +24,13 @@ class FloorTest : LocalFloor() {
     private fun List<Phrase>.words() = map { it.text }
 
     private val Trade.ref
-        get() = FloorItem.Ref(FloorItem.Kind.trade, id)
+        get() = FloorItem.Ref(FloorItem.Kind.Trade, id)
 
     @Test
     fun aTradeIsSharedAndTakenBack() = test {
         val ann = trader("ann")
         val bo = trader("bo")
-        val trade = ann.log(-150, Tag.chased, "left without me")
+        val trade = ann.log(-150, Tag.Chased, "left without me")
         assertFalse(bo.sees(trade.id))
         assertNull(bo.floor.thread(trade.ref))
         assertEquals(false, ann.floor.thread(trade.ref)?.item?.shared)
@@ -63,13 +63,13 @@ class FloorTest : LocalFloor() {
         repeat(2) { bo.floor.props(trade.ref, true) }
         bo.floor.callOut(trade.id, Callout.GoodLoss, "")
         ann.floor.reply(trade.ref, "it was there")
-        val callout = assertNotNull(ann.floor.thread(trade.ref)?.replies?.first { it.kind == FloorReply.Kind.callout })
+        val callout = assertNotNull(ann.floor.thread(trade.ref)?.replies?.first { it.kind == FloorReply.Kind.Callout })
         ann.floor.answer(callout.id, "thanks")
         val thread = assertNotNull(bo.floor.thread(trade.ref))
         assertTrue(thread.item.props == 1 && thread.item.mine && thread.item.replies == 2)
         val order = FloorThread.order(thread.replies)
         assertEquals(
-            listOf(FloorReply.Kind.callout, FloorReply.Kind.calloutReply, FloorReply.Kind.comment),
+            listOf(FloorReply.Kind.Callout, FloorReply.Kind.CalloutReply, FloorReply.Kind.Comment),
             order.map { it.kind },
         )
         assertEquals(listOf("I call this", "a good loss."), order[0].sentence.words())
@@ -81,7 +81,7 @@ class FloorTest : LocalFloor() {
         assertTrue(
             after.item.props == 0 &&
                 !after.item.mine &&
-                after.replies.map { it.kind } == listOf(FloorReply.Kind.comment)
+                after.replies.map { it.kind } == listOf(FloorReply.Kind.Comment)
         )
     }
 
@@ -109,8 +109,8 @@ class FloorTest : LocalFloor() {
     fun aTraderAndTheirPlan() = test {
         val ann = trader("ann")
         val bo = trader("bo")
-        for (tag in listOf(null, null, Tag.bored)) ann.floor.share(ann.log(-10, tag).id, true)
-        ann.log(-999, Tag.chased)
+        for (tag in listOf(null, null, Tag.Bored)) ann.floor.share(ann.log(-10, tag).id, true)
+        ann.log(-999, Tag.Chased)
         val me = ann.floor.me().copy(bio = "NY open only", markets = listOf("futures"))
         ann.floor.save(me)
         says(409) { bo.floor.save(bo.floor.me().copy(name = me.name)) }
@@ -133,9 +133,9 @@ class FloorTest : LocalFloor() {
         assertEquals(listOf(1, 0), listOf(bo.floor.following(), ann.floor.following()))
         assertFalse(seen.canWrite)
         assertEquals(listOf(ann.id), bo.floor.people(me.name.drop(4).uppercase()).map { it.id })
-        assertTrue(bo.floor.people(relation = Relation.mutual).isEmpty())
+        assertTrue(bo.floor.people(relation = Relation.Mutual).isEmpty())
         ann.floor.follow(bo.id, true)
-        assertEquals(listOf(ann.id), bo.floor.people(relation = Relation.mutual).map { it.id })
+        assertEquals(listOf(ann.id), bo.floor.people(relation = Relation.Mutual).map { it.id })
         assertEquals(0, ann.floor.me().signed)
         for (version in 1..2) ann.floor.sign(version)
         assertEquals(2, ann.floor.me().signed)
@@ -207,7 +207,7 @@ class FloorTest : LocalFloor() {
         assertEquals(true, ann.floor.thread(byCy.ref)?.replies?.isEmpty())
         assertNull(bo.floor.person(ann.id))
         assertEquals(true, ann.floor.person(bo.id)?.blocked)
-        assertEquals(listOf(bo.id), ann.floor.people(relation = Relation.blocked).map { it.id })
+        assertEquals(listOf(bo.id), ann.floor.people(relation = Relation.Blocked).map { it.id })
         bo.floor.block(ann.id, false)
         assertNull(bo.floor.person(ann.id), "Only the one who blocked can undo it")
         ann.floor.block(bo.id, false)
@@ -277,28 +277,28 @@ class FloorTest : LocalFloor() {
         val cy = trader("cy")
         bo.floor.post("buy my signals")
         val post = ann.floor.feed(bo.id).first()
-        repeat(2) { ann.floor.report(Reported(post), ReportReason.selling) }
+        repeat(2) { ann.floor.report(Reported(post), ReportReason.Selling) }
         assertFalse(ann.sees(post.id))
         assertTrue(cy.sees(post.id))
         assertEquals(1, ann.person.rows("reports?select=kind,target_id").size)
         val hidden = cy.log(-5, note = "private")
-        says(404) { ann.floor.report(Reported("trade", hidden.id, cy.id, ""), ReportReason.other) }
+        says(404) { ann.floor.report(Reported("trade", hidden.id, cy.id, ""), ReportReason.Other) }
         // The names of everything that can be reported are the database's own.
         friends(ann, bo)
         val message = bo.floor.send("hi", bo.floor.chatWith(ann.id))
-        ann.floor.report(Reported(message), ReportReason.other)
-        ann.floor.report(Reported(assertNotNull(ann.floor.person(bo.id))), ReportReason.other)
+        ann.floor.report(Reported(message), ReportReason.Other)
+        ann.floor.report(Reported(assertNotNull(ann.floor.person(bo.id))), ReportReason.Other)
         val mine = ann.log(-10)
         ann.floor.share(mine.id, true)
         bo.floor.reply(mine.ref, "one")
         bo.floor.callOut(mine.id, Callout.Late, "two")
         bo.floor.answer(ann.floor.thread(mine.ref)!!.replies.first { it.reason != null }.id, "three")
         ann.floor.post("four")
-        val said = ann.floor.feed(ann.id).first { it.kind == FloorItem.Kind.post }
+        val said = ann.floor.feed(ann.id).first { it.kind == FloorItem.Kind.Post }
         bo.floor.reply(said.ref, "five")
         for (reply in ann.floor.thread(mine.ref)!!.replies + ann.floor.thread(said.ref)!!.replies) ann.floor.report(
             Reported(reply),
-            ReportReason.harassing,
+            ReportReason.Harassing,
         )
         assertEquals(
             setOf("post", "message", "person", "comment", "callout", "callout_reply", "post_comment"),

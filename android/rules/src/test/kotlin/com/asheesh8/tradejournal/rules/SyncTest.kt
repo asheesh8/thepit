@@ -19,41 +19,41 @@ import kotlinx.serialization.json.jsonPrimitive
 /** Real sign-ins and a real database, on this machine only. */
 class SyncTest : LocalServer() {
     private fun account(name: String = "Topstep 50K Combine") =
-        PropAccount.new(name, 50_000, 2_000, LimitRule.highestClose, lock = 50_000, balance = 50_200, highest = 51_500)
+        PropAccount.new(name, 50_000, 2_000, LimitRule.HighestClose, lock = 50_000, balance = 50_200, highest = 51_500)
 
     private fun trade(result: Int, account: PropAccount? = null, at: Instant = Clock.now) =
         Trade(
             at = at,
             result = result,
-            side = Side.short,
+            side = Side.Short,
             market = "MNQ",
             account = account?.id,
             inPlan = false,
-            tag = Tag.gettingBack,
+            tag = Tag.GettingBack,
             note = "too early",
         )
 
     private fun checkIn(loss: Int = 300, at: Instant = Clock.now) =
         CheckIn(
             day,
-            Sleep.sevenPlus,
-            Mood.calm,
-            Push.nothing,
-            Argument.no,
-            body = Body.high,
+            Sleep.SevenPlus,
+            Mood.Calm,
+            Push.Nothing,
+            Argument.No,
+            body = Body.High,
             keptGoingAfterBody = true,
             account = Account("Topstep 50K Combine", 700),
             stop = Stop(loss, 3),
-            setup = Setup.openingRange,
-            promise = Promise.walkAway,
+            setup = Setup.OpeningRange,
+            promise = Promise.WalkAway,
             signedAt = at,
         )
 
     private fun fill(phone: Phone): PropAccount {
         val account = account()
         phone.ledger.change { it.copy(accounts = listOf(account)) }
-        phone.ledger.add(trade(-100, account), Promise.walkAway)
-        phone.ledger.add(Money(kind = MoneyKind.fee, amount = 95, account = account.name))
+        phone.ledger.add(trade(-100, account), Promise.WalkAway)
+        phone.ledger.add(Money(kind = MoneyKind.Fee, amount = 95, account = account.name))
         phone.ledger.close(Closing(day.previous, traded = false, note = "wait", signedAt = Clock.now))
         phone.ledger.change { it.copy(weeks = listOf(WeekNote(day.week[0], change = "two trades"))) }
         phone.store.sign(checkIn())
@@ -132,7 +132,7 @@ class SyncTest : LocalServer() {
         val account = fill(phone)
         phone.signIn(trader)
         phone.down = true
-        phone.ledger.add(trade(-50, account), Promise.walkAway)
+        phone.ledger.add(trade(-50, account), Promise.WalkAway)
         phone.settle()
         assertTrue(phone.sync.trouble == Sync.Trouble.Offline && phone.sync.isOn)
         phone.reopen()
@@ -316,7 +316,7 @@ class SyncTest : LocalServer() {
         one.down = true
         assertTrue(!one.sync.erase() && one.sync.isOn)
         one.down = false
-        one.ledger.add(Money(kind = MoneyKind.fee, amount = 1))
+        one.ledger.add(Money(kind = MoneyKind.Fee, amount = 1))
         one.sync.soon(0)
         assertTrue(one.sync.erase())
         one.ledger.erase()
@@ -642,7 +642,7 @@ class SyncTest : LocalServer() {
         // 10% was the website's own guess, so the phone asks instead of trusting it.
         val apex = one.ledger.book.accounts[1]
         assertTrue(
-            apex.rule == LimitRule.unknown &&
+            apex.rule == LimitRule.Unknown &&
                 apex.room(day) == null &&
                 apex.maxLoss == 0 &&
                 apex.target == 3_000 &&
@@ -650,10 +650,10 @@ class SyncTest : LocalServer() {
                 apex.balance == 50_700
         )
         // Told its rules on one phone, and the other phone hears about that instead of the Vault's version.
-        one.ledger.update(apex.id) { it.withRule(LimitRule.highestBalance, 2_000, null, 51_000) }
+        one.ledger.update(apex.id) { it.withRule(LimitRule.HighestBalance, 2_000, null, 51_000) }
         one.settle()
         two.signIn(trader)
-        assertEquals(LimitRule.highestBalance, two.ledger.account(apex.id)?.rule)
+        assertEquals(LimitRule.HighestBalance, two.ledger.account(apex.id)?.rule)
         assertSame(one, two)
         // Removed on the phone, it stays removed, also on a phone that is new.
         one.ledger.change { it.copy(accounts = it.accounts.filter { account -> account.id != apex.id }) }

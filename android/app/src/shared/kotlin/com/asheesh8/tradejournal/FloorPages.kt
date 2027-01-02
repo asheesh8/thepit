@@ -176,9 +176,9 @@ fun ItemPage(ref: FloorItem.Ref) {
             FloorTray(tabs = !writing) {
                 if (removing)
                     Asked(
-                        if (ref.kind == FloorItem.Kind.trade) "Stop sharing this trade?" else "Take this down?",
-                        if (ref.kind == FloorItem.Kind.trade) "It stays in my own journal." else "The replies go too.",
-                        if (ref.kind == FloorItem.Kind.trade) "Stop sharing" else "Take it down",
+                        if (ref.kind == FloorItem.Kind.Trade) "Stop sharing this trade?" else "Take this down?",
+                        if (ref.kind == FloorItem.Kind.Trade) "It stays in my own journal." else "The replies go too.",
+                        if (ref.kind == FloorItem.Kind.Trade) "Stop sharing" else "Take it down",
                         { removing = false },
                         !working,
                     ) {
@@ -221,7 +221,7 @@ fun ItemPage(ref: FloorItem.Ref) {
                     opens = false,
                     modifier = Modifier.padding(top = 12.dp).lead(),
                     beside =
-                        if (item.kind != FloorItem.Kind.trade || mine) null
+                        if (item.kind != FloorItem.Kind.Trade || mine) null
                         else
                             ({ share ->
                                 Tap(
@@ -287,7 +287,7 @@ fun ItemPage(ref: FloorItem.Ref) {
 @Composable
 private fun Reply(reply: FloorReply, open: Boolean, toggle: () -> Unit, answer: (() -> Unit)?, takeBack: () -> Unit) {
     val floor = LocalPit.current.floor
-    val called = if (reply.kind == FloorReply.Kind.callout) "Called it ${Callout.of(reply.reason).label}." else ""
+    val called = if (reply.kind == FloorReply.Kind.Callout) "Called it ${Callout.of(reply.reason).label}." else ""
     Tap(
         { floor.open(FloorPage.Person(reply.by)) },
         Modifier.fillMaxWidth(),
@@ -318,7 +318,7 @@ private fun Reply(reply: FloorReply, open: Boolean, toggle: () -> Unit, answer: 
         Column {
             Hair()
             Row(Modifier.padding(horizontal = 14.dp), Arrangement.spacedBy(24.dp)) {
-                if (answer != null && reply.kind == FloorReply.Kind.callout) Linked("Answer", onClick = answer)
+                if (answer != null && reply.kind == FloorReply.Kind.Callout) Linked("Answer", onClick = answer)
                 if (reply.by == floor.me?.id) Linked("Take it back", onClick = takeBack)
                 else
                     Linked("Report") {
@@ -464,7 +464,7 @@ fun SharePage(trade: String) {
     var item by remember { mutableStateOf<FloorItem?>(null) }
     var missing by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
-    val ref = FloorItem.Ref(FloorItem.Kind.trade, trade)
+    val ref = FloorItem.Ref(FloorItem.Kind.Trade, trade)
     suspend fun load() {
         missing = false
         pit.sync.now()
@@ -473,7 +473,7 @@ fun SharePage(trade: String) {
     }
     LaunchedEffect(Unit) { load() }
     val cancel = {
-        pit.show(Tab.journal)
+        pit.show(Tab.Journal)
         pit.page = Page.OneTrade(trade)
     }
     LocalPlatform.current.Back(true, cancel)
@@ -616,7 +616,9 @@ fun ReportPage(what: Reported) {
                         work {
                             if (floor.attempt { floor.service?.report(what, reason) }) {
                                 if (what.kind == "trade" || what.kind == "post")
-                                    floor.drop(FloorItem.Ref(FloorItem.Kind.valueOf(what.kind), what.id))
+                                    floor.drop(
+                                        FloorItem.Ref(FloorItem.Kind.entries.first { it.key == what.kind }, what.id)
+                                    )
                                 sent = true
                             }
                         }

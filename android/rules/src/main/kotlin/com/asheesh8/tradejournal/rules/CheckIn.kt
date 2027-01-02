@@ -1,50 +1,51 @@
 package com.asheesh8.tradejournal.rules
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 enum class Sleep(val label: String) {
-    under5("under 5 hours"),
-    fiveToSix("5 to 6 hours"),
-    sixToSeven("6 to 7 hours"),
-    sevenPlus("7 hours or more");
+    @SerialName("under5") Under5("under 5 hours"),
+    @SerialName("fiveToSix") FiveToSix("5 to 6 hours"),
+    @SerialName("sixToSeven") SixToSeven("6 to 7 hours"),
+    @SerialName("sevenPlus") SevenPlus("7 hours or more");
 
     val isShort
-        get() = this == under5 || this == fiveToSix
+        get() = this == Under5 || this == FiveToSix
 }
 
 @Serializable
-enum class Mood {
-    calm,
-    sharp,
-    tired,
-    anxious,
-    angry,
-    hyped,
+enum class Mood(val label: String) {
+    @SerialName("calm") Calm("calm"),
+    @SerialName("sharp") Sharp("sharp"),
+    @SerialName("tired") Tired("tired"),
+    @SerialName("anxious") Anxious("anxious"),
+    @SerialName("angry") Angry("angry"),
+    @SerialName("hyped") Hyped("hyped"),
 }
 
 @Serializable
 enum class Push(val label: String) {
-    nothing("Nothing is pushing me"),
-    loss("I want to make back a loss"),
-    money("I need the money"),
-    bored("I’m bored"),
-    missingOut("I’m scared of missing out"),
+    @SerialName("nothing") Nothing("Nothing is pushing me"),
+    @SerialName("loss") Loss("I want to make back a loss"),
+    @SerialName("money") Money("I need the money"),
+    @SerialName("bored") Bored("I’m bored"),
+    @SerialName("missingOut") MissingOut("I’m scared of missing out"),
 }
 
 @Serializable
 enum class Argument(val label: String) {
-    no("No"),
-    madeRight("Yes, and we made it right"),
-    notRight("Yes, and it’s not right yet"),
+    @SerialName("no") No("No"),
+    @SerialName("madeRight") MadeRight("Yes, and we made it right"),
+    @SerialName("notRight") NotRight("Yes, and it’s not right yet"),
 }
 
 @Serializable
 enum class Body(val label: String) {
-    fine("sober and well"),
-    drinking("hungover or drinking"),
-    high("high"),
-    sick("sick"),
+    @SerialName("fine") Fine("sober and well"),
+    @SerialName("drinking") Drinking("hungover or drinking"),
+    @SerialName("high") High("high"),
+    @SerialName("sick") Sick("sick"),
 }
 
 @Serializable
@@ -56,23 +57,23 @@ data class Stop(val loss: Int, val trades: Int) {
 /** [own] is one of the trader's strategies, named in the check-in's own [Own]. */
 @Serializable
 enum class Setup(val label: String) {
-    sweep("a liquidity sweep"),
-    failedGap("a fair value gap that fails"),
-    fourHourGap("a 4-hour gap"),
-    openingRange("an opening range break"),
-    failedBreakout("a failed breakout"),
-    own("my own setup"),
-    none("nothing, no trade today");
+    @SerialName("sweep") Sweep("a liquidity sweep"),
+    @SerialName("failedGap") FailedGap("a fair value gap that fails"),
+    @SerialName("fourHourGap") FourHourGap("a 4-hour gap"),
+    @SerialName("openingRange") OpeningRange("an opening range break"),
+    @SerialName("failedBreakout") FailedBreakout("a failed breakout"),
+    @SerialName("own") Own("my own setup"),
+    @SerialName("none") None("nothing, no trade today");
 
     /** The setups that happen at a session high or low. */
     val needsLevel
-        get() = this == sweep || this == failedBreakout
+        get() = this == Sweep || this == FailedBreakout
 
     val levelPrefix
-        get() = if (this == sweep) "a sweep of" else "a failed breakout at"
+        get() = if (this == Sweep) "a sweep of" else "a failed breakout at"
 
     companion object {
-        val builtIn = listOf(sweep, failedGap, fourHourGap, openingRange, failedBreakout)
+        val builtIn = listOf(Sweep, FailedGap, FourHourGap, OpeningRange, FailedBreakout)
     }
 }
 
@@ -81,19 +82,19 @@ enum class Setup(val label: String) {
 
 @Serializable
 enum class Level(val label: String) {
-    asiaHigh("Asia high"),
-    asiaLow("Asia low"),
-    londonHigh("London high"),
-    londonLow("London low"),
-    newYorkHigh("New York high"),
-    newYorkLow("New York low"),
+    @SerialName("asiaHigh") AsiaHigh("Asia high"),
+    @SerialName("asiaLow") AsiaLow("Asia low"),
+    @SerialName("londonHigh") LondonHigh("London high"),
+    @SerialName("londonLow") LondonLow("London low"),
+    @SerialName("newYorkHigh") NewYorkHigh("New York high"),
+    @SerialName("newYorkLow") NewYorkLow("New York low"),
 }
 
 @Serializable
 enum class Promise(val words: String) {
-    walkAway("walk away for 15 minutes"),
-    stopForDay("stop for the day"),
-    oneMicro("drop to one micro");
+    @SerialName("walkAway") WalkAway("walk away for 15 minutes"),
+    @SerialName("stopForDay") StopForDay("stop for the day"),
+    @SerialName("oneMicro") OneMicro("drop to one micro");
 
     val label
         get() = "I $words"
@@ -105,38 +106,38 @@ enum class Promise(val words: String) {
  */
 @Serializable
 enum class Habit(val title: String, val question: String, private val place: String) {
-    gym("The gym", "Is the gym in your day?", "to the gym"),
-    walk("A walk", "Is a walk in your day?", "for a walk"),
-    run("A run", "Is a run in your day?", "for a run");
+    @SerialName("gym") Gym("The gym", "Is the gym in your day?", "to the gym"),
+    @SerialName("walk") Walk("A walk", "Is a walk in your day?", "for a walk"),
+    @SerialName("run") Run("A run", "Is a run in your day?", "for a run");
 
     internal fun words(answer: HabitAnswer) =
         when (answer) {
-            HabitAnswer.done -> listOf(app("I already"), answer("went $place.", Step.habit))
-            HabitAnswer.later -> listOf(app("I’m going $place"), answer("after I trade.", Step.habit))
-            HabitAnswer.notToday -> listOf(app("I’m"), answer("not going $place today.", Step.habit))
+            HabitAnswer.Done -> listOf(app("I already"), answer("went $place.", Step.Habit))
+            HabitAnswer.Later -> listOf(app("I’m going $place"), answer("after I trade.", Step.Habit))
+            HabitAnswer.NotToday -> listOf(app("I’m"), answer("not going $place today.", Step.Habit))
         }
 }
 
 @Serializable
 enum class HabitAnswer(val label: String) {
-    done("I already went"),
-    later("I’m going after"),
-    notToday("Not today"),
+    @SerialName("done") Done("I already went"),
+    @SerialName("later") Later("I’m going after"),
+    @SerialName("notToday") NotToday("Not today"),
 }
 
 @Serializable
 enum class Step(val title: String) {
-    sleep("Sleep"),
-    mood("State"),
-    push("What’s pushing me"),
-    argument("Argument"),
-    body("Sober and well"),
-    habit("Habit"),
-    setup("Setup"),
-    level("Level"),
-    room("Room left"),
-    stop("My stop"),
-    promise("After two losses"),
+    Sleep("Sleep"),
+    Mood("State"),
+    Push("What’s pushing me"),
+    Argument("Argument"),
+    Body("Sober and well"),
+    Habit("Habit"),
+    Setup("Setup"),
+    Level("Level"),
+    Room("Room left"),
+    Stop("My stop"),
+    Promise("After two losses"),
 }
 
 @Serializable
@@ -174,7 +175,7 @@ data class CheckIn(
     @Serializable(Time::class) val signedAt: java.time.Instant? = null,
 ) {
     val notTrading
-        get() = setup == Setup.none
+        get() = setup == Setup.None
 
     /**
      * Questions that apply, given the answers so far. The setup comes before the money, so a day with no trade ends
@@ -184,37 +185,37 @@ data class CheckIn(
         get() =
             Step.entries.filter {
                 when (it) {
-                    Step.habit -> habit != null
-                    Step.level -> setup?.needsLevel ?: false
-                    Step.room,
-                    Step.stop -> !notTrading
+                    Step.Habit -> habit != null
+                    Step.Level -> setup?.needsLevel ?: false
+                    Step.Room,
+                    Step.Stop -> !notTrading
                     // With one trade allowed there is no losing two in a row.
-                    Step.promise -> !notTrading && stop?.trades != 1
+                    Step.Promise -> !notTrading && stop?.trades != 1
                     else -> true
                 }
             }
 
     fun isAnswered(step: Step) =
         when (step) {
-            Step.sleep -> sleep != null
-            Step.mood -> mood != null
-            Step.push -> push != null && !needsReply(Step.push)
-            Step.argument -> argument != null && !needsReply(Step.argument)
-            Step.body -> body != null && !needsReply(Step.body)
-            Step.habit -> habitAnswer != null
-            Step.room -> account != null
-            Step.stop -> stop != null
-            Step.setup -> setup != null
-            Step.level -> level != null
-            Step.promise -> promise != null
+            Step.Sleep -> sleep != null
+            Step.Mood -> mood != null
+            Step.Push -> push != null && !needsReply(Step.Push)
+            Step.Argument -> argument != null && !needsReply(Step.Argument)
+            Step.Body -> body != null && !needsReply(Step.Body)
+            Step.Habit -> habitAnswer != null
+            Step.Room -> account != null
+            Step.Stop -> stop != null
+            Step.Setup -> setup != null
+            Step.Level -> level != null
+            Step.Promise -> promise != null
         }
 
     /** The app has something to say about this answer, and the trader hasn't chosen to keep going yet. */
     fun needsReply(step: Step) =
         when (step) {
-            Step.push -> push == Push.loss && keptGoingAfterLoss != true
-            Step.argument -> argument == Argument.notRight && !keptGoing
-            Step.body -> body != null && body != Body.fine && keptGoingAfterBody != true
+            Step.Push -> push == Push.Loss && keptGoingAfterLoss != true
+            Step.Argument -> argument == Argument.NotRight && !keptGoing
+            Step.Body -> body != null && body != Body.Fine && keptGoingAfterBody != true
             else -> false
         }
 
@@ -228,14 +229,14 @@ data class CheckIn(
     fun answer(value: Body) = copy(body = value, keptGoingAfterBody = null)
 
     /** They read "Sit this one out" and agreed. */
-    fun sitOut() = copy(keptGoingAfterBody = true).answer(Setup.none)
+    fun sitOut() = copy(keptGoingAfterBody = true).answer(Setup.None)
 
     /** Changing the account can leave less room than the stop allows, so the stop is asked again. */
     fun answer(value: Account) = copy(account = value, stop = stop?.takeIf { it.loss <= value.room })
 
     fun answer(value: Setup) = copy(setup = value, level = if (value != setup) null else level, own = null)
 
-    fun answer(value: Own) = answer(Setup.own).copy(own = value)
+    fun answer(value: Own) = answer(Setup.Own).copy(own = value)
 
     companion object {
         /** How long a walk lasts. The promise says the same in words. */
@@ -289,10 +290,10 @@ val List<Phrase>.spoken: String
 fun CheckIn.sentence(open: Step? = null, paragraphs: Boolean = false): List<Phrase> = steps.flatMap { step ->
     if (step == open) return@flatMap prompt(step) + blank
     // The level is part of the setup's words, so an open level replaces them.
-    if (step == Step.setup && open == Step.level) return@flatMap emptyList()
+    if (step == Step.Setup && open == Step.Level) return@flatMap emptyList()
     if (!isAnswered(step) && !needsReply(step)) return@flatMap emptyList()
     val phrases = words(step)
-    if (paragraphs && (step == Step.room || step == Step.setup) && phrases.isNotEmpty())
+    if (paragraphs && (step == Step.Room || step == Step.Setup) && phrases.isNotEmpty())
         listOf(phrases[0].copy(startsParagraph = true)) + phrases.drop(1)
     else phrases
 }
@@ -302,73 +303,73 @@ val CheckIn.plainText
 
 private fun CheckIn.prompt(step: Step): List<Phrase> =
     when (step) {
-        Step.sleep -> listOf(app("I slept"))
-        Step.mood,
-        Step.body -> listOf(app("I’m"))
-        Step.push,
-        Step.argument,
-        Step.habit,
-        Step.room -> emptyList()
-        Step.stop -> listOf(app("I stop at"))
-        Step.setup -> listOf(app("I’m waiting for"))
-        Step.level -> listOf(app("I’m waiting for"), answer(setup?.levelPrefix ?: "", Step.setup))
-        Step.promise -> listOf(app("If I lose two in a row,"))
+        Step.Sleep -> listOf(app("I slept"))
+        Step.Mood,
+        Step.Body -> listOf(app("I’m"))
+        Step.Push,
+        Step.Argument,
+        Step.Habit,
+        Step.Room -> emptyList()
+        Step.Stop -> listOf(app("I stop at"))
+        Step.Setup -> listOf(app("I’m waiting for"))
+        Step.Level -> listOf(app("I’m waiting for"), answer(setup?.levelPrefix ?: "", Step.Setup))
+        Step.Promise -> listOf(app("If I lose two in a row,"))
     }
 
 private fun CheckIn.words(step: Step): List<Phrase> =
     when (step) {
-        Step.sleep -> listOf(app("I slept"), answer("${sleep!!.label.replace(" to ", "${GLUE}to$GLUE")}.", step))
-        Step.mood -> listOf(app("I’m"), answer("${mood!!.name}.", step))
-        Step.push ->
+        Step.Sleep -> listOf(app("I slept"), answer("${sleep!!.label.replace(" to ", "${GLUE}to$GLUE")}.", step))
+        Step.Mood -> listOf(app("I’m"), answer("${mood!!.label}.", step))
+        Step.Push ->
             when (push!!) {
-                Push.nothing -> listOf(answer("Nothing", step), app("is pushing me."))
-                Push.loss -> listOf(app("I want to"), answer("make back a loss.", step))
-                Push.money -> listOf(app("I need"), answer("the money.", step))
-                Push.bored -> listOf(app("I’m"), answer("bored.", step))
-                Push.missingOut -> listOf(app("I’m"), answer("scared of missing out.", step))
+                Push.Nothing -> listOf(answer("Nothing", step), app("is pushing me."))
+                Push.Loss -> listOf(app("I want to"), answer("make back a loss.", step))
+                Push.Money -> listOf(app("I need"), answer("the money.", step))
+                Push.Bored -> listOf(app("I’m"), answer("bored.", step))
+                Push.MissingOut -> listOf(app("I’m"), answer("scared of missing out.", step))
             }
-        Step.argument ->
+        Step.Argument ->
             when (argument!!) {
-                Argument.no -> listOf(app("I argued with"), answer("no one.", step))
-                Argument.madeRight -> listOf(app("I argued with someone and"), answer("made it right.", step))
-                Argument.notRight -> listOf(app("I argued with someone and"), answer("it’s not right yet.", step))
+                Argument.No -> listOf(app("I argued with"), answer("no one.", step))
+                Argument.MadeRight -> listOf(app("I argued with someone and"), answer("made it right.", step))
+                Argument.NotRight -> listOf(app("I argued with someone and"), answer("it’s not right yet.", step))
             }
-        Step.body -> listOf(app("I’m"), answer("${body!!.label}.", step))
-        Step.habit -> habit!!.words(habitAnswer!!)
-        Step.room -> listOf(app("${account!!.name} has"), answer("${account.room.dollars}${GLUE}left.", step))
-        Step.stop ->
+        Step.Body -> listOf(app("I’m"), answer("${body!!.label}.", step))
+        Step.Habit -> habit!!.words(habitAnswer!!)
+        Step.Room -> listOf(app("${account!!.name} has"), answer("${account.room.dollars}${GLUE}left.", step))
+        Step.Stop ->
             listOf(
                 app("I stop at"),
                 answer("${stop!!.label.replace("${stop.trades} tr", "${stop.trades}${GLUE}tr")}.", step),
             )
-        Step.setup -> {
+        Step.Setup -> {
             val setup = setup!!
             when {
-                setup == Setup.none -> listOf(app("I’m"), answer("not trading today.", step))
+                setup == Setup.None -> listOf(app("I’m"), answer("not trading today.", step))
                 // A strategy has its own words for the entry.
-                setup == Setup.own -> listOf(app("I’m waiting for"), answer(ownName.ended, step))
+                setup == Setup.Own -> listOf(app("I’m waiting for"), answer(ownName.ended, step))
                 setup.needsLevel ->
                     if (level == null) emptyList() else listOf(app("I’m waiting for"), answer(setup.levelPrefix, step))
                 else -> listOf(app("I’m waiting for"), answer("${setup.label},", step), app("then a"), entry)
             }
         }
-        Step.level -> listOf(answer("${level!!.label},", step), app("then a"), entry)
-        Step.promise ->
+        Step.Level -> listOf(answer("${level!!.label},", step), app("then a"), entry)
+        Step.Promise ->
             listOf(app("If I lose two in a row, I"), answer("${promise!!.words.replace("15 ", "15$GLUE")}.", step))
     }
 
 private val CheckIn.entry
-    get() = answer("$entryMinutes-minute entry.", if (setup!!.needsLevel) Step.level else Step.setup)
+    get() = answer("$entryMinutes-minute entry.", if (setup!!.needsLevel) Step.Level else Step.Setup)
 
 private val CheckIn.ownName
-    get() = own?.name ?: Setup.own.label
+    get() = own?.name ?: Setup.Own.label
 
 /** "a sweep of Asia high", "a 4-hour gap", "London sweep" */
 val CheckIn.waitingFor: String?
     get() =
         when {
-            setup == null || setup == Setup.none -> null
-            setup == Setup.own -> ownName
+            setup == null || setup == Setup.None -> null
+            setup == Setup.Own -> ownName
             setup.needsLevel -> "${setup.levelPrefix} ${level?.label ?: "a level"}"
             else -> setup.label
         }
@@ -376,7 +377,7 @@ val CheckIn.waitingFor: String?
 val CheckIn.plan: List<Phrase>
     get() {
         val setupWords = waitingFor ?: return listOf(app("I planned"), mine("no trade today."))
-        if (setup == Setup.own) return listOf(app("I’m waiting for"), mine(setupWords.ended))
+        if (setup == Setup.Own) return listOf(app("I’m waiting for"), mine(setupWords.ended))
         return listOf(app("I’m waiting for"), mine("$setupWords,"), app("then a"), mine("$entryMinutes-minute entry."))
     }
 
@@ -385,13 +386,13 @@ val CheckIn.promised: List<Pair<String, String>>
     get() = buildList {
         addAll(waiting)
         stop?.let { add("Stop" to it.label) }
-        promise?.let { add("Two losses" to if (it == Promise.walkAway) "walk away, 15 minutes" else it.words) }
+        promise?.let { add("Two losses" to if (it == Promise.WalkAway) "walk away, 15 minutes" else it.words) }
     }
 private val CheckIn.waiting: List<Pair<String, String>>
     get() {
         val line = "Wait for" to (waitingFor ?: "no trade today")
         // A strategy says for itself when to get in.
-        val hasEntry = waitingFor != null && setup != Setup.own
+        val hasEntry = waitingFor != null && setup != Setup.Own
         return if (hasEntry) listOf(line, "Get in" to "off the $entryMinutes-minute") else listOf(line)
     }
 
@@ -399,16 +400,16 @@ private val CheckIn.waiting: List<Pair<String, String>>
 val CheckIn.answers: List<Pair<String, String>>
     get() = buildList {
         sleep?.let { add("Slept" to it.label) }
-        mood?.let { add("I feel" to it.name) }
+        mood?.let { add("I feel" to it.label) }
         push?.let {
             add(
                 "Pushing me" to
                     when (it) {
-                        Push.nothing -> "nothing"
-                        Push.loss -> "making back a loss"
-                        Push.money -> "needing the money"
-                        Push.bored -> "being bored"
-                        Push.missingOut -> "fear of missing out"
+                        Push.Nothing -> "nothing"
+                        Push.Loss -> "making back a loss"
+                        Push.Money -> "needing the money"
+                        Push.Bored -> "being bored"
+                        Push.MissingOut -> "fear of missing out"
                     }
             )
         }
@@ -416,9 +417,9 @@ val CheckIn.answers: List<Pair<String, String>>
             add(
                 "Argued" to
                     when (it) {
-                        Argument.no -> "with no one"
-                        Argument.madeRight -> "and made it right"
-                        Argument.notRight -> "and it’s not right yet"
+                        Argument.No -> "with no one"
+                        Argument.MadeRight -> "and made it right"
+                        Argument.NotRight -> "and it’s not right yet"
                     }
             )
         }
@@ -427,9 +428,9 @@ val CheckIn.answers: List<Pair<String, String>>
             add(
                 (habit?.title ?: "Habit") to
                     when (it) {
-                        HabitAnswer.done -> "already went"
-                        HabitAnswer.later -> "going after"
-                        HabitAnswer.notToday -> "not today"
+                        HabitAnswer.Done -> "already went"
+                        HabitAnswer.Later -> "going after"
+                        HabitAnswer.NotToday -> "not today"
                     }
             )
         }
@@ -442,7 +443,7 @@ val CheckIn.answers: List<Pair<String, String>>
 val CheckIn.said: List<Phrase>
     get() = buildList {
         if (sleep != null && mood != null)
-            addAll(listOf(app("I’d slept"), mine(sleep.label), app("and was"), mine("${mood.name}.")))
+            addAll(listOf(app("I’d slept"), mine(sleep.label), app("and was"), mine("${mood.label}.")))
         val setup = waitingFor
         if (setup == null) {
             add(app("I said I"))

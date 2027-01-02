@@ -164,7 +164,7 @@ private fun ClosedDay() {
 /** The promise, being kept. */
 @Composable
 private fun HoldView(hold: Hold) {
-    if (hold.promise == Promise.oneMicro) return OneMicro(hold)
+    if (hold.promise == Promise.OneMicro) return OneMicro(hold)
     fun secondsLeft() = maxOf(0L, (Duration.between(Clock.now, hold.until).toMillis() + 999) / 1000)
     var left by remember(hold) { mutableStateOf(secondsLeft()) }
     // It waits in real time, off the screen's own clock, which tests can stop and start.
@@ -235,12 +235,12 @@ private fun DoneForToday() {
 private fun why(hold: Hold): List<Phrase> {
     val what =
         when (hold.reason) {
-            HoldReason.twoLosses -> listOf(app("Two losses in a row."))
-            HoldReason.moneyBack -> listOf(app("I want"), mine("my money back."))
+            HoldReason.TwoLosses -> listOf(app("Two losses in a row."))
+            HoldReason.MoneyBack -> listOf(app("I want"), mine("my money back."))
         }
     val promise =
         when (hold.promise) {
-            Promise.walkAway -> "walk away."
+            Promise.WalkAway -> "walk away."
             else -> "${hold.promise.words}."
         }
     return what +
@@ -253,7 +253,7 @@ private fun why(hold: Hold): List<Phrase> {
 private fun StoppedView(why: Why, state: DayState) {
     val pit = LocalPit.current
     val accountName = state.account?.name ?: "The account"
-    val isAccountGone = why == Why.account
+    val isAccountGone = why == Why.Account
     val headline = if (isAccountGone) "$accountName has nothing left." else "I’m done for today."
     val surface = LocalSurface.current
     // On a narrow phone it still stands on two lines.
@@ -276,8 +276,8 @@ private fun StoppedView(why: Why, state: DayState) {
 private fun pastTheStop(stop: Stop, trades: List<Trade>): Phrase? {
     val words =
         when (Closing.broken(trades, stop)) {
-            Limits.pastLoss -> "I was down ${abs(trades.low).dollars}."
-            Limits.tooMany -> "I took ${trades.size}."
+            Limits.PastLoss -> "I was down ${abs(trades.low).dollars}."
+            Limits.TooMany -> "I took ${trades.size}."
             else -> return null
         }
     return Phrase(words, bold = true, warns = true)
@@ -288,9 +288,9 @@ private fun tradedAnyway(words: String) = Phrase(words, bold = true, warns = tru
 private fun reason(why: Why, state: DayState, name: String, stop: String, past: Phrase?): List<Phrase> {
     val missing = listOfNotNull(state.missing?.let { app(it) })
     return when {
-        why == Why.loss && state.nearest == DayState.Nearest.daily ->
+        why == Why.Loss && state.nearest == DayState.Nearest.Daily ->
             listOf(app("$name reached"), mine("the firm’s daily limit."), app("It opens again next session.")) + missing
-        why == Why.loss && state.net > state.low ->
+        why == Why.Loss && state.net > state.low ->
             listOf(
                 app("I said I’d stop at"),
                 mine("$stop."),
@@ -300,14 +300,14 @@ private fun reason(why: Why, state: DayState, name: String, stop: String, past: 
             )
         else ->
             when (why) {
-                Why.loss,
-                Why.trades -> listOf(app("I said I’d stop at"), mine("$stop.")) + listOfNotNull(past) + missing
-                Why.reopened -> listOf(app("I closed the day, then"), tradedAnyway("traded again."))
-                Why.noTrade -> listOf(app("I said I wouldn’t trade today, then"), tradedAnyway("traded."))
-                Why.account -> listOf(app("If the firm shows something else, fix the balance in Accounts."))
-                Why.chose -> listOf(app("I chose to stop."))
-                Why.again -> listOf(app("I chose to stop, then"), tradedAnyway("traded again."))
-                Why.promised -> listOf(app("I signed this: if I lose two in a row, I"), mine("stop for the day."))
+                Why.Loss,
+                Why.Trades -> listOf(app("I said I’d stop at"), mine("$stop.")) + listOfNotNull(past) + missing
+                Why.Reopened -> listOf(app("I closed the day, then"), tradedAnyway("traded again."))
+                Why.NoTrade -> listOf(app("I said I wouldn’t trade today, then"), tradedAnyway("traded."))
+                Why.Account -> listOf(app("If the firm shows something else, fix the balance in Accounts."))
+                Why.Chose -> listOf(app("I chose to stop."))
+                Why.Again -> listOf(app("I chose to stop, then"), tradedAnyway("traded again."))
+                Why.Promised -> listOf(app("I signed this: if I lose two in a row, I"), mine("stop for the day."))
             }
     }
 }

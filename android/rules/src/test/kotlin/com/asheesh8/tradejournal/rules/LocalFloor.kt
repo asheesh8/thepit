@@ -17,7 +17,7 @@ abstract class LocalFloor : LocalServer() {
             val trade =
                 Trade(
                     result = result,
-                    side = Side.short,
+                    side = Side.Short,
                     market = "MNQ",
                     inPlan = tag == null,
                     tag = tag,

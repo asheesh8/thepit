@@ -42,7 +42,7 @@ class PlaybookSyncTest : LocalServer() {
             val words = mapOf(StrategyLine.Setup to "a sweep of London low", StrategyLine.Risk to "$100")
             val strategy = Strategy(name = "London sweep", words = words)
             playbook.put(strategy)
-            playbook.setDesk(strategy.id, Playbook.Desk("MNQ", Side.short, 100))
+            playbook.setDesk(strategy.id, Playbook.Desk("MNQ", Side.Short, 100))
             playbook.logTest(strategy.id, 2.0)
             playbook.logTest(strategy.id, -1.0)
             playbook.put(
@@ -186,7 +186,7 @@ class PlaybookSyncTest : LocalServer() {
         val desk = Desk()
         val id = desk.fill().id
         desk.phone.signIn(trader)
-        val trade = Trade(result = 40, side = Side.long, market = "MNQ", strategy = id)
+        val trade = Trade(result = 40, side = Side.Long, market = "MNQ", strategy = id)
         desk.phone.ledger.add(trade, null)
         desk.settle()
         fun linked() = trader.mine("entries", "&id=eq.${trade.id.lowercase()}").single().says("strategy_id")

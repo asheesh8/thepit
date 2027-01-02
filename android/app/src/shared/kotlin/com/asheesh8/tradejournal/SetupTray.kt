@@ -33,9 +33,9 @@ fun SetupTray(
     chooseSetup: (Setup) -> Unit,
 ) {
     var showsMore by rememberSaveable { mutableStateOf(false) }
-    val mine = strategies.map { SetupOption(Setup.own, it) }
+    val mine = strategies.map { SetupOption(Setup.Own, it) }
     val known = mine + Setup.builtIn.map { SetupOption(it) }
-    val sitOut = SetupOption(Setup.none)
+    val sitOut = SetupOption(Setup.None)
     val last = previous?.let { day ->
         (known + sitOut).firstOrNull { it.setup == day.setup && it.own?.id == day.own?.id }
     }

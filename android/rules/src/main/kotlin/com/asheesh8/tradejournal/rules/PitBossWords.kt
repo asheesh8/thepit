@@ -111,7 +111,7 @@ private val CheckIn.onlyThePlan: List<Phrase>
         return buildList {
             add(app("I said I’d wait for"))
             // A strategy of their own says for itself when to get in.
-            if (setup == Setup.own) add(mine(setupWords.ended))
+            if (setup == Setup.Own) add(mine(setupWords.ended))
             else addAll(listOf(mine("$setupWords,"), app("then a"), mine("$entryMinutes-minute entry.")))
             stop?.let { addAll(listOf(app("I’d stop at"), mine("${it.label}."))) }
             promise?.let {

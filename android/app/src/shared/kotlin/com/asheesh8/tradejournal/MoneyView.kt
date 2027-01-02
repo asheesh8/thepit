@@ -48,8 +48,8 @@ fun MoneyView() {
                 }
             else {
                 Beside(
-                    { Button("I paid a fee", it, outlined = true) { pit.page = Page.Entry(MoneyKind.fee) } },
-                    { Button("I got paid", it, outlined = true) { pit.page = Page.Entry(MoneyKind.payout) } },
+                    { Button("I paid a fee", it, outlined = true) { pit.page = Page.Entry(MoneyKind.Fee) } },
+                    { Button("I got paid", it, outlined = true) { pit.page = Page.Entry(MoneyKind.Payout) } },
                 )
                 Gap(4)
             }
@@ -62,9 +62,9 @@ fun MoneyView() {
                     Words(
                         listOf(
                             app("I’ve paid"),
-                            mine(total(MoneyKind.fee).dollars),
+                            mine(total(MoneyKind.Fee).dollars),
                             app("and been paid"),
-                            mine("${total(MoneyKind.payout).dollars}."),
+                            mine("${total(MoneyKind.Payout).dollars}."),
                         ),
                         25,
                         Modifier.padding(top = 2.dp),
@@ -95,8 +95,8 @@ fun MoneyView() {
 @Composable
 private fun MoneyRow(item: Money, first: Boolean, tap: () -> Unit) {
     if (!first) Hair()
-    val amount = (if (item.kind == MoneyKind.fee) -item.amount else item.amount).signedDollars
-    val what = (if (item.kind == MoneyKind.fee) "Fee" else "Payout") + ", ${item.day.short}"
+    val amount = (if (item.kind == MoneyKind.Fee) -item.amount else item.amount).signedDollars
+    val what = (if (item.kind == MoneyKind.Fee) "Fee" else "Payout") + ", ${item.day.short}"
     Tap(tap, Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
@@ -124,7 +124,7 @@ fun EntryView(kind: MoneyKind) {
     var digits by rememberSaveable { mutableStateOf("") }
     var choosing by rememberSaveable { mutableStateOf(false) }
     val amount = digits.toIntOrNull() ?: 0
-    val fee = kind == MoneyKind.fee
+    val fee = kind == MoneyKind.Fee
     val words = listOf(app(if (fee) "I paid" else "I got paid"))
     val cancel = { pit.page = Page.FeesAndPayouts }
     fun save(account: String) {

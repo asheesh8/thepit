@@ -62,7 +62,7 @@ fun FloorRow(
         var top by remember { mutableStateOf(0f) }
         val open = { floor.open(FloorPage.Item(item.ref), item.ref, top) }
         val kind =
-            if (item.kind == FloorItem.Kind.post) "Wrote a post"
+            if (item.kind == FloorItem.Kind.Post) "Wrote a post"
             else if (item.practice == true) "Shared a backtest" else "Shared a trade"
         // Only in the feed. Its own page has all of it.
         val short = if (opens) item.beginning else null
@@ -71,7 +71,7 @@ fun FloorRow(
         // Read out as the sentence its trader would say.
         val spoken =
             listOf(
-                    if (item.kind == FloorItem.Kind.trade) item.sentence.spoken else "",
+                    if (item.kind == FloorItem.Kind.Trade) item.sentence.spoken else "",
                     words,
                     if (next.isEmpty()) "" else "Next time: $next",
                     if (item.picture == null) "" else "With a picture.",
@@ -85,7 +85,7 @@ fun FloorRow(
             Column(Modifier.fillMaxWidth()) {
                 item.picture?.let { Chart(it, item.name, if (opens) 440.dp else Dp.Infinity) }
                 val said = words.isNotEmpty() || item.more != null || next.isNotEmpty()
-                if (item.kind == FloorItem.Kind.trade) {
+                if (item.kind == FloorItem.Kind.Trade) {
                     Hair()
                     SharedTrade(item)
                     if (said) Hair()
@@ -96,14 +96,14 @@ fun FloorRow(
                             .padding(
                                 start = 14.dp,
                                 end = 14.dp,
-                                top = if (item.kind == FloorItem.Kind.post && item.picture == null) 0.dp else 12.dp,
+                                top = if (item.kind == FloorItem.Kind.Post && item.picture == null) 0.dp else 12.dp,
                                 bottom = 14.dp,
                             ),
                         Arrangement.spacedBy(8.dp),
                     ) {
                         item.more?.let { Ink(surface.soft) { Label(it, 15) } }
                         if (words.isNotEmpty())
-                            Typed(words, if (item.kind == FloorItem.Kind.post && item.body.length <= 90) 22 else 18)
+                            Typed(words, if (item.kind == FloorItem.Kind.Post && item.body.length <= 90) 22 else 18)
                         if (next.isNotEmpty())
                             BasicText(
                                 buildAnnotatedString {

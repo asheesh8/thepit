@@ -44,7 +44,7 @@ class Sync(
         val build: String = "",
     ) {
         internal val withoutCheckIns
-            get() = copy(items = items.filterKeys { it.kind != SyncedItems.Kind.checkin })
+            get() = copy(items = items.filterKeys { it.kind != SyncedItems.Kind.CheckIn })
     }
 
     @Serializable data class Seen(val rev: Int, val body: String? = null)
@@ -327,7 +327,7 @@ class Sync(
         if (known == null || known?.checkIns == checkIns) return@oneAtATime false
         if (!checkIns)
             try {
-                asking { server, session -> server.forget(SyncedItems.Kind.checkin, session) }
+                asking { server, session -> server.forget(SyncedItems.Kind.CheckIn, session) }
             } catch (_: Server.Failure) {
                 return@oneAtATime false
             } catch (_: Stopped) {
@@ -377,7 +377,7 @@ class Sync(
                         ?.items
                         ?.keys
                         .orEmpty()
-                        .filter { it.kind == SyncedItems.Kind.account }
+                        .filter { it.kind == SyncedItems.Kind.Account }
                         .mapTo(HashSet()) { it.key }
                 val accountSession = accountSession
                 website.fetch(known?.user ?: throw Stopped(), ledger, accounts, everything) { path ->
@@ -449,7 +449,7 @@ class Sync(
     }
 
     private val kinds
-        get() = SyncedItems.Kind.entries.filter { it != SyncedItems.Kind.checkin || known?.checkIns == true }
+        get() = SyncedItems.Kind.entries.filter { it != SyncedItems.Kind.CheckIn || known?.checkIns == true }
 
     /** What is here now. A long journal takes a moment to read out, so that happens off to the side. */
     private suspend fun here(): Map<SyncedItems.Key, String> {
@@ -467,7 +467,7 @@ class Sync(
         val there = known?.items ?: return emptyList()
         return (here.keys + there.keys)
             // No screen deletes a single check-in, so a missing one was lost, not deleted.
-            .filter { here[it] != there[it]?.body && !(it.kind == SyncedItems.Kind.checkin && here[it] == null) }
+            .filter { here[it] != there[it]?.body && !(it.kind == SyncedItems.Kind.CheckIn && here[it] == null) }
             .sortedWith(compareBy({ it.kind }, { it.key }))
             .map { Server.Change(it, there[it]?.rev, here[it]) }
     }
@@ -507,7 +507,7 @@ class Sync(
     private fun makeRoom(taken: Map<SyncedItems.Key, String?>) {
         for ((key, text) in taken) {
             if (
-                key.kind != SyncedItems.Kind.account ||
+                key.kind != SyncedItems.Kind.Account ||
                     text == null ||
                     ledger.book.accounts.any { it.id.equals(key.key, true) }
             )

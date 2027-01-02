@@ -547,7 +547,7 @@ fun NewChatPage() {
     var naming by remember { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { floor.attempt { people = floor.service?.people(relation = Relation.mutual) } }
+    LaunchedEffect(Unit) { floor.attempt { people = floor.service?.people(relation = Relation.Mutual) } }
     fun start() {
         val first = chosen.firstOrNull() ?: return
         working = true

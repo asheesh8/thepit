@@ -55,7 +55,7 @@ fun TradeView(id: String) {
                 BossButton(BossSubject.OneTrade(id))
                 if (canShare) {
                     Button("Share it", outlined = true, symbol = Symbol.Share) {
-                        pit.show(Tab.floor)
+                        pit.show(Tab.Floor)
                         pit.floor.path += Floor.Stop(FloorPage.Share(id))
                     }
                     Gap(4)

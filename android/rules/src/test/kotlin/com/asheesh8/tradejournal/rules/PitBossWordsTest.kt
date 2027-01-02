@@ -13,20 +13,20 @@ class PitBossWordsTest {
     private val checkIn =
         CheckIn(
             day = day,
-            sleep = Sleep.under5,
-            mood = Mood.angry,
-            push = Push.money,
-            argument = Argument.notRight,
+            sleep = Sleep.Under5,
+            mood = Mood.Angry,
+            push = Push.Money,
+            argument = Argument.NotRight,
             keptGoing = true,
-            body = Body.drinking,
+            body = Body.Drinking,
             keptGoingAfterBody = true,
-            habit = Habit.gym,
-            habitAnswer = HabitAnswer.done,
+            habit = Habit.Gym,
+            habitAnswer = HabitAnswer.Done,
             account = Account("Topstep 50K Combine", 700),
             stop = Stop(300, 3),
-            setup = Setup.sweep,
-            level = Level.asiaHigh,
-            promise = Promise.walkAway,
+            setup = Setup.Sweep,
+            level = Level.AsiaHigh,
+            promise = Promise.WalkAway,
             signedAt = Clock.now,
         )
 
@@ -36,7 +36,7 @@ class PitBossWordsTest {
         closing: Closing? = null,
         signed: CheckIn? = checkIn,
     ): String {
-        val account = PropAccount.new("Topstep 50K Combine", 50_000, 2_000, LimitRule.fixed)
+        val account = PropAccount.new("Topstep 50K Combine", 50_000, 2_000, LimitRule.Fixed)
         val ledger = Ledger(null)
         ledger.change { book ->
             book.copy(
@@ -75,23 +75,23 @@ class PitBossWordsTest {
         Closing(
             day,
             traded = traded,
-            kept = Limits.kept.takeIf { traded },
-            hit = Hit.hard,
+            kept = Limits.Kept.takeIf { traded },
+            hit = Hit.Hard,
             note = "wait for it",
-            logged = Limits.tooMany.takeIf { traded },
+            logged = Limits.TooMany.takeIf { traded },
         )
 
     @Test
     fun aTradeReadsThePlanTheTradeAndTheOneBefore() {
-        val first = Trade(result = -50, market = "ES", handled = Handled.leftAlone)
+        val first = Trade(result = -50, market = "ES", handled = Handled.LeftAlone)
         val second =
             Trade(
                 result = -100,
-                side = Side.short,
+                side = Side.Short,
                 market = "MNQ",
                 inPlan = false,
-                tag = Tag.chased,
-                want = Want.nextSetup,
+                tag = Tag.Chased,
+                want = Want.NextSetup,
                 note = "too early",
             )
         assertEquals(
@@ -112,14 +112,14 @@ class PitBossWordsTest {
     @Test
     fun aStrategyOfTheirOwnSaysForItselfWhenToGetIn() {
         val trade = Trade(result = 80)
-        val own = checkIn.copy(setup = Setup.own, level = null, own = Own("1", "London sweep"))
+        val own = checkIn.copy(setup = Setup.Own, level = null, own = Own("1", "London sweep"))
         val words = write(BossSubject.OneTrade(trade.id), listOf(trade), signed = own)
         assertTrue(words.startsWith("I said I’d wait for London sweep. I’d stop at"), words)
     }
 
     @Test
     fun aClosedDayReadsItsTradesAndTheClose() {
-        val trade = Trade(result = 80, market = "ES", handled = Handled.leftAlone)
+        val trade = Trade(result = 80, market = "ES", handled = Handled.LeftAlone)
         val words = write(BossSubject.OneDay(day), listOf(trade), closing(traded = true))
         val expected =
             "I traded once. I made $80 long ES. It was in my plan. Once in, I left it alone. " +
@@ -138,7 +138,7 @@ class PitBossWordsTest {
     fun aVeryLongDayIsCutAndSaysSo() {
         val trades =
             List(40) {
-                Trade(result = -10, inPlan = false, tag = Tag.chased, note = "why ".repeat(40))
+                Trade(result = -10, inPlan = false, tag = Tag.Chased, note = "why ".repeat(40))
             }
         val words = write(BossSubject.OneDay(day), trades, closing(traded = true))
         assertTrue(words.length <= PitBoss.CHARACTER_LIMIT)
