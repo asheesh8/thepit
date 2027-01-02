@@ -161,6 +161,12 @@ class PhoneScreenTest : ScreenFlows() {
     override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
 }
 
+class PhonePropAccountTest : PropAccountFlows() {
+    @get:Rule val rule = createEmptyComposeRule()
+
+    override fun on(largeText: Boolean, play: Stage.() -> Unit) = play(rule, largeText, play)
+}
+
 class PhoneAccountTest : AccountFlows() {
     @get:Rule val rule = createEmptyComposeRule()
 
