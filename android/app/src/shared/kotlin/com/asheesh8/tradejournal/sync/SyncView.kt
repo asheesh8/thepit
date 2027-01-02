@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.asheesh8.tradejournal.LocalPit
+import com.asheesh8.tradejournal.Pit
 import com.asheesh8.tradejournal.data.sync.SignInProblem
 import com.asheesh8.tradejournal.data.sync.SignUp
 import com.asheesh8.tradejournal.data.sync.Sync
@@ -44,114 +45,134 @@ private enum class Way {
     Delete,
 }
 
-/** The trader's ThePit account: what goes there, and how to stop it. */
+/** One thing at a time with the account, and what to say when it didn't work. */
+private class AccountWork(private val pit: Pit) {
+    private var isWorking = false
+
+    /** Said once, when something the trader tapped didn't work. */
+    var problem by mutableStateOf<String?>(null)
+        private set
+
+    fun run(ifItFails: String? = null, job: suspend () -> Boolean) {
+        if (isWorking) return
+        isWorking = true
+        problem = null
+        pit.work {
+            if (!job()) problem = ifItFails
+            isWorking = false
+        }
+    }
+}
+
+/**
+ * The trader's ThePit account: what goes there, and how to stop it. The parts of this page each ask [LocalPit] for the
+ * sync. Handed over as a parameter it is always the same object, and then Compose sees no reason to draw them again.
+ */
 @Composable
 fun SyncView() {
     val pit = LocalPit.current
     val sync = pit.sync
-    val name = LocalPlatform.current.appName
+    val work = remember { AccountWork(pit) }
     var way by rememberSaveable { mutableStateOf<Way?>(null) }
-    var working by remember { mutableStateOf(false) }
-    /** Said once, when something the trader tapped didn't work. */
-    var problem by remember { mutableStateOf<String?>(null) }
-    fun work(failed: String? = null, job: suspend () -> Boolean) {
-        if (working) return
-        working = true
-        problem = null
-        pit.work {
-            if (!job()) problem = failed
-            working = false
-        }
-    }
-
+    val goBack = { way = null }
+    // Signing in can finish while a tablet is being turned.
+    val isDone = sync.isOn && (way == Way.SignIn || way == Way.SignUp)
+    if (isDone) LaunchedEffect(Unit) { way = null }
     when (way) {
-        // Signing in can finish while a tablet is being turned.
-        Way.SignIn -> {
-            if (sync.isOn) LaunchedEffect(Unit) { way = null }
-            return SignInView { way = null }
-        }
-        Way.SignUp -> {
-            if (sync.isOn) LaunchedEffect(Unit) { way = null }
-            return SignUpView { way = null }
-        }
-        Way.Delete -> {
-            LocalPlatform.current.Back(true) { way = null }
-            return HoldPage(
-                listOf(
-                    app("Delete"),
-                    mine("my $name account"),
-                    app(
-                        "and everything in it on the website: my trades, posts and pictures. What’s on this phone stays here."
-                    ),
-                ),
-                50f,
-                "Hold to delete",
-                "Hold to delete",
-                "Can’t hold? Tap here instead",
-                {
-                    work("Couldn’t reach $name. My account is still there.") {
-                        sync.deleteAccount().also { way = null }
-                    }
-                },
-            ) {
-                TopBar("$name account") { Small("Cancel") { way = null } }
+        Way.SignIn -> SignInView(goBack)
+        Way.SignUp -> SignUpView(goBack)
+        Way.Delete -> DeleteAccountPage(work, goBack)
+        null ->
+            BlocksPage("${LocalPlatform.current.appName} account", { WhatToDo(work) { way = it } }) {
+                if (sync.isOn) WhatIsSent(work) { way = Way.Delete } else Off()
             }
-        }
-        null -> {}
     }
+}
 
-    BlocksPage(
-        "$name account",
-        {
-            if (sync.isOn)
-                Button("Send now") {
-                    work {
-                        sync.now(everything = true)
-                        true
-                    }
-                }
-            else {
-                Button("Sign in") { way = Way.SignIn }
-                // This phone already holds someone's journal when they are only signed out.
-                if (sync.known == null) Linked("Make an account", Modifier.fillMaxWidth()) { way = Way.SignUp }
-            }
-            Gap(4)
-        },
+@Composable
+private fun DeleteAccountPage(work: AccountWork, goBack: () -> Unit) {
+    val sync = LocalPit.current.sync
+    val name = LocalPlatform.current.appName
+    LocalPlatform.current.Back(true, goBack)
+    HoldPage(
+        listOf(
+            app("Delete"),
+            mine("my $name account"),
+            app("and everything in it on the website: my trades, posts and pictures. What’s on this phone stays here."),
+        ),
+        50f,
+        "Hold to delete",
+        "Hold to delete",
+        "Can’t hold? Tap here instead",
+        { work.run("Couldn’t reach $name. My account is still there.") { sync.deleteAccount().also { goBack() } } },
     ) {
-        if (!sync.isOn) return@BlocksPage Off(sync)
-        val checkIns = sync.known?.checkIns == true
-        problem?.let { Block(marked = true) { Said(it) } }
-        Block {
-            Words(status(sync), 22, Modifier.padding(14.dp))
-            Hair()
-            Said(
-                if (checkIns)
-                    "My check-ins go too: sleep, mood, arguments, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here."
-                else
-                    "My check-ins aren’t sent. They say how I slept, how I felt, and whether I was drinking, high or sick. $LOST"
-            )
-            Foot(if (checkIns) "Stop sending my check-ins" else "Send my check-ins too") {
-                work("Couldn’t reach $name. Nothing has changed.") { sync.send(!checkIns) }
+        TopBar("$name account") { Small("Cancel", onClick = goBack) }
+    }
+}
+
+@Composable
+private fun WhatToDo(work: AccountWork, go: (Way) -> Unit) {
+    val sync = LocalPit.current.sync
+    if (sync.isOn)
+        Button("Send now") {
+            work.run {
+                sync.now(everything = true)
+                true
             }
         }
-        if (sync.website.trades(besides = pit.ledger.book.trades).isNotEmpty())
-            Block { Said("Trades I wrote on the website are in my journal too. They don’t count toward my stop.") }
-        Block {
-            Detail("Sign out", first = true, symbol = Symbol.Leave) {
-                work {
-                    sync.signOut()
-                    true
-                }
+    else {
+        Button("Sign in") { go(Way.SignIn) }
+        // This phone already holds someone's journal when they are only signed out.
+        if (sync.known == null) Linked("Make an account", Modifier.fillMaxWidth()) { go(Way.SignUp) }
+    }
+    Gap(4)
+}
+
+@Composable
+private fun WhatIsSent(work: AccountWork, delete: () -> Unit) {
+    val sync = LocalPit.current.sync
+    val name = LocalPlatform.current.appName
+    work.problem?.let { Block(marked = true) { Said(it) } }
+    Block {
+        Words(status(sync), 22, Modifier.padding(14.dp))
+        Hair()
+        CheckInsChoice(work)
+    }
+    if (sync.website.trades(besides = LocalPit.current.ledger.book.trades).isNotEmpty())
+        Block { Said("Trades I wrote on the website are in my journal too. They don’t count toward my stop.") }
+    Block {
+        Detail("Sign out", first = true, symbol = Symbol.Leave) {
+            work.run {
+                sync.signOut()
+                true
             }
-            Detail("Delete my $name account", symbol = Symbol.Bin) { way = Way.Delete }
         }
+        Detail("Delete my $name account", symbol = Symbol.Bin, open = delete)
+    }
+}
+
+/** They say more about the trader than trades do, so they only go when the trader says so. */
+@Composable
+private fun CheckInsChoice(work: AccountWork) {
+    val sync = LocalPit.current.sync
+    val name = LocalPlatform.current.appName
+    val areSent = sync.known?.checkIns == true
+    Said(
+        if (areSent)
+            "My check-ins go too: sleep, mood, arguments, and whether I was drinking, high or sick. If I stop, they’re taken out of my account and stay here."
+        else
+            "My check-ins aren’t sent. They say how I slept, how I felt, and whether I was drinking, high or sick. $LOST"
+    )
+    Foot(if (areSent) "Stop sending my check-ins" else "Send my check-ins too") {
+        work.run("Couldn’t reach $name. Nothing has changed.") { sync.send(!areSent) }
     }
 }
 
 private const val LOST = "If I lose this phone, only its own backup can bring them back."
 
 @Composable
-private fun Off(sync: Sync) {
+private fun Off() {
+    val sync = LocalPit.current.sync
     val name = LocalPlatform.current.appName
     Block {
         Words(

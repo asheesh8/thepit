@@ -68,66 +68,13 @@ fun FloorRow(
     beside: (@Composable (Modifier) -> Unit)? = null,
 ) =
     On(LocalLook.current.onCard) {
-        val pit = LocalPit.current
-        val floor = pit.floor
+        val floor = LocalPit.current.floor
         val surface = LocalSurface.current
         var top by remember { mutableStateOf(0f) }
         val open = { floor.open(FloorPage.Item(item.ref), item.ref, top) }
-        val kind =
-            if (item.kind == FloorItem.Kind.Post) "Wrote a post"
-            else if (item.practice == true) "Shared a backtest" else "Shared a trade"
         // Only in the feed. Its own page has all of it.
-        val short = if (opens) item.beginning else null
-        val words = short ?: item.body
-        val next = item.next.orEmpty()
-        // Read out as the sentence its trader would say.
-        val spoken =
-            listOf(
-                    if (item.kind == FloorItem.Kind.Trade) item.sentence.spoken else "",
-                    words,
-                    if (next.isEmpty()) "" else "Next time: $next",
-                    if (item.picture == null) "" else "With a picture.",
-                    if (short == null) "" else "Read it all",
-                )
-                .filter { it.isNotEmpty() }
-                .joinToString(" ")
-
-        @Composable
-        fun middle() =
-            Column(Modifier.fillMaxWidth()) {
-                item.picture?.let { Chart(it, item.name, if (opens) 440.dp else Dp.Infinity) }
-                val said = words.isNotEmpty() || item.more != null || next.isNotEmpty()
-                if (item.kind == FloorItem.Kind.Trade) {
-                    Hair()
-                    SharedTrade(item)
-                    if (said) Hair()
-                }
-                if (said)
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .padding(
-                                start = 14.dp,
-                                end = 14.dp,
-                                top = if (item.kind == FloorItem.Kind.Post && item.picture == null) 0.dp else 12.dp,
-                                bottom = 14.dp,
-                            ),
-                        Arrangement.spacedBy(8.dp),
-                    ) {
-                        item.more?.let { Ink(surface.soft) { Label(it, 15) } }
-                        if (words.isNotEmpty())
-                            Typed(words, if (item.kind == FloorItem.Kind.Post && item.body.length <= 90) 22 else 18)
-                        if (next.isNotEmpty())
-                            BasicText(
-                                buildAnnotatedString {
-                                    withStyle(SpanStyle(fontWeight = Bold)) { append("Next time: ") }
-                                    append(next)
-                                },
-                                style = style(17.sp, Regular).copy(lineHeight = 1.3.em),
-                            )
-                        if (short != null) Label("Read it all", 16, weight = Bold)
-                    }
-            }
-
+        val beginning = if (opens) item.beginning else null
+        val spoken = spokenItem(item, beginning)
         Column(
             modifier
                 .padding(horizontal = blockEdge)
@@ -138,47 +85,119 @@ fun FloorRow(
                 .marked(item.inPlan == false)
                 .border(1.dp, surface.line)
         ) {
-            Tap(
-                { floor.open(FloorPage.Person(item.by)) },
-                Modifier.fillMaxWidth(),
-                enabled = !still,
-                says = "${item.name}, $kind, ${onTheFloor(item.at)}",
-            ) {
-                Box(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
-                    Byline(item.name, item.photo, item.at, kind)
+            WhoAndWhen(item, canOpen = !still)
+            if (opens) Tap(open, Modifier.fillMaxWidth(), says = spoken) { WhatIsIn(item, beginning, 440.dp) }
+            else
+                Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
+                    WhatIsIn(item, beginning, Dp.Infinity)
                 }
-            }
-            if (opens) Tap(open, Modifier.fillMaxWidth(), says = spoken) { middle() }
-            else Box(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) { middle() }
             if (!still) {
                 Hair()
-                Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(end = 1.dp, bottom = 1.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val left = beside ?: if (opens) ({ share -> ReplyButton(item.replies, share, open) }) else null
-                    if (left != null) {
-                        left(Modifier.weight(1f))
-                        Upright()
-                    }
-                    val given = if (item.mine) ", given" else ""
-                    FillButton(
-                        if (item.props == 0) "" else "${item.props}",
-                        item.mine,
-                        Modifier.weight(1f),
-                        size = 16,
-                        height = 48.dp,
-                        edge = false,
-                        wide = true,
-                        symbol = Symbol.ThumbUp,
-                        says = "Props, ${item.props}$given",
-                    ) {
-                        pit.work { floor.props(item.ref) }
-                    }
-                }
+                val reply: @Composable (Modifier) -> Unit = { share -> ReplyButton(item.replies, share, open) }
+                UnderIt(item, beside ?: if (opens) reply else null)
             }
         }
     }
+
+/** Read out as the sentence its trader would say. */
+private fun spokenItem(item: FloorItem, beginning: String?): String {
+    val next = item.next.orEmpty()
+    return listOf(
+            if (item.kind == FloorItem.Kind.Trade) item.sentence.spoken else "",
+            beginning ?: item.body,
+            if (next.isEmpty()) "" else "Next time: $next",
+            if (item.picture == null) "" else "With a picture.",
+            if (beginning == null) "" else "Read it all",
+        )
+        .filter { it.isNotEmpty() }
+        .joinToString(" ")
+}
+
+@Composable
+private fun WhoAndWhen(item: FloorItem, canOpen: Boolean) {
+    val floor = LocalPit.current.floor
+    val kind =
+        when {
+            item.kind == FloorItem.Kind.Post -> "Wrote a post"
+            item.practice == true -> "Shared a backtest"
+            else -> "Shared a trade"
+        }
+    Tap(
+        { floor.open(FloorPage.Person(item.by)) },
+        Modifier.fillMaxWidth(),
+        enabled = canOpen,
+        says = "${item.name}, $kind, ${onTheFloor(item.at)}",
+    ) {
+        Box(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) { Byline(item.name, item.photo, item.at, kind) }
+    }
+}
+
+/** The picture, what the trade was, and the words. */
+@Composable
+private fun WhatIsIn(item: FloorItem, beginning: String?, highestPicture: Dp) =
+    Column(Modifier.fillMaxWidth()) {
+        item.picture?.let { Chart(it, item.name, highestPicture) }
+        val words = beginning ?: item.body
+        val next = item.next.orEmpty()
+        val hasWords = words.isNotEmpty() || item.more != null || next.isNotEmpty()
+        if (item.kind == FloorItem.Kind.Trade) {
+            Hair()
+            SharedTrade(item)
+            if (hasWords) Hair()
+        }
+        if (!hasWords) return@Column
+        val isOnlyWords = item.kind == FloorItem.Kind.Post && item.picture == null
+        val above = if (isOnlyWords) 0.dp else 12.dp
+        Column(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = above, bottom = 14.dp),
+            Arrangement.spacedBy(8.dp),
+        ) {
+            item.more?.let { Ink(LocalSurface.current.soft) { Label(it, 15) } }
+            val isShortPost = item.kind == FloorItem.Kind.Post && item.body.length <= 90
+            if (words.isNotEmpty()) Typed(words, if (isShortPost) 22 else 18)
+            if (next.isNotEmpty()) NextTime(next)
+            if (beginning != null) Label("Read it all", 16, weight = Bold)
+        }
+    }
+
+@Composable
+private fun NextTime(words: String) =
+    BasicText(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = Bold)) { append("Next time: ") }
+            append(words)
+        },
+        style = style(17.sp, Regular).copy(lineHeight = 1.3.em),
+    )
+
+/** The props, and [beside] them what else there is to do. */
+@Composable
+private fun UnderIt(item: FloorItem, beside: (@Composable (Modifier) -> Unit)?) {
+    val pit = LocalPit.current
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(end = 1.dp, bottom = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (beside != null) {
+            beside(Modifier.weight(1f))
+            Upright()
+        }
+        val given = if (item.mine) ", given" else ""
+        FillButton(
+            if (item.props == 0) "" else "${item.props}",
+            item.mine,
+            Modifier.weight(1f),
+            size = 16,
+            height = 48.dp,
+            edge = false,
+            wide = true,
+            symbol = Symbol.ThumbUp,
+            says = "Props, ${item.props}$given",
+        ) {
+            pit.work { pit.floor.props(item.ref) }
+        }
+    }
+}
 
 /**
  * The trade in a post: its market, which way, whether it was in the plan, and the result. What wasn't said isn't shown.
