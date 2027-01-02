@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
+      - name: Check the layout
+        run: ./layout.sh check
       - name: Test the rules
         run: ./gradlew :rules:test --console=plain
       - name: Build the app and its tests
