@@ -121,7 +121,6 @@ fun SentenceView(
     change: ((Step) -> Unit)? = null,
 ) {
     val ruler = rememberRuler()
-    val mark = LocalSurface.current.mark
     val answered = Step.entries.filter { step -> phrases.any { it.answers == step } }
     BoxWithConstraints(
         modifier.testTag("sentence").clearAndSetSemantics {
@@ -154,45 +153,45 @@ fun SentenceView(
         val scroll = rememberScrollState()
         LaunchedEffect(phrases, over, scroll.maxValue) { scroll.scrollTo(if (over && scrolls) scroll.maxValue else 0) }
         Box(Modifier.fillMaxWidth().height(shown.dp).let { if (over) it.verticalScroll(scroll) else it }) {
-            val answer by rememberUpdatedState(change)
-            // One place listens for the whole sentence, so the gaps between an answer's words count as part of it.
-            val tap =
-                if (change == null) Modifier
-                else
-                    Modifier.pointerInput(layout) {
-                        detectTapGestures { at ->
-                            layout.wordAt(at.x.toDp().value, at.y.toDp().value)?.phrase?.answers?.let {
-                                answer?.invoke(it)
-                            }
-                        }
-                    }
-            Box(Modifier.size(width.dp, (layout.height + if (over) size * 0.1f else 0f).dp).then(tap)) {
-                layout.words.forEachIndexed { i, word ->
-                    key(i) {
-                        if (word.phrase.isBlank) {
-                            // A blank alone on its line sits up close to the words it finishes.
-                            val lift = if (word.x == 0f && word.y > 0) size * 0.3f else 0f
-                            Box(
-                                Modifier.offset(word.x.dp, (word.y + box + size * 1.025f - 1 - lift).dp)
-                                    .size(word.width.dp, 4.dp)
-                                    .background(mark)
-                            )
-                        } else {
-                            BasicText(
-                                word.text,
-                                Modifier.offset(word.x.dp, (word.y + box).dp)
-                                    .wrapContentSize(Alignment.TopStart, unbounded = true),
-                                style(size.dp.fixed, if (word.phrase.bold) Bold else Regular, TRACKING),
-                                softWrap = false,
-                                maxLines = 1,
-                                overflow = TextOverflow.Visible,
-                            )
-                        }
-                    }
-                }
+            Box(Modifier.size(width.dp, (layout.height + if (over) size * 0.1f else 0f).dp).tapsWords(layout, change)) {
+                layout.words.forEachIndexed { i, word -> key(i) { WordOnLine(word, size, box) } }
             }
         }
     }
+}
+
+/** One place listens for the whole sentence, so the gaps between an answer's words count as part of it. */
+@Composable
+private fun Modifier.tapsWords(layout: SentenceLayout, change: ((Step) -> Unit)?): Modifier {
+    val answer by rememberUpdatedState(change)
+    if (change == null) return this
+    return pointerInput(layout) {
+        detectTapGestures { at ->
+            layout.wordAt(at.x.toDp().value, at.y.toDp().value)?.phrase?.answers?.let { answer?.invoke(it) }
+        }
+    }
+}
+
+/** One word where the layout put it, or the line for a word that is still missing. */
+@Composable
+private fun WordOnLine(word: SentenceLayout.Word, size: Float, box: Float) {
+    if (word.phrase.isBlank) {
+        // A blank alone on its line sits up close to the words it finishes.
+        val lift = if (word.x == 0f && word.y > 0) size * 0.3f else 0f
+        Box(
+            Modifier.offset(word.x.dp, (word.y + box + size * 1.025f - 1 - lift).dp)
+                .size(word.width.dp, 4.dp)
+                .background(LocalSurface.current.mark)
+        )
+    } else
+        BasicText(
+            word.text,
+            Modifier.offset(word.x.dp, (word.y + box).dp).wrapContentSize(Alignment.TopStart, unbounded = true),
+            style(size.dp.fixed, if (word.phrase.bold) Bold else Regular, TRACKING),
+            softWrap = false,
+            maxLines = 1,
+            overflow = TextOverflow.Visible,
+        )
 }
 
 /** A bold statement in the sentence's own tight lines. */

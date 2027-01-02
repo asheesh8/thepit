@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -170,76 +171,103 @@ private enum class Making {
 /** A new account: what to be called, then how to sign in. */
 @Composable
 fun SignUpView(done: () -> Unit) {
-    val sync = LocalPit.current.sync
-    val app = LocalPlatform.current.appName
     val form = rememberForm()
     var at by rememberSaveable { mutableStateOf(Making.Name) }
     var name by rememberSaveable { mutableStateOf("") }
-    var typed by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    val email = typed.trim()
+    val email = rememberSaveable { mutableStateOf("") }
+    val password = remember { mutableStateOf("") }
     when (at) {
-        Making.Name -> {
-            val ready = name.length >= 3 && !form.working
-            fun check() {
-                if (ready)
-                    form.ask {
-                        form.problem = sync.isTaken(name)?.words(app)
-                        if (form.problem == null) at = Making.Rest
-                    }
-            }
-            Asking("New account", listOf(app("Call me"), if (name.isEmpty()) blank else mine(name)), 84, done) {
-                Tray(form.problem ?: "Other traders see this name on the website. Letters, numbers and _.") {
-                    Field("Username", name, Fill.Name, focus = true, done = { check() }) {
-                        name = cleanUsername(it)
-                        form.problem = null
-                    }
-                    Main(
-                        if (form.working) "Checking" else if (name.length < 3) "At least 3 letters" else "Next",
-                        Modifier.padding(vertical = 12.dp),
-                        ready,
-                        { check() },
-                    )
-                }
-            }
-        }
-        Making.Rest -> {
-            val ready = '@' in email && password.isNotEmpty() && !form.working
-            fun make() {
-                if (ready)
-                    form.ask {
-                        when (val made = sync.signUp(name, email, password)) {
-                            SignUp.SignedIn -> done()
-                            SignUp.CheckEmail -> at = Making.Email
-                            is SignUp.Failed -> form.problem = made.why.words(app)
-                        }
-                    }
-            }
-            Asking(
-                "New account",
-                listOf(app("I’m"), mine("$name.")),
-                64,
-                done,
-                {
+        Making.Name -> ChooseName(form, name, { name = it }, done) { at = Making.Rest }
+        Making.Rest ->
+            EmailAndPassword(
+                form,
+                name,
+                email,
+                password,
+                back = {
                     form.problem = null
                     at = Making.Name
                 },
+                done,
             ) {
-                Tray(form.problem ?: "How I’ll sign in, here and on the website.") {
-                    Field("Email", typed, Fill.Email, focus = true, next = true) { typed = it }
-                    Field("New password", password, Fill.NewPassword, done = { make() }) { password = it }
-                    Main(
-                        if (form.working) "Making it" else "Make my account",
-                        Modifier.padding(vertical = 12.dp),
-                        ready,
-                        { make() },
-                    )
-                }
+                at = Making.Email
             }
-        }
         Making.Email ->
-            Asking("New account", listOf(app("One more thing: I open the link sent to"), mine("$email.")), 50, done) {
+            Asking(
+                "New account",
+                listOf(app("One more thing: I open the link sent to"), mine("${email.value.trim()}.")),
+                50,
+                done,
+            ) {
                 Tray("Then I sign in here.") { Main("Done", Modifier.padding(vertical = 12.dp), onClick = done) }
             }
+    }
+}
+
+@Composable
+private fun ChooseName(form: Form, name: String, change: (String) -> Unit, leave: () -> Unit, next: () -> Unit) {
+    val sync = LocalPit.current.sync
+    val app = LocalPlatform.current.appName
+    val ready = name.length >= 3 && !form.working
+    fun check() {
+        if (ready)
+            form.ask {
+                form.problem = sync.isTaken(name)?.words(app)
+                if (form.problem == null) next()
+            }
+    }
+    val button =
+        when {
+            form.working -> "Checking"
+            name.length < 3 -> "At least 3 letters"
+            else -> "Next"
+        }
+    Asking("New account", listOf(app("Call me"), if (name.isEmpty()) blank else mine(name)), 84, leave) {
+        Tray(form.problem ?: "Other traders see this name on the website. Letters, numbers and _.") {
+            Field("Username", name, Fill.Name, focus = true, done = { check() }) {
+                change(cleanUsername(it))
+                form.problem = null
+            }
+            Main(button, Modifier.padding(vertical = 12.dp), ready, { check() })
+        }
+    }
+}
+
+@Composable
+private fun EmailAndPassword(
+    form: Form,
+    name: String,
+    typedEmail: MutableState<String>,
+    typedPassword: MutableState<String>,
+    back: () -> Unit,
+    done: () -> Unit,
+    checkEmail: () -> Unit,
+) {
+    val sync = LocalPit.current.sync
+    val app = LocalPlatform.current.appName
+    var email by typedEmail
+    var password by typedPassword
+    val ready = '@' in email && password.isNotEmpty() && !form.working
+    fun make() {
+        if (ready)
+            form.ask {
+                when (val made = sync.signUp(name, email.trim(), password)) {
+                    SignUp.SignedIn -> done()
+                    SignUp.CheckEmail -> checkEmail()
+                    is SignUp.Failed -> form.problem = made.why.words(app)
+                }
+            }
+    }
+    Asking("New account", listOf(app("I’m"), mine("$name.")), 64, done, back) {
+        Tray(form.problem ?: "How I’ll sign in, here and on the website.") {
+            Field("Email", email, Fill.Email, focus = true, next = true) { email = it }
+            Field("New password", password, Fill.NewPassword, done = { make() }) { password = it }
+            Main(
+                if (form.working) "Making it" else "Make my account",
+                Modifier.padding(vertical = 12.dp),
+                ready,
+                { make() },
+            )
+        }
     }
 }

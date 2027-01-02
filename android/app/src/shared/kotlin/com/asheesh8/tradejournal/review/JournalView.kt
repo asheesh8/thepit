@@ -22,6 +22,7 @@ import com.asheesh8.tradejournal.playbook.StrategyList
 import com.asheesh8.tradejournal.rules.HabitAnswer
 import com.asheesh8.tradejournal.rules.Pattern
 import com.asheesh8.tradejournal.rules.Phrase
+import com.asheesh8.tradejournal.rules.Trade
 import com.asheesh8.tradejournal.rules.TradingDay
 import com.asheesh8.tradejournal.rules.app
 import com.asheesh8.tradejournal.rules.mine
@@ -116,21 +117,7 @@ fun TheWeekView(of: TradingDay?) {
                 for (day in week) DayRow(pit, day)
             }
             if (note != null) Block { Told("One thing I’m changing", note.change, first = true) }
-            val said =
-                listOfNotNull(
-                    habit(pit, week),
-                    Pattern.streak(pit.store.signed, book.closings, pit.day)
-                        .takeIf { it > 1 }
-                        ?.let { listOf(app("I’ve opened and closed"), mine("$it days in a row.")) },
-                ) +
-                    Pattern.mistakes(book.trades).map { found ->
-                        listOf(
-                            app("When I ${found.tag.label}, I lost"),
-                            mine("${found.lost} of ${found.all}."),
-                            app("On my other trades,"),
-                            mine("${found.otherLost} of ${found.otherAll}."),
-                        )
-                    }
+            val said = sayWhatTheWeekShows(pit, week)
             if (said.isNotEmpty())
                 Block {
                     said.forEachIndexed { i, words ->
@@ -142,6 +129,23 @@ fun TheWeekView(of: TradingDay?) {
                 Block { Detail("The week before", first = true) { pit.page = Page.TheWeek(week[0].previous.week[0]) } }
         }
     }
+}
+
+/** The habit, the days in a row, and the mistakes that cost the most. */
+private fun sayWhatTheWeekShows(pit: Pit, week: List<TradingDay>): List<List<Phrase>> {
+    val book = pit.ledger.book
+    val streak = Pattern.streak(pit.store.signed, book.closings, pit.day)
+    val inARow = if (streak > 1) listOf(app("I’ve opened and closed"), mine("$streak days in a row.")) else null
+    val mistakes =
+        Pattern.mistakes(book.trades).map { found ->
+            listOf(
+                app("When I ${found.tag.label}, I lost"),
+                mine("${found.lost} of ${found.all}."),
+                app("On my other trades,"),
+                mine("${found.otherLost} of ${found.otherAll}."),
+            )
+        }
+    return listOfNotNull(habit(pit, week), inARow) + mistakes
 }
 
 @Composable
@@ -191,83 +195,87 @@ fun WhatTheySayView() {
         Heading("What my check-ins say")
     }) {
         Ground {
-            val inside = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-            if (days < Pattern.checkInsNeeded)
-                Block {
-                    Words(
-                        listOf(
-                            app("Not enough yet. I start comparing after"),
-                            mine("${Pattern.checkInsNeeded} closed days."),
-                            app("I have"),
-                            mine("$days."),
-                        ),
-                        22,
-                        inside,
-                    )
-                    Row(inside.fillMaxWidth().height(4.dp), Arrangement.spacedBy(4.dp)) {
-                        for (i in 0 until Pattern.checkInsNeeded) Box(
-                            Modifier.weight(1f)
-                                .fillMaxHeight()
-                                .background(if (i < days) LocalLook.current.ink else LocalLook.current.line)
+            when {
+                days < Pattern.checkInsNeeded -> NotEnoughDays(days)
+                found.isEmpty() -> NothingStandsOut(Pattern.missing(pit.store.signed, closings))
+                else -> {
+                    found.take(3).forEachIndexed { i, pattern -> PatternBlock(pattern, size = if (i == 0) 34 else 22) }
+                    LateTrades(pit.ledger.book.trades)
+                    Ink(LocalSurface.current.soft) {
+                        Label(
+                            "From $days closed days. They’re worked out on this phone.",
+                            15,
+                            Modifier.padding(horizontal = 2.dp),
                         )
                     }
-                }
-            else if (found.isEmpty())
-                Block {
-                    val missing = Pattern.missing(pit.store.signed, closings)
-                    Words(
-                        if (missing != null) listOf(app("Nothing stands out yet."), mine(missing))
-                        else
-                            listOf(
-                                app(
-                                    "Nothing stands out. Sleep, mood and arguments haven’t lined up with broken limits."
-                                )
-                            ),
-                        22,
-                        inside,
-                    )
-                }
-            else {
-                found.take(3).forEachIndexed { i, pattern ->
-                    Block {
-                        Words(
-                            listOf(
-                                app("${pattern.`when`} I broke my limits on"),
-                                mine("${pattern.broke} of ${pattern.days.of("day")}."),
-                            ),
-                            if (i == 0) 34 else 22,
-                            inside,
-                        )
-                        Hair()
-                        Words(
-                            listOf(app(pattern.otherwise), mine("${pattern.otherBroke} of ${pattern.otherDays}.")),
-                            18,
-                            inside,
-                        )
-                    }
-                }
-                Pattern.late(pit.ledger.book.trades)?.let {
-                    Block {
-                        Words(
-                            listOf(
-                                app("After 10:30 in New York I went off plan on"),
-                                mine("${it.off} of ${it.all.of("trade")}."),
-                                app("Before that,"),
-                                mine("${it.earlyOff} of ${it.earlyAll}."),
-                            ),
-                            18,
-                            inside,
-                        )
-                    }
-                }
-                Ink(LocalSurface.current.soft) {
-                    Label(
-                        "From $days closed days. They’re worked out on this phone.",
-                        15,
-                        Modifier.padding(horizontal = 2.dp),
-                    )
                 }
             }
         }
+    }
+}
+
+private val insideBlock = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+
+@Composable
+private fun NotEnoughDays(days: Int) = Block {
+    val look = LocalLook.current
+    Words(
+        listOf(
+            app("Not enough yet. I start comparing after"),
+            mine("${Pattern.checkInsNeeded} closed days."),
+            app("I have"),
+            mine("$days."),
+        ),
+        22,
+        insideBlock,
+    )
+    Row(insideBlock.fillMaxWidth().height(4.dp), Arrangement.spacedBy(4.dp)) {
+        for (i in 0 until Pattern.checkInsNeeded) {
+            val color = if (i < days) look.ink else look.line
+            Box(Modifier.weight(1f).fillMaxHeight().background(color))
+        }
+    }
+}
+
+@Composable
+private fun NothingStandsOut(missing: String?) = Block {
+    val said =
+        if (missing != null) listOf(app("Nothing stands out yet."), mine(missing))
+        else listOf(app("Nothing stands out. Sleep, mood and arguments haven’t lined up with broken limits."))
+    Words(said, 22, insideBlock)
+}
+
+@Composable
+private fun PatternBlock(pattern: Pattern, size: Int) = Block {
+    Words(
+        listOf(
+            app("${pattern.`when`} I broke my limits on"),
+            mine("${pattern.broke} of ${pattern.days.of("day")}."),
+        ),
+        size,
+        insideBlock,
+    )
+    Hair()
+    Words(
+        listOf(app(pattern.otherwise), mine("${pattern.otherBroke} of ${pattern.otherDays}.")),
+        18,
+        insideBlock,
+    )
+}
+
+@Composable
+private fun LateTrades(trades: List<Trade>) {
+    val late = Pattern.late(trades) ?: return
+    Block {
+        Words(
+            listOf(
+                app("After 10:30 in New York I went off plan on"),
+                mine("${late.off} of ${late.all.of("trade")}."),
+                app("Before that,"),
+                mine("${late.earlyOff} of ${late.earlyAll}."),
+            ),
+            18,
+            insideBlock,
+        )
     }
 }

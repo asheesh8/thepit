@@ -147,18 +147,10 @@ fun TradeDetailsView(id: String) {
     }
     /** The note while it is being written. */
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
-    var chartFailed by remember { mutableStateOf(false) }
-    var chartsPicked by remember { mutableStateOf(0) }
-    val hasChart = trade.hasChart == true
     fun keepNote() {
         pit.ledger.writeNote(id, draft.orEmpty())
         draft = null
     }
-    fun pickChart() =
-        platform.pickPicture(CHART) { picture ->
-            chartFailed = !pit.ledger.keepChart(picture, id)
-            chartsPicked++
-        }
     Screen(
         top = {
             Behind()
@@ -176,44 +168,61 @@ fun TradeDetailsView(id: String) {
             Block {
                 if (trade.note.isEmpty()) Detail("Note", "Add", first = true) { draft = "" }
                 else Told("Note", trade.note, first = true, weight = Medium) { draft = trade.note }
-                Detail("Chart", if (hasChart) "Change" else "Add a picture", open = { pickChart() })
-                val chart =
-                    remember(id, hasChart, chartsPicked) {
-                        if (hasChart) pit.ledger.chartFile(id)?.let(platform::picture) else null
-                    }
-                if (chart != null)
-                    Image(
-                        chart,
-                        "The chart for this trade",
-                        Modifier.fillMaxWidth(),
-                        contentScale = ContentScale.FillWidth,
-                    )
-                if (chartFailed) {
-                    Hair()
-                    Said("That picture couldn’t be saved. Try another one.")
-                }
+                ChartOfTrade(trade)
             }
             Block {
                 if (pit.playbook.book.strategies.isNotEmpty()) StrategyOfTrade(trade)
                 val isFirst = pit.playbook.book.strategies.isEmpty()
                 Detail("Entry, exit and risk", trade.pricesSaid, first = isFirst) { pit.open(Page.TradePrices(id)) }
             }
-            val hasAccounts = pit.ledger.book.accounts.isNotEmpty()
-            val answers =
-                listOfNotNull(
-                    trade.handled?.let { "Once in, I" to it.label },
-                    trade.want?.let { "Then I wanted" to it.label },
-                )
-            if (hasAccounts || answers.isNotEmpty())
-                Block {
-                    if (hasAccounts) {
-                        val account = pit.ledger.account(trade.account)?.name ?: "None"
-                        Detail("Account", account, first = true) { pit.open(Page.AccountOfTrade(id)) }
-                    }
-                    answers.forEachIndexed { i, (name, answer) ->
-                        Detail(name, answer, first = i == 0 && !hasAccounts, open = null)
-                    }
-                }
+            MoreOfTrade(trade)
+        }
+    }
+}
+
+@Composable
+private fun ChartOfTrade(trade: Trade) {
+    val ledger = LocalPit.current.ledger
+    val platform = LocalPlatform.current
+    var failed by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(0) }
+    val hasChart = trade.hasChart == true
+    fun pick() =
+        platform.pickPicture(CHART) { picture ->
+            failed = !ledger.keepChart(picture, trade.id)
+            picked++
+        }
+    Detail("Chart", if (hasChart) "Change" else "Add a picture", open = { pick() })
+    val chart =
+        remember(trade.id, hasChart, picked) {
+            if (hasChart) ledger.chartFile(trade.id)?.let(platform::picture) else null
+        }
+    if (chart != null)
+        Image(chart, "The chart for this trade", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+    if (failed) {
+        Hair()
+        Said("That picture couldn’t be saved. Try another one.")
+    }
+}
+
+/** The account it was on, and what was answered about it. */
+@Composable
+private fun MoreOfTrade(trade: Trade) {
+    val pit = LocalPit.current
+    val hasAccounts = pit.ledger.book.accounts.isNotEmpty()
+    val answers =
+        listOfNotNull(
+            trade.handled?.let { "Once in, I" to it.label },
+            trade.want?.let { "Then I wanted" to it.label },
+        )
+    if (!hasAccounts && answers.isEmpty()) return
+    Block {
+        if (hasAccounts) {
+            val account = pit.ledger.account(trade.account)?.name ?: "None"
+            Detail("Account", account, first = true) { pit.open(Page.AccountOfTrade(trade.id)) }
+        }
+        answers.forEachIndexed { i, (name, answer) ->
+            Detail(name, answer, first = i == 0 && !hasAccounts, open = null)
         }
     }
 }
